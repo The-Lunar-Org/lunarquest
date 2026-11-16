@@ -1,156 +1,130 @@
-# 🌙 LunarQuest Companion
+# 🌙 LunarQuest
 
 <div align="center">
 
-![LunarQuest Banner](public/app-icon.svg)
+<img src="https://img.shields.io/badge/LunarQuest-v1.0.0-6366f1?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0yMSAxMi4yOUE5IDkgMCAxIDEgMTEuNzEgM2E3IDcgMCAxIDAgOS4yOSA5LjI5eiIvPjwvc3ZnPg==" alt="LunarQuest v1.0.0"/>
 
-**Cross-Platform Game Presence Bridge & Activity Simulator**  
-*Developed under Project Lunar &bull; 100% Original Architecture & Clean-Room Implementation*
+**Cross-Platform Discord Quest Companion**  
+*Native Tauri 2 · Rust · React 19 · macOS · Windows · Linux*
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-indigo.svg)](#platform-support)
-[![Architecture](https://img.shields.io/badge/Stack-Tauri%202%20%2B%20Rust%20%2B%20React%2019-cyan.svg)](#technical-architecture)
-[![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry%20%7C%20Local%20Only-emerald.svg)](PRIVACY_POLICY.md)
+[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-6366f1?style=flat-square)](https://github.com/topics/cross-platform)
+[![Stack](https://img.shields.io/badge/Stack-Tauri%202%20%2B%20Rust%20%2B%20React%2019-06b6d4?style=flat-square)](https://tauri.app)
+[![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-10b981?style=flat-square)](#privacy)
+[![License](https://img.shields.io/badge/License-Proprietary-ef4444?style=flat-square)](LICENSE)
+[![Status](https://img.shields.io/badge/Status-Active-22c55e?style=flat-square)](#)
 
 </div>
 
 ---
 
-## 🌟 Overview
-
-**LunarQuest** is a developer companion and game presence emulation system engineered for cross-platform environments. It enables users on **macOS**, **Windows**, and **Linux** to simulate running games, manage rich presence states, and participate in Discord desktop quest campaigns without needing high-end gaming hardware on their primary workstation.
-
-Unlike fragile scripts or copied projects, LunarQuest is built from scratch with an original Tauri 2 + Rust native backend, a cyber-lunar dark glassmorphism interface, and full lawyer-drafted legal documentation.
+> **LunarQuest** is a premium closed-source desktop companion that lets you emulate game presence and complete Discord Quest campaigns on **any platform** — no gaming rig required. Built with a 100% original native Rust backend and a cyber-lunar glassmorphism UI.
 
 ---
 
-## 🚀 Key Features
+## ✨ Features
 
-### 1. 🎮 Dual-Engine Game Spoofing & Presence Emulation
-- **OS Process / Window Title Emulation:**
-  - **macOS:** Dynamically constructs sandboxed `.app` bundles with matching `CFBundleName` and `Info.plist` metadata, launching native runner windows with exact game titles that Discord's process scanner detects.
-  - **Windows:** Dispatches native Win32 GUI windows with taskbar/system tray integration.
-  - **Linux:** Manages lightweight runner processes recognized in `/proc/<pid>/cmdline` and X11 window properties.
-- **Direct Local Discord IPC Socket Client:**
-  - Native Rust implementation of the Discord local IPC protocol (Unix Domain Sockets on macOS/Linux at `$TMPDIR/discord-ipc-0` / `/run/user/<uid>/discord-ipc-0` and Named Pipes on Windows at `\\.\pipe\discord-ipc-0`).
-  - Supports opcode 0 (Handshake) and opcode 1 (`SET_ACTIVITY`) frames with custom details, state, timestamps, and image assets with zero third-party cloud intermediaries.
-
-### 2. ⏱️ Active Quest Progress Tracker
-- Built-in 15-minute quest requirement countdown timer.
-- Real-time progress bar with automatic celebratory visual milestone when the quest threshold is met.
-- Single-click process termination that cleanly terminates simulated runners and purges temporary files.
-
-### 3. 🎯 Preloaded Verified Quest Catalog + Remote Sync
-- Pre-configured with popular verified Discord quest games: *Warhammer 40,000: Space Marine 2*, *Genshin Impact*, *Honkai: Star Rail*, *Zenless Zone Zero*, *The Finals*, *Lethal Company*, *Fortnite*, *VALORANT*, *Apex Legends*, *Overwatch 2*, *League of Legends*, *Helldivers 2*, *Minecraft*, and *Dead by Daylight*.
-- Direct dynamic sync with Discord's public detectable applications directory (`/api/applications/detectable`).
-- Support for custom games: input any Discord Application ID and title.
-
-### 4. 🛡️ Privacy-First & Zero-Surveillance Architecture
-- **Zero Credentials:** Never asks for or reads Discord tokens, passwords, or authentication secrets.
-- **Zero Remote Telemetry:** No tracking beacons, analytics scripts, crash collectors, or external telemetry daemons.
-- **Local Isolation:** All socket handshakes and process controls execute exclusively on the host workstation.
+| | Feature | Description |
+|---|---|---|
+| 🎮 | **Dual-Engine Emulation** | OS process emulation *and* direct Discord IPC socket — two independent paths to Quest detection |
+| ⏱️ | **Quest Timer** | Live 15-minute progress bar with milestone celebration when the threshold is met |
+| 🗂️ | **Verified Quest Catalog** | 14+ pre-configured popular Quest games, synced live from Discord's detectable-apps API |
+| ➕ | **Custom Game Support** | Add any Discord Application ID with one click |
+| 🔒 | **Zero Credentials** | Never asks for tokens, passwords, or any Discord account access |
+| 📡 | **Zero Telemetry** | Fully local — no analytics, no crash reporting, no external calls except the Discord IPC socket |
+| 🌐 | **Cross-Platform** | Native `.app` bundle construction on macOS, Win32 GUI on Windows, static ELF on Linux |
 
 ---
 
-## 📦 Ready-to-Use Artifacts & Releases
+## 🎯 Supported Quest Games
 
-Pre-compiled, production-ready release artifacts are staged in the `dist-release/` directory:
+LunarQuest ships with verified executables for all current Discord Quest titles:
 
-| Platform | File | Type | Description |
-| :--- | :--- | :--- | :--- |
-| **macOS** | `dist-release/LunarQuest_1.0.0_aarch64.dmg` | DMG Disk Image | Official Drag-and-Drop installer for Apple Silicon macOS (11.0+) |
-| **macOS** | `dist-release/LunarQuest.app` | macOS App Bundle | Full standalone desktop application |
-| **macOS** | `dist-release/lunarquest-runner-darwin` | Mach-O ARM64 | Lightweight standalone macOS runner binary |
-| **Windows** | `dist-release/lunarquest-runner.exe` | PE32+ GUI Executable | Standalone Windows x86_64 runner (Windows 10/11, Wine, CrossOver) |
-| **Linux** | `dist-release/lunarquest-runner-linux` | Static Musl ELF | Standalone Linux x86_64 static runner binary |
+| Game | Win32 Executable | macOS Bundle |
+|---|---|---|
+| Warhammer 40,000: Space Marine 2 | `Warhammer 40000 Space Marine 2.exe` | ✅ |
+| Genshin Impact | `GenshinImpact.exe` | ✅ |
+| Honkai: Star Rail | `StarRail.exe` | ✅ |
+| Zenless Zone Zero | `ZenlessZoneZero.exe` | ✅ |
+| THE FINALS | `Discovery.exe` | ✅ |
+| Lethal Company | `Lethal Company.exe` | ✅ |
+| Fortnite | `FortniteClient-Win64-Shipping.exe` | ✅ |
+| VALORANT | `VALORANT-Win64-Shipping.exe` | ✅ |
+| Apex Legends | `r5apex.exe` | ✅ |
+| Overwatch 2 | `Overwatch.exe` | ✅ |
+| League of Legends | `League of Legends.exe` | ✅ |
+| Dead by Daylight | `DeadByDaylight-Win64-Shipping.exe` | ✅ |
+| HELLDIVERS 2 | `helldivers2.exe` | ✅ |
+| Minecraft | `Minecraft.exe` | ✅ |
 
 ---
 
-## 🛠️ CLI Runner Usage
+## 📥 Download
 
-The standalone runners can also be invoked directly from the command line:
+> **Source code is not publicly available.** Pre-compiled release binaries are distributed via [Releases](../../releases).
 
-```bash
-# macOS Standalone Runner
-./dist-release/lunarquest-runner-darwin --title "Warhammer 40,000: Space Marine 2"
+| Platform | File | Notes |
+|---|---|---|
+| **macOS** (Apple Silicon) | `LunarQuest_1.0.0_aarch64.dmg` | Drag-and-drop installer, macOS 11.0+ |
+| **macOS** (Intel) | `LunarQuest_1.0.0_x86_64.dmg` | macOS 10.15+ |
+| **Windows** | `LunarQuest_1.0.0_x64-setup.exe` | Windows 10 / 11 |
+| **Linux** | `lunarquest_1.0.0_amd64.AppImage` | Ubuntu, Debian, Arch, Fedora |
+| **Runner (macOS)** | `lunarquest-runner-darwin` | Standalone CLI runner binary |
+| **Runner (Windows)** | `lunarquest-runner.exe` | Standalone CLI runner binary |
+| **Runner (Linux)** | `lunarquest-runner-linux` | Static Musl, no deps |
 
-# Windows Standalone Runner (cmd / PowerShell / Wine)
-lunarquest-runner.exe --title "Warhammer 40,000: Space Marine 2"
+---
 
-# Linux Standalone Runner
-./dist-release/lunarquest-runner-linux --title "Warhammer 40,000: Space Marine 2"
+## 🏗️ Architecture
+
+```
+LunarQuest
+├── Tauri 2 host (Rust)
+│   ├── discord_ipc.rs      ← Direct Unix socket / Named Pipe IPC client
+│   ├── process_manager.rs  ← Sandboxed game-named process spawner
+│   └── lib.rs              ← Tauri command dispatcher
+│
+├── React 19 + TypeScript UI
+│   ├── QuestCatalog        ← Game picker + search + filter
+│   ├── ActiveQuestBar      ← Live 15-min countdown + progress
+│   ├── DirectIpcController ← Manual IPC connection panel
+│   └── SystemDiagnostics   ← Discord & process health view
+│
+└── Cross-Platform Runners (Rust)
+    ├── runner-macos        ← Cocoa / Winit macOS bundle runner
+    ├── runner-windows      ← Win32 GUI runner (.exe)
+    └── runner-linux        ← Static Musl ELF runner
 ```
 
 ---
 
-## ⚖️ Legal & Regulatory Documentation
+## 🔒 Privacy
 
-Project Lunar provides thorough legal documentation written in formal legal terminology:
+LunarQuest is built with a **zero-surveillance guarantee**:
 
-- 📜 [**Terms of Service**](TERMS_OF_SERVICE.md): License scope, user warranties, acceptable use policy, and dispute resolution.
-- 🔒 [**Privacy Policy**](PRIVACY_POLICY.md): Comprehensive disclosure of local-only processing, zero remote telemetry, and COPPA/GDPR/CCPA compliance.
-- 📑 [**End-User License Agreement (EULA)**](EULA.md): Grant of license, intellectual property covenants, and limitation of liability.
-- ⚠️ [**Legal Disclaimer & Non-Affiliation Notice**](DISCLAIMER.md): Explicit notice of absolute non-affiliation with Discord Inc. and nominative trademark notices.
-- 📄 [**License**](LICENSE): Standard open-source MIT License.
+- ❌ No Discord tokens or credentials ever read or stored
+- ❌ No analytics, crash collectors, or telemetry
+- ❌ No background services or auto-updates phoning home
+- ✅ All IPC activity stays on your local machine
+- ✅ Runs entirely offline except for the local Discord desktop socket
 
----
-
-## 🏗️ Technical Architecture
-
-```
-Project Lunar/
-├── dist-release/               # Compiled release bundles (.dmg, .app, .exe, runners)
-├── runner-macos/               # Native macOS runner crate (Winit / Cocoa)
-├── runner-windows/             # Cross-compiled Win32 GUI runner crate
-├── runner-linux/               # Statically linked Linux runner crate
-├── scripts/
-│   ├── build-runners.mjs       # Cross-compiles & stages all 3 platform runners
-├── src/                        # React 19 + TypeScript + Tailwind CSS Frontend
-│   ├── components/             # Navbar, Catalog, IPC Bridge, Runners, Diagnostics, Legal
-│   ├── data/                   # Verified Discord quest games database
-│   └── types.ts                # TypeScript interfaces
-├── src-tauri/                  # Tauri 2 Rust Backend
-│   ├── src/
-│   │   ├── discord_ipc.rs      # Direct Unix Domain Socket & Named Pipe IPC client
-│   │   ├── process_manager.rs  # Sandboxed macOS bundle & process manager
-│   │   ├── lib.rs              # Tauri command dispatchers
-│   │   └── main.rs             # Application entrypoint
-│   └── tauri.conf.json         # Tauri configuration
-├── TERMS_OF_SERVICE.md         # Comprehensive Terms of Use
-├── PRIVACY_POLICY.md           # Zero-telemetry Privacy Policy
-├── EULA.md                     # End-User License Agreement
-├── DISCLAIMER.md               # Third-party Non-Affiliation Notice
-├── LICENSE                     # MIT License
-└── package.json
-```
+Full policy: [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
 
 ---
 
-## 💻 Building from Source
+## ⚖️ Legal
 
-### Prerequisites
-- Node.js (v20+ or v22+) & pnpm (`npm install -g pnpm`)
-- Rust toolchain (Rust 1.80+ or latest stable)
-- (Optional for Windows cross-compilation) `mingw-w64` (`brew install mingw-w64`) and target `x86_64-pc-windows-gnu`
-- (Optional for Linux cross-compilation) target `x86_64-unknown-linux-musl`
+- [Terms of Service](TERMS_OF_SERVICE.md)
+- [Privacy Policy](PRIVACY_POLICY.md)
+- [End-User License Agreement](EULA.md)
+- [Disclaimer & Non-Affiliation Notice](DISCLAIMER.md)
 
-### Build Steps
-
-```bash
-# 1. Clone repository and install dependencies
-pnpm install
-
-# 2. Compile all cross-platform runner binaries (macOS, Windows .exe, Linux)
-node scripts/build-runners.mjs
-
-# 3. Launch in development mode
-pnpm tauri dev
-
-# 4. Build production macOS .dmg installer and .app bundle
-pnpm tauri build
-```
+> LunarQuest is an **independent tool** and is in no way affiliated with, sponsored by, or endorsed by Discord Inc., Microsoft Corporation, Valve Corporation, or any game developer or publisher. All trademarks belong to their respective owners.
 
 ---
 
-## 📜 Disclaimer
-*LunarQuest is an independent open-source developer tool and is NOT affiliated with, sponsored by, or endorsed by Discord Inc., Microsoft Corporation, Valve Corporation, or any game developer or publisher. All trademarks belong to their respective owners.*
+<div align="center">
+
+**© 2026 Project Lunar Contributors — All Rights Reserved**  
+*Proprietary software. Redistribution or modification without explicit written permission is prohibited.*
+
+</div>
