@@ -71,7 +71,7 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
                 Emulation Active
               </span>
               <span className="text-xs text-slate-400 font-mono">
-                PID App ID: {activeGame.app_id}
+                PID App ID: {activeGame.app_id} · Runner PID: {activeGame.runner_pid}
               </span>
             </div>
             <h4 className="text-sm sm:text-base font-bold text-white tracking-wide truncate max-w-xs sm:max-w-md">

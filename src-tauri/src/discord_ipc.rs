@@ -21,6 +21,10 @@ pub struct ActivityPayload {
     pub large_image_key: Option<String>,
     pub large_image_text: Option<String>,
     pub start_timestamp: Option<i64>,
+    /// PID of the actual runner process to report to Discord.
+    /// Discord validates this PID exists in the OS process table.
+    /// When None the IPC falls back to our own process PID (direct IPC mode).
+    pub runner_pid: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -136,10 +140,15 @@ impl DiscordIpcSession {
                 activity_map.insert("assets".to_string(), Value::Object(assets));
             }
 
+            // Use the runner process PID when available — Discord validates the PID against
+            // running processes to confirm the game is actually running.
+            // Fall back to our own PID only when no runner pid is provided (IPC-only mode).
+            let pid = payload.runner_pid.unwrap_or_else(std::process::id);
+
             let frame_json = serde_json::json!({
                 "cmd": "SET_ACTIVITY",
                 "args": {
-                    "pid": std::process::id(),
+                    "pid": pid,
                     "activity": activity_map
                 },
                 "nonce": Uuid::new_v4().to_string()

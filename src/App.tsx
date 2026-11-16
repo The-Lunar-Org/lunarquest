@@ -89,6 +89,22 @@ export const App: React.FC = () => {
         execName: execName,
       });
       showToast(`Emulation launched for "${game.name}". Process active in OS table!`, "success");
+
+      // Automatically set Discord Rich Presence using the runner's real PID so Discord
+      // Quest detection picks up the correct process.
+      try {
+        await invoke<string>("connect_discord_ipc", {
+          clientId: game.id,
+          details: "Playing",
+          state: game.name,
+          startTimestamp: result.launched_at,
+          runnerPid: result.runner_pid,
+        });
+      } catch (ipcErr) {
+        // IPC failure is non-fatal — user can connect manually from the IPC tab
+        console.warn("Auto IPC connect failed (Discord may not be running):", ipcErr);
+      }
+
       await refreshActiveGames();
     } catch (err: any) {
       showToast(`Launch failed: ${err}`, "error");

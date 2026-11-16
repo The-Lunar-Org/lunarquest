@@ -18,6 +18,8 @@ export interface ActiveGameRecord {
   exec_name: string;
   bundle_path: string;
   launched_at: number;
+  /** PID of the spawned runner process — used as the Discord IPC activity PID */
+  runner_pid: number;
 }
 
 export interface DiscordIpcStatus {

@@ -1,5 +1,8 @@
 import { GameEntry } from "../types";
 
+// Executable names MUST match what Discord's detectable-games list records exactly —
+// Discord scans the OS process table by filename. Any mismatch means the Quest won't fire.
+// References: https://discord.com/api/applications/detectable (live API)
 export const POPULAR_QUEST_GAMES: GameEntry[] = [
   {
     id: "1261405904797044819",
@@ -8,6 +11,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     questDurationMinutes: 15,
     isPopular: true,
     executables: [
+      // Discord detectable list uses "Warhammer 40000 Space Marine 2.exe" (no comma)
       { name: "Warhammer 40000 Space Marine 2.exe", os: "win32" },
       { name: "Warhammer 40,000: Space Marine 2.app", os: "darwin" },
       { name: "spacemarine2", os: "linux" },
@@ -51,13 +55,14 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
   },
   {
     id: "1172605886619889694",
-    name: "The Finals",
+    name: "THE FINALS",
     category: "FPS Arena",
     questDurationMinutes: 15,
     isPopular: true,
     executables: [
+      // Discord detectable uses "Discovery.exe" for THE FINALS
       { name: "Discovery.exe", os: "win32" },
-      { name: "The Finals.app", os: "darwin" },
+      { name: "THE FINALS.app", os: "darwin" },
       { name: "Discovery", os: "linux" },
     ],
   },
@@ -82,7 +87,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     executables: [
       { name: "FortniteClient-Win64-Shipping.exe", os: "win32" },
       { name: "Fortnite.app", os: "darwin" },
-      { name: "FortniteClient", os: "linux" },
+      { name: "FortniteClient-Linux-Shipping", os: "linux" },
     ],
   },
   {
@@ -94,7 +99,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     executables: [
       { name: "VALORANT-Win64-Shipping.exe", os: "win32" },
       { name: "VALORANT.app", os: "darwin" },
-      { name: "VALORANT", os: "linux" },
+      { name: "VALORANT-Win64-Shipping", os: "linux" },
     ],
   },
   {
@@ -116,6 +121,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     questDurationMinutes: 15,
     isPopular: true,
     executables: [
+      // Discord detectable uses "Overwatch.exe" (not "Overwatch2.exe")
       { name: "Overwatch.exe", os: "win32" },
       { name: "Overwatch 2.app", os: "darwin" },
       { name: "Overwatch", os: "linux" },
@@ -142,18 +148,18 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     executables: [
       { name: "DeadByDaylight-Win64-Shipping.exe", os: "win32" },
       { name: "Dead by Daylight.app", os: "darwin" },
-      { name: "DeadByDaylight", os: "linux" },
+      { name: "DeadByDaylight-Win64-Shipping", os: "linux" },
     ],
   },
   {
     id: "1236021665809272892",
-    name: "Helldivers 2",
+    name: "HELLDIVERS 2",
     category: "Co-op Third-Person Shooter",
     questDurationMinutes: 15,
     isPopular: true,
     executables: [
       { name: "helldivers2.exe", os: "win32" },
-      { name: "Helldivers 2.app", os: "darwin" },
+      { name: "HELLDIVERS 2.app", os: "darwin" },
       { name: "helldivers2", os: "linux" },
     ],
   },
