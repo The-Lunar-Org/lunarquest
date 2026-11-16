@@ -182,6 +182,22 @@ export const App: React.FC = () => {
     }
   };
 
+  // Stop All Active Sessions
+  const handleStopAll = async () => {
+    setIsStopping(true);
+    try {
+      for (const g of activeGames) {
+        await invoke("terminate_emulated_game", { execName: g.exec_name });
+      }
+      showToast(`Terminated all ${activeGames.length} active sessions.`, "success");
+      await refreshActiveGames();
+    } catch (err: any) {
+      showToast(`Stop all failed: ${err}`, "error");
+    } finally {
+      setIsStopping(false);
+    }
+  };
+
   // Connect Discord IPC
   const handleConnectIpc = async (
     clientId: string,
@@ -291,11 +307,12 @@ export const App: React.FC = () => {
         activeCount={activeGames.length}
       />
 
-      {/* Live Active Quest Timer Bar */}
+      {/* Live Active Quest Timer Bar (Supports Multiple Simultaneous Sessions) */}
       {activeGames.length > 0 && (
         <ActiveQuestBar
-          activeGame={activeGames[0]}
+          activeGames={activeGames}
           onStop={handleStopGame}
+          onStopAll={handleStopAll}
           isStopping={isStopping}
         />
       )}
@@ -306,6 +323,7 @@ export const App: React.FC = () => {
           <QuestCatalog
             games={games}
             onLaunchGame={handleLaunchGame}
+            onStopGame={handleStopGame}
             onSelectForIpc={handleSelectForIpc}
             activeExecNames={activeExecNames}
             onFetchRemoteList={handleFetchRemoteList}
