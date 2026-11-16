@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Terminal, Copy, Check, Download, Layers, ShieldCheck, Folder, Monitor, Cpu } from "lucide-react";
+import { Terminal, Copy, Check, Layers, Monitor, HardDrive } from "lucide-react";
 
 export const RunnersHub: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -11,44 +11,40 @@ export const RunnersHub: React.FC = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* Intro Header */}
-      <div className="rounded-2xl p-6 bg-gradient-to-r from-indigo-950/60 via-slate-900/80 to-purple-950/60 border border-white/10 shadow-xl backdrop-blur-md">
-        <div className="flex items-center space-x-3 mb-2">
-          <div className="p-3 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-cyan-400">
-            <Layers className="w-6 h-6" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-white tracking-tight">
-              Cross-Platform Game Runner Binaries
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-400">
-              Native compiled companion executables for macOS, Windows (.exe), and Linux. Use standalone or allow LunarQuest to automatically orchestrate them in the background.
-            </p>
-          </div>
+    <div className="max-w-4xl mx-auto space-y-5">
+      {/* Sleek Minimal Header */}
+      <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+        <div>
+          <h2 className="text-base font-semibold text-white tracking-tight flex items-center gap-2">
+            <Layers className="w-4 h-4 text-sky-400" />
+            <span>Cross-Platform Game Runner Binaries</span>
+          </h2>
+          <p className="text-xs text-zinc-400 mt-0.5">
+            Native compiled companion binaries for Windows (.exe), macOS, and Linux. Run standalone or orchestrated via LunarQuest.
+          </p>
         </div>
       </div>
 
       {/* 3 Platform Binary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
         {/* Windows Card */}
-        <div className="rounded-2xl p-5 bg-slate-900/80 border border-white/10 shadow-lg flex flex-col justify-between">
+        <div className="rounded-xl p-4 bg-white/[0.02] border border-white/[0.07] flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-cyan-400 font-mono">
-                Microsoft Windows
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-sky-400 font-mono">
+                Windows
               </span>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 font-mono">
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/20 font-mono">
                 PE32+ .exe
               </span>
             </div>
-            <h3 className="text-base font-bold text-white mb-1">
+            <h3 className="text-sm font-semibold text-white mb-1">
               lunarquest-runner.exe
             </h3>
-            <p className="text-xs text-slate-400 mb-4">
-              Native x86_64 GUI executable for Windows 10/11, Wine, CrossOver, and Parallels VMs. Registers Win32 window and tray icon.
+            <p className="text-xs text-zinc-400 mb-3 leading-relaxed">
+              Native Win32 GUI executable for Windows 10/11, Wine, and Parallels VMs. Registers window class and tray icon.
             </p>
-            <div className="p-2.5 rounded-xl bg-slate-950 border border-white/5 font-mono text-xs text-slate-300 mb-3 overflow-x-auto">
+            <div className="p-2 rounded-lg bg-black/40 border border-white/[0.04] font-mono text-[11px] text-zinc-300 mb-3 truncate">
               lunarquest-runner.exe --title "Warhammer 40,000: Space Marine 2"
             </div>
           </div>
@@ -56,16 +52,16 @@ export const RunnersHub: React.FC = () => {
             onClick={() =>
               copyText("win", 'lunarquest-runner.exe --title "Warhammer 40,000: Space Marine 2"')
             }
-            className="w-full flex items-center justify-center space-x-1.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-all border border-white/10"
+            className="w-full flex items-center justify-center space-x-1.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 border border-white/[0.06] transition-all"
           >
             {copiedId === "win" ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="text-emerald-400">Copied Command</span>
+                <span className="text-emerald-400">Copied</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5 text-slate-400" />
+                <Copy className="w-3.5 h-3.5 text-zinc-400" />
                 <span>Copy Command</span>
               </>
             )}
@@ -73,23 +69,23 @@ export const RunnersHub: React.FC = () => {
         </div>
 
         {/* macOS Card */}
-        <div className="rounded-2xl p-5 bg-slate-900/80 border border-white/10 shadow-lg flex flex-col justify-between">
+        <div className="rounded-xl p-4 bg-white/[0.02] border border-white/[0.07] flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-indigo-400 font-mono">
-                Apple macOS
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-400 font-mono">
+                macOS
               </span>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 font-mono">
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 font-mono">
                 ARM64 Mach-O
               </span>
             </div>
-            <h3 className="text-base font-bold text-white mb-1">
+            <h3 className="text-sm font-semibold text-white mb-1">
               lunarquest-runner-darwin
             </h3>
-            <p className="text-xs text-slate-400 mb-4">
-              Native Apple Silicon binary. Embedded into dynamically created macOS application bundles (`.app`) with custom `Info.plist`.
+            <p className="text-xs text-zinc-400 mb-3 leading-relaxed">
+              Native Apple Silicon executable. Embedded into dynamically created macOS application bundles (`.app`) with custom `Info.plist`.
             </p>
-            <div className="p-2.5 rounded-xl bg-slate-950 border border-white/5 font-mono text-xs text-slate-300 mb-3 overflow-x-auto">
+            <div className="p-2 rounded-lg bg-black/40 border border-white/[0.04] font-mono text-[11px] text-zinc-300 mb-3 truncate">
               ./lunarquest-runner-darwin --title "Space Marine 2"
             </div>
           </div>
@@ -97,16 +93,16 @@ export const RunnersHub: React.FC = () => {
             onClick={() =>
               copyText("mac", './lunarquest-runner-darwin --title "Space Marine 2"')
             }
-            className="w-full flex items-center justify-center space-x-1.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-all border border-white/10"
+            className="w-full flex items-center justify-center space-x-1.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 border border-white/[0.06] transition-all"
           >
             {copiedId === "mac" ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="text-emerald-400">Copied Command</span>
+                <span className="text-emerald-400">Copied</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5 text-slate-400" />
+                <Copy className="w-3.5 h-3.5 text-zinc-400" />
                 <span>Copy Command</span>
               </>
             )}
@@ -114,23 +110,23 @@ export const RunnersHub: React.FC = () => {
         </div>
 
         {/* Linux Card */}
-        <div className="rounded-2xl p-5 bg-slate-900/80 border border-white/10 shadow-lg flex flex-col justify-between">
+        <div className="rounded-xl p-4 bg-white/[0.02] border border-white/[0.07] flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-purple-400 font-mono">
-                GNU / Linux
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400 font-mono">
+                Linux
               </span>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/20 font-mono">
-                x86_64 Static ELF
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 font-mono">
+                Static ELF
               </span>
             </div>
-            <h3 className="text-base font-bold text-white mb-1">
+            <h3 className="text-sm font-semibold text-white mb-1">
               lunarquest-runner-linux
             </h3>
-            <p className="text-xs text-slate-400 mb-4">
-              Statically compiled Musl ELF executable. Runs out-of-the-box on Ubuntu, Debian, Arch, Fedora without external dependencies.
+            <p className="text-xs text-zinc-400 mb-3 leading-relaxed">
+              Statically compiled Musl-libc binary for all Linux distributions. Zero dynamic glibc library dependencies.
             </p>
-            <div className="p-2.5 rounded-xl bg-slate-950 border border-white/5 font-mono text-xs text-slate-300 mb-3 overflow-x-auto">
+            <div className="p-2 rounded-lg bg-black/40 border border-white/[0.04] font-mono text-[11px] text-zinc-300 mb-3 truncate">
               ./lunarquest-runner-linux --title "Space Marine 2"
             </div>
           </div>
@@ -138,16 +134,16 @@ export const RunnersHub: React.FC = () => {
             onClick={() =>
               copyText("linux", './lunarquest-runner-linux --title "Space Marine 2"')
             }
-            className="w-full flex items-center justify-center space-x-1.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-all border border-white/10"
+            className="w-full flex items-center justify-center space-x-1.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 border border-white/[0.06] transition-all"
           >
             {copiedId === "linux" ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="text-emerald-400">Copied Command</span>
+                <span className="text-emerald-400">Copied</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5 text-slate-400" />
+                <Copy className="w-3.5 h-3.5 text-zinc-400" />
                 <span>Copy Command</span>
               </>
             )}
@@ -155,29 +151,12 @@ export const RunnersHub: React.FC = () => {
         </div>
       </div>
 
-      {/* Packaging & Directory Information */}
-      <div className="rounded-2xl p-6 bg-slate-900/80 border border-white/10 shadow-xl space-y-4">
-        <h3 className="text-sm font-bold text-white uppercase tracking-wider font-mono flex items-center gap-2">
-          <Folder className="w-4 h-4 text-cyan-400" /> Local Staging & Output Directories
-        </h3>
-        <p className="text-xs text-slate-400 leading-relaxed">
-          All standalone runner binaries are staged inside <code className="text-indigo-300 bg-slate-950 px-2 py-0.5 rounded">dist-runners/</code> and embedded within the application bundle resources:
+      {/* Runner Architecture Note */}
+      <div className="rounded-xl p-4 bg-white/[0.02] border border-white/[0.06] text-xs text-zinc-400 space-y-2">
+        <h4 className="font-semibold text-zinc-200">How Runner Binaries Work</h4>
+        <p className="leading-relaxed text-[11px]">
+          Discord detects running games by scanning the operating system's active process table for matching executable names and window titles. The LunarQuest runners create lightweight native windows with matching process names and titles, allowing Discord to register gameplay activity without executing proprietary game code or third-party game anti-cheat software.
         </p>
-
-        <div className="space-y-2 text-xs font-mono">
-          <div className="p-3 rounded-xl bg-slate-950 border border-white/5 flex items-center justify-between">
-            <span className="text-slate-300">/dist-runners/lunarquest-runner.exe</span>
-            <span className="text-cyan-400">Windows Portable Runner</span>
-          </div>
-          <div className="p-3 rounded-xl bg-slate-950 border border-white/5 flex items-center justify-between">
-            <span className="text-slate-300">/dist-runners/lunarquest-runner-darwin</span>
-            <span className="text-indigo-400">macOS Native Runner</span>
-          </div>
-          <div className="p-3 rounded-xl bg-slate-950 border border-white/5 flex items-center justify-between">
-            <span className="text-slate-300">/dist-runners/lunarquest-runner-linux</span>
-            <span className="text-purple-400">Linux Static Musl Runner</span>
-          </div>
-        </div>
       </div>
     </div>
   );
