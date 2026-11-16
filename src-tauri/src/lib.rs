@@ -4,7 +4,7 @@ mod process_manager;
 use discord_ipc::{ActivityPayload, DiscordIpcStatus, DISCORD_SESSION};
 use process_manager::{ActiveGameRecord, GameLaunchConfig};
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SystemDiagnosticInfo {
@@ -82,14 +82,53 @@ async fn get_discord_ipc_status() -> Result<DiscordIpcStatus, String> {
 }
 
 #[tauri::command]
-async fn fetch_discord_detectable_games() -> Result<String, String> {
+async fn fetch_gamelist_gh_mirror(handle: AppHandle) -> Result<String, String> {
+    fetch_discord_detectable_games(handle, Some(true)).await
+}
+
+#[tauri::command]
+async fn fetch_discord_detectable_games(handle: AppHandle, force_refresh: Option<bool>) -> Result<String, String> {
+    let app_data_dir = handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+    let _ = std::fs::create_dir_all(&app_data_dir);
+    let cache_file = app_data_dir.join("detectable_games_cache.json");
+
+    let force = force_refresh.unwrap_or(false);
+
+    // If cache exists and force is false, return cached file if valid
+    if !force && cache_file.exists() {
+        if let Ok(text) = std::fs::read_to_string(&cache_file) {
+            if text.len() > 1000 {
+                return Ok(text);
+            }
+        }
+    }
+
     let client = reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+        .timeout(std::time::Duration::from_secs(25))
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
+    // Primary: Fast GitHub Pages CDN from markterence/discord-quest-completer
+    let mirror_url = "https://markterence.github.io/discord-quest-completer/detectable.json";
+    if let Ok(res) = client.get(mirror_url).send().await {
+        if res.status().is_success() {
+            if let Ok(text) = res.text().await {
+                if text.len() > 1000 {
+                    let _ = std::fs::write(&cache_file, &text);
+                    return Ok(text);
+                }
+            }
+        }
+    }
+
+    // Fallback: Official Discord API
+    let discord_url = "https://discord.com/api/applications/detectable";
     let res = client
-        .get("https://discord.com/api/applications/detectable")
+        .get(discord_url)
         .send()
         .await
         .map_err(|e| format!("Failed to fetch detectable applications: {}", e))?;
@@ -98,6 +137,10 @@ async fn fetch_discord_detectable_games() -> Result<String, String> {
         .text()
         .await
         .map_err(|e| format!("Failed to read response text: {}", e))?;
+
+    if text.len() > 1000 {
+        let _ = std::fs::write(&cache_file, &text);
+    }
 
     Ok(text)
 }
@@ -134,6 +177,7 @@ pub fn run() {
             disconnect_discord_ipc,
             get_discord_ipc_status,
             fetch_discord_detectable_games,
+            fetch_gamelist_gh_mirror,
             get_system_diagnostic_info
         ])
         .run(tauri::generate_context!())
