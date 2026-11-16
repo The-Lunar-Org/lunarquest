@@ -94,10 +94,10 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
             <Shield className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="text-base font-semibold text-white">
-            {systemInfo?.active_emulations ?? 0} Running
+            {systemInfo?.active_processes_count ?? 0} Running
           </div>
           <span className="text-[11px] text-zinc-500 mt-1 block">
-            {(systemInfo?.active_emulations ?? 0) > 0 ? "Emulation active in OS table" : "Idle state"}
+            {(systemInfo?.active_processes_count ?? 0) > 0 ? "Emulation active in OS table" : "Idle state"}
           </span>
         </div>
       </div>
