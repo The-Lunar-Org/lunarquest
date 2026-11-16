@@ -165,6 +165,98 @@ fn get_system_diagnostic_info() -> Result<SystemDiagnosticInfo, String> {
     })
 }
 
+fn get_discord_settings_paths() -> Vec<std::path::PathBuf> {
+    let mut paths = Vec::new();
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(home) = std::env::var("HOME") {
+            let app_support = std::path::PathBuf::from(home).join("Library/Application Support");
+            for dir in &["discord", "discordptb", "discordcanary"] {
+                paths.push(app_support.join(dir).join("settings.json"));
+            }
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            let base = std::path::PathBuf::from(appdata);
+            for dir in &["discord", "discordptb", "discordcanary"] {
+                paths.push(base.join(dir).join("settings.json"));
+            }
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(home) = std::env::var("HOME") {
+            let config = std::path::PathBuf::from(home).join(".config");
+            for dir in &["discord", "discordptb", "discordcanary"] {
+                paths.push(config.join(dir).join("settings.json"));
+            }
+        }
+    }
+    paths
+}
+
+#[tauri::command]
+fn check_discord_devtools() -> Result<bool, String> {
+    for path in get_discord_settings_paths() {
+        if path.exists() {
+            if let Ok(content) = std::fs::read_to_string(&path) {
+                if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
+                    if val.get("DANGEROUS_ENABLE_DEVTOOLS_ONLY_ENABLE_IF_YOU_KNOW_WHAT_YOU_ARE_DOING")
+                        .and_then(|v| v.as_bool())
+                        == Some(true)
+                    {
+                        return Ok(true);
+                    }
+                }
+            }
+        }
+    }
+    Ok(false)
+}
+
+#[tauri::command]
+fn enable_discord_devtools() -> Result<String, String> {
+    let mut updated_any = false;
+    let mut errors = Vec::new();
+
+    for path in get_discord_settings_paths() {
+        if let Some(parent) = path.parent() {
+            if parent.exists() {
+                let mut json_val: serde_json::Value = if path.exists() {
+                    let text = std::fs::read_to_string(&path).unwrap_or_else(|_| "{}".to_string());
+                    serde_json::from_str(&text).unwrap_or_else(|_| serde_json::json!({}))
+                } else {
+                    serde_json::json!({})
+                };
+
+                if let Some(map) = json_val.as_object_mut() {
+                    map.insert(
+                        "DANGEROUS_ENABLE_DEVTOOLS_ONLY_ENABLE_IF_YOU_KNOW_WHAT_YOU_ARE_DOING".to_string(),
+                        serde_json::Value::Bool(true),
+                    );
+                    if let Ok(formatted) = serde_json::to_string_pretty(&json_val) {
+                        if let Err(e) = std::fs::write(&path, formatted) {
+                            errors.push(format!("Failed to write to {:?}: {}", path, e));
+                        } else {
+                            updated_any = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if updated_any {
+        Ok("Discord DevTools enabled! Please restart Discord for it to take effect.".to_string())
+    } else if !errors.is_empty() {
+        Err(errors.join("; "))
+    } else {
+        Err("No Discord installation directories found.".to_string())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -178,7 +270,9 @@ pub fn run() {
             get_discord_ipc_status,
             fetch_discord_detectable_games,
             fetch_gamelist_gh_mirror,
-            get_system_diagnostic_info
+            get_system_diagnostic_info,
+            check_discord_devtools,
+            enable_discord_devtools
         ])
         .run(tauri::generate_context!())
         .expect("LunarQuest: runtime failure during Tauri application initialization");
