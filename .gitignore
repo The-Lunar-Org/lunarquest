@@ -1,0 +1,31 @@
+# Operating System
+.DS_Store
+Thumbs.db
+
+# Node.js
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Rust & Cargo targets
+target/
+src-tauri/target/
+runner-macos/target/
+runner-windows/target/
+runner-linux/target/
+**/*.rs.bk
+Cargo.lock
+
+# Tauri build artifacts
+src-tauri/gen/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Staged release app directory (DMG contains the .app)
+dist-release/LunarQuest.app/
+
