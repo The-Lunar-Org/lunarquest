@@ -14,32 +14,32 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 sm:p-6 animate-in fade-in duration-200">
-      <div className="bg-slate-900 border border-white/10 rounded-2xl max-w-4xl w-full h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="bg-[#0a0d16] border border-white/[0.08] rounded-2xl max-w-4xl w-full h-[85vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-slate-950/70">
+        <div className="px-6 py-4 border-b border-white/[0.06] flex items-center justify-between bg-black/40">
           <div className="flex items-center space-x-3">
-            <div className="p-2 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-cyan-400">
-              <Shield className="w-5 h-5" />
+            <div className="p-2 rounded-xl bg-sky-500/10 border border-sky-400/20 text-sky-400">
+              <Shield className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
+              <h3 className="text-sm sm:text-base font-semibold text-white tracking-tight">
                 Project Lunar: Legal & Regulatory Documentation
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-zinc-400">
                 Official terms, EULA, privacy policy, non-affiliation disclaimers, and open-source license.
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-all border border-white/5"
+            className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-zinc-400 hover:text-white transition-all border border-white/[0.06]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Tab Selection Bar */}
-        <div className="flex items-center space-x-2 px-6 py-3 border-b border-white/5 bg-slate-950/40 overflow-x-auto text-xs">
+        <div className="flex items-center space-x-1.5 px-6 py-2.5 border-b border-white/[0.06] bg-black/20 overflow-x-auto text-xs">
           {[
             { id: "tos", label: "Terms of Service", icon: FileText },
             { id: "privacy", label: "Privacy Policy", icon: Lock },
@@ -53,13 +53,13 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
               <button
                 key={tab.id}
                 onClick={() => setActiveDoc(tab.id as LegalDocType)}
-                className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl font-medium transition-all whitespace-nowrap ${
+                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-medium transition-all whitespace-nowrap ${
                   isCurrent
-                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
-                    : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                    ? "bg-white/[0.08] text-white border border-white/[0.1] shadow-sm"
+                    : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.02]"
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className={`w-3.5 h-3.5 ${isCurrent ? "text-sky-400" : "text-zinc-400"}`} />
                 <span>{tab.label}</span>
               </button>
             );
@@ -67,7 +67,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
         </div>
 
         {/* Modal Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-6 text-slate-300 text-xs sm:text-sm font-sans leading-relaxed space-y-4">
+        <div className="flex-1 overflow-y-auto p-6 text-zinc-300 text-xs sm:text-sm font-sans leading-relaxed space-y-4">
           {activeDoc === "tos" && (
             <div className="space-y-4">
               <h2 className="text-lg font-bold text-white border-b border-white/10 pb-2">

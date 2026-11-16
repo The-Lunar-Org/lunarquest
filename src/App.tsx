@@ -210,15 +210,15 @@ export const App: React.FC = () => {
   const activeExecNames = new Set(activeGames.map((g) => g.exec_name));
 
   return (
-    <div className="min-h-screen bg-[#0b0f19] text-slate-100 flex flex-col selection:bg-indigo-500 selection:text-white">
+    <div className="min-h-screen bg-[#080a0f] text-zinc-100 flex flex-col selection:bg-sky-500/30 selection:text-white font-sans antialiased">
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-5 duration-300">
+        <div className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-5 duration-200">
           <div
-            className={`px-4 py-3 rounded-xl shadow-2xl flex items-center space-x-2 text-xs sm:text-sm font-medium border ${
+            className={`px-4 py-2.5 rounded-xl shadow-2xl flex items-center space-x-2 text-xs font-medium border backdrop-blur-md ${
               toast.type === "success"
-                ? "bg-emerald-950/90 border-emerald-500/40 text-emerald-200"
-                : "bg-rose-950/90 border-rose-500/40 text-rose-200"
+                ? "bg-[#0c1a17]/95 border-emerald-500/30 text-emerald-200"
+                : "bg-[#1c0f14]/95 border-rose-500/30 text-rose-200"
             }`}
           >
             {toast.type === "success" ? (
@@ -287,19 +287,19 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-white/5 py-4 bg-slate-950/60 text-center text-xs text-slate-500">
+      {/* Minimalist Footer */}
+      <footer className="border-t border-white/[0.05] py-3.5 bg-black/30 text-center text-[11px] text-zinc-500">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>LunarQuest Companion &copy; 2026 Project Lunar Contributors. MIT Licensed.</span>
-          <div className="flex items-center space-x-3 text-slate-400">
+          <span>LunarQuest &copy; 2026 Project Lunar. Minimalist Discord Companion.</span>
+          <div className="flex items-center space-x-3 text-zinc-400">
             <button
               onClick={() => setIsLegalModalOpen(true)}
-              className="hover:text-indigo-400 transition-colors"
+              className="hover:text-zinc-200 transition-colors"
             >
               Legal & Compliance Terms
             </button>
             <span>&bull;</span>
-            <span>Zero Remote Telemetry Guarantee</span>
+            <span>Zero Remote Telemetry</span>
           </div>
         </div>
       </footer>

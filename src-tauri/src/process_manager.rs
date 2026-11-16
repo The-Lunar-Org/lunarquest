@@ -143,18 +143,12 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
             fs::write(bundle_path.join("Contents/Info.plist"), info_plist_content)
                 .map_err(|e| format!("Failed to write Info.plist: {}", e))?;
 
-            let mut cmd = std::process::Command::new("open");
-            cmd.arg("-n")
-                .arg("-g")
-                .arg("-a")
-                .arg(&bundle_path)
-                .arg("--args")
-                .arg("--title")
-                .arg(&config.game_name);
+            let mut cmd = std::process::Command::new(&dst_binary);
+            cmd.args(["--title", &config.game_name]);
 
             let child = cmd
                 .spawn()
-                .map_err(|e| format!("Failed to execute 'open' on bundle {:?}: {}", bundle_path, e))?;
+                .map_err(|e| format!("Failed to execute runner binary {:?}: {}", dst_binary, e))?;
             let runner_pid = child.id();
 
             final_bundle_path = bundle_path;
@@ -340,6 +334,18 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
     }
 
     let mut lock = ACTIVE_GAMES.lock().unwrap();
+
+    // If an exact runner PID was registered, kill that specific process directly
+    if let Some(record) = lock.iter().find(|g| g.exec_name == exec_name || g.exec_name == clean_exec) {
+        #[cfg(unix)]
+        if record.runner_pid > 0 {
+            let _ = std::process::Command::new("kill")
+                .arg("-TERM")
+                .arg(record.runner_pid.to_string())
+                .output();
+        }
+    }
+
     lock.retain(|g| g.exec_name != exec_name && g.exec_name != clean_exec);
     Ok(())
 }
@@ -354,4 +360,41 @@ fn chrono_timestamp_now() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_sanitize_filename() {
+        assert_eq!(sanitize_filename("Space Marine 2.exe"), "Space Marine 2.exe");
+        assert_eq!(sanitize_filename("VALORANT-Win64-Shipping.exe"), "VALORANT-Win64-Shipping.exe");
+        assert_eq!(sanitize_filename("Genshin Impact.app"), "Genshin Impact.app");
+        assert_eq!(sanitize_filename("Game/Sub:Bad*Name?.exe"), "Game_Sub_Bad_Name_.exe");
+    }
+
+    #[test]
+    fn test_active_games_lifecycle() {
+        let record = ActiveGameRecord {
+            app_id: 123456,
+            game_name: "Test Game".to_string(),
+            exec_name: "TestGame.app".to_string(),
+            bundle_path: "/tmp/TestGame.app".to_string(),
+            launched_at: 1000,
+            runner_pid: 99999,
+        };
+
+        {
+            let mut lock = ACTIVE_GAMES.lock().unwrap();
+            lock.push(record.clone());
+        }
+
+        let list = get_active_games_list();
+        assert!(list.iter().any(|g| g.exec_name == "TestGame.app"));
+
+        let _ = stop_game_emulation("TestGame.app");
+        let list_after = get_active_games_list();
+        assert!(!list_after.iter().any(|g| g.exec_name == "TestGame.app"));
+    }
 }
