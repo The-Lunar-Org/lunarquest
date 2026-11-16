@@ -1,5 +1,5 @@
 import React from "react";
-import { Shield, Radio, Terminal, Laptop, Activity, Mail } from "lucide-react";
+import { Shield, Radio, Terminal, Laptop, Activity, Mail, Sparkles } from "lucide-react";
 import { SystemDiagnosticInfo, DiscordIpcStatus } from "../types";
 import { LunarLogo } from "./LunarLogo";
 
@@ -7,6 +7,7 @@ interface NavbarProps {
   activeTab: "catalog" | "ipc" | "runners" | "diagnostics";
   setActiveTab: (tab: "catalog" | "ipc" | "runners" | "diagnostics") => void;
   openLegalModal: () => void;
+  openUpdateModal: () => void;
   systemInfo: SystemDiagnosticInfo | null;
   ipcStatus: DiscordIpcStatus | null;
   activeCount: number;
@@ -16,6 +17,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   setActiveTab,
   openLegalModal,
+  openUpdateModal,
   systemInfo: _systemInfo,
   ipcStatus: _ipcStatus,
   activeCount,
@@ -81,6 +83,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>Idle</span>
             </div>
           )}
+
+          {/* Auto-Updater Pill */}
+          <button
+            onClick={openUpdateModal}
+            className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-500/10 hover:bg-sky-500/20 border border-sky-400/20 text-sky-300 transition-all"
+            title="Auto-Updater (Check latest GitHub releases)"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+            <span className="hidden sm:inline">Updates</span>
+          </button>
 
           {/* Legal Center Pill */}
           <button
