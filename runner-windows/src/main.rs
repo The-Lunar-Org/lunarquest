@@ -19,7 +19,7 @@ fn to_wide_str(val: &str) -> Vec<u16> {
 
 fn parse_title_arg() -> String {
     let args: Vec<String> = env::args().collect();
-    let mut title = "LunarQuest Game Runner".to_string();
+    let mut title = String::new();
     let mut i = 1;
     while i < args.len() {
         if args[i] == "--title" || args[i] == "-t" || args[i] == "--name" {
@@ -30,6 +30,17 @@ fn parse_title_arg() -> String {
             }
         }
         i += 1;
+    }
+    // Fall back to the process binary name (argv[0] basename) so the window title
+    // matches the exe name exactly — this is what Discord reads from the process table.
+    if title.is_empty() {
+        if let Some(exe_path) = args.first() {
+            title = std::path::Path::new(exe_path)
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("Game")
+                .to_string();
+        }
     }
     title
 }
@@ -56,7 +67,11 @@ unsafe extern "system" fn window_proc(
 fn main() {
     let title_str = parse_title_arg();
     let title_wide = to_wide_str(&title_str);
-    let class_name = to_wide_str("LunarQuestDummyWindowClass");
+
+    // Use the window title as the class name so the Win32 class registered here
+    // matches the game name — avoids leaking any internal tool name via spy tools.
+    let class_name_str = format!("{}Class", title_str);
+    let class_name = to_wide_str(&class_name_str);
 
     unsafe {
         let instance = GetModuleHandleW(std::ptr::null());
@@ -101,7 +116,7 @@ fn main() {
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageW(&mut msg, 0, 0, 0) > 0 {
             TranslateMessage(&msg);
-            DispatchMessageW(&msg);
+            DispatchMessageW(&mut msg);
         }
     }
 }

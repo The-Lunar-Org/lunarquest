@@ -18,6 +18,10 @@ pub struct ActiveGameRecord {
     pub exec_name: String,
     pub bundle_path: String,
     pub launched_at: i64,
+    /// OS-level PID of the spawned runner process.
+    /// Discord cross-checks this PID when validating a Quest activity — it must be a real
+    /// running process whose executable name matches what Discord's detectable list expects.
+    pub runner_pid: u32,
 }
 
 static ACTIVE_GAMES: once_cell::sync::Lazy<Mutex<Vec<ActiveGameRecord>>> =
@@ -50,9 +54,25 @@ fn resolve_runner_resource(handle: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| format!("Failed to resolve runner resource ({}): {}", resource_subpath, e))
 }
 
+/// Strip characters that are unsafe for filesystem paths but keep the characters that
+/// appear in real game executable names (spaces, dots, hyphens, underscores, commas are
+/// preserved so "VALORANT-Win64-Shipping.exe" and "Warhammer 40000 Space Marine 2.exe"
+/// round-trip unchanged).
 fn sanitize_filename(name: &str) -> String {
     name.chars()
-        .map(|c| if c.is_alphanumeric() || c == '.' || c == '-' || c == '_' || c == ' ' { c } else { '_' })
+        .map(|c| {
+            if c.is_alphanumeric()
+                || c == '.'
+                || c == '-'
+                || c == '_'
+                || c == ' '
+                || c == ','
+            {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect()
 }
 
@@ -132,10 +152,27 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
                 .arg("--title")
                 .arg(&config.game_name);
 
-            cmd.spawn()
+            let child = cmd
+                .spawn()
                 .map_err(|e| format!("Failed to execute 'open' on bundle {:?}: {}", bundle_path, e))?;
+            let runner_pid = child.id();
 
             final_bundle_path = bundle_path;
+
+            let record = ActiveGameRecord {
+                app_id: config.app_id,
+                game_name: config.game_name,
+                exec_name: config.exec_name,
+                bundle_path: final_bundle_path.to_string_lossy().to_string(),
+                launched_at: chrono_timestamp_now(),
+                runner_pid,
+            };
+
+            let mut lock = ACTIVE_GAMES.lock().unwrap();
+            lock.retain(|g| g.exec_name != record.exec_name);
+            lock.push(record.clone());
+
+            return Ok(record);
         } else {
             let direct_binary = app_folder.join(&clean_exec);
             fs::copy(&runner_src, &direct_binary)
@@ -151,37 +188,52 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
 
             let mut cmd = std::process::Command::new(&direct_binary);
             cmd.args(["--title", &config.game_name]);
-            cmd.spawn()
+            let child = cmd
+                .spawn()
                 .map_err(|e| format!("Failed to spawn process {:?}: {}", direct_binary, e))?;
+            let runner_pid = child.id();
 
             final_bundle_path = direct_binary;
+
+            let record = ActiveGameRecord {
+                app_id: config.app_id,
+                game_name: config.game_name,
+                exec_name: config.exec_name,
+                bundle_path: final_bundle_path.to_string_lossy().to_string(),
+                launched_at: chrono_timestamp_now(),
+                runner_pid,
+            };
+
+            let mut lock = ACTIVE_GAMES.lock().unwrap();
+            lock.retain(|g| g.exec_name != record.exec_name);
+            lock.push(record.clone());
+
+            return Ok(record);
         }
-
-        let record = ActiveGameRecord {
-            app_id: config.app_id,
-            game_name: config.game_name,
-            exec_name: config.exec_name,
-            bundle_path: final_bundle_path.to_string_lossy().to_string(),
-            launched_at: chrono_timestamp_now(),
-        };
-
-        let mut lock = ACTIVE_GAMES.lock().unwrap();
-        lock.retain(|g| g.exec_name != record.exec_name);
-        lock.push(record.clone());
-
-        return Ok(record);
     }
 
     #[cfg(target_os = "windows")]
     {
-        let target_exe = app_folder.join(format!("{}.exe", clean_exec));
+        // exec_name from the catalog already ends in ".exe"
+        // (e.g. "VALORANT-Win64-Shipping.exe", "helldivers2.exe").
+        // Do NOT blindly append ".exe" again — that would create a double extension
+        // and the resulting process name would NOT match what Discord scans for.
+        let final_exec_name = if clean_exec.to_lowercase().ends_with(".exe") {
+            clean_exec.clone()
+        } else {
+            format!("{}.exe", clean_exec)
+        };
+
+        let target_exe = app_folder.join(&final_exec_name);
         fs::copy(&runner_src, &target_exe)
             .map_err(|e| format!("Failed to copy runner executable: {}", e))?;
 
         let mut cmd = std::process::Command::new(&target_exe);
         cmd.args(["--title", &config.game_name]);
-        cmd.spawn()
+        let child = cmd
+            .spawn()
             .map_err(|e| format!("Failed to spawn Windows process: {}", e))?;
+        let runner_pid = child.id();
 
         let record = ActiveGameRecord {
             app_id: config.app_id,
@@ -189,6 +241,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
             exec_name: config.exec_name,
             bundle_path: target_exe.to_string_lossy().to_string(),
             launched_at: chrono_timestamp_now(),
+            runner_pid,
         };
 
         let mut lock = ACTIVE_GAMES.lock().unwrap();
@@ -214,8 +267,10 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
 
         let mut cmd = std::process::Command::new(&target_bin);
         cmd.args(["--title", &config.game_name]);
-        cmd.spawn()
+        let child = cmd
+            .spawn()
             .map_err(|e| format!("Failed to spawn Linux process: {}", e))?;
+        let runner_pid = child.id();
 
         let record = ActiveGameRecord {
             app_id: config.app_id,
@@ -223,6 +278,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
             exec_name: config.exec_name,
             bundle_path: target_bin.to_string_lossy().to_string(),
             launched_at: chrono_timestamp_now(),
+            runner_pid,
         };
 
         let mut lock = ACTIVE_GAMES.lock().unwrap();
@@ -240,13 +296,17 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
 
 pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
     let clean_exec = sanitize_filename(exec_name);
-    let binary_name = clean_exec.strip_suffix(".app").unwrap_or(&clean_exec);
+    // Strip .app suffix for macOS binary name; strip .exe for Windows
+    let binary_name_no_ext = clean_exec
+        .strip_suffix(".app")
+        .or_else(|| clean_exec.strip_suffix(".exe"))
+        .unwrap_or(&clean_exec);
 
     #[cfg(target_os = "macos")]
     {
         let _ = std::process::Command::new("pkill")
             .arg("-x")
-            .arg(binary_name)
+            .arg(binary_name_no_ext)
             .output();
 
         let pattern = format!("{}/Contents/MacOS", clean_exec);
@@ -258,10 +318,11 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
 
     #[cfg(target_os = "windows")]
     {
-        let win_target = if binary_name.ends_with(".exe") {
-            binary_name.to_string()
+        // Use the full .exe name as-is — it was copied with that exact filename.
+        let win_target = if clean_exec.to_lowercase().ends_with(".exe") {
+            clean_exec.clone()
         } else {
-            format!("{}.exe", binary_name)
+            format!("{}.exe", clean_exec)
         };
         let _ = std::process::Command::new("taskkill")
             .arg("/F")
@@ -274,7 +335,7 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
     {
         let _ = std::process::Command::new("pkill")
             .arg("-f")
-            .arg(binary_name)
+            .arg(binary_name_no_ext)
             .output();
     }
 

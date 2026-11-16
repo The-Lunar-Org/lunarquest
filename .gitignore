@@ -15,9 +15,12 @@ scripts/
 dist/
 dist-runners/
 dist-release/
-target/
+**/target/
 .next/
 out/
+*.d
+*.rlib
+*.rmeta
 
 # --- Dependencies ---
 node_modules/

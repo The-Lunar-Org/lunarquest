@@ -49,6 +49,9 @@ async fn connect_discord_ipc(
     large_image_key: Option<String>,
     large_image_text: Option<String>,
     start_timestamp: Option<i64>,
+    // Optional: pass the runner_pid from an active emulated game record so Discord
+    // validates against the actual game-named process rather than the Tauri host.
+    runner_pid: Option<u32>,
 ) -> Result<String, String> {
     let payload = ActivityPayload {
         client_id,
@@ -57,6 +60,7 @@ async fn connect_discord_ipc(
         large_image_key,
         large_image_text,
         start_timestamp,
+        runner_pid,
     };
 
     let mut session = DISCORD_SESSION.lock().await;
@@ -80,7 +84,7 @@ async fn get_discord_ipc_status() -> Result<DiscordIpcStatus, String> {
 #[tauri::command]
 async fn fetch_discord_detectable_games() -> Result<String, String> {
     let client = reqwest::Client::builder()
-        .user_agent("LunarQuest/1.0 (Macintosh; Intel Mac OS X 10_15_7)")
+        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
