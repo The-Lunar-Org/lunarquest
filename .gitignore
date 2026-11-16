@@ -1,0 +1,57 @@
+# ============================================================
+# LunarQuest — Closed-Source Repository
+# Only legal/branding docs are tracked. All source is excluded.
+# ============================================================
+
+# --- Source Code (never committed) ---
+src/
+src-tauri/
+runner-macos/
+runner-windows/
+runner-linux/
+scripts/
+
+# --- Build Outputs ---
+dist/
+dist-runners/
+dist-release/
+**/target/
+.next/
+out/
+*.d
+*.rlib
+*.rmeta
+
+# --- Dependencies ---
+node_modules/
+.pnpm-store/
+
+# --- Config & Tooling ---
+*.toml
+*.json
+!package.json
+vite.config.*
+tsconfig*.json
+.prettierrc*
+.eslintrc*
+tailwind.config.*
+
+# --- Secrets & Environment ---
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.cer
+
+# --- IDE & OS ---
+.DS_Store
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+
+# --- Logs ---
+*.log
+npm-debug.log*
+pnpm-debug.log*
