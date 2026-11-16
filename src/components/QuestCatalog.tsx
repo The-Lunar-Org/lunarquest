@@ -77,7 +77,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   // Filter games based on search & category
   const filteredGames = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    return games.filter((game) => {
+    const result = games.filter((game) => {
       const matchesSearch =
         !q ||
         game.name.toLowerCase().includes(q) ||
@@ -94,6 +94,37 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       if (selectedFilter === "linux") return game.executables.some((e) => e.os === "linux");
       return true;
     });
+
+    if (q) {
+      result.sort((a, b) => {
+        // Active verified quest campaigns (Delta Force, Asphalt) prioritized at the very top
+        const activeQuestIds = ["1314682894106497096", "1124351901702570034"];
+        const aIsQuest = activeQuestIds.includes(a.id);
+        const bIsQuest = activeQuestIds.includes(b.id);
+        if (aIsQuest && !bIsQuest) return -1;
+        if (!aIsQuest && bIsQuest) return 1;
+
+        // Next: Popular curated games
+        if (a.isPopular && !b.isPopular) return -1;
+        if (!a.isPopular && b.isPopular) return 1;
+
+        // Next: Exact title match
+        const aExact = a.name.toLowerCase() === q;
+        const bExact = b.name.toLowerCase() === q;
+        if (aExact && !bExact) return -1;
+        if (!aExact && bExact) return 1;
+
+        // Next: Starts with
+        const aStarts = a.name.toLowerCase().startsWith(q);
+        const bStarts = b.name.toLowerCase().startsWith(q);
+        if (aStarts && !bStarts) return -1;
+        if (!aStarts && bStarts) return 1;
+
+        return 0;
+      });
+    }
+
+    return result;
   }, [games, searchQuery, selectedFilter]);
 
   // Handle Search Input Change
@@ -283,11 +314,15 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                       >
                         {game.name}
                       </h3>
-                      {game.isPopular && (
+                      {game.id === "1314682894106497096" || game.id === "1124351901702570034" ? (
+                        <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/40 shrink-0 shadow-sm shadow-purple-500/20">
+                          <Sparkles className="w-2.5 h-2.5 text-purple-300" /> 700 Orbs
+                        </span>
+                      ) : game.isPopular ? (
                         <span className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-sky-500/10 text-sky-300 border border-sky-500/20 shrink-0">
                           <Sparkles className="w-2.5 h-2.5" /> 15m
                         </span>
-                      )}
+                      ) : null}
                     </div>
 
                     {/* Category & ID */}

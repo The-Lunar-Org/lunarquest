@@ -6,6 +6,7 @@ import { QuestCatalog } from "./components/QuestCatalog";
 import { DirectIpcController } from "./components/DirectIpcController";
 import { RunnersHub } from "./components/RunnersHub";
 import { SystemDiagnostics } from "./components/SystemDiagnostics";
+import { VideoQuestHub } from "./components/VideoQuestHub";
 import { LegalDocsModal } from "./components/LegalDocsModal";
 import { UpdateModal } from "./components/UpdateModal";
 import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
@@ -13,7 +14,7 @@ import { GameEntry, ActiveGameRecord, DiscordIpcStatus, SystemDiagnosticInfo } f
 import { AlertCircle, CheckCircle } from "lucide-react";
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<"catalog" | "ipc" | "runners" | "diagnostics">("catalog");
+  const [activeTab, setActiveTab] = useState<"catalog" | "video" | "ipc" | "runners" | "diagnostics">("catalog");
   const [games, setGames] = useState<GameEntry[]>(POPULAR_QUEST_GAMES);
   const [activeGames, setActiveGames] = useState<ActiveGameRecord[]>([]);
   const [ipcStatus, setIpcStatus] = useState<DiscordIpcStatus | null>(null);
@@ -332,6 +333,8 @@ export const App: React.FC = () => {
             currentOs={systemInfo?.os}
           />
         )}
+
+        {activeTab === "video" && <VideoQuestHub />}
 
         {activeTab === "ipc" && (
           <DirectIpcController

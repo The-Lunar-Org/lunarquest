@@ -2,16 +2,198 @@ import { GameEntry } from "../types";
 
 // Comprehensive Verified Quest and Popular Game Catalog
 // Synced with Discord Detectable Games Database & Active Quest Campaigns
-// Source: https://github.com/markterence/discord-quest-completer & Discord Detectable API
+// Verified Live Discord CDN Icon URLs
 export const POPULAR_QUEST_GAMES: GameEntry[] = [
+  {
+    "id": "1314682894106497096",
+    "name": "Delta Force",
+    "category": "Tactical Shooter / Team Jade",
+    "questDurationMinutes": 15,
+    "isPopular": true,
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.png?size=128",
+    "icon_hash": "4bdf24b519467ca45422f7337d093ea1",
+    "executables": [
+      {
+        "name": "deltaforceclient.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "win64/deltaforceclient-win64-shipping.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "deltaforceclient",
+        "os": "linux",
+        "is_launcher": false
+      }
+    ]
+  },
+  {
+    "id": "1124351901702570034",
+    "name": "Asphalt Legends Unite",
+    "category": "Racing / Gameloft",
+    "questDurationMinutes": 15,
+    "isPopular": true,
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1124351901702570034/5ef6801f10b038424d2541b89463df2f.png?size=128",
+    "icon_hash": "5ef6801f10b038424d2541b89463df2f",
+    "executables": [
+      {
+        "name": "asphalt9_steam_x64_rtl.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "Asphalt Legends Unite.app",
+        "os": "darwin",
+        "is_launcher": false
+      },
+      {
+        "name": "asphalt9_steam_x64_rtl",
+        "os": "linux",
+        "is_launcher": false
+      }
+    ]
+  },
+  {
+    "id": "762434991303950386",
+    "name": "Genshin Impact",
+    "category": "Action RPG",
+    "questDurationMinutes": 15,
+    "isPopular": true,
+    "iconUrl": "https://cdn.discordapp.com/app-icons/762434991303950386/0a7cc00267310bf4afdd78b175a7aeea.png?size=128",
+    "icon_hash": "0a7cc00267310bf4afdd78b175a7aeea",
+    "executables": [
+      {
+        "name": "GenshinImpact.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "Genshin Impact.app",
+        "os": "darwin",
+        "is_launcher": false
+      },
+      {
+        "name": "genshinimpact",
+        "os": "linux",
+        "is_launcher": false
+      }
+    ]
+  },
+  {
+    "id": "1121201675240210523",
+    "name": "Honkai: Star Rail",
+    "category": "Turn-based RPG",
+    "questDurationMinutes": 15,
+    "isPopular": true,
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1121201675240210523/444d067889922e42b0af99b13e5d5c72.png?size=128",
+    "icon_hash": "444d067889922e42b0af99b13e5d5c72",
+    "executables": [
+      {
+        "name": "StarRail.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "Honkai Star Rail.app",
+        "os": "darwin",
+        "is_launcher": false
+      },
+      {
+        "name": "starrail",
+        "os": "linux",
+        "is_launcher": false
+      }
+    ]
+  },
+  {
+    "id": "1257819671114289184",
+    "name": "Zenless Zone Zero",
+    "category": "Urban Fantasy ARPG",
+    "questDurationMinutes": 15,
+    "isPopular": true,
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1257819671114289184/fb528a20677f93d8f365fac88e3f0713.png?size=128",
+    "icon_hash": "fb528a20677f93d8f365fac88e3f0713",
+    "executables": [
+      {
+        "name": "ZenlessZoneZero.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "Zenless Zone Zero.app",
+        "os": "darwin",
+        "is_launcher": false
+      },
+      {
+        "name": "zenlesszonezero",
+        "os": "linux",
+        "is_launcher": false
+      }
+    ]
+  },
+  {
+    "id": "1182713227491147776",
+    "name": "THE FINALS",
+    "category": "FPS Arena",
+    "questDurationMinutes": 15,
+    "isPopular": true,
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1182713227491147776/b5e88216b2c5f93553c2d53bd859aff9.png?size=128",
+    "icon_hash": "b5e88216b2c5f93553c2d53bd859aff9",
+    "executables": [
+      {
+        "name": "Discovery.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "THE FINALS.app",
+        "os": "darwin",
+        "is_launcher": false
+      },
+      {
+        "name": "discovery",
+        "os": "linux",
+        "is_launcher": false
+      }
+    ]
+  },
+  {
+    "id": "1167674267748540516",
+    "name": "Lethal Company",
+    "category": "Co-op Survival Horror",
+    "questDurationMinutes": 15,
+    "isPopular": true,
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1167674267748540516/4f1ee29121b9a0f4dfcc4ce6bb9bd5af.png?size=128",
+    "icon_hash": "4f1ee29121b9a0f4dfcc4ce6bb9bd5af",
+    "executables": [
+      {
+        "name": "Lethal Company.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "Lethal Company.app",
+        "os": "darwin",
+        "is_launcher": false
+      },
+      {
+        "name": "lethal company",
+        "os": "linux",
+        "is_launcher": false
+      }
+    ]
+  },
   {
     "id": "1261405904797044819",
     "name": "Warhammer 40,000: Space Marine 2",
     "category": "Action / Shooter",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": null,
-    "icon_hash": null,
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1261405904797044819/a_013093c836ec42fa52eaef1eb54b423d.png?size=128",
+    "icon_hash": "a_013093c836ec42fa52eaef1eb54b423d",
     "executables": [
       {
         "name": "Warhammer 40000 Space Marine 2.exe",
@@ -31,171 +213,26 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "367827983903490050",
-    "name": "Genshin Impact",
-    "category": "Action RPG",
-    "questDurationMinutes": 15,
-    "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/367827983903490050/0a7cc00267310bf4afdd78b175a7aeea.png",
-    "icon_hash": "0a7cc00267310bf4afdd78b175a7aeea",
-    "executables": [
-      {
-        "name": "genshinimpact.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "Genshin Impact.app",
-        "os": "darwin",
-        "is_launcher": false
-      },
-      {
-        "name": "genshinimpact",
-        "os": "linux",
-        "is_launcher": false
-      }
-    ]
-  },
-  {
-    "id": "1098196659600539659",
-    "name": "Honkai: Star Rail",
-    "category": "Turn-based RPG",
-    "questDurationMinutes": 15,
-    "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1098196659600539659/444d067889922e42b0af99b13e5d5c72.png",
-    "icon_hash": "444d067889922e42b0af99b13e5d5c72",
-    "executables": [
-      {
-        "name": "games/starrail.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "Honkai: Star Rail.app",
-        "os": "darwin",
-        "is_launcher": false
-      },
-      {
-        "name": "starrail",
-        "os": "linux",
-        "is_launcher": false
-      }
-    ]
-  },
-  {
-    "id": "1198656608511631481",
-    "name": "Zenless Zone Zero",
-    "category": "Urban Fantasy ARPG",
-    "questDurationMinutes": 15,
-    "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1198656608511631481/fb528a20677f93d8f365fac88e3f0713.png",
-    "icon_hash": "fb528a20677f93d8f365fac88e3f0713",
-    "executables": [
-      {
-        "name": "zenlesszonezero game/zenlesszonezero.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "Zenless Zone Zero.app",
-        "os": "darwin",
-        "is_launcher": false
-      },
-      {
-        "name": "zenlesszonezero",
-        "os": "linux",
-        "is_launcher": false
-      }
-    ]
-  },
-  {
-    "id": "1172605886619889694",
-    "name": "THE FINALS",
-    "category": "FPS Arena",
-    "questDurationMinutes": 15,
-    "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1172605886619889694/b5e88216b2c5f93553c2d53bd859aff9.png",
-    "icon_hash": "b5e88216b2c5f93553c2d53bd859aff9",
-    "executables": [
-      {
-        "name": "win64/discovery.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "wingdk/discovery-e.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "wingdk/discovery-d.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "THE FINALS.app",
-        "os": "darwin",
-        "is_launcher": false
-      },
-      {
-        "name": "discovery",
-        "os": "linux",
-        "is_launcher": false
-      }
-    ]
-  },
-  {
-    "id": "1169018448832016484",
-    "name": "Lethal Company",
-    "category": "Co-op Survival Horror",
-    "questDurationMinutes": 15,
-    "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1169018448832016484/4f1ee29121b9a0f4dfcc4ce6bb9bd5af.png",
-    "icon_hash": "4f1ee29121b9a0f4dfcc4ce6bb9bd5af",
-    "executables": [
-      {
-        "name": "lethal company/lethal company.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "Lethal Company.app",
-        "os": "darwin",
-        "is_launcher": false
-      },
-      {
-        "name": "lethal_company",
-        "os": "linux",
-        "is_launcher": false
-      }
-    ]
-  },
-  {
-    "id": "432980957394370572",
+    "id": "1402418703554842694",
     "name": "Fortnite",
     "category": "Battle Royale",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/432980957394370572/c1864b38910c209afd5bf6423b672022.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1402418703554842694/c1864b38910c209afd5bf6423b672022.png?size=128",
     "icon_hash": "c1864b38910c209afd5bf6423b672022",
     "executables": [
       {
-        "name": "fortniteclient-mac-shipping.app",
+        "name": "FortniteClient-Win64-Shipping.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "Fortnite.app",
         "os": "darwin",
         "is_launcher": false
       },
       {
-        "name": "fortniteclient-win64-shipping_eac_eos.exe",
-        "os": "win32",
-        "is_launcher": true
-      },
-      {
-        "name": "fortniteclient-win64-shipping.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "fortniteclient-win64-shipping",
+        "name": "fortnite",
         "os": "linux",
         "is_launcher": false
       }
@@ -207,11 +244,11 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "category": "Tactical Shooter",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/700136079562375258/11f81959f4fdd76ca6c39c59eac256c1.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/700136079562375258/11f81959f4fdd76ca6c39c59eac256c1.png?size=128",
     "icon_hash": "11f81959f4fdd76ca6c39c59eac256c1",
     "executables": [
       {
-        "name": "win64/valorant-win64-shipping.exe",
+        "name": "VALORANT-Win64-Shipping.exe",
         "os": "win32",
         "is_launcher": false
       },
@@ -221,38 +258,23 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
         "is_launcher": false
       },
       {
-        "name": "valorant-win64-shipping",
+        "name": "valorant",
         "os": "linux",
         "is_launcher": false
       }
     ]
   },
   {
-    "id": "546877992928837642",
+    "id": "542075586886107149",
     "name": "Apex Legends",
     "category": "Hero Shooter",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/546877992928837642/91fac0600c5b6527c1aea95a93c6a8e0.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/542075586886107149/91fac0600c5b6527c1aea95a93c6a8e0.png?size=128",
     "icon_hash": "91fac0600c5b6527c1aea95a93c6a8e0",
     "executables": [
       {
-        "name": "apex/r5apex.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "apex/r5apex_dx12.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "r5apex_dx12.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "apex legends/r5apex.exe",
+        "name": "r5apex.exe",
         "os": "win32",
         "is_launcher": false
       },
