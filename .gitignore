@@ -3,14 +3,6 @@
 # Only legal/branding docs are tracked. All source is excluded.
 # ============================================================
 
-# --- Source Code (never committed) ---
-src/
-src-tauri/
-runner-macos/
-runner-windows/
-runner-linux/
-scripts/
-
 # --- Build Outputs ---
 dist/
 dist-runners/

@@ -1,11 +1,11 @@
 import React from "react";
-import { Shield, Radio, Terminal, Laptop, Activity, Mail, Sparkles } from "lucide-react";
+import { Shield, Radio, Terminal, Laptop, Activity, Mail, Sparkles, Film } from "lucide-react";
 import { SystemDiagnosticInfo, DiscordIpcStatus } from "../types";
 import { LunarLogo } from "./LunarLogo";
 
 interface NavbarProps {
-  activeTab: "catalog" | "ipc" | "runners" | "diagnostics";
-  setActiveTab: (tab: "catalog" | "ipc" | "runners" | "diagnostics") => void;
+  activeTab: "catalog" | "video" | "ipc" | "runners" | "diagnostics";
+  setActiveTab: (tab: "catalog" | "video" | "ipc" | "runners" | "diagnostics") => void;
   openLegalModal: () => void;
   openUpdateModal: () => void;
   systemInfo: SystemDiagnosticInfo | null;
@@ -47,6 +47,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <nav className="flex items-center p-0.5 rounded-xl bg-white/[0.03] border border-white/[0.06]">
           {[
             { id: "catalog", label: "Quests", icon: Laptop },
+            { id: "video", label: "Video Quests", icon: Film },
             { id: "ipc", label: "Direct IPC", icon: Radio },
             { id: "runners", label: "Runners", icon: Terminal },
             { id: "diagnostics", label: "Diagnostics", icon: Activity },
