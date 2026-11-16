@@ -66,10 +66,65 @@ export const App: React.FC = () => {
     }
   };
 
+  // Helper to parse detectable game list JSON into GameEntry items
+  const parseDetectableList = (rawJson: string): GameEntry[] => {
+    const list: any[] = JSON.parse(rawJson);
+    if (!Array.isArray(list)) return [];
+
+    return list.map((item) => {
+      const appId = String(item.id || item.application_id || "");
+      const iconHash = item.icon_hash;
+      const iconUrl = iconHash
+        ? `https://cdn.discordapp.com/app-icons/${appId}/${iconHash}.png`
+        : undefined;
+
+      const themes = Array.isArray(item.themes) ? item.themes : [];
+      const category = themes.length > 0 ? themes.join(" / ") : "Discord Detectable";
+
+      const executables = (item.executables || []).map((ex: any) => ({
+        name: ex.name,
+        os: ex.os || "win32",
+        is_launcher: !!ex.is_launcher,
+      }));
+
+      return {
+        id: appId,
+        name: item.name || "Unknown Game",
+        category,
+        questDurationMinutes: 15,
+        isPopular: false,
+        iconUrl,
+        icon_hash: iconHash,
+        cover_image_hash: item.cover_image_hash,
+        aliases: item.aliases,
+        themes,
+        executables,
+      };
+    });
+  };
+
   useEffect(() => {
     refreshActiveGames();
     refreshIpcStatus();
     refreshSystemInfo();
+
+    // Silently load cached games from disk if available
+    invoke<string>("fetch_discord_detectable_games", { forceRefresh: false })
+      .then((jsonStr) => {
+        try {
+          const parsed = parseDetectableList(jsonStr);
+          if (parsed.length > 50) {
+            const existingIds = new Set(POPULAR_QUEST_GAMES.map((g) => g.id));
+            const newlyAdded = parsed.filter((p) => !existingIds.has(p.id) && p.executables.length > 0);
+            setGames([...POPULAR_QUEST_GAMES, ...newlyAdded]);
+          }
+        } catch (e) {
+          console.debug("Silent cache parse skipped:", e);
+        }
+      })
+      .catch(() => {
+        // Cache not available yet; that's fine
+      });
 
     const interval = setInterval(() => {
       refreshActiveGames();
@@ -102,7 +157,7 @@ export const App: React.FC = () => {
         });
       } catch (ipcErr) {
         // IPC failure is non-fatal — user can connect manually from the IPC tab
-        console.warn("Auto IPC connect failed (Discord may not be running):", ipcErr);
+        console.warn("Auto IPC connect failed (Discord desktop may not be open):", ipcErr);
       }
 
       await refreshActiveGames();
@@ -170,31 +225,23 @@ export const App: React.FC = () => {
     setActiveTab("ipc");
   };
 
-  // Fetch Remote Discord Catalog
+  // Fetch Remote Discord Catalog from markterence/discord-quest-completer mirror
   const handleFetchRemoteList = async () => {
     setIsFetchingRemote(true);
     try {
-      const jsonStr = await invoke<string>("fetch_discord_detectable_games");
-      const list: any[] = JSON.parse(jsonStr);
+      const jsonStr = await invoke<string>("fetch_discord_detectable_games", { forceRefresh: true });
+      const parsed = parseDetectableList(jsonStr);
 
-      const parsed: GameEntry[] = list.slice(0, 150).map((item) => ({
-        id: item.id || String(item.application_id || ""),
-        name: item.name || "Unknown Game",
-        category: "Discord Detectable",
-        questDurationMinutes: 15,
-        isPopular: false,
-        executables: (item.executables || []).map((ex: any) => ({
-          name: ex.name,
-          os: ex.os || "win32",
-        })),
-      }));
+      // Merge avoiding duplicates while preserving popular quests at top
+      const existingIds = new Set(POPULAR_QUEST_GAMES.map((g) => g.id));
+      const newlyAdded = parsed.filter((p) => !existingIds.has(p.id) && p.executables.length > 0);
 
-      // Merge avoiding duplicates
-      const existingIds = new Set(games.map((g) => g.id));
-      const newlyAdded = parsed.filter((p) => !existingIds.has(p.id));
-
-      setGames([...games, ...newlyAdded]);
-      showToast(`Synced ${newlyAdded.length} additional detectable games from Discord!`, "success");
+      const allGames = [...POPULAR_QUEST_GAMES, ...newlyAdded];
+      setGames(allGames);
+      showToast(
+        `Successfully synced ${newlyAdded.length.toLocaleString()} games from markterence/discord-quest-completer library!`,
+        "success"
+      );
     } catch (err: any) {
       showToast(`Directory sync failed: ${err}`, "error");
     } finally {
@@ -261,6 +308,7 @@ export const App: React.FC = () => {
             onFetchRemoteList={handleFetchRemoteList}
             isFetchingRemote={isFetchingRemote}
             onAddCustomGame={handleAddCustomGame}
+            currentOs={systemInfo?.os}
           />
         )}
 

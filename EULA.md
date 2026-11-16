@@ -85,4 +85,10 @@ This EULA shall be governed by, construed, and interpreted in accordance with th
 ---
 
 ### 11. ENTIRE AGREEMENT
-This EULA, along with the Terms of Service, Privacy Policy, Disclaimer, and MIT License, constitutes the complete, unified agreement between you and Project Lunar concerning the Software, superseding all prior discussions, understandings, or agreements regarding the subject matter herein.
+This EULA, along with the Terms of Service, Privacy Policy, Disclaimer, and Software License, constitutes the complete, unified agreement between you and Project Lunar concerning the Software, superseding all prior discussions, understandings, or agreements regarding the subject matter herein.
+
+---
+
+### 12. CONTACT INFORMATION
+For licensing inquiries, legal notices, or questions concerning this EULA, please contact:  
+**Email:** `contact.theraj01@gmail.com`

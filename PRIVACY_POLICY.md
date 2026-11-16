@@ -93,4 +93,6 @@ Project Lunar reserves the prerogative to amend, revise, or refine this Privacy 
 ---
 
 ### 9. CONTACT INFORMATION
-For formal legal, security, or privacy inquiries regarding this Policy or the architectural safeguards of LunarQuest, you may open an inquiry on the official Project Lunar repository issue tracker or submit a public discussion inquiry within the developer community.
+For formal legal, security, privacy, or data-handling inquiries regarding this Policy or the architectural safeguards of LunarQuest, you may contact the development and compliance team directly:
+- **Email:** `contact.theraj01@gmail.com`
+- **Issue Tracker:** Official Project Lunar repository issue tracker.
