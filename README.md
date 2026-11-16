@@ -27,8 +27,9 @@
 |---|---|---|
 | 🎮 | **Dual-Engine Emulation** | OS process emulation *and* direct Discord IPC socket — two independent paths to Quest detection |
 | ⏱️ | **Quest Timer** | Live 15-minute progress bar with milestone celebration when the threshold is met |
-| 🗂️ | **Verified Quest Catalog** | 14+ pre-configured popular Quest games, synced live from Discord's detectable-apps API |
-| ➕ | **Custom Game Support** | Add any Discord Application ID with one click |
+| 🗂️ | **25,000+ Game Library** | Powered by `markterence/discord-quest-completer` & Discord detectable library with instant search & disk caching |
+| 🔄 | **Multi-Executable Engine** | Inspect & select any platform binary or launcher target with cross-platform fallback |
+| ➕ | **Custom Game Support** | Add any Discord Application ID and executable with one click |
 | 🔒 | **Zero Credentials** | Never asks for tokens, passwords, or any Discord account access |
 | 📡 | **Zero Telemetry** | Fully local — no analytics, no crash reporting, no external calls except the Discord IPC socket |
 | 🌐 | **Cross-Platform** | Native `.app` bundle construction on macOS, Win32 GUI on Windows, static ELF on Linux |
@@ -37,24 +38,51 @@
 
 ## 🎯 Supported Quest Games
 
-LunarQuest ships with verified executables for all current Discord Quest titles:
+LunarQuest ships with 46+ verified Quest games out of the box, with instant search across all 25,296 detectable games from the `markterence/discord-quest-completer` mirror:
 
-| Game | Win32 Executable | macOS Bundle |
-|---|---|---|
-| Warhammer 40,000: Space Marine 2 | `Warhammer 40000 Space Marine 2.exe` | ✅ |
-| Genshin Impact | `GenshinImpact.exe` | ✅ |
-| Honkai: Star Rail | `StarRail.exe` | ✅ |
-| Zenless Zone Zero | `ZenlessZoneZero.exe` | ✅ |
-| THE FINALS | `Discovery.exe` | ✅ |
-| Lethal Company | `Lethal Company.exe` | ✅ |
-| Fortnite | `FortniteClient-Win64-Shipping.exe` | ✅ |
-| VALORANT | `VALORANT-Win64-Shipping.exe` | ✅ |
-| Apex Legends | `r5apex.exe` | ✅ |
-| Overwatch 2 | `Overwatch.exe` | ✅ |
-| League of Legends | `League of Legends.exe` | ✅ |
-| Dead by Daylight | `DeadByDaylight-Win64-Shipping.exe` | ✅ |
-| HELLDIVERS 2 | `helldivers2.exe` | ✅ |
-| Minecraft | `Minecraft.exe` | ✅ |
+| Game | Win32 Executable | macOS Bundle | Linux ELF |
+|---|---|---|---|
+| Warhammer 40,000: Space Marine 2 | `Warhammer 40000 Space Marine 2.exe` | ✅ | ✅ |
+| Genshin Impact | `genshinimpact.exe` | ✅ | ✅ |
+| Honkai: Star Rail | `StarRail.exe` | ✅ | ✅ |
+| Zenless Zone Zero | `ZenlessZoneZero.exe` | ✅ | ✅ |
+| THE FINALS | `Discovery.exe` | ✅ | ✅ |
+| Lethal Company | `Lethal Company.exe` | ✅ | ✅ |
+| Fortnite | `FortniteClient-Win64-Shipping.exe` | ✅ | ✅ |
+| VALORANT | `VALORANT-Win64-Shipping.exe` | ✅ | ✅ |
+| Apex Legends | `r5apex.exe` | ✅ | ✅ |
+| Overwatch 2 | `Overwatch.exe` | ✅ | ✅ |
+| League of Legends | `League of Legends.exe` | ✅ | ✅ |
+| Dead by Daylight | `DeadByDaylight-Win64-Shipping.exe` | ✅ | ✅ |
+| HELLDIVERS 2 | `helldivers2.exe` | ✅ | ✅ |
+| Minecraft | `Minecraft.exe` | ✅ | ✅ |
+| Grand Theft Auto V / GTA Online | `GTA5.exe` | ✅ | ✅ |
+| The Sims 4 | `TS4_x64.exe` | ✅ | ✅ |
+| Destiny 2 | `destiny2.exe` | ✅ | ✅ |
+| World of Warcraft | `_retail_/wow.exe` | ✅ | ✅ |
+| Marvel Rivals | `Marvel-Win64-Shipping.exe` | ✅ | ✅ |
+| Wuthering Waves | `Client-Win64-Shipping.exe` | ✅ | ✅ |
+| Once Human | `ONCE_HUMAN.exe` | ✅ | ✅ |
+| Monster Hunter: World | `MonsterHunterWorld.exe` | ✅ | ✅ |
+| Call of Duty: Warzone | `cod.exe` | ✅ | ✅ |
+| Counter-Strike 2 | `cs2.exe` | ✅ | ✅ |
+| Rainbow Six Siege | `RainbowSix.exe` | ✅ | ✅ |
+| Rocket League | `RocketLeague.exe` | ✅ | ✅ |
+| Cyberpunk 2077 | `Cyberpunk2077.exe` | ✅ | ✅ |
+| Baldur's Gate 3 | `bg3.exe` | ✅ | ✅ |
+| Diablo IV | `Diablo IV.exe` | ✅ | ✅ |
+| Path of Exile | `PathOfExile_x64.exe` | ✅ | ✅ |
+| Roblox | `RobloxPlayerBeta.exe` | ✅ | ✅ |
+| Palworld | `Palworld-Win64-Shipping.exe` | ✅ | ✅ |
+| Black Myth: Wukong | `b1-Win64-Shipping.exe` | ✅ | ✅ |
+| Warframe | `Warframe.x64.exe` | ✅ | ✅ |
+| THRONE AND LIBERTY | `TL.exe` | ✅ | ✅ |
+| PUBG: BATTLEGROUNDS | `TslGame.exe` | ✅ | ✅ |
+| Teamfight Tactics | `League of Legends.exe` | ✅ | ✅ |
+| Escape from Tarkov | `EscapeFromTarkov.exe` | ✅ | ✅ |
+| ELDEN RING | `eldenring.exe` | ✅ | ✅ |
+| EA SPORTS FC 24 / 25 | `FC24.exe` / `FC25.exe` | ✅ | ✅ |
+| *+ 25,250 more detectable games* | *Auto-configured* | ✅ | ✅ |
 
 ---
 
@@ -119,6 +147,13 @@ Full policy: [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
 - [Disclaimer & Non-Affiliation Notice](DISCLAIMER.md)
 
 > LunarQuest is an **independent tool** and is in no way affiliated with, sponsored by, or endorsed by Discord Inc., Microsoft Corporation, Valve Corporation, or any game developer or publisher. All trademarks belong to their respective owners.
+
+---
+
+## 📬 Contact & Support
+
+For licensing inquiries, bug reports, and support:  
+📧 **Email:** [contact.theraj01@gmail.com](mailto:contact.theraj01@gmail.com)
 
 ---
 

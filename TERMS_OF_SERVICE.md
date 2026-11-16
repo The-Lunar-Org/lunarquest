@@ -129,4 +129,4 @@ PROJECT LUNAR, ITS FOUNDERS, MAINTAINERS, CONTRIBUTORS, AND AFFILIATES SHALL INC
 **11.5 Revisions and Modifications:** Project Lunar reserves the right to amend, revise, update, or replace this Agreement periodically by committing revised terms to the official project repository. User's continued execution, installation, or use of the Software subsequent to the posting of updated Terms constitutes affirmative and binding acceptance of the revised Terms.
 
 ---
-*Questions regarding these Terms of Service may be directed to the Project Lunar community forum or the official GitHub repository issue tracker.*
+*Questions, legal notices, or inquiries regarding these Terms of Service may be directed to: `contact.theraj01@gmail.com`.*
