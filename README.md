@@ -17,6 +17,19 @@
 
 ---
 
+## 📥 Downloads (v1.0.0 Release)
+
+Download pre-compiled production binaries directly from our [v1.0.0 Release](https://github.com/The-Lunar-Org/lunarquest/releases/tag/v1.0.0):
+
+| Platform | Download Link | Description |
+|:---|:---|:---|
+| 🍏 **macOS (Installer)** | [**Download .dmg**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.0.0/LunarQuest_1.0.0_aarch64.dmg) | Full GUI Desktop App (`Apple Silicon arm64`) |
+| 🪟 **Windows (Runner)** | [**Download .exe**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.0.0/lunarquest-runner.exe) | Standalone Win32 GUI executable (`x86-64`) |
+| 🐧 **Linux (Binary)** | [**Download Linux ELF**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.0.0/lunarquest-runner-linux) | Static-pie binary for any Linux distro |
+| 💻 **macOS (CLI Runner)** | [**Download Darwin CLI**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.0.0/lunarquest-runner-darwin) | Standalone command-line runner binary |
+
+---
+
 > **LunarQuest** is a premium closed-source desktop companion that lets you emulate game presence and complete Discord Quest campaigns on **any platform** — no gaming rig required. Built with a 100% original native Rust backend and a cyber-lunar glassmorphism UI.
 
 ---
