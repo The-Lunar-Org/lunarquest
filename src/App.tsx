@@ -7,6 +7,7 @@ import { DirectIpcController } from "./components/DirectIpcController";
 import { RunnersHub } from "./components/RunnersHub";
 import { SystemDiagnostics } from "./components/SystemDiagnostics";
 import { LegalDocsModal } from "./components/LegalDocsModal";
+import { UpdateModal } from "./components/UpdateModal";
 import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
 import { GameEntry, ActiveGameRecord, DiscordIpcStatus, SystemDiagnosticInfo } from "./types";
 import { AlertCircle, CheckCircle } from "lucide-react";
@@ -19,6 +20,7 @@ export const App: React.FC = () => {
   const [systemInfo, setSystemInfo] = useState<SystemDiagnosticInfo | null>(null);
 
   const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
+  const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [isConnectingIpc, setIsConnectingIpc] = useState(false);
   const [isFetchingRemote, setIsFetchingRemote] = useState(false);
@@ -283,6 +285,7 @@ export const App: React.FC = () => {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         openLegalModal={() => setIsLegalModalOpen(true)}
+        openUpdateModal={() => setIsUpdateModalOpen(true)}
         systemInfo={systemInfo}
         ipcStatus={ipcStatus}
         activeCount={activeGames.length}
@@ -356,6 +359,13 @@ export const App: React.FC = () => {
       <LegalDocsModal
         isOpen={isLegalModalOpen}
         onClose={() => setIsLegalModalOpen(false)}
+      />
+
+      {/* Auto-Updater Modal */}
+      <UpdateModal
+        isOpen={isUpdateModalOpen}
+        onClose={() => setIsUpdateModalOpen(false)}
+        currentVersion="1.0.0"
       />
     </div>
   );
