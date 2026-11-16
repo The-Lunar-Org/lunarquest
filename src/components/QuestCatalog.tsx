@@ -15,13 +15,16 @@ import {
   Layers,
   Gamepad2,
   AlertTriangle,
-  Info
+  Info,
+  Square
 } from "lucide-react";
 import { GameEntry, GameExecutable } from "../types";
+import { GameBadge } from "./GameBadge";
 
 interface QuestCatalogProps {
   games: GameEntry[];
   onLaunchGame: (game: GameEntry, execName: string) => Promise<void>;
+  onStopGame?: (execName: string) => Promise<void>;
   onSelectForIpc: (game: GameEntry) => void;
   activeExecNames: Set<string>;
   onFetchRemoteList: () => Promise<void>;
@@ -47,6 +50,7 @@ function cleanExecName(raw: string): string {
 export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   games,
   onLaunchGame,
+  onStopGame,
   onSelectForIpc,
   activeExecNames,
   onFetchRemoteList,
@@ -268,24 +272,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               <div>
                 {/* Header: App Icon, Title & Quest Badge */}
                 <div className="flex items-start gap-2.5 mb-2.5">
-                  {/* Game Icon */}
-                  <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center shrink-0 overflow-hidden relative">
-                    {game.iconUrl ? (
-                      <img
-                        src={game.iconUrl}
-                        alt={game.name}
-                        className="w-full h-full object-cover rounded-xl"
-                        loading="lazy"
-                        onError={(e) => {
-                          e.currentTarget.style.display = "none";
-                          e.currentTarget.parentElement?.querySelector(".fallback-icon")?.classList.remove("hidden");
-                        }}
-                      />
-                    ) : null}
-                    <Gamepad2
-                      className={`fallback-icon w-5 h-5 text-zinc-500 ${game.iconUrl ? "hidden" : ""}`}
-                    />
-                  </div>
+                  {/* Game Icon Badge */}
+                  <GameBadge name={game.name} iconUrl={game.iconUrl} size={40} />
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-1.5">
@@ -343,18 +331,22 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               {/* Action Buttons: 1-Click Launch, Executables Inspector & Direct IPC */}
               <div className="flex items-center space-x-1.5 pt-2 border-t border-white/[0.04]">
                 <button
-                  onClick={() => onLaunchGame(game, targetExec)}
-                  disabled={isCurrentlyActive}
+                  onClick={() =>
+                    isCurrentlyActive
+                      ? onStopGame?.(targetExec)
+                      : onLaunchGame(game, targetExec)
+                  }
                   className={`flex-1 flex items-center justify-center space-x-1.5 py-1.5 px-3 rounded-lg text-xs font-medium transition-all ${
                     isCurrentlyActive
-                      ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 cursor-default"
+                      ? "bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 active:scale-98"
                       : "bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/[0.08] hover:border-sky-400/30 active:scale-98"
                   }`}
+                  title={isCurrentlyActive ? "Click to stop this running session" : "Start quest session"}
                 >
                   {isCurrentlyActive ? (
                     <>
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Active</span>
+                      <Square className="w-3 h-3 fill-rose-300" />
+                      <span>Stop Session</span>
                     </>
                   ) : (
                     <>
@@ -495,17 +487,11 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           <div className="bg-[#0b0e17] border border-white/[0.1] rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
             <div className="flex items-start justify-between pb-3 border-b border-white/[0.06]">
               <div className="flex items-center space-x-3">
-                <div className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center overflow-hidden shrink-0">
-                  {selectedGameForExecModal.iconUrl ? (
-                    <img
-                      src={selectedGameForExecModal.iconUrl}
-                      alt={selectedGameForExecModal.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <Gamepad2 className="w-5 h-5 text-zinc-500" />
-                  )}
-                </div>
+                <GameBadge
+                  name={selectedGameForExecModal.name}
+                  iconUrl={selectedGameForExecModal.iconUrl}
+                  size={36}
+                />
                 <div>
                   <h3 className="text-sm font-semibold text-white">
                     {selectedGameForExecModal.name}
