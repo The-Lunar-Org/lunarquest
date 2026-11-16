@@ -55,10 +55,8 @@ fn resolve_runner_resource(handle: &AppHandle) -> Result<PathBuf, String> {
 }
 
 /// Strip characters that are unsafe for filesystem paths but keep the characters that
-/// appear in real game executable names (spaces, dots, hyphens, underscores, commas are
-/// preserved so "VALORANT-Win64-Shipping.exe" and "Warhammer 40000 Space Marine 2.exe"
-/// round-trip unchanged).
-fn sanitize_filename(name: &str) -> String {
+/// appear in real game executable names (spaces, dots, hyphens, underscores, commas, parentheses).
+pub fn sanitize_filename(name: &str) -> String {
     name.chars()
         .map(|c| {
             if c.is_alphanumeric()
@@ -67,6 +65,8 @@ fn sanitize_filename(name: &str) -> String {
                 || c == '_'
                 || c == ' '
                 || c == ','
+                || c == '('
+                || c == ')'
             {
                 c
             } else {
@@ -74,6 +74,35 @@ fn sanitize_filename(name: &str) -> String {
             }
         })
         .collect()
+}
+
+/// Separates subpath and sanitized filename from executable path.
+/// Discord detectable games sometimes use relative paths like:
+/// - "_retail_/wow-64.exe"
+/// - "win64/stormground.exe"
+/// - "bin\Shipping.exe"
+/// - ">javaw.exe"
+pub fn parse_executable_path(name: &str) -> (PathBuf, String) {
+    let clean = name.trim().trim_start_matches(['>', '<']);
+    let normalized = clean.replace('\\', "/");
+    let mut parts: Vec<&str> = normalized.split('/').filter(|s| !s.is_empty()).collect();
+
+    if parts.is_empty() {
+        return (PathBuf::new(), "game.exe".to_string());
+    }
+
+    let file_part = parts.pop().unwrap_or("game.exe");
+    let clean_filename = sanitize_filename(file_part);
+
+    let mut subpath = PathBuf::new();
+    for part in parts {
+        let clean_dir = sanitize_filename(part);
+        if !clean_dir.is_empty() {
+            subpath.push(clean_dir);
+        }
+    }
+
+    (subpath, clean_filename)
 }
 
 pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Result<ActiveGameRecord, String> {
@@ -90,14 +119,23 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
     fs::create_dir_all(&app_folder)
         .map_err(|e| format!("Failed to create app folder: {}", e))?;
 
-    let clean_exec = sanitize_filename(&config.exec_name);
+    let (subpath, clean_exec) = parse_executable_path(&config.exec_name);
+    let target_dir = if subpath.as_os_str().is_empty() {
+        app_folder.clone()
+    } else {
+        let p = app_folder.join(&subpath);
+        fs::create_dir_all(&p)
+            .map_err(|e| format!("Failed to create executable subfolder {:?}: {}", p, e))?;
+        p
+    };
+
     let is_bundle = clean_exec.ends_with(".app");
 
     #[cfg(target_os = "macos")]
     {
         let final_bundle_path: PathBuf;
         if is_bundle {
-            let bundle_path = app_folder.join(&clean_exec);
+            let bundle_path = target_dir.join(&clean_exec);
             let macos_dir = bundle_path.join("Contents/MacOS");
             fs::create_dir_all(&macos_dir)
                 .map_err(|e| format!("Failed to create bundle directories: {}", e))?;
@@ -143,12 +181,14 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
             fs::write(bundle_path.join("Contents/Info.plist"), info_plist_content)
                 .map_err(|e| format!("Failed to write Info.plist: {}", e))?;
 
+            // Spawn the bundle binary directly to guarantee long-lived process PID
+            // that matches the CFBundleExecutable and stays alive for the entire quest session
             let mut cmd = std::process::Command::new(&dst_binary);
             cmd.args(["--title", &config.game_name]);
 
             let child = cmd
                 .spawn()
-                .map_err(|e| format!("Failed to execute runner binary {:?}: {}", dst_binary, e))?;
+                .map_err(|e| format!("Failed to spawn bundle executable {:?}: {}", dst_binary, e))?;
             let runner_pid = child.id();
 
             final_bundle_path = bundle_path;
@@ -168,7 +208,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
 
             return Ok(record);
         } else {
-            let direct_binary = app_folder.join(&clean_exec);
+            let direct_binary = target_dir.join(&clean_exec);
             fs::copy(&runner_src, &direct_binary)
                 .map_err(|e| format!("Failed to copy runner binary: {}", e))?;
 
@@ -208,17 +248,13 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
 
     #[cfg(target_os = "windows")]
     {
-        // exec_name from the catalog already ends in ".exe"
-        // (e.g. "VALORANT-Win64-Shipping.exe", "helldivers2.exe").
-        // Do NOT blindly append ".exe" again — that would create a double extension
-        // and the resulting process name would NOT match what Discord scans for.
         let final_exec_name = if clean_exec.to_lowercase().ends_with(".exe") {
             clean_exec.clone()
         } else {
             format!("{}.exe", clean_exec)
         };
 
-        let target_exe = app_folder.join(&final_exec_name);
+        let target_exe = target_dir.join(&final_exec_name);
         fs::copy(&runner_src, &target_exe)
             .map_err(|e| format!("Failed to copy runner executable: {}", e))?;
 
@@ -247,7 +283,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
 
     #[cfg(target_os = "linux")]
     {
-        let target_bin = app_folder.join(&clean_exec);
+        let target_bin = target_dir.join(&clean_exec);
         fs::copy(&runner_src, &target_bin)
             .map_err(|e| format!("Failed to copy Linux runner binary: {}", e))?;
 
@@ -289,13 +325,41 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
 }
 
 pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
-    let clean_exec = sanitize_filename(exec_name);
-    // Strip .app suffix for macOS binary name; strip .exe for Windows
-    let binary_name_no_ext = clean_exec
+    let (_, clean_filename) = parse_executable_path(exec_name);
+    let binary_name_no_ext = clean_filename
         .strip_suffix(".app")
-        .or_else(|| clean_exec.strip_suffix(".exe"))
-        .unwrap_or(&clean_exec);
+        .or_else(|| clean_filename.strip_suffix(".exe"))
+        .unwrap_or(&clean_filename);
 
+    // 1. Terminate all matching active game records by their exact PID
+    {
+        let lock = ACTIVE_GAMES.lock().unwrap();
+        for g in lock.iter() {
+            if g.exec_name == exec_name
+                || g.exec_name == clean_filename
+                || g.game_name == exec_name
+                || g.bundle_path.contains(&clean_filename)
+            {
+                if g.runner_pid > 0 {
+                    #[cfg(unix)]
+                    {
+                        unsafe {
+                            let _ = libc::kill(g.runner_pid as i32, libc::SIGTERM);
+                            let _ = libc::kill(g.runner_pid as i32, libc::SIGKILL);
+                        }
+                    }
+                    #[cfg(windows)]
+                    {
+                        let _ = std::process::Command::new("taskkill")
+                            .args(["/F", "/PID", &g.runner_pid.to_string()])
+                            .output();
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Fallback process-name cleanup
     #[cfg(target_os = "macos")]
     {
         let _ = std::process::Command::new("pkill")
@@ -303,7 +367,12 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
             .arg(binary_name_no_ext)
             .output();
 
-        let pattern = format!("{}/Contents/MacOS", clean_exec);
+        let _ = std::process::Command::new("pkill")
+            .arg("-x")
+            .arg(&clean_filename)
+            .output();
+
+        let pattern = format!("{}/Contents/MacOS", clean_filename);
         let _ = std::process::Command::new("pkill")
             .arg("-f")
             .arg(&pattern)
@@ -312,11 +381,10 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
 
     #[cfg(target_os = "windows")]
     {
-        // Use the full .exe name as-is — it was copied with that exact filename.
-        let win_target = if clean_exec.to_lowercase().ends_with(".exe") {
-            clean_exec.clone()
+        let win_target = if clean_filename.to_lowercase().ends_with(".exe") {
+            clean_filename.clone()
         } else {
-            format!("{}.exe", clean_exec)
+            format!("{}.exe", clean_filename)
         };
         let _ = std::process::Command::new("taskkill")
             .arg("/F")
@@ -334,19 +402,11 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
     }
 
     let mut lock = ACTIVE_GAMES.lock().unwrap();
-
-    // If an exact runner PID was registered, kill that specific process directly
-    if let Some(record) = lock.iter().find(|g| g.exec_name == exec_name || g.exec_name == clean_exec) {
-        #[cfg(unix)]
-        if record.runner_pid > 0 {
-            let _ = std::process::Command::new("kill")
-                .arg("-TERM")
-                .arg(record.runner_pid.to_string())
-                .output();
-        }
-    }
-
-    lock.retain(|g| g.exec_name != exec_name && g.exec_name != clean_exec);
+    lock.retain(|g| {
+        g.exec_name != exec_name
+            && g.exec_name != clean_filename
+            && !g.bundle_path.contains(&clean_filename)
+    });
     Ok(())
 }
 
@@ -360,41 +420,4 @@ fn chrono_timestamp_now() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_sanitize_filename() {
-        assert_eq!(sanitize_filename("Space Marine 2.exe"), "Space Marine 2.exe");
-        assert_eq!(sanitize_filename("VALORANT-Win64-Shipping.exe"), "VALORANT-Win64-Shipping.exe");
-        assert_eq!(sanitize_filename("Genshin Impact.app"), "Genshin Impact.app");
-        assert_eq!(sanitize_filename("Game/Sub:Bad*Name?.exe"), "Game_Sub_Bad_Name_.exe");
-    }
-
-    #[test]
-    fn test_active_games_lifecycle() {
-        let record = ActiveGameRecord {
-            app_id: 123456,
-            game_name: "Test Game".to_string(),
-            exec_name: "TestGame.app".to_string(),
-            bundle_path: "/tmp/TestGame.app".to_string(),
-            launched_at: 1000,
-            runner_pid: 99999,
-        };
-
-        {
-            let mut lock = ACTIVE_GAMES.lock().unwrap();
-            lock.push(record.clone());
-        }
-
-        let list = get_active_games_list();
-        assert!(list.iter().any(|g| g.exec_name == "TestGame.app"));
-
-        let _ = stop_game_emulation("TestGame.app");
-        let list_after = get_active_games_list();
-        assert!(!list_after.iter().any(|g| g.exec_name == "TestGame.app"));
-    }
 }

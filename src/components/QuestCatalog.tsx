@@ -1,6 +1,23 @@
-import React, { useState } from "react";
-import { Search, Play, Radio, Plus, RefreshCw, Sparkles, Filter, X, Terminal, Check } from "lucide-react";
-import { GameEntry } from "../types";
+import React, { useState, useMemo } from "react";
+import {
+  Search,
+  Play,
+  Radio,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Filter,
+  X,
+  Terminal,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  Gamepad2,
+  AlertTriangle,
+  Info
+} from "lucide-react";
+import { GameEntry, GameExecutable } from "../types";
 
 interface QuestCatalogProps {
   games: GameEntry[];
@@ -10,6 +27,21 @@ interface QuestCatalogProps {
   onFetchRemoteList: () => Promise<void>;
   isFetchingRemote: boolean;
   onAddCustomGame: (game: GameEntry) => void;
+  currentOs?: string;
+}
+
+function normalizeUserPlatform(osName?: string): "darwin" | "win32" | "linux" {
+  if (!osName) return "darwin";
+  const lower = osName.toLowerCase();
+  if (lower.includes("win")) return "win32";
+  if (lower.includes("linux")) return "linux";
+  return "darwin";
+}
+
+function cleanExecName(raw: string): string {
+  const stripped = raw.trim().replace(/^[><]+/, "");
+  const parts = stripped.split(/[/\\]/);
+  return parts[parts.length - 1] || stripped;
 }
 
 export const QuestCatalog: React.FC<QuestCatalogProps> = ({
@@ -20,30 +52,97 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   onFetchRemoteList,
   isFetchingRemote,
   onAddCustomGame,
+  currentOs,
 }) => {
+  const userPlatform = normalizeUserPlatform(currentOs);
+
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState<"all" | "popular" | "darwin" | "win32" | "linux">("all");
-  const [showCustomModal, setShowCustomModal] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 24;
 
   // Custom Game Form State
+  const [showCustomModal, setShowCustomModal] = useState(false);
   const [customName, setCustomName] = useState("");
   const [customId, setCustomId] = useState("");
   const [customExec, setCustomExec] = useState("");
 
-  const filteredGames = games.filter((game) => {
-    const matchesSearch =
-      game.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      game.id.includes(searchQuery) ||
-      (game.category && game.category.toLowerCase().includes(searchQuery.toLowerCase()));
+  // Inspect / Select Executables Modal State
+  const [selectedGameForExecModal, setSelectedGameForExecModal] = useState<GameEntry | null>(null);
 
-    if (!matchesSearch) return false;
+  // Filter games based on search & category
+  const filteredGames = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return games.filter((game) => {
+      const matchesSearch =
+        !q ||
+        game.name.toLowerCase().includes(q) ||
+        game.id.includes(q) ||
+        (game.category && game.category.toLowerCase().includes(q)) ||
+        (game.aliases && game.aliases.some((a) => a.toLowerCase().includes(q))) ||
+        (game.executables && game.executables.some((e) => e.name.toLowerCase().includes(q)));
 
-    if (selectedFilter === "popular") return game.isPopular;
-    if (selectedFilter === "darwin") return game.executables.some((e) => e.os === "darwin");
-    if (selectedFilter === "win32") return game.executables.some((e) => e.os === "win32");
-    if (selectedFilter === "linux") return game.executables.some((e) => e.os === "linux");
-    return true;
-  });
+      if (!matchesSearch) return false;
+
+      if (selectedFilter === "popular") return game.isPopular;
+      if (selectedFilter === "darwin") return game.executables.some((e) => e.os === "darwin");
+      if (selectedFilter === "win32") return game.executables.some((e) => e.os === "win32");
+      if (selectedFilter === "linux") return game.executables.some((e) => e.os === "linux");
+      return true;
+    });
+  }, [games, searchQuery, selectedFilter]);
+
+  // Handle Search Input Change
+  const handleSearchChange = (val: string) => {
+    setSearchQuery(val);
+    setCurrentPage(1);
+  };
+
+  // Handle Filter Change
+  const handleFilterChange = (filter: "all" | "popular" | "darwin" | "win32" | "linux") => {
+    setSelectedFilter(filter);
+    setCurrentPage(1);
+  };
+
+  // Pagination calculations
+  const totalPages = Math.max(1, Math.ceil(filteredGames.length / pageSize));
+  const validPage = Math.min(currentPage, totalPages);
+  const startIndex = (validPage - 1) * pageSize;
+  const pageGames = filteredGames.slice(startIndex, startIndex + pageSize);
+
+  // Helper to resolve the best executable for a game on the user's OS
+  const getGameExecInfo = (game: GameEntry) => {
+    const validExecs = (game.executables || []).filter(
+      (e) => e && e.name && !e.name.includes(":") && !e.name.includes("*") && !e.name.includes("?")
+    );
+
+    const platformMatches = validExecs.filter((e) => e.os === userPlatform);
+    const nativeBest = platformMatches.find((e) => !e.is_launcher) || platformMatches[0];
+
+    if (nativeBest) {
+      return {
+        targetExec: nativeBest.name,
+        displayExec: cleanExecName(nativeBest.name),
+        isFallback: false,
+        osTag: userPlatform,
+        totalCount: validExecs.length,
+      };
+    }
+
+    // Cross-platform fallback: prioritize win32 executable if on mac/linux
+    const winMatch = validExecs.find((e) => e.os === "win32" && !e.is_launcher) || validExecs.find((e) => e.os === "win32");
+    const fallbackMatch = winMatch || validExecs[0];
+    const fallbackExec = fallbackMatch?.name || (userPlatform === "win32" ? `${game.name}.exe` : `${game.name}.app`);
+    const fallbackOs = fallbackMatch?.os || "win32";
+
+    return {
+      targetExec: fallbackExec,
+      displayExec: cleanExecName(fallbackExec),
+      isFallback: true,
+      osTag: fallbackOs,
+      totalCount: validExecs.length,
+    };
+  };
 
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,9 +156,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       questDurationMinutes: 15,
       isPopular: false,
       executables: [
-        { name: exec, os: "darwin" },
-        { name: `${customName}.exe`, os: "win32" },
-        { name: customName.toLowerCase().replace(/\s+/g, "_"), os: "linux" },
+        { name: exec, os: "darwin", is_launcher: false },
+        { name: `${customName}.exe`, os: "win32", is_launcher: false },
+        { name: customName.toLowerCase().replace(/\s+/g, "_"), os: "linux", is_launcher: false },
       ],
     };
 
@@ -80,13 +179,13 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search quest games, title or Client ID..."
+            onChange={(e) => handleSearchChange(e.target.value)}
+            placeholder="Search 25,000+ games by title, Client ID or executable..."
             className="w-full pl-9 pr-8 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] text-zinc-100 placeholder-zinc-500 text-xs focus:outline-none focus:border-sky-500/50 focus:bg-white/[0.05] transition-all"
           />
           {searchQuery && (
             <button
-              onClick={() => setSearchQuery("")}
+              onClick={() => handleSearchChange("")}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
             >
               <X className="w-3.5 h-3.5" />
@@ -100,10 +199,10 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             onClick={onFetchRemoteList}
             disabled={isFetchingRemote}
             className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.08] text-zinc-300 hover:text-white transition-all disabled:opacity-50"
-            title="Sync latest detectable games directory from Discord"
+            title="Sync latest detectable games library from markterence/discord-quest-completer & Discord"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isFetchingRemote ? "animate-spin" : ""}`} />
-            <span>{isFetchingRemote ? "Syncing..." : "Sync Directory"}</span>
+            <span>{isFetchingRemote ? "Syncing Library..." : "Sync Full Library"}</span>
           </button>
 
           <button
@@ -117,10 +216,10 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       </div>
 
       {/* Filter Tabs & Counter */}
-      <div className="flex items-center justify-between border-b border-white/[0.06] pb-3 text-xs">
-        <div className="flex items-center space-x-1 overflow-x-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/[0.06] pb-3 text-xs gap-2">
+        <div className="flex items-center space-x-1 overflow-x-auto scrollbar-none">
           {[
-            { key: "all", label: "All Titles" },
+            { key: "all", label: "All Games" },
             { key: "popular", label: "Popular Quests" },
             { key: "darwin", label: "macOS (.app)" },
             { key: "win32", label: "Windows (.exe)" },
@@ -128,7 +227,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           ].map((tab) => (
             <button
               key={tab.key}
-              onClick={() => setSelectedFilter(tab.key as any)}
+              onClick={() => handleFilterChange(tab.key as any)}
               className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-all ${
                 selectedFilter === tab.key
                   ? "bg-white/[0.08] text-white border border-white/[0.1]"
@@ -140,18 +239,22 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           ))}
         </div>
 
-        <span className="text-[11px] font-mono text-zinc-500 hidden sm:inline">
-          {filteredGames.length} {filteredGames.length === 1 ? "game" : "games"}
-        </span>
+        <div className="flex items-center justify-between sm:justify-end space-x-3 text-[11px] font-mono text-zinc-400">
+          <span>
+            Showing <strong className="text-zinc-200">{filteredGames.length > 0 ? startIndex + 1 : 0}–{Math.min(startIndex + pageSize, filteredGames.length)}</strong> of <strong className="text-sky-400">{filteredGames.length.toLocaleString()}</strong> games
+          </span>
+          <span className="text-zinc-600 hidden sm:inline">&bull;</span>
+          <span className="px-2 py-0.5 rounded bg-white/[0.04] text-[10px] uppercase text-zinc-300">
+            Host: {userPlatform === "darwin" ? "macOS" : userPlatform === "win32" ? "Windows" : "Linux"}
+          </span>
+        </div>
       </div>
 
       {/* Game Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-        {filteredGames.map((game) => {
-          const macExec = game.executables.find((e) => e.os === "darwin");
-          const winExec = game.executables.find((e) => e.os === "win32");
-          const defaultExec = macExec?.name || winExec?.name || game.executables[0]?.name || `${game.name}.app`;
-          const isCurrentlyActive = activeExecNames.has(defaultExec);
+        {pageGames.map((game) => {
+          const { targetExec, displayExec, isFallback, osTag, totalCount } = getGameExecInfo(game);
+          const isCurrentlyActive = activeExecNames.has(targetExec) || activeExecNames.has(displayExec);
 
           return (
             <div
@@ -163,44 +266,84 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               }`}
             >
               <div>
-                {/* Header: Title & Quest Badge */}
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <h3 className="font-semibold text-white text-sm tracking-tight truncate">
-                    {game.name}
-                  </h3>
-                  {game.isPopular && (
-                    <span className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-300 border border-sky-500/20 shrink-0">
-                      <Sparkles className="w-2.5 h-2.5" /> 15m
-                    </span>
-                  )}
-                </div>
+                {/* Header: App Icon, Title & Quest Badge */}
+                <div className="flex items-start gap-2.5 mb-2.5">
+                  {/* Game Icon */}
+                  <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center shrink-0 overflow-hidden relative">
+                    {game.iconUrl ? (
+                      <img
+                        src={game.iconUrl}
+                        alt={game.name}
+                        className="w-full h-full object-cover rounded-xl"
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                          e.currentTarget.parentElement?.querySelector(".fallback-icon")?.classList.remove("hidden");
+                        }}
+                      />
+                    ) : null}
+                    <Gamepad2
+                      className={`fallback-icon w-5 h-5 text-zinc-500 ${game.iconUrl ? "hidden" : ""}`}
+                    />
+                  </div>
 
-                {/* Subtitle / Category & ID */}
-                <div className="flex items-center space-x-2 mb-3 text-[11px] text-zinc-400">
-                  <span className="px-1.5 py-0.5 rounded bg-white/[0.03] border border-white/[0.06] text-zinc-300 font-mono text-[10px]">
-                    {game.category || "Game"}
-                  </span>
-                  <span className="font-mono text-zinc-500 text-[10px] truncate">
-                    ID: {game.id}
-                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-1.5">
+                      <h3
+                        className="font-semibold text-white text-sm tracking-tight truncate leading-tight"
+                        title={game.name}
+                      >
+                        {game.name}
+                      </h3>
+                      {game.isPopular && (
+                        <span className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-sky-500/10 text-sky-300 border border-sky-500/20 shrink-0">
+                          <Sparkles className="w-2.5 h-2.5" /> 15m
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Category & ID */}
+                    <div className="flex items-center space-x-1.5 mt-1 text-[10px] text-zinc-400 truncate">
+                      <span className="px-1.5 py-0.5 rounded bg-white/[0.03] border border-white/[0.06] text-zinc-300 truncate max-w-[130px]">
+                        {game.category || "Game"}
+                      </span>
+                      <span className="font-mono text-zinc-500 truncate">
+                        ID: {game.id}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Target Executable Display */}
-                <div className="mb-4 px-2.5 py-2 rounded-lg bg-black/40 border border-white/[0.04] font-mono text-[11px] text-zinc-400 flex items-center justify-between">
+                <div className="mb-3.5 px-2.5 py-2 rounded-lg bg-black/40 border border-white/[0.04] font-mono text-[11px] text-zinc-400 flex items-center justify-between">
                   <div className="flex items-center space-x-1.5 truncate">
                     <Terminal className="w-3 h-3 text-sky-400 shrink-0" />
-                    <span className="truncate text-zinc-300">{defaultExec}</span>
+                    <span className="truncate text-zinc-300" title={targetExec}>
+                      {displayExec}
+                    </span>
                   </div>
-                  <span className="text-[9px] uppercase tracking-wider text-zinc-500 shrink-0 ml-1.5">
-                    {macExec ? "macOS" : "Win"}
-                  </span>
+                  <div className="flex items-center space-x-1 shrink-0 ml-1.5">
+                    {isFallback && (
+                      <span
+                        className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 uppercase"
+                        title={`No native ${userPlatform} binary registered; using ${osTag} executable emulation`}
+                      >
+                        {osTag}
+                      </span>
+                    )}
+                    {!isFallback && (
+                      <span className="text-[9px] uppercase tracking-wider text-zinc-500">
+                        {osTag === "darwin" ? "macOS" : osTag === "win32" ? "Win" : "Linux"}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {/* Action Buttons: 1-Click Launch & Direct IPC */}
-              <div className="flex items-center space-x-2 pt-2 border-t border-white/[0.04]">
+              {/* Action Buttons: 1-Click Launch, Executables Inspector & Direct IPC */}
+              <div className="flex items-center space-x-1.5 pt-2 border-t border-white/[0.04]">
                 <button
-                  onClick={() => onLaunchGame(game, defaultExec)}
+                  onClick={() => onLaunchGame(game, targetExec)}
                   disabled={isCurrentlyActive}
                   className={`flex-1 flex items-center justify-center space-x-1.5 py-1.5 px-3 rounded-lg text-xs font-medium transition-all ${
                     isCurrentlyActive
@@ -222,6 +365,19 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 </button>
 
                 <button
+                  onClick={() => setSelectedGameForExecModal(game)}
+                  className="p-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.06] text-zinc-400 hover:text-white transition-all relative"
+                  title={`Inspect all ${totalCount} registered executables for ${game.name}`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  {totalCount > 1 && (
+                    <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-sky-500/30 text-sky-300 border border-sky-400/40 text-[9px] flex items-center justify-center font-bold">
+                      {totalCount}
+                    </span>
+                  )}
+                </button>
+
+                <button
                   onClick={() => onSelectForIpc(game)}
                   className="p-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.06] text-zinc-400 hover:text-sky-300 transition-all"
                   title="Configure in Direct IPC Mode"
@@ -234,19 +390,229 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         })}
       </div>
 
+      {/* Pagination Controls */}
+      {totalPages > 1 && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-white/[0.06] text-xs">
+          <div className="text-zinc-500 text-[11px] font-mono">
+            Page {validPage} of {totalPages} &bull; {filteredGames.length.toLocaleString()} total games
+          </div>
+
+          <div className="flex items-center space-x-1.5">
+            <button
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={validPage <= 1}
+              className="flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 disabled:opacity-30 disabled:pointer-events-none transition-all"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Previous</span>
+            </button>
+
+            {/* Jump Buttons */}
+            <div className="flex items-center space-x-1">
+              {validPage > 2 && (
+                <button
+                  onClick={() => setCurrentPage(1)}
+                  className="px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300"
+                >
+                  1
+                </button>
+              )}
+              {validPage > 3 && <span className="text-zinc-600 px-1">...</span>}
+
+              {validPage > 1 && (
+                <button
+                  onClick={() => setCurrentPage(validPage - 1)}
+                  className="px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300"
+                >
+                  {validPage - 1}
+                </button>
+              )}
+
+              <span className="px-2.5 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/30 font-semibold font-mono">
+                {validPage}
+              </span>
+
+              {validPage < totalPages && (
+                <button
+                  onClick={() => setCurrentPage(validPage + 1)}
+                  className="px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300"
+                >
+                  {validPage + 1}
+                </button>
+              )}
+
+              {validPage < totalPages - 2 && <span className="text-zinc-600 px-1">...</span>}
+              {validPage < totalPages - 1 && (
+                <button
+                  onClick={() => setCurrentPage(totalPages)}
+                  className="px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300"
+                >
+                  {totalPages}
+                </button>
+              )}
+            </div>
+
+            <button
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={validPage >= totalPages}
+              className="flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 disabled:opacity-30 disabled:pointer-events-none transition-all"
+            >
+              <span>Next</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Empty Search State */}
       {filteredGames.length === 0 && (
         <div className="text-center py-12 border border-dashed border-white/[0.08] rounded-2xl bg-white/[0.01]">
           <p className="text-sm text-zinc-400 mb-1">No matching games found.</p>
           <p className="text-xs text-zinc-500 mb-4">
-            Try a different search term or add a custom game entry.
+            Try a different search term, click "Sync Full Library" to sync 25,000+ Discord games, or add a custom game.
           </p>
-          <button
-            onClick={() => setShowCustomModal(true)}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-500 text-black font-semibold"
-          >
-            Add Custom Game
-          </button>
+          <div className="flex items-center justify-center space-x-2">
+            <button
+              onClick={onFetchRemoteList}
+              disabled={isFetchingRemote}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200 border border-white/[0.08]"
+            >
+              Sync Full Library
+            </button>
+            <button
+              onClick={() => setShowCustomModal(true)}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-500 text-black font-semibold"
+            >
+              Add Custom Game
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Executables Inspector Modal (Inspired by markterence/discord-quest-completer) */}
+      {selectedGameForExecModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="bg-[#0b0e17] border border-white/[0.1] rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
+            <div className="flex items-start justify-between pb-3 border-b border-white/[0.06]">
+              <div className="flex items-center space-x-3">
+                <div className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center overflow-hidden shrink-0">
+                  {selectedGameForExecModal.iconUrl ? (
+                    <img
+                      src={selectedGameForExecModal.iconUrl}
+                      alt={selectedGameForExecModal.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Gamepad2 className="w-5 h-5 text-zinc-500" />
+                  )}
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-white">
+                    {selectedGameForExecModal.name}
+                  </h3>
+                  <span className="font-mono text-zinc-500 text-[10px]">
+                    Application ID: {selectedGameForExecModal.id}
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedGameForExecModal(null)}
+                className="text-zinc-400 hover:text-white p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="text-xs text-zinc-400 space-y-2">
+              <p>
+                Discord detectable list registers the following executable targets for this game. You can select any executable to emulate in the OS process table:
+              </p>
+              {userPlatform === "darwin" && (
+                <div className="flex items-center space-x-2 p-2 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-200 text-[11px]">
+                  <Info className="w-4 h-4 shrink-0 text-sky-400" />
+                  <span>
+                    A small lightweight runner window opens while active. Discord on macOS detects games with an active window and PID.
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* List of Executables */}
+            <div className="overflow-y-auto space-y-2 flex-1 pr-1">
+              {(selectedGameForExecModal.executables || []).map((ex, idx) => {
+                const isNative = ex.os === userPlatform;
+                const isRunning = activeExecNames.has(ex.name) || activeExecNames.has(cleanExecName(ex.name));
+
+                return (
+                  <div
+                    key={`${ex.name}-${idx}`}
+                    className={`p-3 rounded-xl border flex items-center justify-between gap-3 text-xs ${
+                      isRunning
+                        ? "bg-emerald-500/10 border-emerald-500/30"
+                        : isNative
+                        ? "bg-white/[0.03] border-white/[0.08] hover:border-white/[0.15]"
+                        : "bg-white/[0.01] border-white/[0.04]"
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center space-x-2 mb-1">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] uppercase font-mono font-bold ${
+                            ex.os === "darwin"
+                              ? "bg-purple-500/20 text-purple-300"
+                              : ex.os === "win32"
+                              ? "bg-blue-500/20 text-blue-300"
+                              : "bg-amber-500/20 text-amber-300"
+                          }`}
+                        >
+                          {ex.os}
+                        </span>
+                        {isNative && (
+                          <span className="text-[10px] text-emerald-400 font-medium">
+                            Platform Native
+                          </span>
+                        )}
+                        {ex.is_launcher && (
+                          <span className="text-[10px] text-zinc-500">
+                            (Launcher)
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-mono text-[11px] text-zinc-300 truncate" title={ex.name}>
+                        {ex.name}
+                      </div>
+                    </div>
+
+                    <div className="shrink-0">
+                      <button
+                        onClick={() => {
+                          onLaunchGame(selectedGameForExecModal, ex.name);
+                          setSelectedGameForExecModal(null);
+                        }}
+                        disabled={isRunning}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                          isRunning
+                            ? "bg-emerald-500/20 text-emerald-300 cursor-default"
+                            : "bg-sky-500 hover:bg-sky-400 text-black font-semibold active:scale-98"
+                        }`}
+                      >
+                        {isRunning ? "Running" : "Launch"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="pt-2 border-t border-white/[0.06] flex justify-end">
+              <button
+                onClick={() => setSelectedGameForExecModal(null)}
+                className="px-3.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 text-xs"
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -270,7 +636,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 <input
                   type="text"
                   required
-                  placeholder="e.g., Destiny 2"
+                  placeholder="e.g., Destiny 2 or Helldivers 2"
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg bg-white/[0.03] border border-white/[0.08] text-white focus:outline-none focus:border-sky-500"

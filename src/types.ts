@@ -1,14 +1,21 @@
+export interface GameExecutable {
+  name: string; // e.g. "Warhammer 40000 Space Marine 2.exe" or "Lethal Company.app"
+  os: "win32" | "darwin" | "linux" | string;
+  is_launcher?: boolean;
+}
+
 export interface GameEntry {
   id: string; // Application ID as string (e.g., "1261405904797044819")
   name: string; // Display Title (e.g. "Space Marine 2")
-  executables: Array<{
-    name: string; // e.g. "Warhammer 40000 Space Marine 2.exe" or "Lethal Company.app"
-    os: "win32" | "darwin" | "linux";
-  }>;
+  executables: GameExecutable[];
   category?: string; // e.g. "RPG", "Shooter", "Action", "Indie"
   questDurationMinutes?: number; // default 15
-  iconUrl?: string;
-  coverUrl?: string;
+  iconUrl?: string | null;
+  coverUrl?: string | null;
+  icon_hash?: string | null;
+  cover_image_hash?: string | null;
+  aliases?: string[];
+  themes?: string[];
   isPopular?: boolean;
 }
 
