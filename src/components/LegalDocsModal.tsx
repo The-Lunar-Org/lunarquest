@@ -205,13 +205,19 @@ SOFTWARE.`}
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-4 border-t border-white/10 flex items-center justify-between bg-slate-950/70">
-          <span className="text-xs text-slate-500 font-mono">
-            Files stored locally in Project Lunar root repository
-          </span>
+        <div className="px-6 py-4 border-t border-white/10 flex items-center justify-between bg-black/40">
+          <div className="flex items-center space-x-2 text-xs text-zinc-400 font-mono">
+            <span>Direct Inquiries:</span>
+            <a
+              href="mailto:contact.theraj01@gmail.com"
+              className="text-sky-400 hover:text-sky-300 underline"
+            >
+              contact.theraj01@gmail.com
+            </a>
+          </div>
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-all shadow-md shadow-indigo-600/30"
+            className="px-5 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition-all border border-white/10"
           >
             I Acknowledge & Understand
           </button>

@@ -1,5 +1,5 @@
 import React from "react";
-import { Shield, Radio, Terminal, Laptop, Activity } from "lucide-react";
+import { Shield, Radio, Terminal, Laptop, Activity, Mail } from "lucide-react";
 import { SystemDiagnosticInfo, DiscordIpcStatus } from "../types";
 import { LunarLogo } from "./LunarLogo";
 
@@ -91,6 +91,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Shield className="w-3.5 h-3.5 text-zinc-400" />
             <span className="hidden sm:inline">Legal</span>
           </button>
+
+          {/* Contact Pill */}
+          <a
+            href="mailto:contact.theraj01@gmail.com"
+            className="hidden md:flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.07] text-zinc-300 hover:text-white transition-all"
+            title="contact.theraj01@gmail.com"
+          >
+            <Mail className="w-3.5 h-3.5 text-sky-400" />
+            <span>Contact</span>
+          </a>
         </div>
       </div>
     </header>

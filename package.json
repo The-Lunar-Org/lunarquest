@@ -2,6 +2,7 @@
   "name": "lunarquest",
   "version": "1.0.0",
   "description": "LunarQuest Companion - Game Bridge & Activity Simulator",
+  "author": "Project Lunar Contributors <contact.theraj01@gmail.com>",
   "private": true,
   "type": "module",
   "scripts": {
