@@ -1,0 +1,298 @@
+import React, { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { Navbar } from "./components/Navbar";
+import { ActiveQuestBar } from "./components/ActiveQuestBar";
+import { QuestCatalog } from "./components/QuestCatalog";
+import { DirectIpcController } from "./components/DirectIpcController";
+import { RunnersHub } from "./components/RunnersHub";
+import { SystemDiagnostics } from "./components/SystemDiagnostics";
+import { LegalDocsModal } from "./components/LegalDocsModal";
+import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
+import { GameEntry, ActiveGameRecord, DiscordIpcStatus, SystemDiagnosticInfo } from "./types";
+import { AlertCircle, CheckCircle } from "lucide-react";
+
+export const App: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<"catalog" | "ipc" | "runners" | "diagnostics">("catalog");
+  const [games, setGames] = useState<GameEntry[]>(POPULAR_QUEST_GAMES);
+  const [activeGames, setActiveGames] = useState<ActiveGameRecord[]>([]);
+  const [ipcStatus, setIpcStatus] = useState<DiscordIpcStatus | null>(null);
+  const [systemInfo, setSystemInfo] = useState<SystemDiagnosticInfo | null>(null);
+
+  const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
+  const [isStopping, setIsStopping] = useState(false);
+  const [isConnectingIpc, setIsConnectingIpc] = useState(false);
+  const [isFetchingRemote, setIsFetchingRemote] = useState(false);
+  const [isRefreshingDiagnostics, setIsRefreshingDiagnostics] = useState(false);
+
+  // Selected game for IPC prefill
+  const [selectedIpcGame, setSelectedIpcGame] = useState<GameEntry | null>(null);
+
+  // Notification Toast State
+  const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
+
+  const showToast = (message: string, type: "success" | "error" = "success") => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  // Sync state with Tauri Rust backend
+  const refreshActiveGames = async () => {
+    try {
+      const records = await invoke<ActiveGameRecord[]>("get_active_emulated_games");
+      setActiveGames(records);
+    } catch (err) {
+      console.error("Failed to query active games:", err);
+    }
+  };
+
+  const refreshIpcStatus = async () => {
+    try {
+      const status = await invoke<DiscordIpcStatus>("get_discord_ipc_status");
+      setIpcStatus(status);
+    } catch (err) {
+      console.error("Failed to query IPC status:", err);
+    }
+  };
+
+  const refreshSystemInfo = async () => {
+    try {
+      setIsRefreshingDiagnostics(true);
+      const info = await invoke<SystemDiagnosticInfo>("get_system_diagnostic_info");
+      setSystemInfo(info);
+    } catch (err) {
+      console.error("Failed to query system info:", err);
+    } finally {
+      setIsRefreshingDiagnostics(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshActiveGames();
+    refreshIpcStatus();
+    refreshSystemInfo();
+
+    const interval = setInterval(() => {
+      refreshActiveGames();
+      refreshIpcStatus();
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // Launch Game Emulation
+  const handleLaunchGame = async (game: GameEntry, execName: string) => {
+    try {
+      const appIdNum = parseInt(game.id, 10) || 0;
+      const result = await invoke<ActiveGameRecord>("launch_emulated_game", {
+        appId: appIdNum,
+        gameName: game.name,
+        execName: execName,
+      });
+      showToast(`Emulation launched for "${game.name}". Process active in OS table!`, "success");
+      await refreshActiveGames();
+    } catch (err: any) {
+      showToast(`Launch failed: ${err}`, "error");
+    }
+  };
+
+  // Stop Game Emulation
+  const handleStopGame = async (execName: string) => {
+    setIsStopping(true);
+    try {
+      await invoke("terminate_emulated_game", { execName });
+      showToast(`Terminated emulation session for "${execName}".`, "success");
+      await refreshActiveGames();
+    } catch (err: any) {
+      showToast(`Stop failed: ${err}`, "error");
+    } finally {
+      setIsStopping(false);
+    }
+  };
+
+  // Connect Discord IPC
+  const handleConnectIpc = async (
+    clientId: string,
+    details?: string,
+    state?: string,
+    largeImageKey?: string,
+    largeImageText?: string,
+    startTimestamp?: number
+  ) => {
+    setIsConnectingIpc(true);
+    try {
+      const res = await invoke<string>("connect_discord_ipc", {
+        clientId,
+        details,
+        state,
+        largeImageKey,
+        largeImageText,
+        startTimestamp,
+      });
+      showToast(res, "success");
+      await refreshIpcStatus();
+    } catch (err: any) {
+      showToast(`IPC Connection Error: ${err}`, "error");
+    } finally {
+      setIsConnectingIpc(false);
+    }
+  };
+
+  // Disconnect Discord IPC
+  const handleDisconnectIpc = async () => {
+    try {
+      const res = await invoke<string>("disconnect_discord_ipc");
+      showToast(res, "success");
+      await refreshIpcStatus();
+    } catch (err: any) {
+      showToast(`Disconnect Error: ${err}`, "error");
+    }
+  };
+
+  // Select for IPC tab
+  const handleSelectForIpc = (game: GameEntry) => {
+    setSelectedIpcGame(game);
+    setActiveTab("ipc");
+  };
+
+  // Fetch Remote Discord Catalog
+  const handleFetchRemoteList = async () => {
+    setIsFetchingRemote(true);
+    try {
+      const jsonStr = await invoke<string>("fetch_discord_detectable_games");
+      const list: any[] = JSON.parse(jsonStr);
+
+      const parsed: GameEntry[] = list.slice(0, 150).map((item) => ({
+        id: item.id || String(item.application_id || ""),
+        name: item.name || "Unknown Game",
+        category: "Discord Detectable",
+        questDurationMinutes: 15,
+        isPopular: false,
+        executables: (item.executables || []).map((ex: any) => ({
+          name: ex.name,
+          os: ex.os || "win32",
+        })),
+      }));
+
+      // Merge avoiding duplicates
+      const existingIds = new Set(games.map((g) => g.id));
+      const newlyAdded = parsed.filter((p) => !existingIds.has(p.id));
+
+      setGames([...games, ...newlyAdded]);
+      showToast(`Synced ${newlyAdded.length} additional detectable games from Discord!`, "success");
+    } catch (err: any) {
+      showToast(`Directory sync failed: ${err}`, "error");
+    } finally {
+      setIsFetchingRemote(false);
+    }
+  };
+
+  const handleAddCustomGame = (newGame: GameEntry) => {
+    setGames([newGame, ...games]);
+    showToast(`Added custom game "${newGame.name}" to catalog!`, "success");
+  };
+
+  const activeExecNames = new Set(activeGames.map((g) => g.exec_name));
+
+  return (
+    <div className="min-h-screen bg-[#0b0f19] text-slate-100 flex flex-col selection:bg-indigo-500 selection:text-white">
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-5 duration-300">
+          <div
+            className={`px-4 py-3 rounded-xl shadow-2xl flex items-center space-x-2 text-xs sm:text-sm font-medium border ${
+              toast.type === "success"
+                ? "bg-emerald-950/90 border-emerald-500/40 text-emerald-200"
+                : "bg-rose-950/90 border-rose-500/40 text-rose-200"
+            }`}
+          >
+            {toast.type === "success" ? (
+              <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            )}
+            <span>{toast.message}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Navigation Header */}
+      <Navbar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        openLegalModal={() => setIsLegalModalOpen(true)}
+        systemInfo={systemInfo}
+        ipcStatus={ipcStatus}
+        activeCount={activeGames.length}
+      />
+
+      {/* Live Active Quest Timer Bar */}
+      {activeGames.length > 0 && (
+        <ActiveQuestBar
+          activeGame={activeGames[0]}
+          onStop={handleStopGame}
+          isStopping={isStopping}
+        />
+      )}
+
+      {/* Main Content Body */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {activeTab === "catalog" && (
+          <QuestCatalog
+            games={games}
+            onLaunchGame={handleLaunchGame}
+            onSelectForIpc={handleSelectForIpc}
+            activeExecNames={activeExecNames}
+            onFetchRemoteList={handleFetchRemoteList}
+            isFetchingRemote={isFetchingRemote}
+            onAddCustomGame={handleAddCustomGame}
+          />
+        )}
+
+        {activeTab === "ipc" && (
+          <DirectIpcController
+            ipcStatus={ipcStatus}
+            onConnectIpc={handleConnectIpc}
+            onDisconnectIpc={handleDisconnectIpc}
+            isConnecting={isConnectingIpc}
+            prefillClientId={selectedIpcGame?.id}
+            prefillGameName={selectedIpcGame?.name}
+          />
+        )}
+
+        {activeTab === "runners" && <RunnersHub />}
+
+        {activeTab === "diagnostics" && (
+          <SystemDiagnostics
+            systemInfo={systemInfo}
+            ipcStatus={ipcStatus}
+            onRefresh={refreshSystemInfo}
+            isRefreshing={isRefreshingDiagnostics}
+          />
+        )}
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t border-white/5 py-4 bg-slate-950/60 text-center text-xs text-slate-500">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>LunarQuest Companion &copy; 2026 Project Lunar Contributors. MIT Licensed.</span>
+          <div className="flex items-center space-x-3 text-slate-400">
+            <button
+              onClick={() => setIsLegalModalOpen(true)}
+              className="hover:text-indigo-400 transition-colors"
+            >
+              Legal & Compliance Terms
+            </button>
+            <span>&bull;</span>
+            <span>Zero Remote Telemetry Guarantee</span>
+          </div>
+        </div>
+      </footer>
+
+      {/* Legal & Regulatory Modal */}
+      <LegalDocsModal
+        isOpen={isLegalModalOpen}
+        onClose={() => setIsLegalModalOpen(false)}
+      />
+    </div>
+  );
+};

@@ -1,0 +1,222 @@
+import React, { useState } from "react";
+import { X, Shield, FileText, Lock, AlertTriangle, Scale, CheckCircle2 } from "lucide-react";
+import { LegalDocType } from "../types";
+
+interface LegalDocsModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose }) => {
+  const [activeDoc, setActiveDoc] = useState<LegalDocType>("tos");
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 sm:p-6 animate-in fade-in duration-200">
+      <div className="bg-slate-900 border border-white/10 rounded-2xl max-w-4xl w-full h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+        {/* Modal Header */}
+        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-slate-950/70">
+          <div className="flex items-center space-x-3">
+            <div className="p-2 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-cyan-400">
+              <Shield className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
+                Project Lunar: Legal & Regulatory Documentation
+              </h3>
+              <p className="text-xs text-slate-400">
+                Official terms, EULA, privacy policy, non-affiliation disclaimers, and open-source license.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-all border border-white/5"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Tab Selection Bar */}
+        <div className="flex items-center space-x-2 px-6 py-3 border-b border-white/5 bg-slate-950/40 overflow-x-auto text-xs">
+          {[
+            { id: "tos", label: "Terms of Service", icon: FileText },
+            { id: "privacy", label: "Privacy Policy", icon: Lock },
+            { id: "eula", label: "EULA", icon: Scale },
+            { id: "disclaimer", label: "Non-Affiliation Disclaimer", icon: AlertTriangle },
+            { id: "license", label: "MIT License", icon: CheckCircle2 },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isCurrent = activeDoc === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveDoc(tab.id as LegalDocType)}
+                className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl font-medium transition-all whitespace-nowrap ${
+                  isCurrent
+                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
+                    : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Modal Scrollable Body */}
+        <div className="flex-1 overflow-y-auto p-6 text-slate-300 text-xs sm:text-sm font-sans leading-relaxed space-y-4">
+          {activeDoc === "tos" && (
+            <div className="space-y-4">
+              <h2 className="text-lg font-bold text-white border-b border-white/10 pb-2">
+                LunarQuest Terms of Service & User Agreement
+              </h2>
+              <p className="text-slate-400 font-mono text-[11px]">
+                Effective Date: November 16, 2026 | Project Lunar Legal Documentation
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">1. Functional Scope & Nature of Software</h4>
+              <p>
+                LunarQuest is an open-source, client-side developer utility and game presence emulation framework engineered exclusively to facilitate cross-platform presence bridging, local inter-process communication (IPC) simulation, window title orchestration, and development-stage activity presence simulation across Apple macOS, Microsoft Windows, and GNU/Linux environments.
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">2. Grant of Limited License</h4>
+              <p>
+                Subject to User's strict adherence to this Agreement and the applicable MIT open-source license, Licensor grants User a personal, revocable, non-exclusive, non-transferable, royalty-free license to download, install, execute, and utilize the executable binaries of LunarQuest on hardware legitimately owned or controlled by User.
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">3. User Warranties & Prohibited Conduct</h4>
+              <p>
+                User warrants that User shall not utilize the Software for any fraudulent, malicious, or tortious purpose, nor package or distribute the Software alongside spyware, trojans, or ransomware. User retains sole, non-delegable responsibility for the configuration of game identifiers and socket connections.
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">4. Assumption of Risk & Third-Party Terms</h4>
+              <p>
+                User acknowledges that online service providers (including Discord Inc.) maintain independent Terms of Service. User voluntarily assumes all foreseeable and unforeseeable risks, including administrative actions, warnings, rate-limiting, forfeitures of virtual promotions, or account restrictions.
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">5. Absolute Disclaimer of Warranties</h4>
+              <p className="font-mono text-xs bg-slate-950 p-3 rounded-xl border border-white/5 text-slate-400">
+                TO THE MAXIMUM EXTENT PERMITTED UNDER APPLICABLE LAW, THE SOFTWARE IS PROVIDED ENTIRELY ON AN "AS IS" AND "AS AVAILABLE" BASIS, WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR FREEDOM FROM PROGRAMMING ERRORS.
+              </p>
+            </div>
+          )}
+
+          {activeDoc === "privacy" && (
+            <div className="space-y-4">
+              <h2 className="text-lg font-bold text-white border-b border-white/10 pb-2">
+                LunarQuest Privacy Policy & Local-Only Guarantee
+              </h2>
+              <p className="text-slate-400 font-mono text-[11px]">
+                Effective Date: November 16, 2026 | Privacy-by-Design Architecture
+              </p>
+              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 space-y-1">
+                <span className="font-bold block">100% Zero-Remote Surveillance Commitment</span>
+                <p className="text-xs">
+                  LunarQuest contains zero analytics beacons, tracking cookies, telemetry collectors, or remote crash loggers. All data operations are strictly intra-device.
+                </p>
+              </div>
+              <h4 className="text-sm font-semibold text-cyan-300">1. Zero Credential Collection</h4>
+              <p>
+                We do NOT ask for, read, inspect, store, or transmit your Discord credentials, user authentication tokens, email addresses, passwords, or Multi-Factor Authentication (MFA) secrets.
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">2. Local Process & Socket Boundaries</h4>
+              <p>
+                Window generation, process emulation, and IPC socket communications occur exclusively through local Unix Domain Sockets ($TMPDIR/discord-ipc-0) or Windows Named Pipes (\\.\pipe\discord-ipc-0).
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">3. International Compliance (GDPR & CCPA)</h4>
+              <p>
+                Because no personal data is collected or transmitted to external servers, Project Lunar acts neither as a Data Controller nor Data Processor under GDPR Regulation (EU) 2016/679, and sells no consumer data under the California Consumer Privacy Act (CCPA).
+              </p>
+            </div>
+          )}
+
+          {activeDoc === "eula" && (
+            <div className="space-y-4">
+              <h2 className="text-lg font-bold text-white border-b border-white/10 pb-2">
+                LunarQuest End-User License Agreement ("EULA")
+              </h2>
+              <p className="text-slate-400 font-mono text-[11px]">
+                Effective Date: November 16, 2026 | End-User Rights & Covenants
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">1. Intellectual Property & Branding</h4>
+              <p>
+                "LunarQuest", "Project Lunar", and related logos are trademarks of Project Lunar. All third-party game titles, trademarks, and corporate identifiers referenced within the application are the property of their respective owners, utilized solely for nominative identification and technical compatibility.
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">2. Limitation of Liability</h4>
+              <p>
+                In no event shall Project Lunar or its contributors be liable for any indirect, special, incidental, punitive, or consequential damages, including loss of profits, third-party account disciplinary actions, or data loss.
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">3. Export Controls</h4>
+              <p>
+                User warrants that User is not located in any sanctioned territory or on any denied-party registry under United States or international export administration laws.
+              </p>
+            </div>
+          )}
+
+          {activeDoc === "disclaimer" && (
+            <div className="space-y-4">
+              <h2 className="text-lg font-bold text-white border-b border-white/10 pb-2">
+                Legal Disclaimer & Non-Affiliation Statement
+              </h2>
+              <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 space-y-1">
+                <span className="font-bold block">NON-AFFILIATION NOTICE</span>
+                <p className="text-xs">
+                  LunarQuest is an independent community project and is NOT affiliated with, authorized, endorsed, or sponsored by Discord Inc., Microsoft Corporation, Valve Corporation, Epic Games, or any game developer.
+                </p>
+              </div>
+              <h4 className="text-sm font-semibold text-cyan-300">Nominative Trademark Notice</h4>
+              <p>
+                All company, product, and service names used in this application are for identification purposes only. All trademarks and registered trademarks are the property of their respective owners.
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">Compliance with Online Platform Rules</h4>
+              <p>
+                Users are solely responsible for ensuring that their use of presence emulation tools complies with the Terms of Service and Community Guidelines of any online service or platform they utilize.
+              </p>
+            </div>
+          )}
+
+          {activeDoc === "license" && (
+            <div className="space-y-4">
+              <h2 className="text-lg font-bold text-white border-b border-white/10 pb-2">
+                MIT Open-Source License
+              </h2>
+              <p className="text-slate-400 font-mono text-[11px]">
+                Copyright (c) 2026 Project Lunar Contributors
+              </p>
+              <pre className="p-4 rounded-xl bg-slate-950 border border-white/10 font-mono text-xs text-slate-300 whitespace-pre-wrap leading-relaxed">
+{`Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`}
+              </pre>
+            </div>
+          )}
+        </div>
+
+        {/* Modal Footer */}
+        <div className="px-6 py-4 border-t border-white/10 flex items-center justify-between bg-slate-950/70">
+          <span className="text-xs text-slate-500 font-mono">
+            Files stored locally in Project Lunar root repository
+          </span>
+          <button
+            onClick={onClose}
+            className="px-5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-all shadow-md shadow-indigo-600/30"
+          >
+            I Acknowledge & Understand
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
