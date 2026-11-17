@@ -1,8 +1,10 @@
 export const RELEASE = {
-  version: "1.2.1",
-  macos: "/downloads/LunarQuest_1.2.1_aarch64.dmg",
-  windows: "/downloads/lunarquest-runner.exe",
-  linux: "/downloads/lunarquest-runner-linux",
+  version: "1.3.0",
+  macos: "/downloads/LunarQuest_1.3.0_aarch64.dmg",
+  windows: "/downloads/LunarQuest_1.3.0_x64-setup.exe",
+  windowsMsi: "/downloads/LunarQuest_1.3.0_x64_en-US.msi",
+  linux: "/downloads/LunarQuest_1.3.0_amd64.deb",
+  linuxRpm: "/downloads/LunarQuest-1.3.0-1.x86_64.rpm",
   darwinRunner: "/downloads/lunarquest-runner-darwin",
   releasePage: "/downloads/",
   support: "https://ko-fi.com/1tslunar",
@@ -24,16 +26,16 @@ export const PLATFORMS = {
   windows: {
     label: "Windows",
     detail: "x86-64",
-    format: "PE32+ runner",
+    format: "Setup installer",
     href: RELEASE.windows,
-    fileName: "lunarquest-runner.exe",
+    fileName: `LunarQuest_${RELEASE.version}_x64-setup.exe`,
   },
   linux: {
     label: "Linux",
     detail: "x86-64",
-    format: "Static ELF",
+    format: "DEB installer",
     href: RELEASE.linux,
-    fileName: "lunarquest-runner-linux",
+    fileName: `LunarQuest_${RELEASE.version}_amd64.deb`,
   },
 } as const;
 
@@ -89,7 +91,7 @@ export const FEATURES: Feature[] = [
 
 export const SPECS = [
   { label: "Runtime", value: "Tauri 2 / Rust" },
-  { label: "Targets", value: "macOS arm64 · Windows x64 · Linux musl" },
+  { label: "Targets", value: "macOS arm64 · Windows x64 · Linux x64" },
   { label: "Catalog", value: "25,296 detectable titles" },
   { label: "Transport", value: "Unix socket / Named pipe" },
   { label: "Credentials", value: "None requested" },
@@ -105,7 +107,7 @@ export const TICKER_ITEMS = [
   "ZERO TOKEN ACCESS",
   "MACOS · WINDOWS · LINUX",
   "15:00 THRESHOLD",
-  "v1.2.1",
+  "v1.3.0",
 ];
 
 export const CAMPAIGNS = [
@@ -132,7 +134,7 @@ export const FOOTER_GROUPS = [
     links: [
       { label: "macOS · .dmg", href: RELEASE.macos },
       { label: "Windows · .exe", href: RELEASE.windows },
-      { label: "Linux · ELF", href: RELEASE.linux },
+      { label: "Linux · .deb", href: RELEASE.linux },
       { label: "All releases", href: RELEASE.releasePage },
     ],
   },

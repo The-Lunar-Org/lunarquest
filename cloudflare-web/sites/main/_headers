@@ -23,6 +23,18 @@
   Cache-Control: public, max-age=31536000, immutable
   Content-Disposition: attachment
 
+/downloads/*.msi
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Disposition: attachment
+
+/downloads/*.deb
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Disposition: attachment
+
+/downloads/*.rpm
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Disposition: attachment
+
 /downloads/lunarquest-runner-linux
   Cache-Control: public, max-age=31536000, immutable
   Content-Disposition: attachment
