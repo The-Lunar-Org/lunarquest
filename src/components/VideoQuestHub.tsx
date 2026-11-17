@@ -23,8 +23,8 @@ export const VideoQuestHub: React.FC = () => {
     return "darwin";
   });
 
-  // Safe Real-Time Background Bookmarklet (Guaranteed ZERO 400 Bad Request errors)
-  const safeBookmarklet = `javascript:(function(){try{Object.defineProperty(document,'hidden',{get:()=>false,configurable:true});Object.defineProperty(document,'visibilityState',{get:()=>'visible',configurable:true});window.addEventListener('visibilitychange',(e)=>e.stopImmediatePropagation(),true);window.addEventListener('blur',(e)=>e.stopImmediatePropagation(),true);}catch(e){}function maintain(){document.querySelectorAll('video').forEach(v=>{v.muted=true;v.playbackRate=1.0;if(v.paused)v.play().catch(()=>{});});}maintain();setInterval(maintain,1000);alert('LunarQuest Background Mode Active!\\n\\n• Audio Muted\\n• Tab-Focus Spoof Active\\n• Real-Time Pacing (Zero 400 Errors)\\n\\nYou can switch tabs or minimize; progress will continue!');})();`;
+  // Safe Real-Time Background Bookmarklet (Guaranteed ZERO 400 Bad Request errors & Anti-Away Pause)
+  const safeBookmarklet = `javascript:(function(){try{Object.defineProperty(document,'hidden',{get:()=>false,configurable:true});Object.defineProperty(document,'visibilityState',{get:()=>'visible',configurable:true});Document.prototype.hasFocus=()=>true;window.addEventListener('visibilitychange',e=>e.stopImmediatePropagation(),true);window.addEventListener('blur',e=>e.stopImmediatePropagation(),true);HTMLMediaElement.prototype.pause=function(){return Promise.resolve();};}catch(e){}function m(){document.querySelectorAll('video').forEach(v=>{v.muted=true;v.playbackRate=1.0;if(v.paused)v.play().catch(()=>{});});document.querySelectorAll('div,p,span').forEach(el=>{if(el.textContent&&el.textContent.includes('We paused the video while you are away')){el.style.display='none';}});}m();setInterval(m,500);alert('🌙 LunarQuest Away-Shield Active!\\n\\n• Away-Pause Blocked\\n• Audio Muted\\n• Tab-Focus Spoofed\\n\\nYou can switch tabs or minimize; progress will never pause!');})();`;
 
   const copyToClipboard = async (text: string, label: string) => {
     try {
