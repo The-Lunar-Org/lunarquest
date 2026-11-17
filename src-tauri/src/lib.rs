@@ -628,8 +628,8 @@ async fn count_detectable_games(
 /// UI can warn that Discord prioritizes a foreground/active game over background Quest runners.
 ///
 /// A short result cache bounds how often this relatively expensive process-table scan can run.
-static CONFLICT_CACHE: once_cell::sync::Lazy<StdMutex<Option<(Instant, Vec<GameConflict>)>>> =
-    once_cell::sync::Lazy::new(|| StdMutex::new(None));
+type ConflictCache = once_cell::sync::Lazy<StdMutex<Option<(Instant, Vec<GameConflict>)>>>;
+static CONFLICT_CACHE: ConflictCache = once_cell::sync::Lazy::new(|| StdMutex::new(None));
 
 #[tauri::command]
 fn get_active_game_conflicts(
@@ -698,7 +698,7 @@ async fn fetch_discord_detectable_games(handle: AppHandle, force_refresh: Option
 #[tauri::command]
 async fn fetch_latest_github_release() -> Result<String, String> {
     let client = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.5.3 (macOS/Darwin)")
+        .user_agent("LunarQuest-Desktop-App/1.5.4 (macOS/Darwin)")
         // A sunset release channel must never stall the UI: fail fast and stay local.
         .timeout(Duration::from_secs(4))
         .build()
@@ -742,7 +742,7 @@ async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
     let cache_file = app_data_dir.join("active_quests_cache.json");
 
     let client = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.5.3")
+        .user_agent("LunarQuest-Desktop-App/1.5.4")
         .timeout(std::time::Duration::from_secs(10))
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
@@ -861,7 +861,7 @@ async fn submit_in_app_report(
 
     // LOW-02: Cryptographically unguessable ticket ID
     let random_suffix = uuid::Uuid::new_v4().to_string();
-    let ticket_id = format!("LUNAR-{}-{}", timestamp, &random_suffix[..8].to_uppercase());
+    let ticket_id = format!("LUNAR-{}-{}", timestamp, random_suffix[..8].to_uppercase());
 
     // MED-04: Sanitize user input to prevent Discord webhook injection / @everyone abuse and
     // strip control / bidi-override characters that could spoof the rendered report.
@@ -905,8 +905,9 @@ async fn submit_in_app_report(
     let _ = std::fs::write(&log_file, serde_json::to_string_pretty(&reports).unwrap_or_default());
 
     let mut dispatched = false;
+    let mut remote_ticket: Option<String> = None;
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.5.3")
+        .user_agent("LunarQuest-Desktop-App/1.5.4")
         .timeout(std::time::Duration::from_secs(4))
         .build()
     {
@@ -916,12 +917,22 @@ async fn submit_in_app_report(
             .send()
             .await
         {
-            dispatched = response.status().is_success();
+            if response.status().is_success() {
+                dispatched = true;
+                // Prefer the edge-issued ticket id so the id shown to the user matches the
+                // one visible in Mission Control; fall back to the local id if absent.
+                if let Ok(value) = response.json::<serde_json::Value>().await {
+                    remote_ticket = value
+                        .get("ticketId")
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.to_string());
+                }
+            }
         }
     }
 
     if dispatched {
-        Ok(ticket_id)
+        Ok(remote_ticket.unwrap_or(ticket_id))
     } else {
         Err(format!(
             "Support desk unreachable. Report {} was saved locally.",
@@ -1150,7 +1161,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.5.3"
+        "version": "v1.5.4"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());
@@ -1643,7 +1654,7 @@ fn scan_installed_candidates() -> Vec<InstalledGameCandidate> {
         push_candidate(&mut candidates, &mut seen, name, path);
     }
 
-    candidates.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    candidates.sort_by_key(|a| a.name.to_lowercase());
     candidates.truncate(150);
     candidates
 }
@@ -1666,14 +1677,7 @@ fn navigation_guard<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
                 return true;
             }
             match url.host_str() {
-                Some(host)
-                    if matches!(
-                        host,
-                        "tauri.localhost" | "ipc.localhost" | "asset.localhost"
-                    ) =>
-                {
-                    true
-                }
+                Some("tauri.localhost" | "ipc.localhost" | "asset.localhost") => true,
                 Some(host) if cfg!(debug_assertions) && matches!(host, "localhost" | "127.0.0.1") => {
                     true
                 }

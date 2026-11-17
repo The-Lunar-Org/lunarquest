@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Activity, CheckCircle2, HardDrive, Radio, RefreshCw, Shield, Terminal, Zap } from "lucide-react";
+import { Activity, CheckCircle2, HardDrive, Radio, RefreshCw, Shield, Terminal } from "lucide-react";
 
 const SLOTS = Array.from({ length: 10 }, (_, index) => index);
 

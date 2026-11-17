@@ -22,8 +22,18 @@ export interface SafeQuestReportPayload {
   erasureToken?: string;
 }
 
-const DEFAULT_EDGE_API_URL = "https://lunarquest-leaderboard.pages.dev/api/telemetry/quest-complete";
-const DEFAULT_EDGE_DELETE_URL = "https://lunarquest-leaderboard.pages.dev/api/user/delete";
+/**
+ * Canonical leaderboard API origin. Every surface (desktop app, leaderboard site, admin) must use
+ * this same Pages Functions deployment so all reads/writes hit the same D1 database. A host page
+ * can override it with `window.__LUNARQUEST_API_ORIGIN__` for local testing.
+ */
+export const LEADERBOARD_API_ORIGIN =
+  (typeof window !== "undefined" &&
+    (window as Window & { __LUNARQUEST_API_ORIGIN__?: string }).__LUNARQUEST_API_ORIGIN__) ||
+  "https://lunarquest.pages.dev";
+
+const DEFAULT_EDGE_API_URL = `${LEADERBOARD_API_ORIGIN}/api/telemetry/quest-complete`;
+const DEFAULT_EDGE_DELETE_URL = `${LEADERBOARD_API_ORIGIN}/api/user/delete`;
 const STORAGE_OPTIN_KEY = "lunarquest_leaderboard_optin";
 const STORAGE_HANDLE_KEY = "lunarquest_leaderboard_handle";
 const STORAGE_DEVICE_KEY = "lunarquest_device_id";
@@ -87,31 +97,11 @@ export function getSavedHandle(): string {
   }
 }
 
-/**
- * Self-serve erasure (GDPR Art. 17 / CCPA). Deletes the public edge record keyed by
- * the device identifier and always clears local consent + identifiers, even if the
- * network call fails, so the device stops reporting immediately.
- */
-export async function eraseLeaderboardData(
-  apiUrl: string = DEFAULT_EDGE_DELETE_URL
-): Promise<{ success: boolean; message: string }> {
-  let remoteMessage = "";
-  let remoteOk = false;
-  try {
-    const deviceId = getDeviceId();
-    const erasureToken = getErasureToken();
-    const response = await fetch(apiUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ deviceId, erasureToken }),
-    });
-    const result = await response.json().catch(() => ({}));
-    remoteOk = response.ok && Boolean(result?.success);
-    remoteMessage = result?.message || result?.error || `HTTP ${response.status}`;
-  } catch (error) {
-    remoteMessage = error instanceof Error ? error.message : "Edge unreachable";
-  }
+export function getErasureIdentifiers(): { deviceId: string; erasureToken: string } {
+  return { deviceId: getDeviceId(), erasureToken: getErasureToken() };
+}
 
+function clearLocalErasureState(): void {
   try {
     localStorage.removeItem(STORAGE_OPTIN_KEY);
     localStorage.removeItem(STORAGE_HANDLE_KEY);
@@ -120,12 +110,70 @@ export async function eraseLeaderboardData(
   } catch {
     // Storage disabled — in-memory consent is still revoked for this session.
   }
+}
+
+/**
+ * Self-serve erasure (GDPR Art. 17 / CCPA). Deletes the public edge record keyed by the device
+ * identifier. Identifiers are only cleared locally when the edge confirms deletion (or reports
+ * that no record exists), so a network failure never strands the user without an erasure key.
+ */
+export async function eraseLeaderboardData(
+  apiUrl: string = DEFAULT_EDGE_DELETE_URL
+): Promise<{ success: boolean; deleted: boolean; message: string; status?: number }> {
+  const { deviceId, erasureToken } = getErasureIdentifiers();
+
+  let response: Response;
+  try {
+    response = await fetch(apiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deviceId, erasureToken }),
+    });
+  } catch {
+    return {
+      success: false,
+      deleted: false,
+      message:
+        "Could not reach the leaderboard edge. Your device ID and erasure token were kept so you can retry.",
+    };
+  }
+
+  const result = (await response.json().catch(() => ({}))) as {
+    ok?: boolean;
+    success?: boolean;
+    deleted?: boolean;
+    message?: string;
+    error?: string;
+  };
+
+  if (response.ok && (result.deleted || result.ok || result.success)) {
+    clearLocalErasureState();
+    return {
+      success: true,
+      deleted: true,
+      message: result.message || "Public record erased.",
+      status: response.status,
+    };
+  }
+
+  if (response.status === 404) {
+    // No matching public record remains; clearing the local keys is safe.
+    clearLocalErasureState();
+    return {
+      success: true,
+      deleted: false,
+      message: result.error || "No public record found matching that identifier.",
+      status: 404,
+    };
+  }
 
   return {
-    success: true,
-    message: remoteOk
-      ? `Leaderboard record erased. ${remoteMessage}`.trim()
-      : "Local consent and identifiers erased. The edge record could not be reached — it will be removed on the next successful erase attempt.",
+    success: false,
+    deleted: false,
+    message:
+      result.error ||
+      `Erasure failed (HTTP ${response.status}). Your identifiers were kept so you can retry.`,
+    status: response.status,
   };
 }
 
@@ -144,9 +192,14 @@ export async function reportQuestCompletionSafely(
     };
   }
 
-  // 2. Security Shield: Prevent accidental leak of sensitive credentials
+  // 2. Security Shield: Prevent accidental leak of sensitive credentials.
+  // Deliberately does NOT match the public erasure identifier/token fields we add below.
   const serialized = JSON.stringify(payload);
-  if (/token|password|auth|secret|credential|cookie|discord_token/i.test(serialized)) {
+  if (
+    /(discord[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|authorization|bearer\s|password|cookie)/i.test(
+      serialized
+    )
+  ) {
     console.error("[Privacy Shield] Blocked telemetry payload containing sensitive keys.");
     return {
       success: false,

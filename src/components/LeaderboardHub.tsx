@@ -16,7 +16,8 @@ import {
   Trophy,
 } from "lucide-react";
 import { CommunityLeaderboardStats, LeaderboardUser, LedgerSummary } from "../types";
-import { getSavedHandle, isLeaderboardOptedIn, setLeaderboardOptIn } from "../lib/telemetry";
+import { getSavedHandle, isLeaderboardOptedIn, LEADERBOARD_API_ORIGIN, setLeaderboardOptIn } from "../lib/telemetry";
+import { ErasurePanel } from "./ErasurePanel";
 import { Button } from "./ui/Button";
 import { Input, Select } from "./ui/Input";
 import { SearchInput } from "./ui/SearchInput";
@@ -176,7 +177,7 @@ export const LeaderboardHub: React.FC = () => {
   const fetchEdgeLeaderboard = async () => {
     setIsLoading(true);
     try {
-      const hosts = ["https://lunarquest-leaderboard.pages.dev"];
+      const hosts = [LEADERBOARD_API_ORIGIN];
       let loaded = false;
 
       for (const host of hosts) {
@@ -385,6 +386,13 @@ export const LeaderboardHub: React.FC = () => {
           )}
         </div>
       </div>
+
+      <ErasurePanel
+        onErased={() => {
+          setOptedIn(false);
+          setConsentChecked(false);
+        }}
+      />
 
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {(localMode

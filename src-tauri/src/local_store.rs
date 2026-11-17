@@ -89,7 +89,7 @@ impl AppSettings {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CustomGame {
     pub id: String,
@@ -98,18 +98,6 @@ pub struct CustomGame {
     /// Per-game override. 0 means continuous; `null` inherits the app-wide setting.
     pub quest_duration_seconds: Option<u32>,
     pub category: Option<String>,
-}
-
-impl Default for CustomGame {
-    fn default() -> Self {
-        Self {
-            id: String::new(),
-            name: String::new(),
-            executables: Vec::new(),
-            quest_duration_seconds: None,
-            category: None,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -297,7 +285,7 @@ pub fn ledger_summary(app_data_dir: &Path) -> LedgerSummary {
 
 fn summarize(state: &UserState) -> LedgerSummary {
     let mut entries = state.ledger.clone();
-    entries.sort_by(|a, b| b.completed_at.cmp(&a.completed_at));
+    entries.sort_by_key(|a| std::cmp::Reverse(a.completed_at));
     LedgerSummary {
         total_quests: entries.len() as u32,
         total_minutes: entries.iter().map(|entry| entry.duration_minutes).sum(),

@@ -1,5 +1,11 @@
 const numberFormat = new Intl.NumberFormat("en-US");
 
+// One canonical API/D1 deployment for the desktop app, main site, leaderboard, and admin.
+// The same-origin deployment is kept only as a resilient fallback for GET reads.
+const CANONICAL_API_ORIGIN = String(
+  window.LUNARQUEST_API_ORIGIN || "https://lunarquest.pages.dev"
+).replace(/\/$/, "");
+
 const elements = {
   headerStatus: document.getElementById("header-status"),
   headerStatusText: document.getElementById("header-status-text"),
@@ -342,11 +348,11 @@ function render() {
   renderRows(rows);
 }
 
-async function fetchJson(path, options = {}) {
+async function fetchJsonOnce(url, options) {
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 5000);
+  const timeout = window.setTimeout(() => controller.abort(), 6000);
   try {
-    const response = await fetch(path, {
+    const response = await fetch(url, {
       credentials: "same-origin",
       cache: "no-store",
       ...options,
@@ -358,11 +364,42 @@ async function fetchJson(path, options = {}) {
       signal: controller.signal,
     });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload?.error || `HTTP ${response.status}`);
+    if (!response.ok) {
+      const error = new Error(payload?.error || `HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
     return payload;
   } finally {
     window.clearTimeout(timeout);
   }
+}
+
+async function fetchJson(path, options = {}) {
+  if (/^https?:\/\//i.test(path)) return fetchJsonOnce(path, options);
+  const method = String(options.method || "GET").toUpperCase();
+
+  if (method !== "GET") {
+    // Mutations hit the canonical origin once. Only retry same-origin when we never got an
+    // HTTP response, so a delete is never double-submitted.
+    try {
+      return await fetchJsonOnce(`${CANONICAL_API_ORIGIN}${path}`, options);
+    } catch (error) {
+      if (error.status) throw error;
+      return fetchJsonOnce(path, options);
+    }
+  }
+
+  const candidates = [`${CANONICAL_API_ORIGIN}${path}`, path];
+  let lastError;
+  for (const url of candidates) {
+    try {
+      return await fetchJsonOnce(url, options);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
 async function loadLeaderboard() {

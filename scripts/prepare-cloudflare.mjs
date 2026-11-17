@@ -54,6 +54,11 @@ if (fs.existsSync(markSource)) {
   fs.copyFileSync(markSource, path.join(publicRoot, "lunar-mark.svg"));
 }
 
+const logoSource = path.join(root, "public", "logo.png");
+if (fs.existsSync(logoSource)) {
+  fs.copyFileSync(logoSource, path.join(publicRoot, "logo.png"));
+}
+
 buildLegalDocs(publicRoot);
 
 console.log("Cloudflare Pages output prepared in cloudflare-web/sites/main.");

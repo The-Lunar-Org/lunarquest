@@ -16,7 +16,6 @@ interface TitleBarProps {
 export const TitleBar: React.FC<TitleBarProps> = ({ activeView, onOpenPalette }) => {
   const { actualOs, os, chromeMode } = usePlatform();
   const view = VIEW_MAP[activeView];
-  const isNativeMac = actualOs === "macos" && chromeMode === "native";
   const showCustomControls = chromeMode === "custom";
 
   if (chromeMode === "native" && actualOs === "linux") return null;

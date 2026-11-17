@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.5.3";
+export const CURRENT_VERSION = "1.5.4";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.5.4",
+    title: "Zero Loose Ends & Verification Sweep",
+    date: "November 18, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Closed the remaining verification gaps. The downloads page and both CLI installers now resolve only artifacts that actually exist in the published SHA-256 manifest, the current source version shows an honest in-build state, social preview metadata is consistent across all three sites, and the Rust and TypeScript suites pass with zero warnings.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Downloads and the CLI installers resolve the highest published, SHA-256-verified build from SHA256SUMS.txt; unavailable current-version packages show an explicit in-build state instead of 404 links.",
+      },
+      {
+        type: "security",
+        description:
+          "In-app support tickets now display the edge-issued id so they match Mission Control, and Windows runners are assigned a kill-on-close job object to prevent orphaned processes.",
+      },
+      {
+        type: "web",
+        description:
+          "Every surface now ships complete OpenGraph/Twitter preview metadata with a shared social image, and all local links/assets across the three sites resolve.",
+      },
+      {
+        type: "fix",
+        description:
+          "Cleared all clippy warnings across the desktop app and all three runners, removed leftover debug logging, and eliminated unused imports.",
+      },
+    ],
+  },
   {
     version: "1.5.3",
     title: "Legal Suite Correction & Enforced Data Boundaries",
     date: "November 18, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Every legal surface now matches the shipped code and our closed-source distribution model. Consent is an explicit checkbox, erasure and access are authenticated by a client-generated token, the edge rejects credential-shaped payloads, and the seventh legal document — the Accessibility Statement — is published as LEGAL / 07.",
     highlights: [

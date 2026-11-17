@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Power, Radio, Sparkles, Timer } from "lucide-react";
+import { CheckCircle2, Power, Radio, Timer } from "lucide-react";
 
 interface Preset {
   name: string;

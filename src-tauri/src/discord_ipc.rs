@@ -416,9 +416,10 @@ pub fn ipc_socket_slots() -> Vec<u32> {
 
     // Cache the scan for >=1s so a 3s UI poll (or a hostile caller) cannot force repeated
     // connect() probes against every candidate socket slot.
-    static SLOTS_CACHE: once_cell::sync::Lazy<
-        std::sync::Mutex<Option<(std::time::Instant, Vec<u32>)>>,
-    > = once_cell::sync::Lazy::new(|| std::sync::Mutex::new(None));
+    type SlotsCache =
+        once_cell::sync::Lazy<std::sync::Mutex<Option<(std::time::Instant, Vec<u32>)>>>;
+    static SLOTS_CACHE: SlotsCache =
+        once_cell::sync::Lazy::new(|| std::sync::Mutex::new(None));
 
     if let Ok(cache) = SLOTS_CACHE.lock() {
         if let Some((scanned_at, slots)) = cache.as_ref() {
