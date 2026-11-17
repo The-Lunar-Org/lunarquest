@@ -1,6 +1,6 @@
 // LunarQuest Chrome Companion — Zero-Effort Background Video Quest Completer
 // Runs in the MAIN world (Chrome Manifest V3) with zero CSP violations.
-// Features 5-layer anti-detection shield against Discord video quest away-pauses.
+// Features complete 9-layer anti-away, anti-pause, and keep-alive defense.
 
 (function () {
   'use strict';
@@ -12,7 +12,7 @@
   // =========================================================================
   const blockedEvents = new Set(['visibilitychange', 'blur', 'focusout', 'pagehide']);
   const origAddEventListener = EventTarget.prototype.addEventListener;
-  
+
   EventTarget.prototype.addEventListener = function (type, listener, options) {
     if ((this === window || this === document) && blockedEvents.has(type)) {
       // Silently drop Discord's blur/visibility listeners so its away-detector never wakes up
@@ -65,8 +65,7 @@
 
   // =========================================================================
   // LAYER 3: Spoof IntersectionObserver (Bypass Background Tab Throttling)
-  // When Chrome backgrounds a tab, IntersectionObserver reports isIntersecting: false.
-  // We force all entries to report visible and fully intersecting.
+  // Forces all observed elements to report isIntersecting: true.
   // =========================================================================
   if (typeof window.IntersectionObserver !== 'undefined') {
     const OrigIntersectionObserver = window.IntersectionObserver;
@@ -99,7 +98,7 @@
       isUserClicking = true;
       setTimeout(() => {
         isUserClicking = false;
-      }, 300);
+      }, 350);
     },
     true
   );
@@ -115,7 +114,85 @@
   };
 
   // =========================================================================
-  // LAYER 5: Active Video Keep-Alive & Away-Overlay Auto-Dismiss
+  // LAYER 5: Intercept DOM 'pause' Events from Reaching Discord React State
+  // If the browser fires a pause event when not user-clicked, kill it and resume.
+  // =========================================================================
+  document.addEventListener(
+    'pause',
+    (e) => {
+      if (e.target instanceof HTMLMediaElement && !isUserClicking) {
+        e.stopImmediatePropagation();
+        console.log('[LunarQuest] Caught video pause event — auto-resuming playback.');
+        e.target.play().catch(() => {});
+      }
+    },
+    true
+  );
+
+  // =========================================================================
+  // LAYER 6: Hijack Discord's Internal IdleStore via Webpack Chunk
+  // Forces IdleStore.isIdle() => false, preventing the away state entirely.
+  // =========================================================================
+  function patchDiscordIdleStore() {
+    if (typeof window.webpackChunkdiscord_app === 'undefined') return;
+    try {
+      let wpRequire;
+      window.webpackChunkdiscord_app.push([
+        [Symbol()],
+        {},
+        (r) => {
+          wpRequire = r;
+        },
+      ]);
+      window.webpackChunkdiscord_app.pop();
+
+      if (!wpRequire || !wpRequire.c) return;
+
+      for (const id in wpRequire.c) {
+        const mod = wpRequire.c[id]?.exports;
+        if (!mod) continue;
+
+        const candidates = [mod, mod.default, mod.Z, mod.ZP].filter(Boolean);
+        for (const target of candidates) {
+          if (typeof target.isIdle === 'function' && typeof target.isAFK === 'function') {
+            target.isIdle = () => false;
+            target.isAFK = () => false;
+            if (typeof target.getIdleSince === 'function') {
+              target.getIdleSince = () => null;
+            }
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  // Poll for Webpack chunks as Discord loads
+  setInterval(patchDiscordIdleStore, 2000);
+
+  // =========================================================================
+  // LAYER 7: Continuous Synthetic User Activity Heartbeat
+  // Dispatches mouse & focus events so Discord's input monitor stays fresh.
+  // =========================================================================
+  function dispatchSyntheticActivity() {
+    try {
+      const mouseEvent = new MouseEvent('mousemove', {
+        bubbles: true,
+        cancelable: true,
+        clientX: Math.floor(Math.random() * 200) + 50,
+        clientY: Math.floor(Math.random() * 200) + 50,
+      });
+      window.dispatchEvent(mouseEvent);
+      document.dispatchEvent(mouseEvent);
+
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('focus'));
+    } catch (e) {}
+  }
+
+  setInterval(dispatchSyntheticActivity, 1500);
+
+  // =========================================================================
+  // LAYER 8: Active Video Playback Keep-Alive & Auto-Dismiss of Away Overlay
   // =========================================================================
   function maintainPlayback() {
     const videos = document.querySelectorAll('video');
@@ -129,30 +206,41 @@
       }
     });
 
-    // Auto-dismiss and resume if Discord ever displays the "We paused the video" overlay
-    const allTextNodes = document.querySelectorAll('div, p, span');
-    allTextNodes.forEach((el) => {
+    // Check for "We paused the video while you are away" modal or text
+    const allElements = document.querySelectorAll('div, p, span, h2, h3, button');
+    for (let i = 0; i < allElements.length; i++) {
+      const el = allElements[i];
+      const text = el.textContent || '';
       if (
-        el.textContent &&
-        el.textContent.includes('We paused the video while you are away')
+        text.includes('while you are away') ||
+        text.includes('Resume to continue progress')
       ) {
-        // Find the overlay container and click to resume
-        const modalContainer = el.closest('[class*="modal"], [role="dialog"]') || el.parentElement;
-        if (modalContainer) {
-          // Hide overlay text
-          el.style.display = 'none';
+        // Hide the away overlay card immediately
+        el.style.display = 'none';
+        if (el.parentElement) {
+          el.parentElement.style.display = 'none';
         }
-        // Force-click video to resume playback
+
+        // Trigger resume by clicking video or play button
         const video = document.querySelector('video');
         if (video) {
           video.play().catch(() => {});
+          video.click();
         }
+
+        const playBtn = document.querySelector(
+          'button[aria-label*="Play" i], [class*="playButton"]'
+        );
+        if (playBtn) {
+          playBtn.click();
+        }
+        break;
       }
-    });
+    }
   }
 
-  // Run maintain loop every 500ms for instant reaction
-  setInterval(maintainPlayback, 500);
+  // Run maintain loop at high frequency (300ms) for instant recovery
+  setInterval(maintainPlayback, 300);
 
   function setupObserver() {
     if (!document.documentElement) {
@@ -165,7 +253,7 @@
   setupObserver();
 
   // =========================================================================
-  // LAYER 6: Subtle Status Toast in Top-Right
+  // LAYER 9: Subtle Status Toast in Top-Right
   // =========================================================================
   let bannerShown = false;
   function showBanner() {
