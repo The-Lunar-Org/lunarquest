@@ -5,6 +5,7 @@ import {
   Laptop,
   Activity,
   Film,
+  Trophy,
   MessageSquarePlus,
   Heart,
   Volume2,
@@ -18,8 +19,8 @@ import { LunarLogo } from "./LunarLogo";
 import { questAudio } from "../utils/audioChime";
 
 interface NavbarProps {
-  activeTab: "catalog" | "video" | "ipc" | "runners" | "diagnostics";
-  setActiveTab: (tab: "catalog" | "video" | "ipc" | "runners" | "diagnostics") => void;
+  activeTab: "catalog" | "video" | "leaderboard" | "ipc" | "runners" | "diagnostics";
+  setActiveTab: (tab: "catalog" | "video" | "leaderboard" | "ipc" | "runners" | "diagnostics") => void;
   openLegalModal: () => void;
   openUpdateModal: () => void;
   openDiscordModal: () => void;
@@ -77,6 +78,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {[
             { id: "catalog", label: "Quests", shortLabel: "Quests", icon: Laptop },
             { id: "video", label: "Video Quests", shortLabel: "Videos", icon: Film },
+            { id: "leaderboard", label: "Leaderboard", shortLabel: "Board", icon: Trophy },
             { id: "ipc", label: "Direct IPC", shortLabel: "IPC", icon: Radio },
             { id: "runners", label: "Runners", shortLabel: "Runners", icon: Terminal },
             { id: "diagnostics", label: "Diagnostics", shortLabel: "Stats", icon: Activity },

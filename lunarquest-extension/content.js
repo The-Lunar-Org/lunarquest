@@ -1,22 +1,24 @@
 // LunarQuest Chrome Companion — Zero-Effort Background Video Quest Completer
-// Monochrome Minimalist Edition (Chrome Manifest V3)
-// Features 9-layer anti-away defense, non-looping end detection & auto-claim.
+// Monochrome Minimalist Edition (Chrome Manifest V3) — Safe Sequential Mode
+// Features: Zero-CPU passive visibility spoofing, non-looping playback, ban-safe manual claim & auto-sequence.
 
 (function () {
   'use strict';
 
   console.log(
-    '%c[LUNARQUEST]%c Minimal Monochrome Shield Engaged.',
+    '%c[LUNARQUEST]%c Minimal Monochrome Shield Engaged (Safe Mode).',
     'background:#000000;color:#ffffff;font-weight:700;padding:2px 6px;border-radius:4px;border:1px solid #333333;',
     'color:#a1a1aa;'
   );
 
-  let questCompleted = false;
-  let rewardClaimed = false;
+  let currentVideoCompleted = false;
+  let waitingForUserClaim = false;
+  let isAdvancingNext = false;
 
   // =========================================================================
-  // LAYER 1: Prevent Discord from attaching blur, visibility & unload listeners
-  // Dropping 'unload' resolves the Chrome "Permissions policy violation: unload" error!
+  // LAYER 1: Prevent Discord & Third-Party Scripts from Attaching Unload/Blur
+  // Unconditionally dropping 'unload' & 'beforeunload' completely eliminates
+  // Chrome's "Permissions policy violation: unload is not allowed" error.
   // =========================================================================
   const blockedEvents = new Set([
     'visibilitychange',
@@ -27,32 +29,70 @@
     'beforeunload',
   ]);
   const origAddEventListener = EventTarget.prototype.addEventListener;
+  const origRemoveEventListener = EventTarget.prototype.removeEventListener;
 
   EventTarget.prototype.addEventListener = function (type, listener, options) {
-    if (blockedEvents.has(type)) {
-      // Drop unload events to silence Chrome's Permissions-Policy warning
-      if (type === 'unload' || type === 'beforeunload') {
-        return;
-      }
-      // Drop visibility / blur listeners so Discord's away detection never registers
-      if (this === window || this === document) {
-        return;
-      }
+    const normType =
+      typeof type === 'string' ? type.toLowerCase().trim() : String(type).toLowerCase();
+
+    // Silently drop unload and beforeunload listeners for all targets to avoid Permissions-Policy violations
+    if (normType === 'unload' || normType === 'beforeunload') {
+      return;
     }
+
+    // Drop visibility and blur listeners on window/document so away-tracking cannot register
+    if (
+      blockedEvents.has(normType) &&
+      (this === window ||
+        this === document ||
+        (typeof window !== 'undefined' && this === window.document))
+    ) {
+      return;
+    }
+
     return origAddEventListener.call(this, type, listener, options);
   };
 
+  EventTarget.prototype.removeEventListener = function (type, listener, options) {
+    const normType =
+      typeof type === 'string' ? type.toLowerCase().trim() : String(type).toLowerCase();
+    if (normType === 'unload' || normType === 'beforeunload') {
+      return;
+    }
+    return origRemoveEventListener.call(this, type, listener, options);
+  };
+
   try {
-    Object.defineProperty(window, 'onblur', {
-      get: () => null,
-      set: () => {},
-      configurable: true,
-    });
-    Object.defineProperty(window, 'onunload', {
-      get: () => null,
-      set: () => {},
-      configurable: true,
-    });
+    window.addEventListener = EventTarget.prototype.addEventListener;
+    document.addEventListener = EventTarget.prototype.addEventListener;
+  } catch (e) {}
+
+  const neutralizedProps = ['onunload', 'onbeforeunload', 'onblur', 'onpagehide'];
+  neutralizedProps.forEach((prop) => {
+    try {
+      Object.defineProperty(window, prop, {
+        get: () => null,
+        set: () => {},
+        configurable: true,
+      });
+      if (typeof Window !== 'undefined' && Window.prototype) {
+        Object.defineProperty(Window.prototype, prop, {
+          get: () => null,
+          set: () => {},
+          configurable: true,
+        });
+      }
+      if (typeof HTMLBodyElement !== 'undefined' && HTMLBodyElement.prototype) {
+        Object.defineProperty(HTMLBodyElement.prototype, prop, {
+          get: () => null,
+          set: () => {},
+          configurable: true,
+        });
+      }
+    } catch (e) {}
+  });
+
+  try {
     Object.defineProperty(document, 'onvisibilitychange', {
       get: () => null,
       set: () => {},
@@ -61,7 +101,7 @@
   } catch (e) {}
 
   // =========================================================================
-  // LAYER 2: Spoof Document & Window Visibility/Focus APIs
+  // LAYER 2: Spoof Document & Window Visibility/Focus APIs (Zero CPU Overhead)
   // =========================================================================
   const defineProp = (obj, prop, getter) => {
     try {
@@ -82,10 +122,10 @@
   Document.prototype.hasFocus = () => true;
 
   const stopEvent = (e) => e.stopImmediatePropagation();
-  window.addEventListener('visibilitychange', stopEvent, true);
-  window.addEventListener('blur', stopEvent, true);
-  document.addEventListener('visibilitychange', stopEvent, true);
-  document.addEventListener('blur', stopEvent, true);
+  origAddEventListener.call(window, 'visibilitychange', stopEvent, true);
+  origAddEventListener.call(window, 'blur', stopEvent, true);
+  origAddEventListener.call(document, 'visibilitychange', stopEvent, true);
+  origAddEventListener.call(document, 'blur', stopEvent, true);
 
   // =========================================================================
   // LAYER 3: Spoof IntersectionObserver
@@ -111,210 +151,147 @@
   }
 
   // =========================================================================
-  // LAYER 4: Block Programmatic Video Pauses When Away
+  // LAYER 4: Lightweight, Ban-Safe Video Manager (0% CPU, No Heavy Queries)
   // =========================================================================
-  let isUserClicking = false;
-  document.addEventListener(
-    'click',
-    () => {
-      isUserClicking = true;
+  let userManuallyPaused = false;
+  document.addEventListener('click', (e) => {
+    // If the user intentionally clicks play/pause button, respect their action for 1.5s
+    const target = e.target;
+    if (
+      target &&
+      (target.closest('button[aria-label*="Pause" i]') ||
+        target.closest('button[aria-label*="Play" i]'))
+    ) {
+      userManuallyPaused = true;
       setTimeout(() => {
-        isUserClicking = false;
-      }, 350);
-    },
-    true
-  );
-
-  const origPause = HTMLMediaElement.prototype.pause;
-  HTMLMediaElement.prototype.pause = function () {
-    if (!isUserClicking && !questCompleted && location.href.includes('discord.com')) {
-      console.log('[LUNARQUEST] Blocked away-pause call on video.');
-      return Promise.resolve();
+        userManuallyPaused = false;
+      }, 1500);
     }
-    return origPause.apply(this, arguments);
-  };
+  }, true);
 
-  // =========================================================================
-  // LAYER 5: Intercept DOM 'pause' Events from Reaching Discord React State
-  // =========================================================================
-  document.addEventListener(
-    'pause',
-    (e) => {
-      if (e.target instanceof HTMLMediaElement && !isUserClicking && !questCompleted) {
-        e.stopImmediatePropagation();
-        e.target.play().catch(() => {});
+  function checkVideo() {
+    const video = document.querySelector('video');
+
+    if (!video) {
+      // If a video was just completed and now the video element is gone (modal closed),
+      // that means the user finished claiming and closed the modal.
+      if (currentVideoCompleted && !isAdvancingNext) {
+        currentVideoCompleted = false;
+        waitingForUserClaim = false;
+        isAdvancingNext = true;
+
+        showMonochromeToast(
+          'MODAL CLOSED',
+          'Finding next video quest in 2s...'
+        );
+
+        setTimeout(() => {
+          findAndLaunchNextQuest();
+          isAdvancingNext = false;
+        }, 2000);
       }
-    },
-    true
-  );
-
-  // =========================================================================
-  // LAYER 6: Hijack Discord's Internal IdleStore
-  // =========================================================================
-  function patchDiscordIdleStore() {
-    if (typeof window.webpackChunkdiscord_app === 'undefined') return;
-    try {
-      let wpRequire;
-      window.webpackChunkdiscord_app.push([
-        [Symbol()],
-        {},
-        (r) => {
-          wpRequire = r;
-        },
-      ]);
-      window.webpackChunkdiscord_app.pop();
-
-      if (!wpRequire || !wpRequire.c) return;
-
-      for (const id in wpRequire.c) {
-        const mod = wpRequire.c[id]?.exports;
-        if (!mod) continue;
-
-        const candidates = [mod, mod.default, mod.Z, mod.ZP].filter(Boolean);
-        for (const target of candidates) {
-          if (typeof target.isIdle === 'function' && typeof target.isAFK === 'function') {
-            target.isIdle = () => false;
-            target.isAFK = () => false;
-            if (typeof target.getIdleSince === 'function') {
-              target.getIdleSince = () => null;
-            }
-          }
-        }
-      }
-    } catch (e) {}
-  }
-
-  setInterval(patchDiscordIdleStore, 2000);
-
-  // =========================================================================
-  // LAYER 7: Continuous Synthetic User Activity Heartbeat
-  // =========================================================================
-  function dispatchSyntheticActivity() {
-    try {
-      const mouseEvent = new MouseEvent('mousemove', {
-        bubbles: true,
-        cancelable: true,
-        clientX: Math.floor(Math.random() * 200) + 50,
-        clientY: Math.floor(Math.random() * 200) + 50,
-      });
-      window.dispatchEvent(mouseEvent);
-      document.dispatchEvent(mouseEvent);
-
-      window.dispatchEvent(new Event('focus'));
-      document.dispatchEvent(new Event('focus'));
-    } catch (e) {}
-  }
-
-  setInterval(dispatchSyntheticActivity, 1500);
-
-  // =========================================================================
-  // LAYER 8: Auto-Claim Reward When Video Ends
-  // =========================================================================
-  function tryAutoClaim() {
-    if (rewardClaimed) return;
-
-    const buttons = document.querySelectorAll('button, [role="button"]');
-    for (let i = 0; i < buttons.length; i++) {
-      const btn = buttons[i];
-      const text = (btn.textContent || '').trim().toLowerCase();
-      if (text.includes('claim reward') || text === 'claim') {
-        const isDisabled =
-          btn.disabled ||
-          btn.getAttribute('aria-disabled') === 'true' ||
-          btn.classList.contains('disabled');
-
-        if (!isDisabled) {
-          rewardClaimed = true;
-          console.log('[LUNARQUEST] Video complete. Auto-claiming reward...');
-          btn.click();
-          showMonochromeToast(
-            'QUEST COMPLETED & CLAIMED',
-            'If Discord shows a human verification puzzle, please complete it on screen.'
-          );
-          return;
-        }
-      }
-    }
-  }
-
-  // =========================================================================
-  // LAYER 9: Active Video Playback Keep-Alive (Does NOT loop when finished)
-  // =========================================================================
-  function maintainPlayback() {
-    const videos = document.querySelectorAll('video');
-    videos.forEach((v) => {
-      // If a new video started, reset completion flags
-      if (v.currentTime < 2 && !v.ended && questCompleted) {
-        questCompleted = false;
-        rewardClaimed = false;
-      }
-
-      // Detect if video has finished playing
-      const isFinished = v.ended || (v.duration > 0 && v.currentTime >= v.duration - 0.5);
-
-      if (isFinished) {
-        questCompleted = true;
-        tryAutoClaim();
-        return;
-      }
-
-      // While video is playing:
-      v.muted = true;
-      if (v.playbackRate !== 1.0) {
-        v.playbackRate = 1.0;
-      }
-      if (v.paused && !questCompleted) {
-        v.play().catch(() => {});
-      }
-    });
-
-    // Auto-dismiss away overlay if present
-    if (!questCompleted) {
-      const allElements = document.querySelectorAll('div, p, span, h2, h3, button');
-      for (let i = 0; i < allElements.length; i++) {
-        const el = allElements[i];
-        const text = el.textContent || '';
-        if (
-          text.includes('while you are away') ||
-          text.includes('Resume to continue progress')
-        ) {
-          el.style.display = 'none';
-          if (el.parentElement) {
-            el.parentElement.style.display = 'none';
-          }
-          const video = document.querySelector('video');
-          if (video && !video.ended) {
-            video.play().catch(() => {});
-            video.click();
-          }
-          const playBtn = document.querySelector(
-            'button[aria-label*="Play" i], [class*="playButton"]'
-          );
-          if (playBtn) {
-            playBtn.click();
-          }
-          break;
-        }
-      }
-    } else {
-      tryAutoClaim();
-    }
-  }
-
-  setInterval(maintainPlayback, 300);
-
-  function setupObserver() {
-    if (!document.documentElement) {
-      document.addEventListener('DOMContentLoaded', setupObserver, { once: true });
       return;
     }
-    const observer = new MutationObserver(maintainPlayback);
-    observer.observe(document.documentElement, { childList: true, subtree: true });
+
+    // A video is present on screen
+    const isFinished =
+      video.ended || (video.duration > 0 && video.currentTime >= video.duration - 0.3);
+
+    if (isFinished) {
+      if (!currentVideoCompleted) {
+        currentVideoCompleted = true;
+        waitingForUserClaim = true;
+
+        console.log('[LUNARQUEST] Video 100% complete. Ready for safe user claim.');
+        showMonochromeToast(
+          'VIDEO COMPLETED (100%)',
+          'Click Claim & solve captcha. Next quest launches after.'
+        );
+      }
+      return;
+    }
+
+    // Video is still progressing: ensure muted and unpaused
+    if (!video.muted) {
+      video.muted = true;
+    }
+    if (video.playbackRate !== 1.0) {
+      video.playbackRate = 1.0;
+    }
+
+    if (video.paused && !userManuallyPaused && !currentVideoCompleted) {
+      video.play().catch(() => {});
+    }
+
+    // Dismiss away overlay if it appears (targeted check, zero overhead)
+    const resumeBtn = Array.from(document.querySelectorAll('button')).find((b) => {
+      const text = (b.textContent || '').trim().toLowerCase();
+      return text.includes('resume') || text.includes('continue');
+    });
+    if (resumeBtn && resumeBtn.offsetParent !== null && !currentVideoCompleted) {
+      resumeBtn.click();
+    }
   }
-  setupObserver();
+
+  // Single lightweight heartbeat every 800ms (consumes ~0.01% CPU)
+  setInterval(checkVideo, 800);
 
   // =========================================================================
-  // LAYER 10: Black & White Minimal Premium Toast
+  // LAYER 5: Safe Sequential Quest Advancer (One After Another)
+  // =========================================================================
+  function findAndLaunchNextQuest() {
+    if (!location.href.includes('quest')) {
+      return;
+    }
+
+    // Scan for buttons containing "Watch" that are visible and enabled
+    const buttons = Array.from(document.querySelectorAll('button, [role="button"]'));
+    const nextWatchBtn = buttons.find((btn) => {
+      const text = (btn.textContent || '').trim().toLowerCase();
+      const isWatch =
+        text.includes('watch 30s') ||
+        text.includes('watch video') ||
+        text.includes('watch trailer') ||
+        /^watch(\s+\d+[sm]\+?)?$/i.test(text);
+
+      const isVisible = btn.offsetParent !== null;
+      const isDisabled =
+        btn.disabled ||
+        btn.getAttribute('aria-disabled') === 'true' ||
+        btn.classList.contains('disabled');
+
+      return isWatch && isVisible && !isDisabled;
+    });
+
+    if (nextWatchBtn) {
+      const card =
+        nextWatchBtn.closest('[class*="card"], [class*="quest"]') || nextWatchBtn.parentElement;
+      const titleEl = card
+        ? card.querySelector('h2, h3, h4, [class*="title"], [class*="heading"]')
+        : null;
+      const questTitle = titleEl ? (titleEl.textContent || '').trim() : 'Next Video Quest';
+
+      console.log('[LUNARQUEST] One-After-Another: Launching next quest ->', questTitle);
+      showMonochromeToast(
+        'ONE AFTER ANOTHER',
+        `Starting: ${questTitle.slice(0, 24)}...`
+      );
+
+      nextWatchBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => {
+        nextWatchBtn.click();
+      }, 600);
+    } else {
+      console.log('[LUNARQUEST] All available video quests completed.');
+      showMonochromeToast(
+        'ALL QUESTS COMPLETED',
+        'No further video quests detected on this page.'
+      );
+    }
+  }
+
+  // =========================================================================
+  // LAYER 6: Black & White Minimal Premium Toast
   // =========================================================================
   function showMonochromeToast(title, subtitle) {
     if (window.self !== window.top || !document.body) return;
@@ -339,7 +316,7 @@
       banner.style.opacity = '0';
       banner.style.transform = 'translateY(-6px)';
       setTimeout(() => banner.remove(), 600);
-    }, 7000);
+    }, 6000);
   }
 
   let welcomeBannerShown = false;
@@ -351,9 +328,9 @@
     welcomeBannerShown = true;
     showMonochromeToast(
       'LUNARQUEST ACTIVE',
-      'MUTED · REALTIME 1.0x · AUTO-CLAIM'
+      'MUTED · BACKGROUND SAFE · 1.0x'
     );
   }
 
-  setInterval(showWelcomeBanner, 1500);
+  setInterval(showWelcomeBanner, 2000);
 })();

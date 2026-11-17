@@ -1,69 +1,120 @@
-# 🌙 LunarQuest Cloudflare Web Platform & Leaderboard
+# 🌙 LunarQuest Cloudflare Web Edge & Telemetry Gateway
 
-A high-performance, edge-hosted community dashboard and verified quest analytics platform built for **Cloudflare Pages**, **Workers Functions**, and **Cloudflare D1**.
-
----
-
-## 🌟 Key Features
-
-- **Edge-Fast Community Leaderboard:** Real-time rankings of active LunarQuest runners with rank badges, public handles, OS platforms, and completed quest counts.
-- **Quest History Inspector:** Deep-dive modal inspecting individual quest logs, durations, and Discord Orbs claimed.
-- **Global Network Counters:** Aggregates total community quests, emulated hours, active runners, and top quest games.
-- **Live Search & Filter:** Instant filtering by OS platform (macOS, Windows, Linux) and sorting by quests or hours.
-- **Strict Data Minimization & Privacy Shield:** Automatically blocks sensitive keywords (e.g. `token`, `password`, `cookie`) and adheres to **GDPR Article 6(1)(a)** and **CCPA**.
-- **GDPR Article 17 Erasure:** Built-in self-service erasure button ("Right to be Forgotten") allowing any user to permanently expunge their data at any time.
+High-performance, minimal monochrome web platform deployed on **Cloudflare Pages & Workers Edge Functions** with Supabase storage integration.
 
 ---
 
-## 🚀 Quick Deployment to Cloudflare
+## ⚡ Quick Deployment with Cloudflare Wrangler
 
-### Method 1: Cloudflare Pages Direct Deploy (Fastest)
+### 1. Prerequisites
+- Node.js 18+
+- Cloudflare Account with Pages / Workers access
 
+### 2. Local Development (Instant Simulation)
+Runs a zero-dependency lightweight local server simulating Cloudflare Pages Functions:
 ```bash
-cd cloudflare-web
-
-# 1. Login to Cloudflare
-npx wrangler login
-
-# 2. Deploy directly to Cloudflare Pages
-npx wrangler pages deploy ./public --project-name=lunarquest-network
+npm run cf:dev
+# Access at http://localhost:8787
 ```
 
-### Method 2: Cloudflare D1 Database Provisioning (Optional Persistent Edge DB)
-
+Alternatively, run with Wrangler Pages Dev:
 ```bash
-# 1. Create a Cloudflare D1 database
+npm run cf:pages
+# or: npx wrangler pages dev cloudflare-web/public
+```
+
+---
+
+## 🚀 Production Deployment to Cloudflare Pages (`.pages.dev`)
+
+### Step 1: Login to Cloudflare Wrangler
+```bash
+npx wrangler login
+```
+
+### Step 2: Deploy Pages Project
+```bash
+npm run cf:deploy
+# Or directly:
+npx wrangler pages deploy cloudflare-web/public --project-name=lunarquest-leaderboard
+```
+
+Your web dashboard will be live at:
+`https://lunarquest-leaderboard.pages.dev` (or your customized `.pages.dev` domain).
+
+---
+
+## 🗄️ Database & Storage Bindings (Cloudflare D1 & Supabase)
+
+### Cloudflare D1 Database (Edge SQL)
+To initialize a distributed edge SQL database:
+```bash
+# 1. Create the D1 database
 npx wrangler d1 create lunarquest-db
 
-# 2. Apply the schema
-npx wrangler d1 execute lunarquest-db --file=./schema.sql
+# 2. Paste the generated database_id into cloudflare-web/wrangler.toml:
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "lunarquest-db"
+# database_id = "<your-id-here>"
 
-# 3. Seed initial community stats
-npx wrangler d1 execute lunarquest-db --file=./seed.sql
-
-# 4. Bind the database in wrangler.toml
+# 3. Apply schema
+npx wrangler d1 execute lunarquest-db --file=./cloudflare-web/schema.sql
 ```
 
-### Method 3: Local Development Server
-
-Run the built-in local development server simulating Cloudflare Pages Functions:
-
-```bash
-cd cloudflare-web
-npm run dev
-# Server will start at http://localhost:8787
-```
+### Supabase Storage & Remote Vault
+Configure your Supabase credentials in `cloudflare-web/wrangler.toml` or via the Cloudflare Pages Dashboard (**Settings > Environment Variables**):
+- `SUPABASE_URL`: `https://<project-ref>.supabase.co`
+- `SUPABASE_ANON_KEY`: `<anon-key>`
+- `ADMIN_PASSWORD`: `Him@2009@Lunar`
+- `LUNAR_SECURITY_TARGET`: `1572149879281688636`
+- `DISCORD_SECURITY_WEBHOOK_URL`: Discord webhook targeting channel `1572149879281688636`
 
 ---
 
-## 🔒 Data Safety & Legal Charter Summary
+## 🧩 Companion Chrome Extension Ingestion
 
-| What is Collected (Safe Data) | What is NEVER Collected (Forbidden) |
-|---|---|
-| User-chosen public handle (e.g. `AstroRunner#4021`) | 🛑 Zero Discord tokens, sessions, or cookies |
-| Operating System category (`macOS`, `Windows`, `Linux`) | 🛑 Zero passwords, email addresses, or phone numbers |
-| Completed quest title & game name | 🛑 Zero private messages, chat logs, or friends lists |
-| Emulated duration (minutes) & estimated Orbs | 🛑 Zero persistent IP address logs (scrubbed at edge) |
-| Client application version (e.g. `1.1.0`) | 🛑 Zero local computer files or directory scanning |
+The Chrome companion extension (`lunarquest-extension/`) transmits completed video campaign telemetry directly to the edge gateway:
 
-For complete legal disclosures, inspect [LEGAL_DATA_COLLECTION_CHARTER.md](file:///Users/raj/Documents/Project/Project%20Lunar/LEGAL_DATA_COLLECTION_CHARTER.md) and [PRIVACY_POLICY.md](file:///Users/raj/Documents/Project/Project%20Lunar/PRIVACY_POLICY.md).
+```javascript
+// Payload schema for /api/telemetry/quest-complete
+{
+  "user_id": "usr_lunar_ext_01",
+  "username": "ChromeVanguard#771",
+  "discord_id": "1199345678901234567",
+  "game_name": "Genshin Impact",
+  "quest_title": "GENSHIN 5.2 VIDEO WATCH CAMPAIGN",
+  "duration_minutes": 15,
+  "orbs_earned": 700,
+  "platform": "Chrome Extension v1.2.0",
+  "client_version": "1.2.0-ext"
+}
+```
+
+The gateway automatically registers and aggregates extension users alongside desktop runners in both the public telemetry counters and the admin dashboard.
+
+---
+
+## 🛡️ Security Architecture & Breach Dispatch
+
+1. **Public Protection Tier (Zero-Trust Cover):**
+   - General visitors see aggregate community metrics, Cloudflare DDoS mitigation status, and GDPR compliance docs.
+   - Individual usernames, Discord IDs, and runner IPs remain masked behind the Anti-Scraping vault cover.
+2. **Admin Moderation Tier (`Him@2009@Lunar`):**
+   - Unmasks individual profiles, exact quest tallies, Discord snowflake IDs, and runner IPs.
+   - Enables one-click Discord Profile cards (`https://discord.com/users/<discord_id>`), IP Bans, and quest resets.
+3. **Automated Incident Dispatch (`1572149879281688636`):**
+   - Any incorrect security key attempt immediately generates a tamper-evident incident log and dispatches a high-priority alert to Discord target channel `1572149879281688636`.
+
+---
+
+## 🔄 Live GitHub Repository Stats Sync
+
+Synchronize live Cloudflare community metrics directly into the GitHub repository `README.md` shield badges:
+```bash
+npm run sync:stats
+```
+Updated Shields:
+- `[![Runners](https://img.shields.io/badge/Runners-15-black?style=flat-square&logo=cloudflare&logoColor=white)](#)`
+- `[![Quests](https://img.shields.io/badge/Quests%20Done-396-black?style=flat-square)](#)`
+- `[![Orbs](https://img.shields.io/badge/Orbs%20Claimed-277.2K-black?style=flat-square)](#)`

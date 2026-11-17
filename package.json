@@ -12,7 +12,11 @@
     "tauri": "tauri",
     "build:runners": "node scripts/build-runners.mjs",
     "tauri:build": "node scripts/build-runners.mjs && tauri build",
-    "tauri:dev": "node scripts/build-runners.mjs && tauri dev"
+    "tauri:dev": "node scripts/build-runners.mjs && tauri dev",
+    "cf:dev": "node cloudflare-web/server.mjs",
+    "cf:pages": "npx wrangler pages dev cloudflare-web/public",
+    "cf:deploy": "npx wrangler pages deploy cloudflare-web/public --project-name=lunarquest-leaderboard",
+    "sync:stats": "node scripts/sync-github-stats.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.2.0",

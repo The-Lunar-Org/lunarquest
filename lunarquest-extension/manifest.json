@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LunarQuest — Discord Quest Auto-Companion",
-  "version": "1.1.4",
+  "version": "1.1.6",
   "description": "Automatically bypasses Discord video quest tab-focus pauses, mutes audio, and ensures background completion without 400 Bad Request errors.",
   "permissions": [
     "tabs",
