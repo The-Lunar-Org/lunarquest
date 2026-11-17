@@ -173,6 +173,51 @@ async fn fetch_latest_github_release() -> Result<String, String> {
 }
 
 #[tauri::command]
+async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
+    let app_data_dir = handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+    let _ = std::fs::create_dir_all(&app_data_dir);
+    let cache_file = app_data_dir.join("active_quests_cache.json");
+
+    let client = reqwest::Client::builder()
+        .user_agent("LunarQuest-Desktop-App/1.1.0")
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+
+    let urls = [
+        "https://raw.githubusercontent.com/The-Lunar-Org/lunarquest/main/data/active-quests.json",
+        "https://raw.githubusercontent.com/Its-Lunar/lunarquest/main/data/active-quests.json",
+    ];
+
+    for url in &urls {
+        if let Ok(res) = client.get(*url).send().await {
+            if res.status().is_success() {
+                if let Ok(text) = res.text().await {
+                    if text.len() > 10 && text.contains("id") {
+                        let _ = std::fs::write(&cache_file, &text);
+                        return Ok(text);
+                    }
+                }
+            }
+        }
+    }
+
+    // Fallback: cached file
+    if cache_file.exists() {
+        if let Ok(text) = std::fs::read_to_string(&cache_file) {
+            if text.len() > 10 {
+                return Ok(text);
+            }
+        }
+    }
+
+    Err("Could not fetch active quests feed and no offline cache available.".to_string())
+}
+
+#[tauri::command]
 fn get_system_diagnostic_info() -> Result<SystemDiagnosticInfo, String> {
     let active = process_manager::get_active_games_list();
     
@@ -300,7 +345,8 @@ pub fn run() {
             get_system_diagnostic_info,
             check_discord_devtools,
             enable_discord_devtools,
-            fetch_latest_github_release
+            fetch_latest_github_release,
+            fetch_active_quests_feed
         ])
         .run(tauri::generate_context!())
         .expect("LunarQuest: runtime failure during Tauri application initialization");

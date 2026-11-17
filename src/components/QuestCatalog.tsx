@@ -78,8 +78,18 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   // Inspect / Select Executables Modal State
   const [selectedGameForExecModal, setSelectedGameForExecModal] = useState<GameEntry | null>(null);
 
-  // Active verified quest IDs
-  const activeQuestIds = useMemo(() => ["1314682894106497096", "1124351901702570034", "363445589247131668", "1461154307171811401"], []);
+  // Active verified quest IDs (fallback seed)
+  const activeQuestIds = useMemo(
+    () => [
+      "1314682894106497096", // Delta Force
+      "1124351901702570034", // Asphalt Legends Unite
+      "363445589247131668",  // Roblox
+      "1461154307171811401", // ARKNIGHTS: ENDFIELD
+      "1565580212664795249", // MapleStory Classic World
+      "1256193574228496465", // Where Winds Meet
+    ],
+    []
+  );
 
   const activeQuestGames = useMemo(() => {
     const seen = new Set<string>();
@@ -255,10 +265,13 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               </span>
             </div>
             <h2 className="text-base font-bold text-white tracking-tight">
-              Delta Force &bull; Asphalt &bull; Roblox &bull; Arknights: Endfield
+              {activeQuestGames.length > 0
+                ? activeQuestGames.map((g) => g.name).slice(0, 4).join(" • ") +
+                  (activeQuestGames.length > 4 ? ` • +${activeQuestGames.length - 4} more` : "")
+                : "Active Discord Quests"}
             </h2>
             <p className="text-xs text-zinc-400 mt-0.5 max-w-xl">
-              LunarQuest automatically detected active Discord quests with 700 Orbs rewards. Click below to start all active quests simultaneously in the background!
+              Synced with the Lunar Cloud Feed. Start all active quest games simultaneously to progress Discord Orbs in parallel!
             </p>
           </div>
 
