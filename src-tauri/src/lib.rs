@@ -212,7 +212,7 @@ async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
     let urls = [
-        "https://lunarquest.pages.dev/api/active-quests",
+        "https://lunar.pages.dev/api/active-quests",
         "https://raw.githubusercontent.com/The-Lunar-Org/lunarquest/main/data/active-quests.json",
         "https://raw.githubusercontent.com/Its-Lunar/lunarquest/main/data/active-quests.json",
     ];
@@ -366,33 +366,11 @@ async fn submit_in_app_report(
         .timeout(std::time::Duration::from_secs(6))
         .build()
     {
-        // 1. Dispatch to Cloudflare Edge Gateway (relay to Discord webhook without exposing secrets)
         let _ = client
-            .post("https://lunarquest.pages.dev/api/reports")
+            .post("https://lunar.pages.dev/api/reports")
             .json(&report_payload)
             .send()
             .await;
-
-        // 2. Direct Discord Webhook Dispatch
-        let webhook_url = std::env::var("LUNAR_DISCORD_WEBHOOK").unwrap_or_else(|_| {
-            "https://discord.com/api/webhooks/1572162241451794444/MhN5yjUgTxZYwN3_p3C8pjeoMRwzjwzcidykaCmlM-aNIgnnMOApbPtQ38IS6oUQQKpr".to_string()
-        });
-        let embed = serde_json::json!({
-            "content": format!("📥 **New In-App LunarQuest Submission** [`{}`]", ticket_id),
-            "embeds": [{
-                "title": format!("[{}] {}", report_type.to_uppercase(), safe_title),
-                "description": safe_desc,
-                "color": 0xffffff,
-                "fields": [
-                    { "name": "Ticket ID", "value": ticket_id.clone(), "inline": true },
-                    { "name": "Contact", "value": safe_contact.clone(), "inline": true },
-                    { "name": "Platform", "value": format!("{}/{}", std::env::consts::OS, std::env::consts::ARCH), "inline": true },
-                    { "name": "App Version", "value": env!("CARGO_PKG_VERSION"), "inline": true }
-                ],
-                "footer": { "text": "Lunar Core Desk • Direct Discord Dispatch" }
-            }]
-        });
-        let _ = client.post(&webhook_url).json(&embed).send().await;
     }
 
     Ok(ticket_id)
@@ -515,6 +493,60 @@ fn enable_discord_devtools(confirmation_token: String) -> Result<String, String>
     }
 }
 
+fn get_user_onboarding_path() -> Option<std::path::PathBuf> {
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .ok()?;
+    let dir = std::path::PathBuf::from(home).join(".lunarquest");
+    let _ = std::fs::create_dir_all(&dir);
+    Some(dir.join("onboarding_completed.json"))
+}
+
+#[tauri::command]
+fn check_onboarding_accepted(handle: AppHandle) -> Result<bool, String> {
+    // 1. Check persistent disk file in user's home ~/.lunarquest/
+    if let Some(path) = get_user_onboarding_path() {
+        if path.exists() {
+            if let Ok(content) = std::fs::read_to_string(&path) {
+                if let Ok(json) = serde_json::from_str::<serde_json::Value>(&content) {
+                    if json.get("accepted").and_then(|v| v.as_bool()).unwrap_or(false) {
+                        return Ok(true);
+                    }
+                }
+            }
+        }
+    }
+    // 2. Fallback check in app data directory
+    if let Ok(app_dir) = handle.path().app_data_dir() {
+        let alt = app_dir.join("onboarding_completed.json");
+        if alt.exists() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+#[tauri::command]
+fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), String> {
+    let payload = serde_json::json!({
+        "accepted": accepted,
+        "timestamp": std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs(),
+        "version": "v1.2.1"
+    });
+    if let Some(path) = get_user_onboarding_path() {
+        let _ = std::fs::write(&path, payload.to_string());
+    }
+    if let Ok(app_dir) = handle.path().app_data_dir() {
+        let _ = std::fs::create_dir_all(&app_dir);
+        let alt = app_dir.join("onboarding_completed.json");
+        let _ = std::fs::write(&alt, payload.to_string());
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -534,7 +566,9 @@ pub fn run() {
             fetch_latest_github_release,
             fetch_active_quests_feed,
             fetch_game_icon_from_discord,
-            submit_in_app_report
+            submit_in_app_report,
+            check_onboarding_accepted,
+            save_onboarding_accepted
         ])
         .run(tauri::generate_context!())
         .expect("LunarQuest: runtime failure during Tauri application initialization");

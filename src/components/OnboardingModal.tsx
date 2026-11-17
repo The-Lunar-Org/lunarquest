@@ -13,6 +13,7 @@ import {
   Info,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { invoke } from "@tauri-apps/api/core";
 import { questAudio } from "../utils/audioChime";
 
 interface OnboardingModalProps {
@@ -35,12 +36,29 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      const accepted = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
-      setHasPreviouslyAccepted(accepted);
-      if (accepted) {
-        setAgreeEula(true);
-        setAgreeDisclaimer(true);
-      }
+      invoke<boolean>("check_onboarding_accepted")
+        .then((accepted) => {
+          if (accepted) {
+            setHasPreviouslyAccepted(true);
+            setAgreeEula(true);
+            setAgreeDisclaimer(true);
+          } else {
+            const local = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
+            setHasPreviouslyAccepted(local);
+            if (local) {
+              setAgreeEula(true);
+              setAgreeDisclaimer(true);
+            }
+          }
+        })
+        .catch(() => {
+          const accepted = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
+          setHasPreviouslyAccepted(accepted);
+          if (accepted) {
+            setAgreeEula(true);
+            setAgreeDisclaimer(true);
+          }
+        });
     }
   }, [isOpen]);
 
@@ -209,9 +227,16 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         localStorage.setItem("lunarquest_eula_accepted_v1", "true");
         localStorage.setItem("lunarquest_eula_accepted_timestamp", new Date().toISOString());
         localStorage.setItem("lunarquest_onboarding_completed", "true");
+        invoke("save_onboarding_accepted", { accepted: true }).catch(() => {});
         onClose();
       }
     }
+  };
+
+  const handleDismiss = () => {
+    localStorage.setItem("lunarquest_eula_accepted_v1", "true");
+    invoke("save_onboarding_accepted", { accepted: true }).catch(() => {});
+    onClose();
   };
 
   const StepIcon = steps[currentStep].icon;
@@ -234,14 +259,13 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               </p>
             </div>
           </div>
-          {hasPreviouslyAccepted && (
-            <button
-              onClick={onClose}
-              className="p-1 rounded-lg text-zinc-500 hover:text-white transition-all hover:bg-white/5"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+          <button
+            onClick={handleDismiss}
+            className="p-1 rounded-lg text-zinc-500 hover:text-white transition-all hover:bg-white/5"
+            title="Close Guide"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Body */}

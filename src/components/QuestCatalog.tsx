@@ -200,11 +200,14 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       };
     }
 
-    // Cross-platform fallback: prioritize win32 executable if on mac/linux
-    const winMatch = validExecs.find((e) => e.os === "win32" && !e.is_launcher) || validExecs.find((e) => e.os === "win32");
-    const fallbackMatch = winMatch || validExecs[0];
-    const fallbackExec = fallbackMatch?.name || (userPlatform === "win32" ? `${game.name}.exe` : `${game.name}.app`);
-    const fallbackOs = fallbackMatch?.os || "win32";
+    // Cross-platform fallback: prioritize format suitable for host OS
+    const fallbackExec =
+      userPlatform === "darwin"
+        ? `${game.name}.app`
+        : userPlatform === "win32"
+        ? (validExecs.find((e) => e.os === "win32" && !e.is_launcher)?.name || validExecs.find((e) => e.os === "win32")?.name || `${game.name}.exe`)
+        : (validExecs.find((e) => e.os === "linux" && !e.is_launcher)?.name || validExecs.find((e) => e.os === "linux")?.name || `${game.name.toLowerCase().replace(/\s+/g, "_")}`);
+    const fallbackOs = userPlatform;
 
     return {
       targetExec: fallbackExec,

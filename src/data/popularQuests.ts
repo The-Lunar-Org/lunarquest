@@ -16,6 +16,11 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "icon_hash": "4bdf24b519467ca45422f7337d093ea1",
     "executables": [
       {
+        "name": "Delta Force.app",
+        "os": "darwin",
+        "is_launcher": false
+      },
+      {
         "name": "deltaforceclient.exe",
         "os": "win32",
         "is_launcher": false
@@ -43,6 +48,16 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "iconUrl": "https://cdn.discordapp.com/app-icons/1124351901702570034/5ef6801f10b038424d2541b89463df2f.png",
     "icon_hash": "5ef6801f10b038424d2541b89463df2f",
     "executables": [
+      {
+        "name": "Asphalt Legends Unite.app",
+        "os": "darwin",
+        "is_launcher": false
+      },
+      {
+        "name": "asphalt 9 legends/asphalt9_steam_x64_rtl.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
       {
         "name": "asphalt9_steam_x64_rtl.exe",
         "os": "win32",
@@ -99,6 +114,11 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "iconUrl": "https://cdn.discordapp.com/app-icons/1461154307171811401/a1c43f46f274856e6fb9edc8afda149d.png",
     "icon_hash": "a1c43f46f274856e6fb9edc8afda149d",
     "executables": [
+      {
+        "name": "Arknights Endfield.app",
+        "os": "darwin",
+        "is_launcher": false
+      },
       {
         "name": "endfield.exe",
         "os": "win32",
