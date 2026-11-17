@@ -1,6 +1,6 @@
 import React from "react";
 import { motion, useScroll, useSpring } from "framer-motion";
-import { ArrowUpRight, GitBranch } from "lucide-react";
+import { ArrowUpRight, Download } from "lucide-react";
 import { LunarMark, Wordmark } from "./LunarMark";
 import { MagneticLink } from "./MagneticLink";
 import { LEADERBOARD_URL, NAV_ITEMS, PLATFORMS, RELEASE } from "../content";
@@ -24,7 +24,7 @@ export const SiteHeader: React.FC = () => {
           </span>
         </a>
 
-        <nav aria-label="Page sections" className="hidden items-center gap-6 md:flex">
+        <nav aria-label="Page sections" className="hidden items-center gap-6 lg:flex">
           {NAV_ITEMS.map((item) => (
             <a
               key={item.href}
@@ -43,27 +43,25 @@ export const SiteHeader: React.FC = () => {
         <div className="flex shrink-0 items-center gap-2">
           <a
             href={LEADERBOARD_URL}
-            className="hidden h-11 items-center border border-white/10 px-3 font-mono text-[9px] uppercase tracking-[0.12em] text-zinc-400 transition-colors hover:border-white/30 hover:text-white lg:flex"
+            className="hidden h-11 items-center border border-white/10 px-3 font-mono text-[9px] uppercase tracking-[0.12em] text-zinc-400 transition-colors hover:border-white/30 hover:text-white xl:flex"
           >
             Leaderboard
           </a>
           <a
             href={RELEASE.releasePage}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="LunarQuest releases on GitHub"
-            className="hidden h-11 w-11 items-center justify-center border border-white/10 text-zinc-400 transition-colors hover:border-white/30 hover:text-white sm:flex"
+            aria-label="All LunarQuest downloads"
+            className="hidden h-11 w-11 items-center justify-center border border-white/10 text-zinc-300 transition-colors hover:border-white/30 hover:text-white sm:flex"
           >
-            <GitBranch className="h-4 w-4" strokeWidth={1.5} />
+            <Download className="h-4 w-4" strokeWidth={1.5} />
           </a>
           <MagneticLink
             href={downloadHref}
-            external
-            ariaLabel={platformInfo ? `Download LunarQuest for ${platformInfo.label}` : "Open LunarQuest releases"}
+            external={downloadHref.startsWith("http")}
+            ariaLabel={platformInfo ? `Download LunarQuest for ${platformInfo.label}` : "Open LunarQuest downloads"}
             className="px-4 text-[11px]"
           >
             Download
-            {platformInfo && <span className="hidden lg:inline">for {platformInfo.label}</span>}
+            {platformInfo && <span className="hidden xl:inline">for {platformInfo.label}</span>}
             <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
           </MagneticLink>
         </div>

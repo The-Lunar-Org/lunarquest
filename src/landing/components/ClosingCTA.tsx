@@ -96,7 +96,7 @@ export const ClosingCTA: React.FC = () => {
               <div className="py-5">
                 <MagneticLink
                   href={active.href}
-                  external
+                  external={active.href.startsWith("http")}
                   ariaLabel={`Download LunarQuest for ${active.label}`}
                   className="w-full"
                 >
@@ -118,8 +118,6 @@ export const ClosingCTA: React.FC = () => {
                 </div>
                 <a
                   href={RELEASE.releasePage}
-                  target="_blank"
-                  rel="noreferrer"
                   className="group flex min-h-11 items-center justify-between border-t border-white/[0.06] py-2.5 font-mono text-[8px] uppercase tracking-[0.1em] text-zinc-500 transition-colors hover:text-white"
                 >
                   All release artifacts

@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowUpRight, GitBranch } from "lucide-react";
+import { ArrowUpRight, Download } from "lucide-react";
 import { FOOTER_GROUPS, RELEASE } from "../content";
 import { LunarMark, Wordmark } from "./LunarMark";
 
@@ -55,8 +55,8 @@ export const SiteFooter: React.FC = () => (
       <div className="flex flex-col gap-3 py-5 font-mono text-[8px] uppercase tracking-[0.1em] text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
         <span>© 2026 Project Lunar Contributors</span>
         <div className="flex flex-wrap items-center gap-4">
-          <a href={RELEASE.releasePage} target="_blank" rel="noreferrer" className="transition-colors hover:text-zinc-300">
-            Release notes
+          <a href={RELEASE.releasePage} className="transition-colors hover:text-zinc-300">
+            Downloads
           </a>
           <a href={RELEASE.support} target="_blank" rel="noreferrer" className="transition-colors hover:text-zinc-300">
             Support
@@ -65,13 +65,11 @@ export const SiteFooter: React.FC = () => (
             Contact
           </a>
           <a
-            href="https://github.com/The-Lunar-Org/lunarquest"
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Project Lunar on GitHub"
+            href={RELEASE.releasePage}
+            aria-label="All LunarQuest downloads"
             className="flex h-8 w-8 items-center justify-center border border-white/10 transition-colors hover:border-white/30 hover:text-white"
           >
-            <GitBranch className="h-3 w-3" strokeWidth={1.5} />
+            <Download className="h-3 w-3" strokeWidth={1.5} />
           </a>
         </div>
       </div>
