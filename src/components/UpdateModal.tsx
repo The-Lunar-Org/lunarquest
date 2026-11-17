@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { X, RefreshCw, Download, CheckCircle2, AlertCircle, Sparkles, ExternalLink } from "lucide-react";
 
 interface ReleaseInfo {
@@ -34,20 +35,26 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(
-        "https://api.github.com/repos/The-Lunar-Org/lunarquest/releases/latest",
-        {
-          headers: {
-            Accept: "application/vnd.github.v3+json",
-          },
+      let rawJson = "";
+      try {
+        rawJson = await invoke<string>("fetch_latest_github_release");
+      } catch (backendErr) {
+        // Fallback to direct fetch if running in browser dev
+        const response = await fetch(
+          "https://api.github.com/repos/The-Lunar-Org/lunarquest/releases/latest",
+          {
+            headers: {
+              Accept: "application/vnd.github.v3+json",
+            },
+          }
+        );
+        if (!response.ok) {
+          throw new Error(`GitHub API responded with status ${response.status}`);
         }
-      );
-
-      if (!response.ok) {
-        throw new Error(`GitHub API responded with status ${response.status}`);
+        rawJson = await response.text();
       }
 
-      const data: ReleaseInfo = await response.json();
+      const data: ReleaseInfo = JSON.parse(rawJson);
       setRelease(data);
 
       const latestVer = data.tag_name.replace(/^v/, "").trim();
