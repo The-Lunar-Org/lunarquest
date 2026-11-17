@@ -73,6 +73,7 @@ const newV = `v${next}`;
 
 // --- JSON manifests ---------------------------------------------------------
 replaceAll("package.json", `"version": "${current}"`, `"version": "${next}"`);
+replaceAll("cloudflare-web/package.json", `"version": "${current}"`, `"version": "${next}"`);
 replaceAll("src-tauri/tauri.conf.json", `"version": "${current}"`, `"version": "${next}"`);
 replaceAll("lunarquest-extension/manifest.json", `"version": "${current}"`, `"version": "${next}"`);
 

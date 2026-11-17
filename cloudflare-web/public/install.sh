@@ -7,13 +7,17 @@
 # downloaded DMG carries no com.apple.quarantine attribute, so the installed app
 # launches without the "is damaged and can't be opened" dialog.
 #
+# The artifact version is resolved from the published SHA256SUMS.txt manifest, so
+# the installer always fetches a build that actually exists (no dead URLs). Pin a
+# specific release with: LUNARQUEST_VERSION=1.4.0 curl -fsSL ... | sh
+#
 #   curl -fsSL https://lunarquest.pages.dev/install.sh | sh
 #
 set -eu
 
-VERSION="1.5.3"
 BASE_URL="https://lunarquest.pages.dev"
 SUMS_URL="${BASE_URL}/downloads/SHA256SUMS.txt"
+REQUESTED_VERSION="${LUNARQUEST_VERSION:-}"
 
 OS="$(uname -s)"
 ARCH="$(uname -m)"
@@ -29,14 +33,14 @@ have curl || die "curl is required"
 
 case "$OS" in
   Darwin)
-    ARTIFACT="LunarQuest_${VERSION}_aarch64.dmg"
+    SUFFIX="_aarch64.dmg"
     if [ "$ARCH" != "arm64" ] && [ "$ARCH" != "aarch64" ]; then
       say "note: this build targets Apple Silicon; on Intel it runs via Rosetta 2."
     fi
     ;;
   Linux)
     case "$ARCH" in
-      x86_64|amd64) ARTIFACT="LunarQuest_${VERSION}_amd64.deb" ;;
+      x86_64|amd64) SUFFIX="_amd64.deb" ;;
       *) die "unsupported Linux architecture: ${ARCH}" ;;
     esac
     ;;
@@ -45,13 +49,36 @@ case "$OS" in
     ;;
 esac
 
-say "LunarQuest v${VERSION} | ${OS} ${ARCH}"
 say "Fetching checksum manifest..."
 curl -fsSL "$SUMS_URL" -o "$WORK/SHA256SUMS.txt" || die "could not download SHA256SUMS.txt"
+
+if [ -n "$REQUESTED_VERSION" ]; then
+  ARTIFACT="LunarQuest_${REQUESTED_VERSION}${SUFFIX}"
+else
+  # Choose the highest published SemVer artifact that matches this platform.
+  ARTIFACT="$(awk -v suf="$SUFFIX" '
+    $2 ~ /^LunarQuest_[0-9]+\.[0-9]+\.[0-9]+/ {
+      name = $2
+      if (index(name, suf) == length(name) - length(suf) + 1) {
+        v = name
+        sub(/^LunarQuest_/, "", v)
+        sub(/[_-].*$/, "", v)
+        split(v, parts, ".")
+        key = parts[1] * 1000000 + parts[2] * 1000 + parts[3]
+        if (key > best) { best = key; art = name }
+      }
+    }
+    END { print art }
+  ' "$WORK/SHA256SUMS.txt")"
+fi
+
+[ -n "${ARTIFACT:-}" ] || die "no published installer found for ${OS} ${ARCH}"
+VERSION="$(printf '%s' "$ARTIFACT" | sed -E 's/^LunarQuest_([0-9]+\.[0-9]+\.[0-9]+).*/\1/')"
 
 EXPECTED="$(awk -v f="$ARTIFACT" '$2==f {print $1}' "$WORK/SHA256SUMS.txt" | head -n1)"
 [ -n "${EXPECTED}" ] || die "no checksum published for ${ARTIFACT}"
 
+say "LunarQuest v${VERSION} | ${OS} ${ARCH}"
 say "Downloading ${ARTIFACT}..."
 curl -fL --progress-bar "$BASE_URL/downloads/${ARTIFACT}" -o "$WORK/${ARTIFACT}" || die "download failed"
 

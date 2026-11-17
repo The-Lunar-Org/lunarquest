@@ -22,12 +22,11 @@ import {
   Sun,
   Terminal,
   Timer,
-  Trash2,
   Upload,
   Volume2,
 } from "lucide-react";
 import { CURRENT_VERSION } from "../../data/changelog";
-import { eraseLeaderboardData, getDeviceId, getErasureToken, isLeaderboardOptedIn } from "../../lib/telemetry";
+import { isLeaderboardOptedIn } from "../../lib/telemetry";
 import { toErrorMessage } from "../../lib/errors";
 import { formatDuration } from "../../lib/games";
 import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
@@ -35,9 +34,10 @@ import { usePlatform } from "../../platform/PlatformProvider";
 import type { OSProfile, ThemePreference } from "../../platform/types";
 import type { AppSettings, CatalogImportReport } from "../../types";
 import { questAudio } from "../../utils/audioChime";
+import { ErasurePanel } from "../ErasurePanel";
 import { Button } from "../ui/Button";
 import { Dialog, DialogActions } from "../ui/Dialog";
-import { Input, Select } from "../ui/Input";
+import { Input } from "../ui/Input";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Switch } from "../ui/Switch";
 
@@ -275,12 +275,6 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const [importPath, setImportPath] = useState("");
   const [advancedStatus, setAdvancedStatus] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [eraseArmed, setEraseArmed] = useState(false);
-  const [eraseStatus, setEraseStatus] = useState("");
-  const [deviceId, setDeviceId] = useState("");
-  const [erasureToken, setErasureToken] = useState("");
-  const [deviceCopied, setDeviceCopied] = useState(false);
-  const [tokenCopied, setTokenCopied] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -298,43 +292,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     );
     setSettingsError("");
     setAdvancedStatus("");
-    setEraseArmed(false);
-    setEraseStatus("");
-    setDeviceId(getDeviceId());
-    setErasureToken(getErasureToken());
-    setDeviceCopied(false);
-    setTokenCopied(false);
   }, [initialSection, open, settings.customRegistryUrl, settings.questDurationSeconds]);
-
-  const copyCredential = async (value: string, setCopied: (copied: boolean) => void) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
-    }
-  };
-
-  const handleErase = async () => {
-    if (!eraseArmed) {
-      setEraseArmed(true);
-      setEraseStatus("Press erase again to permanently remove your local and edge record.");
-      return;
-    }
-    setBusyAction("erase");
-    setEraseStatus("Erasing leaderboard record…");
-    try {
-      const result = await eraseLeaderboardData();
-      setTelemetryEnabled(false);
-      setEraseArmed(false);
-      setEraseStatus(result.message);
-    } catch (error) {
-      setEraseStatus(toErrorMessage(error));
-    } finally {
-      setBusyAction(null);
-    }
-  };
 
   const handleSettingsTabKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     const order = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"];
@@ -872,85 +830,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 </Button>
               </div>
 
-              {telemetryEnabled && (
-                <div className="space-y-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
-                  <div className="section-label">Erasure identifier</div>
-                  <p className="text-[10px] leading-5 text-[var(--text-secondary)]">
-                    Use these with <strong className="font-medium text-[var(--text-primary)]">Erase my handle</strong> on
-                    the leaderboard website if you uninstall this device. The edge stores only one-way hashes.
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <span className="w-[86px] shrink-0 font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
-                      Identifier
-                    </span>
-                    <code className="min-w-0 flex-1 truncate font-mono text-[10px] text-[var(--text-secondary)] select-text">
-                      {deviceId}
-                    </code>
-                    <Button compact variant="ghost" onClick={() => void copyCredential(deviceId, setDeviceCopied)}>
-                      {deviceCopied ? "Copied" : "Copy"}
-                    </Button>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-[86px] shrink-0 font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
-                      Erasure token
-                    </span>
-                    <code className="min-w-0 flex-1 truncate font-mono text-[10px] text-[var(--text-secondary)] select-text">
-                      {erasureToken}
-                    </code>
-                    <Button compact variant="ghost" onClick={() => void copyCredential(erasureToken, setTokenCopied)}>
-                      {tokenCopied ? "Copied" : "Copy"}
-                    </Button>
-                  </div>
-                  <p className="text-[9.5px] leading-4 text-[var(--text-tertiary)]">
-                    Keep both values private. The erasure token is proof you own the record; the edge stores only its
-                    one-way hash.
-                  </p>
-                  <span className="sr-only" role="status" aria-live="polite">
-                    {deviceCopied ? "Device identifier copied to clipboard." : ""}
-                    {tokenCopied ? "Erasure token copied to clipboard." : ""}
-                  </span>
-                </div>
-              )}
-
-              <div className="space-y-2 border-t border-[var(--border-subtle)] pt-4">
-                <div className="flex items-start gap-3">
-                  <Trash2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-tertiary)]" />
-                  <div>
-                    <div className="text-[11px] font-medium text-[var(--text-primary)]">Erase my leaderboard data</div>
-                    <p className="mt-0.5 text-[10.5px] leading-5 text-[var(--text-secondary)]">
-                      Withdraw consent, delete the local handle and device identifier, and remove any public edge
-                      record. No email or support ticket required.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant={eraseArmed ? "primary" : "secondary"}
-                    compact
-                    disabled={busyAction === "erase"}
-                    icon={<Trash2 className="h-3.5 w-3.5" />}
-                    onClick={() => void handleErase()}
-                  >
-                    {busyAction === "erase"
-                      ? "Erasing"
-                      : eraseArmed
-                        ? "Confirm permanent erase"
-                        : "Erase my leaderboard data"}
-                  </Button>
-                  {eraseArmed && (
-                    <Button compact variant="ghost" onClick={() => { setEraseArmed(false); setEraseStatus(""); }}>
-                      Cancel
-                    </Button>
-                  )}
-                </div>
-                <p
-                  role="status"
-                  aria-live="polite"
-                  className="min-h-[14px] text-[9.5px] leading-4 text-[var(--text-tertiary)]"
-                >
-                  {eraseStatus}
-                </p>
-              </div>
+              <ErasurePanel onErased={() => setTelemetryEnabled(false)} />
 
               <Button variant="ghost" className="justify-start" icon={<Scale className="h-4 w-4" />} onClick={() => runAndClose(onOpenLegal)}>
                 Open legal, EULA, and data charter

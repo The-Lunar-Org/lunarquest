@@ -27,13 +27,9 @@ fn parse_cli_args() -> RunnerConfig {
 
     while idx < args.len() {
         match args[idx].as_str() {
-            "--title" | "-t" | "--name" => {
-                if idx + 1 < args.len() {
-                    config.title = args[idx + 1].clone();
-                    idx += 2;
-                } else {
-                    idx += 1;
-                }
+            "--title" | "-t" | "--name" if idx + 1 < args.len() => {
+                config.title = args[idx + 1].clone();
+                idx += 2;
             }
             _ => {
                 idx += 1;
@@ -53,6 +49,7 @@ fn set_pixel(buffer: &mut [u32], w: usize, h: usize, x: usize, y: usize, color: 
 }
 
 /// Fill a rectangle
+#[allow(clippy::too_many_arguments)]
 fn fill_rect(
     buffer: &mut [u32],
     w: usize,
@@ -77,6 +74,7 @@ fn fill_rect(
 }
 
 /// Draw text using font8x8 with integer scaling
+#[allow(clippy::too_many_arguments)]
 fn draw_text(
     buffer: &mut [u32],
     w: usize,

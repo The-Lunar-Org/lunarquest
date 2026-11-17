@@ -1247,6 +1247,39 @@ tbody tr:hover {
   line-height: 1.5;
 }
 
+.lb-lost-id {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.lb-lost-id summary {
+  cursor: pointer;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lb-lost-id summary:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.lb-lost-id p {
+  margin: 8px 0;
+}
+
+.lb-lost-id a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .lb-status[data-state="live"] .status-dot,
 .metric-state.live::before {
   background: #fff;

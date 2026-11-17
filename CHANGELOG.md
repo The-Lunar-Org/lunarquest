@@ -16,7 +16,17 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [1.5.3] - 2026-11-18 (Current Release)
+## [1.5.4] - 2026-11-18 (Current Release)
+### Fixes
+- **Honest downloads**: The downloads page and both CLI installers now resolve the highest published, SHA-256-verified build from `SHA256SUMS.txt`; the current source version shows an explicit in-build state instead of dead 404 links. [WEB]
+- **Support ticket parity**: In-app reports now return the edge-issued ticket id, so the id shown to the user matches the ticket visible in Mission Control. [FIX]
+- **Runner lifecycle**: Windows runners are assigned a kill-on-close job object so a crash or exit never leaves an orphaned emulated-game process. [SEC]
+- **Social metadata**: Added OpenGraph/Twitter preview tags and a shared social image across the main site, leaderboard, admin console, and downloads page. [WEB]
+- **Hygiene**: Cleared all clippy warnings across the desktop app and all three runners, removed leftover debug logging, removed unused imports, and verified every local link/asset resolves. [FIX]
+
+---
+
+## [1.5.3] - 2026-11-18
 ### Legal
 - **Telemetry default corrected**: Privacy Policy §7.1 now states Community Leaderboard telemetry is strictly disabled by default, 100% offline, and transmits zero data until explicit opt-in — consistent with the Terms of Service and Data Collection Charter. [LEGAL]
 - **Closed-source alignment**: Removed the "open-source and auditable within this repository" claim and internal file-tree references from the Data Charter, replaced the "publicly visible repository" line in the Software License, and removed dead repository and issue-tracker references from the Privacy Policy and Terms. [LEGAL]

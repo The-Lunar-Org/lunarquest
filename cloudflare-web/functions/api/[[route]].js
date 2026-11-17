@@ -18,11 +18,6 @@ const ADMIN_LOGIN_MAX_FAILURES = 5;
 const ADMIN_LOGIN_FAILURE_DELAY_MS = 400;
 const ADMIN_PBKDF2_ITERATIONS = 100000;
 const SUPPORT_STATUSES = new Set(["open", "triaged", "resolved", "spam"]);
-const ALLOWED_ORIGIN_SUFFIXES = [
-  ".lunarquest.pages.dev",
-  ".lunarquest-leaderboard.pages.dev",
-  ".lunarquest-admin.pages.dev",
-];
 
 const ACTIVE_QUESTS = [
   {
@@ -125,14 +120,9 @@ const ACTIVE_QUESTS = [
 
 function getAllowedOrigin(origin) {
   if (!origin) return null;
-  if (ALLOWED_ORIGINS.includes(origin)) return origin;
-  try {
-    const url = new URL(origin);
-    if (url.protocol !== "https:") return null;
-    return ALLOWED_ORIGIN_SUFFIXES.some((suffix) => url.hostname.endsWith(suffix)) ? origin : null;
-  } catch {
-    return null;
-  }
+  // Strict allowlist: exact verified origins only. No wildcard suffixes, so a lookalike
+  // pages.dev hostname can never inherit CORS access.
+  return ALLOWED_ORIGINS.includes(origin) ? origin : null;
 }
 
 function isAdminHost(hostname, env) {
@@ -1235,7 +1225,11 @@ export async function onRequest(context) {
         .first();
 
       if (!user?.id) {
-        return jsonResponse({ success: false, error: "Record not found." }, 404, origin);
+        return jsonResponse(
+          { ok: false, success: false, error: "No public record found matching that identifier." },
+          404,
+          origin
+        );
       }
 
       // Grief shield: a record that stored an erasure hash can only be purged by
@@ -1244,17 +1238,40 @@ export async function onRequest(context) {
       if (user.erasure_hash) {
         const provided = erasureToken ? await sha256Hex(`${erasureToken}:${env.HASH_PEPPER}`) : "";
         if (!provided || !timingSafeEqual(provided, String(user.erasure_hash))) {
-          return jsonResponse({ success: false, error: "Erasure token invalid." }, 403, origin);
+          return jsonResponse({ ok: false, success: false, error: "Erasure token invalid." }, 403, origin);
         }
       }
 
-      await db.batch([
-        db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(user.id),
-        db.prepare("DELETE FROM leaderboard_moderation WHERE user_id = ?").bind(user.id),
-        db.prepare("DELETE FROM community_users WHERE id = ?").bind(user.id),
-      ]);
+      // Execute each delete explicitly and verify the final row count so we never claim a
+      // successful erasure when nothing was actually purged.
+      await db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(user.id).run();
+      await db.prepare("DELETE FROM leaderboard_moderation WHERE user_id = ?").bind(user.id).run();
+      const deleted = await db
+        .prepare("DELETE FROM community_users WHERE id = ?")
+        .bind(user.id)
+        .run();
+      const deletedRows = Number(deleted?.meta?.changes || 0);
 
-      return jsonResponse({ success: true, message: "All records erased." }, 200, origin);
+      if (deletedRows < 1) {
+        // Concurrent admin erase or a race: nothing remained to purge.
+        return jsonResponse(
+          { ok: false, success: false, error: "No public record found matching that identifier." },
+          404,
+          origin
+        );
+      }
+
+      return jsonResponse(
+        {
+          ok: true,
+          success: true,
+          deleted: true,
+          deletedRows,
+          message: "Public record erased.",
+        },
+        200,
+        origin
+      );
     }
 
     if (path === "user/logs" && request.method === "GET") {

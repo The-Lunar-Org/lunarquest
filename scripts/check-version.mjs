@@ -49,15 +49,31 @@ assert(
 assertVersion("CHANGELOG.md", `## [${version}]`);
 assertVersion("README.md", `Release-v${version}`);
 assertVersion("README.md", `Downloads (v${version} Release)`);
-assertVersion("README.md", `LunarQuest_${version}_aarch64.dmg`);
 assertVersion("src/landing/content.ts", "APP_VERSION = CURRENT_VERSION");
 assertVersion("src/landing/content.ts", "export const INSTALLER_VERSION");
 assertVersion("lunarquest-extension/manifest.json", `"version": "${version}"`);
+assertVersion("cloudflare-web/package.json", `"version": "${version}"`);
 assertVersion("lunarquest-extension/popup.html", `v${version}`);
 assertVersion("src-tauri/src/lib.rs", `LunarQuest-Desktop-App/${version}`);
 assertVersion("src-tauri/src/lib.rs", `"version": "v${version}"`);
-assertVersion("cloudflare-web/public/install.sh", version);
-assertVersion("cloudflare-web/public/install.ps1", version);
+const installSh = read("cloudflare-web/public/install.sh");
+assert(
+  installSh.includes("SHA256SUMS.txt") && installSh.includes("LunarQuest_"),
+  "install.sh must resolve a published artifact from SHA256SUMS.txt"
+);
+assert(
+  !/^VERSION="\d+\.\d+\.\d+"/m.test(installSh),
+  "install.sh must not hardcode a version (resolve it from the manifest)"
+);
+const installPs1 = read("cloudflare-web/public/install.ps1");
+assert(
+  installPs1.includes("SHA256SUMS.txt") && installPs1.includes("LunarQuest_"),
+  "install.ps1 must resolve a published artifact from SHA256SUMS.txt"
+);
+assert(
+  !/^\$Version\s*=\s*"\d+\.\d+\.\d+"/m.test(installPs1),
+  "install.ps1 must not hardcode a version (resolve it from the manifest)"
+);
 
 assert(
   read("src-tauri/tauri.conf.json").includes(`"signingIdentity": "-"`),
@@ -104,34 +120,12 @@ assert(!/LunarQuest_\d+\.\d+\.\d+/.test(buildDmg), "build-dmg.sh contains a hard
 if (!sourceOnly) {
   const downloadsDirectory = "cloudflare-web/sites/main/downloads";
   const downloadsPage = `${downloadsDirectory}/index.html`;
-  const dmgName = `LunarQuest_${version}_aarch64.dmg`;
-  const installerNames = [
-    dmgName,
-    `LunarQuest_${version}_x64-setup.exe`,
-    `LunarQuest_${version}_x64_en-US.msi`,
-    `LunarQuest_${version}_amd64.deb`,
-    `LunarQuest-${version}-1.x86_64.rpm`,
-  ];
-  const dmgPath = `${downloadsDirectory}/${dmgName}`;
+  const pageHtml = read(downloadsPage);
+  const checksumText = read(`${downloadsDirectory}/SHA256SUMS.txt`);
 
-  assertVersion(downloadsPage, `v${version}`);
-  assert(fs.existsSync(path.join(root, dmgPath)), `missing hosted installer ${dmgPath}`);
-  for (const installerName of installerNames) {
-    assertVersion(downloadsPage, installerName);
-    assert(
-      fs.existsSync(path.join(root, downloadsDirectory, installerName)),
-      `missing hosted installer ${downloadsDirectory}/${installerName}`
-    );
-  }
-
-  if (fs.existsSync(path.join(root, dmgPath))) {
-    const dmgHash = sha256(dmgPath);
-    const checksums = read(`${downloadsDirectory}/SHA256SUMS.txt`);
-    assert(checksums.includes(`${dmgHash}  ${dmgName}`), `SHA256SUMS.txt does not match ${dmgName}`);
-    assertVersion(downloadsPage, dmgHash);
-  }
-
-  for (const line of read(`${downloadsDirectory}/SHA256SUMS.txt`)
+  // 1. Every checksum line must be well-formed, exist on disk, and match its file.
+  const hostedArtifacts = [];
+  for (const line of checksumText
     .split("\n")
     .map((entry) => entry.trim())
     .filter(Boolean)) {
@@ -143,6 +137,45 @@ if (!sourceOnly) {
     if (fs.existsSync(path.join(root, artifactPath))) {
       assert(sha256(artifactPath) === match[1], `checksum mismatch for ${artifactPath}`);
     }
+    hostedArtifacts.push(match[2]);
+  }
+
+  // 2. Zero dead download links: every artifact link on the page must exist on disk.
+  const linked = [...pageHtml.matchAll(/href="\.\/([^"#?]+)"/g)].map((m) => m[1]);
+  for (const name of linked) {
+    if (name.includes("/")) continue;
+    if (name === "downloads.css" || name === "downloads.js") continue;
+    assert(
+      fs.existsSync(path.join(root, downloadsDirectory, name)),
+      `downloads page links to a missing file: ${name}`
+    );
+  }
+
+  // 3. The page must describe the version actually hosted (honest, no fabricated build numbers).
+  const hostedVersions = [
+    ...new Set(
+      checksumText
+        .match(/LunarQuest[_-](\d+\.\d+\.\d+)/g)
+        ?.map((entry) => entry.replace(/^LunarQuest[_-]/, "")) ?? []
+    ),
+  ].sort((a, b) => {
+    const pa = a.split(".").map(Number);
+    const pb = b.split(".").map(Number);
+    return pa[0] - pb[0] || pa[1] - pb[1] || pa[2] - pb[2];
+  });
+  const latestHosted = hostedVersions.at(-1);
+  assert(Boolean(latestHosted), "no hosted installer version found in SHA256SUMS.txt");
+  if (latestHosted) {
+    assertVersion(downloadsPage, `v${latestHosted}`);
+    for (const artifact of hostedArtifacts.filter((name) => /\.(dmg|exe|msi|deb|rpm)$/.test(name))) {
+      assertVersion(downloadsPage, artifact);
+    }
+    if (latestHosted !== version) {
+      console.warn(
+        `note: hosted installers are v${latestHosted}; source is v${version}. ` +
+          "The downloads page shows the in-build state until CI publishes the new packages."
+      );
+    }
   }
 
   const cloudflareIndex = read("cloudflare-web/sites/main/index.html");
@@ -153,13 +186,13 @@ if (!sourceOnly) {
   for (const asset of assets) {
     assert(fs.existsSync(path.join(root, "cloudflare-web/sites/main", asset)), `missing built asset ${asset}`);
   }
-  const landingScript = assets.find((asset) => asset.endsWith(".js"));
-  if (landingScript) {
-    assert(
-      read(`cloudflare-web/sites/main/${landingScript}`).includes(version),
-      `Cloudflare landing bundle does not contain version ${version}; run pnpm cf:build`
-    );
-  }
+  const jsAssets = assets.filter((asset) => asset.endsWith(".js"));
+  assert(
+    jsAssets.some((asset) =>
+      read(`cloudflare-web/sites/main/${asset}`).includes(version)
+    ),
+    `Cloudflare landing bundle does not contain version ${version}; run pnpm cf:build`
+  );
 }
 
 if (failures.length > 0) {

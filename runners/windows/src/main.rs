@@ -24,12 +24,12 @@ fn parse_title_arg() -> String {
     let mut title = String::new();
     let mut i = 1;
     while i < args.len() {
-        if args[i] == "--title" || args[i] == "-t" || args[i] == "--name" {
-            if i + 1 < args.len() {
-                title = args[i + 1].clone();
-                i += 2;
-                continue;
-            }
+        if (args[i] == "--title" || args[i] == "-t" || args[i] == "--name")
+            && i + 1 < args.len()
+        {
+            title = args[i + 1].clone();
+            i += 2;
+            continue;
         }
         i += 1;
     }
@@ -122,7 +122,7 @@ fn main() {
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageW(&mut msg, 0, 0, 0) > 0 {
             TranslateMessage(&msg);
-            DispatchMessageW(&mut msg);
+            DispatchMessageW(&msg);
         }
     }
 }

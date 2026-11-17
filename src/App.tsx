@@ -390,8 +390,8 @@ export const App: React.FC = () => {
         setGames((previous) => mergeLiveGames(previous, mapped));
       }
       setCatalogLoaded(true);
-    } catch (error) {
-      console.debug("Catalog load skipped:", error);
+    } catch {
+      // Offline or registry unavailable: the seeded catalogue stays usable.
     } finally {
       catalogLoadingRef.current = false;
     }
@@ -429,8 +429,8 @@ export const App: React.FC = () => {
           return [...liveWithFlags, ...remaining];
         });
       }
-    } catch (error) {
-      console.debug("Active quests feed fallback to local seed:", error);
+    } catch {
+      // Feed unavailable: keep the local seed; no console noise for an expected fallback.
     }
   }, []);
 

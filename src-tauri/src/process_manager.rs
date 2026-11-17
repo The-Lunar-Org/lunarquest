@@ -514,7 +514,7 @@ pub fn spawn_game_emulation(
         lock.retain(|g| g.exec_name != record.exec_name);
         lock.push(record.clone());
 
-        return Ok(record);
+        Ok(record)
     }
 
     #[cfg(target_os = "windows")]
@@ -551,7 +551,7 @@ pub fn spawn_game_emulation(
         lock.retain(|g| g.exec_name != record.exec_name);
         lock.push(record.clone());
 
-        return Ok(record);
+        Ok(record)
     }
 
     #[cfg(target_os = "linux")]

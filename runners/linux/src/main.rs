@@ -9,12 +9,12 @@ fn parse_title() -> String {
     let mut title = "LunarQuest Linux Game Runner".to_string();
     let mut i = 1;
     while i < args.len() {
-        if args[i] == "--title" || args[i] == "-t" || args[i] == "--name" {
-            if i + 1 < args.len() {
-                title = args[i + 1].clone();
-                i += 2;
-                continue;
-            }
+        if (args[i] == "--title" || args[i] == "-t" || args[i] == "--name")
+            && i + 1 < args.len()
+        {
+            title = args[i + 1].clone();
+            i += 2;
+            continue;
         }
         i += 1;
     }

@@ -135,19 +135,17 @@ jobs:
       - name: Generate SHA-256 manifest
         shell: bash
         run: |
-          cd release-assets
           : > SHA256SUMS.txt
-          for file in *; do
-            case "$file" in
-              *.dmg|*.exe|*.msi|*.deb|*.rpm|*.AppImage)
-                [ -f "$file" ] || continue
-                sha256sum "$file" >> SHA256SUMS.txt
-                ;;
-            esac
-          done
+          # Windows and Linux bundles extract into nested `msi/`, `nsis/`, `deb/`, and `rpm/`
+          # folders, so scan recursively and record flat asset names.
+          while IFS= read -r -d '' file; do
+            digest="$(sha256sum "$file" | cut -d' ' -f1)"
+            printf '%s  %s\n' "$digest" "$(basename "$file")" >> SHA256SUMS.txt
+          done < <(find release-assets -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.msi' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -print0)
           sort -k2 -o SHA256SUMS.txt SHA256SUMS.txt
           cat SHA256SUMS.txt
           test -s SHA256SUMS.txt
+          test "$(wc -l < SHA256SUMS.txt)" -ge 5
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2

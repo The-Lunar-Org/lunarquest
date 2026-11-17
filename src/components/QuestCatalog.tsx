@@ -20,7 +20,6 @@ import {
   ScanLine,
   Square,
   Terminal,
-  Timer,
   X,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
