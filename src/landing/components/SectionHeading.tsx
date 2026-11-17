@@ -5,8 +5,9 @@ interface SectionHeadingProps {
   index: string;
   eyebrow: string;
   title: React.ReactNode;
-  description?: string;
+  description?: React.ReactNode;
   className?: string;
+  id?: string;
 }
 
 export const SectionHeading: React.FC<SectionHeadingProps> = ({
@@ -15,22 +16,19 @@ export const SectionHeading: React.FC<SectionHeadingProps> = ({
   title,
   description,
   className = "",
+  id,
 }) => (
-  <Reveal className={`border-t border-white/[0.09] pt-5 ${className}`}>
-    <div className="grid gap-6 md:grid-cols-12">
-      <div className="flex items-center gap-2 self-start font-mono text-[9px] uppercase tracking-[0.16em] text-zinc-500 md:col-span-3">
-        <span className="text-zinc-500">{index}</span>
-        <span className="h-px w-4 bg-white/20" />
+  <Reveal className={className}>
+    <div className="lq-section-heading">
+      <div className="lq-section-kicker">
+        <span className="lq-section-index">{index}</span>
+        <span className="lq-hairline-short" aria-hidden="true" />
         <span>{eyebrow}</span>
       </div>
-      <div className="md:col-span-9">
-        <h2 className="max-w-4xl text-[clamp(2.15rem,4.3vw,4.6rem)] font-medium leading-[0.95] tracking-[-0.045em] text-white">
-          {title}
-        </h2>
-        {description && (
-          <p className="mt-5 max-w-2xl text-[13px] leading-7 text-zinc-500 sm:text-sm">{description}</p>
-        )}
-      </div>
+      <h2 id={id} className="lq-section-title">
+        {title}
+      </h2>
+      {description ? <div className="lq-section-copy">{description}</div> : null}
     </div>
   </Reveal>
 );

@@ -10,7 +10,12 @@ interface RevealProps {
   y?: number;
 }
 
-export const Reveal: React.FC<RevealProps> = ({ children, className = "", delay = 0, y = 16 }) => {
+export const Reveal: React.FC<RevealProps> = ({
+  children,
+  className = "",
+  delay = 0,
+  y = 22,
+}) => {
   const reduceMotion = useReducedMotion();
 
   return (
@@ -18,9 +23,9 @@ export const Reveal: React.FC<RevealProps> = ({ children, className = "", delay 
       className={className}
       initial={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-56px", amount: 0.1 }}
+      viewport={{ once: true, margin: "-40px", amount: 0.08 }}
       transition={{
-        duration: reduceMotion ? 0.01 : 0.95,
+        duration: reduceMotion ? 0.01 : 0.86,
         delay: reduceMotion ? 0 : delay,
         ease: EASE,
       }}

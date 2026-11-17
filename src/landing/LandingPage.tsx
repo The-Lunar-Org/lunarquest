@@ -1,36 +1,51 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { SiteHeader } from "./components/SiteHeader";
 import { Hero } from "./components/Hero";
-import { CommunitySignal } from "./components/CommunitySignal";
-import { ProductShowcase } from "./components/ProductShowcase";
+import { HowItWorks } from "./components/HowItWorks";
+import { AppDeepDive } from "./components/AppDeepDive";
 import { BentoGrid } from "./components/BentoGrid";
 import { FaqSection } from "./components/FaqSection";
-import { SpecsStrip } from "./components/SpecsStrip";
-import { ClosingCTA } from "./components/ClosingCTA";
+import { DownloadDock } from "./components/DownloadDock";
 import { SiteFooter } from "./components/SiteFooter";
+import { ChangelogDialog } from "./components/ChangelogDialog";
+import { DownloadFallbackDialog } from "./components/DownloadFallbackDialog";
+import { DOWNLOAD_UNAVAILABLE_EVENT, type DownloadUnavailableDetail } from "./lib/download";
 
-export const LandingPage: React.FC = () => (
-  <div className="min-h-screen bg-black text-[#f5f5f5]">
-    <a
-      href="#main"
-      className="fixed left-4 top-4 z-[100] -translate-y-20 border border-white bg-white px-4 py-2 text-[12px] font-medium text-black transition-transform focus:translate-y-0"
-    >
-      Skip to content
-    </a>
+export const LandingPage: React.FC = () => {
+  const [changelogOpen, setChangelogOpen] = useState(false);
+  const [fallbackArtifact, setFallbackArtifact] = useState<string | null>(null);
+  const [fallbackOpen, setFallbackOpen] = useState(false);
 
-    <SiteHeader />
+  useEffect(() => {
+    const onUnavailable = (event: Event) => {
+      const detail = (event as CustomEvent<DownloadUnavailableDetail>).detail;
+      setFallbackArtifact(detail?.fileName ?? null);
+      setFallbackOpen(true);
+    };
+    window.addEventListener(DOWNLOAD_UNAVAILABLE_EVENT, onUnavailable);
+    return () => window.removeEventListener(DOWNLOAD_UNAVAILABLE_EVENT, onUnavailable);
+  }, []);
 
-    <main id="main">
-      <Hero />
-      <CommunitySignal />
-      <ProductShowcase />
-      <BentoGrid />
-      <FaqSection />
-      <SpecsStrip />
-      <ClosingCTA />
-    </main>
-
-    <SiteFooter />
-    <div aria-hidden="true" className="noise-overlay" />
-  </div>
-);
+  return (
+    <div className="lq-page">
+      <a href="#main" className="lq-skip-link">Skip to content</a>
+      <SiteHeader onOpenChangelog={() => setChangelogOpen(true)} />
+      <main id="main">
+        <Hero />
+        <HowItWorks />
+        <AppDeepDive />
+        <BentoGrid />
+        <FaqSection />
+        <DownloadDock />
+      </main>
+      <SiteFooter onOpenChangelog={() => setChangelogOpen(true)} />
+      <ChangelogDialog open={changelogOpen} onClose={() => setChangelogOpen(false)} />
+      <DownloadFallbackDialog
+        open={fallbackOpen}
+        fileName={fallbackArtifact ?? undefined}
+        onClose={() => setFallbackOpen(false)}
+      />
+      <div className="lq-noise" aria-hidden="true" />
+    </div>
+  );
+};
