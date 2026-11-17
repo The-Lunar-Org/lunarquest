@@ -9,6 +9,7 @@ import { SystemDiagnostics } from "./components/SystemDiagnostics";
 import { VideoQuestHub } from "./components/VideoQuestHub";
 import { LegalDocsModal } from "./components/LegalDocsModal";
 import { UpdateModal } from "./components/UpdateModal";
+import { DiscordSupportModal } from "./components/DiscordSupportModal";
 import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
 import { GameEntry, ActiveGameRecord, DiscordIpcStatus, SystemDiagnosticInfo } from "./types";
 import { AlertCircle, CheckCircle } from "lucide-react";
@@ -22,6 +23,7 @@ export const App: React.FC = () => {
 
   const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+  const [isDiscordModalOpen, setIsDiscordModalOpen] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [isConnectingIpc, setIsConnectingIpc] = useState(false);
   const [isFetchingRemote, setIsFetchingRemote] = useState(false);
@@ -303,6 +305,7 @@ export const App: React.FC = () => {
         setActiveTab={setActiveTab}
         openLegalModal={() => setIsLegalModalOpen(true)}
         openUpdateModal={() => setIsUpdateModalOpen(true)}
+        openDiscordModal={() => setIsDiscordModalOpen(true)}
         systemInfo={systemInfo}
         ipcStatus={ipcStatus}
         activeCount={activeGames.length}
@@ -330,6 +333,7 @@ export const App: React.FC = () => {
             onFetchRemoteList={handleFetchRemoteList}
             isFetchingRemote={isFetchingRemote}
             onAddCustomGame={handleAddCustomGame}
+            openDiscordModal={() => setIsDiscordModalOpen(true)}
             currentOs={systemInfo?.os}
           />
         )}
@@ -387,6 +391,12 @@ export const App: React.FC = () => {
         isOpen={isUpdateModalOpen}
         onClose={() => setIsUpdateModalOpen(false)}
         currentVersion="1.1.0"
+      />
+
+      {/* The Lunar Org Discord Bot Support Modal */}
+      <DiscordSupportModal
+        isOpen={isDiscordModalOpen}
+        onClose={() => setIsDiscordModalOpen(false)}
       />
     </div>
   );

@@ -9,6 +9,7 @@ interface NavbarProps {
   setActiveTab: (tab: "catalog" | "video" | "ipc" | "runners" | "diagnostics") => void;
   openLegalModal: () => void;
   openUpdateModal: () => void;
+  openDiscordModal: () => void;
   systemInfo: SystemDiagnosticInfo | null;
   ipcStatus: DiscordIpcStatus | null;
   activeCount: number;
@@ -19,19 +20,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   setActiveTab,
   openLegalModal,
   openUpdateModal,
+  openDiscordModal,
   systemInfo: _systemInfo,
   ipcStatus: _ipcStatus,
   activeCount,
 }) => {
-  const handleOpenDiscordSupport = async () => {
-    const url = "https://discord.com/channels/1571178119367491625";
-    try {
-      await openUrl(url);
-    } catch {
-      window.open(url, "_blank");
-    }
-  };
-
   return (
     <header className="border-b border-white/[0.06] bg-[#080a0f]/85 backdrop-blur-xl sticky top-0 z-30 transition-all">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-15 flex items-center justify-between">
@@ -97,9 +90,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Bug / Missing Game Report Pill -> Discord Server 1571178119367491625 */}
           <button
-            onClick={handleOpenDiscordSupport}
+            onClick={openDiscordModal}
             className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-400/20 text-indigo-300 hover:text-indigo-200 transition-all shrink-0"
-            title="Report a bug or request a missing game on our Discord Server (ID: 1571178119367491625)"
+            title="The Lunar Org Discord Hub & Bot (ID: 1571213717633237003)"
           >
             <MessageSquarePlus className="w-3.5 h-3.5 text-indigo-400" />
             <span className="hidden sm:inline">Report / Request Game</span>
