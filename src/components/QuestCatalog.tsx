@@ -16,8 +16,10 @@ import {
   Gamepad2,
   AlertTriangle,
   Info,
-  Square
+  Square,
+  MessageSquarePlus
 } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { GameEntry, GameExecutable } from "../types";
 import { GameBadge } from "./GameBadge";
 
@@ -285,6 +287,22 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           >
             <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isFetchingRemote ? "animate-spin" : ""}`} />
             <span>{isFetchingRemote ? "Syncing Library..." : "Sync Full Library"}</span>
+          </button>
+
+          <button
+            onClick={async () => {
+              const url = "https://discord.com/channels/1571178119367491625";
+              try {
+                await openUrl(url);
+              } catch {
+                window.open(url, "_blank");
+              }
+            }}
+            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-400/25 text-indigo-300 hover:text-white transition-all shadow-sm"
+            title="Request a missing game or report an issue on Discord Server 1571178119367491625"
+          >
+            <MessageSquarePlus className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Missing Game?</span>
           </button>
 
           <button

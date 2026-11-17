@@ -1,5 +1,6 @@
 import React from "react";
-import { Shield, Radio, Terminal, Laptop, Activity, Mail, Sparkles, Film } from "lucide-react";
+import { Shield, Radio, Terminal, Laptop, Activity, Mail, Sparkles, Film, MessageSquarePlus } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { SystemDiagnosticInfo, DiscordIpcStatus } from "../types";
 import { LunarLogo } from "./LunarLogo";
 
@@ -22,6 +23,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   ipcStatus: _ipcStatus,
   activeCount,
 }) => {
+  const handleOpenDiscordSupport = async () => {
+    const url = "https://discord.com/channels/1571178119367491625";
+    try {
+      await openUrl(url);
+    } catch {
+      window.open(url, "_blank");
+    }
+  };
+
   return (
     <header className="border-b border-white/[0.06] bg-[#080a0f]/85 backdrop-blur-xl sticky top-0 z-30 transition-all">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-15 flex items-center justify-between">
@@ -84,6 +94,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>Idle</span>
             </div>
           )}
+
+          {/* Bug / Missing Game Report Pill -> Discord Server 1571178119367491625 */}
+          <button
+            onClick={handleOpenDiscordSupport}
+            className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-400/20 text-indigo-300 hover:text-indigo-200 transition-all shrink-0"
+            title="Report a bug or request a missing game on our Discord Server (ID: 1571178119367491625)"
+          >
+            <MessageSquarePlus className="w-3.5 h-3.5 text-indigo-400" />
+            <span className="hidden sm:inline">Report / Request Game</span>
+          </button>
 
           {/* Auto-Updater Pill */}
           <button

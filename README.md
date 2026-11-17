@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="https://img.shields.io/badge/LunarQuest-v1.0.0-6366f1?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0yMSAxMi4yOUE5IDkgMCAxIDEgMTEuNzEgM2E3IDcgMCAxIDAgOS4yOSA5LjI5eiIvPjwvc3ZnPg==" alt="LunarQuest v1.0.0"/>
+<img src="https://img.shields.io/badge/LunarQuest-v1.1.0-6366f1?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0yMSAxMi4yOUE5IDkgMCAxIDEgMTEuNzEgM2E3IDcgMCAxIDAgOS4yOSA5LjI5eiIvPjwvc3ZnPg==" alt="LunarQuest v1.1.0"/>
 
 **Cross-Platform Discord Quest Companion**  
 *Native Tauri 2 · Rust · React 19 · macOS · Windows · Linux*
@@ -17,16 +17,16 @@
 
 ---
 
-## 📥 Downloads (v1.0.0 Release)
+## 📥 Downloads (v1.1.0 Release)
 
-Download pre-compiled production binaries directly from our [v1.0.0 Release](https://github.com/The-Lunar-Org/lunarquest/releases/tag/v1.0.0):
+Download pre-compiled production binaries directly from our [v1.1.0 Release](https://github.com/The-Lunar-Org/lunarquest/releases/tag/v1.1.0):
 
 | Platform | Download Link | Description |
 |:---|:---|:---|
-| 🍏 **macOS (Installer)** | [**Download .dmg**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.0.0/LunarQuest_1.0.0_aarch64.dmg) | Full GUI Desktop App (`Apple Silicon arm64`) |
-| 🪟 **Windows (Runner)** | [**Download .exe**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.0.0/lunarquest-runner.exe) | Standalone Win32 GUI executable (`x86-64`) |
-| 🐧 **Linux (Binary)** | [**Download Linux ELF**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.0.0/lunarquest-runner-linux) | Static-pie binary for any Linux distro |
-| 💻 **macOS (CLI Runner)** | [**Download Darwin CLI**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.0.0/lunarquest-runner-darwin) | Standalone command-line runner binary |
+| 🍏 **macOS (Installer)** | [**Download .dmg**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.1.0/LunarQuest_1.1.0_aarch64.dmg) | Full GUI Desktop App (`Apple Silicon arm64`) |
+| 🪟 **Windows (Runner)** | [**Download .exe**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.1.0/lunarquest-runner.exe) | Standalone Win32 GUI executable (`x86-64`) |
+| 🐧 **Linux (Binary)** | [**Download Linux ELF**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.1.0/lunarquest-runner-linux) | Static-pie binary for any Linux distro |
+| 💻 **macOS (CLI Runner)** | [**Download Darwin CLI**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.1.0/lunarquest-runner-darwin) | Standalone command-line runner binary |
 
 ---
 
