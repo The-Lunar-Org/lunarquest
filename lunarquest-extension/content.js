@@ -1,30 +1,54 @@
 // LunarQuest Chrome Companion — Zero-Effort Background Video Quest Completer
-// Runs in the MAIN world (Chrome Manifest V3) with zero CSP violations.
-// Features 9-layer anti-away shield, non-looping end detection & auto-claim.
+// Monochrome Minimalist Edition (Chrome Manifest V3)
+// Features 9-layer anti-away defense, non-looping end detection & auto-claim.
 
 (function () {
   'use strict';
 
-  console.log('%c[LunarQuest]%c Shielding Discord Video Quest...', 'color:#38bdf8;font-weight:bold;', 'color:#22c55e;');
+  console.log(
+    '%c[LUNARQUEST]%c Minimal Monochrome Shield Engaged.',
+    'background:#000000;color:#ffffff;font-weight:700;padding:2px 6px;border-radius:4px;border:1px solid #333333;',
+    'color:#a1a1aa;'
+  );
 
   let questCompleted = false;
   let rewardClaimed = false;
 
   // =========================================================================
-  // LAYER 1: Prevent Discord from attaching blur & visibilitychange listeners
+  // LAYER 1: Prevent Discord from attaching blur, visibility & unload listeners
+  // Dropping 'unload' resolves the Chrome "Permissions policy violation: unload" error!
   // =========================================================================
-  const blockedEvents = new Set(['visibilitychange', 'blur', 'focusout', 'pagehide']);
+  const blockedEvents = new Set([
+    'visibilitychange',
+    'blur',
+    'focusout',
+    'pagehide',
+    'unload',
+    'beforeunload',
+  ]);
   const origAddEventListener = EventTarget.prototype.addEventListener;
 
   EventTarget.prototype.addEventListener = function (type, listener, options) {
-    if ((this === window || this === document) && blockedEvents.has(type)) {
-      return;
+    if (blockedEvents.has(type)) {
+      // Drop unload events to silence Chrome's Permissions-Policy warning
+      if (type === 'unload' || type === 'beforeunload') {
+        return;
+      }
+      // Drop visibility / blur listeners so Discord's away detection never registers
+      if (this === window || this === document) {
+        return;
+      }
     }
     return origAddEventListener.call(this, type, listener, options);
   };
 
   try {
     Object.defineProperty(window, 'onblur', {
+      get: () => null,
+      set: () => {},
+      configurable: true,
+    });
+    Object.defineProperty(window, 'onunload', {
       get: () => null,
       set: () => {},
       configurable: true,
@@ -103,9 +127,8 @@
 
   const origPause = HTMLMediaElement.prototype.pause;
   HTMLMediaElement.prototype.pause = function () {
-    // Only block pause if quest video is in-flight and NOT completed
     if (!isUserClicking && !questCompleted && location.href.includes('discord.com')) {
-      console.log('[LunarQuest] Blocked Discord away-pause on video element.');
+      console.log('[LUNARQUEST] Blocked away-pause call on video.');
       return Promise.resolve();
     }
     return origPause.apply(this, arguments);
@@ -202,10 +225,10 @@
 
         if (!isDisabled) {
           rewardClaimed = true;
-          console.log('%c[LunarQuest]%c Video completed! Auto-clicking Claim Reward...', 'color:#38bdf8;font-weight:bold;', 'color:#22c55e;');
+          console.log('[LUNARQUEST] Video complete. Auto-claiming reward...');
           btn.click();
-          showNotification(
-            'Quest Finished & Claimed! 🎉',
+          showMonochromeToast(
+            'QUEST COMPLETED & CLAIMED',
             'If Discord shows a human verification puzzle, please complete it on screen.'
           );
           return;
@@ -231,12 +254,11 @@
 
       if (isFinished) {
         questCompleted = true;
-        // Video has finished: DO NOT restart or replay!
         tryAutoClaim();
         return;
       }
 
-      // While video is still in progress:
+      // While video is playing:
       v.muted = true;
       if (v.playbackRate !== 1.0) {
         v.playbackRate = 1.0;
@@ -246,7 +268,7 @@
       }
     });
 
-    // If away overlay ever appears, auto-dismiss and resume
+    // Auto-dismiss away overlay if present
     if (!questCompleted) {
       const allElements = document.querySelectorAll('div, p, span, h2, h3, button');
       for (let i = 0; i < allElements.length; i++) {
@@ -275,7 +297,6 @@
         }
       }
     } else {
-      // Video completed, keep trying to claim until button clicked
       tryAutoClaim();
     }
   }
@@ -293,9 +314,9 @@
   setupObserver();
 
   // =========================================================================
-  // LAYER 10: On-Screen Status Notification Toast
+  // LAYER 10: Black & White Minimal Premium Toast
   // =========================================================================
-  function showNotification(title, subtitle) {
+  function showMonochromeToast(title, subtitle) {
     if (window.self !== window.top || !document.body) return;
 
     const existing = document.getElementById('lunarquest-pill');
@@ -304,12 +325,19 @@
     const banner = document.createElement('div');
     banner.id = 'lunarquest-pill';
     banner.style.cssText =
-      'position:fixed;top:16px;right:16px;z-index:9999999;background:rgba(15,23,42,0.96);border:1px solid rgba(56,189,248,0.5);color:#f8fafc;padding:12px 16px;border-radius:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:12px;display:flex;align-items:center;gap:10px;box-shadow:0 12px 30px -5px rgba(0,0,0,0.6);backdrop-filter:blur(10px);pointer-events:none;transition:opacity 0.5s ease;max-width:360px;';
-    banner.innerHTML = `<span style="color:#38bdf8;font-size:18px;">🌙</span><div><strong style="color:#ffffff;">${title}</strong><br><span style="color:#94a3b8;font-size:11px;">${subtitle}</span></div>`;
+      'position:fixed;top:20px;right:20px;z-index:99999999;background:#000000;border:1px solid rgba(255,255,255,0.18);color:#ffffff;padding:12px 18px;border-radius:14px;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;font-size:12px;display:flex;align-items:center;gap:12px;box-shadow:0 16px 40px rgba(0,0,0,0.8),0 0 1px rgba(255,255,255,0.3);backdrop-filter:blur(16px);pointer-events:none;transition:all 0.5s cubic-bezier(0.16,1,0.3,1);max-width:340px;';
+    banner.innerHTML = `
+      <div style="width:24px;height:24px;border-radius:6px;background:#18181b;border:1px solid rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;font-size:12px;color:#ffffff;shrink-0;">☾</div>
+      <div>
+        <div style="font-weight:600;font-size:12px;letter-spacing:-0.01em;color:#ffffff;">${title}</div>
+        <div style="font-size:10px;font-family:ui-monospace,monospace;color:#a1a1aa;margin-top:2px;">${subtitle}</div>
+      </div>
+    `;
     document.body.appendChild(banner);
 
     setTimeout(() => {
       banner.style.opacity = '0';
+      banner.style.transform = 'translateY(-6px)';
       setTimeout(() => banner.remove(), 600);
     }, 7000);
   }
@@ -321,9 +349,9 @@
     if (videos.length === 0) return;
 
     welcomeBannerShown = true;
-    showNotification(
-      'LunarQuest Active • Background Mode',
-      'Muted &bull; Real-time 1.0x &bull; Auto-Claim on Finish'
+    showMonochromeToast(
+      'LUNARQUEST ACTIVE',
+      'MUTED · REALTIME 1.0x · AUTO-CLAIM'
     );
   }
 
