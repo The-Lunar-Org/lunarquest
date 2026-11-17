@@ -20,6 +20,7 @@ Platform-native desktop redesign with adaptive macOS, Windows 11, and Linux wind
 - **Command-First Desktop UX**: Global command palette, platform-aware shortcuts, roving sidebar navigation, settings, and a native macOS application menu.
 - **Unified Design Tokens**: Semantic per-OS surfaces, typography, radii, spacing, window chrome, scrollbars, and light/dark themes.
 - **Premium Motion System**: Staggered catalog entries, view and panel transitions, tactile controls, glass dialogs, and reduced-motion equivalents.
+- **Interactive Product Showcase**: Replaced static marketing mocks with a live four-scene demo covering searchable catalog sessions, editable IPC activity, video playback controls, and runner process state.
 
 ### Changed
 - Rebuilt the application shell around a sidebar, adaptive titlebar, workspace canvas, session rail, and status bar.

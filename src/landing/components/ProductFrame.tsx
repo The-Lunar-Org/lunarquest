@@ -10,6 +10,7 @@ interface ProductFrameProps {
   url?: string;
   className?: string;
   bodyClassName?: string;
+  interactive?: boolean;
 }
 
 export const ProductFrame: React.FC<ProductFrameProps> = ({
@@ -21,6 +22,7 @@ export const ProductFrame: React.FC<ProductFrameProps> = ({
   url,
   className = "",
   bodyClassName = "aspect-[16/10]",
+  interactive = false,
 }) => (
   <div className={`relative w-full min-w-0 max-w-full ${className}`}>
     <div className="frame-ambient relative w-full min-w-0 overflow-hidden rounded-[10px] border border-white/[0.12] bg-[#080808]">
@@ -51,13 +53,18 @@ export const ProductFrame: React.FC<ProductFrameProps> = ({
         </div>
       </div>
 
-      <div aria-hidden="true" className={`relative overflow-hidden bg-black ${bodyClassName}`}>
+      <div
+        {...(interactive
+          ? { role: "region", "aria-label": ariaLabel }
+          : { "aria-hidden": true })}
+        className={`relative overflow-hidden bg-black ${bodyClassName}`}
+      >
         {children}
         <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_60px_rgba(0,0,0,0.28)]" />
       </div>
     </div>
 
-    <div role="img" aria-label={ariaLabel} className="sr-only" />
+    {!interactive && <div role="img" aria-label={ariaLabel} className="sr-only" />}
     <Crosshair className="-left-[6px] -top-[6px]" />
     <Crosshair className="-bottom-[6px] -right-[6px]" />
   </div>

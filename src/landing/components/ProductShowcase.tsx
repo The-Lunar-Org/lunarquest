@@ -26,25 +26,25 @@ const FEATURE_ICONS = {
 const PANEL_LABELS: Record<SceneId, { title: string; status: string; aria: string; browser?: boolean; url?: string }> = {
   catalog: {
     title: "LunarQuest / Catalog",
-    status: "Local",
-    aria: "LunarQuest catalog screen with live campaigns, search, and executable metadata.",
+    status: "Interactive",
+    aria: "Interactive LunarQuest catalog demo with search, filters, selection, and session timers.",
   },
   ipc: {
     title: "LunarQuest / Direct IPC",
-    status: "Connected",
-    aria: "LunarQuest Direct IPC screen showing activity fields, socket path, and opcode handshake.",
+    status: "Interactive",
+    aria: "Interactive LunarQuest Direct IPC demo. Change presets and fields, then connect or disconnect the local socket preview.",
   },
   video: {
     title: "LunarQuest / Video quest",
-    status: "Muted",
-    aria: "Browser video quest screen with away-shield active, muted audio, and 1.0x playback.",
+    status: "Playback",
+    aria: "Interactive video quest demo with play, pause, mute, and away-shield controls.",
     browser: true,
     url: "discord.com/quest-home",
   },
   runners: {
     title: "LunarQuest / Runners",
-    status: "Verified",
-    aria: "LunarQuest runner screen listing macOS, Windows, and Linux binary formats and process detection path.",
+    status: "Interactive",
+    aria: "Interactive runner demo. Select a platform, launch a runner, copy its command, and watch process state.",
   },
 };
 
@@ -91,6 +91,7 @@ export const ProductShowcase: React.FC = () => {
               <span className="pulse-dot relative h-1 w-1 rounded-full bg-white" />
               Live application surface
             </span>
+            <span className="hidden text-zinc-500 sm:inline">Click controls, type, and switch tabs</span>
             <span>
               {activeFeature.index} / {String(FEATURES.length).padStart(2, "0")}
             </span>
@@ -182,7 +183,8 @@ export const ProductShowcase: React.FC = () => {
                   status={activePanel.status}
                   variant={activePanel.browser ? "browser" : "app"}
                   url={activePanel.url}
-                  bodyClassName="h-[390px] sm:h-[640px]"
+                  bodyClassName="h-[440px] sm:h-[640px]"
+                  interactive
                 >
                   {SCENES[activeFeature.id]}
                 </ProductFrame>
