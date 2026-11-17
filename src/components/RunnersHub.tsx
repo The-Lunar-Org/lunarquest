@@ -1,7 +1,15 @@
-import React, { useState } from "react";
-import { Check, Copy, HardDrive, Layers, Monitor, Terminal } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import {
+  Check,
+  Copy,
+  HardDrive,
+  Layers,
+  Monitor,
+  Play,
+  Square,
+  Terminal,
+} from "lucide-react";
 import { usePlatform } from "../platform/PlatformProvider";
-import { Button } from "./ui/Button";
 
 interface RunnerEntry {
   id: string;
@@ -12,6 +20,19 @@ interface RunnerEntry {
   description: string;
   command: string;
   icon: React.ComponentType<{ className?: string }>;
+}
+
+interface RunnerTest {
+  pid: number;
+  execName: string;
+  startedAt: number;
+  state: "starting" | "running" | "error";
+  error?: string;
+}
+
+interface RunnersHubProps {
+  onTestSpawn?: (execName: string) => Promise<{ pid: number; execName: string }>;
+  onTestStop?: (execName: string) => Promise<void>;
 }
 
 const RUNNERS: RunnerEntry[] = [
@@ -47,43 +68,164 @@ const RUNNERS: RunnerEntry[] = [
   },
 ];
 
-export const RunnersHub: React.FC = () => {
-  const { actualOs } = usePlatform();
+function formatUptime(seconds: number): string {
+  const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
+  const rest = (seconds % 60).toString().padStart(2, "0");
+  return `${minutes}:${rest}`;
+}
+
+function RunnerSchematic({ platform }: { platform: RunnerEntry["platform"] }) {
+  if (platform === "macos") {
+    return (
+      <svg viewBox="0 0 180 94" fill="none" aria-hidden="true" className="h-full w-full">
+        <rect x="22" y="20" width="136" height="58" rx="8" stroke="currentColor" strokeOpacity="0.2" />
+        <rect x="30" y="27" width="120" height="43" rx="5" stroke="currentColor" strokeOpacity="0.1" />
+        <circle cx="41" cy="35" r="2.2" fill="currentColor" fillOpacity="0.5" />
+        <circle cx="49" cy="35" r="2.2" fill="currentColor" fillOpacity="0.28" />
+        <circle cx="57" cy="35" r="2.2" fill="currentColor" fillOpacity="0.16" />
+        <path d="M52 56c10-14 24-14 34 0M67 64c8-7 16-7 24 0" stroke="currentColor" strokeOpacity="0.35" />
+        <path d="M22 20h136" stroke="currentColor" strokeOpacity="0.3" />
+        <circle cx="132" cy="57" r="8" stroke="currentColor" strokeOpacity="0.16" />
+      </svg>
+    );
+  }
+  if (platform === "windows") {
+    return (
+      <svg viewBox="0 0 180 94" fill="none" aria-hidden="true" className="h-full w-full">
+        <rect x="24" y="18" width="132" height="62" rx="4" stroke="currentColor" strokeOpacity="0.2" />
+        <path d="M24 31h132" stroke="currentColor" strokeOpacity="0.25" />
+        <path d="M33 23h10M135 23h7M146 23h7" stroke="currentColor" strokeOpacity="0.3" />
+        <rect x="34" y="40" width="38" height="29" rx="2" stroke="currentColor" strokeOpacity="0.16" />
+        <rect x="79" y="40" width="64" height="6" rx="1" fill="currentColor" fillOpacity="0.09" />
+        <rect x="79" y="51" width="47" height="5" rx="1" fill="currentColor" fillOpacity="0.06" />
+        <rect x="79" y="60" width="57" height="5" rx="1" fill="currentColor" fillOpacity="0.06" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 180 94" fill="none" aria-hidden="true" className="h-full w-full">
+      <rect x="24" y="18" width="132" height="62" rx="4" stroke="currentColor" strokeOpacity="0.2" />
+      <path d="M24 31h132" stroke="currentColor" strokeOpacity="0.24" />
+      <circle cx="34" cy="24.5" r="2" fill="currentColor" fillOpacity="0.28" />
+      <circle cx="41" cy="24.5" r="2" fill="currentColor" fillOpacity="0.16" />
+      <path d="m38 46 9 8-9 8M54 62h18M80 46h35M80 55h55M80 64h44" stroke="currentColor" strokeOpacity="0.32" />
+      <path d="M130 40v24M138 40v24" stroke="currentColor" strokeOpacity="0.1" />
+    </svg>
+  );
+}
+
+const DetectionStep: React.FC<{ index: string; title: string; detail: string }> = ({
+  index,
+  title,
+  detail,
+}) => (
+  <div className="detection-step relative z-10 flex gap-3 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-3.5">
+    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-sunken)] font-mono text-[9px] text-[var(--text-primary)]">
+      {index}
+    </span>
+    <div>
+      <div className="text-[11px] font-medium text-[var(--text-primary)]">{title}</div>
+      <p className="mt-1 text-[10px] leading-5 text-[var(--text-secondary)]">{detail}</p>
+    </div>
+  </div>
+);
+
+export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop }) => {
+  const { actualOs, runtime } = usePlatform();
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [tests, setTests] = useState<Record<string, RunnerTest>>({});
+  const [now, setNow] = useState(() => Date.now());
+  const hasRunningTests = Object.values(tests).some((test) => test.state === "running");
+
+  useEffect(() => {
+    if (!hasRunningTests) return;
+    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [hasRunningTests]);
 
   const copyText = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
-      window.setTimeout(() => setCopiedId(null), 1800);
+      window.setTimeout(() => setCopiedId(null), 1600);
     } catch {
       // Clipboard access can be denied by the webview.
     }
   };
 
+  const spawnTest = async (runner: RunnerEntry) => {
+    if (!onTestSpawn || runtime !== "tauri") return;
+    setTests((current) => ({
+      ...current,
+      [runner.id]: { pid: 0, execName: runner.binary, startedAt: Date.now(), state: "starting" },
+    }));
+    try {
+      const result = await onTestSpawn(runner.binary);
+      setTests((current) => ({
+        ...current,
+        [runner.id]: {
+          pid: result.pid,
+          execName: result.execName,
+          startedAt: Date.now(),
+          state: "running",
+        },
+      }));
+    } catch (error) {
+      setTests((current) => ({
+        ...current,
+        [runner.id]: {
+          pid: 0,
+          execName: runner.binary,
+          startedAt: Date.now(),
+          state: "error",
+          error: error instanceof Error ? error.message : "Spawn failed.",
+        },
+      }));
+    }
+  };
+
+  const stopTest = async (runner: RunnerEntry, test: RunnerTest) => {
+    if (onTestStop) await onTestStop(test.execName).catch(() => undefined);
+    setTests((current) => {
+      const next = { ...current };
+      delete next[runner.id];
+      return next;
+    });
+  };
+
   return (
     <div className="space-y-4">
-      <header className="border-b border-[var(--border-subtle)] pb-3">
-        <h1 className="flex items-center gap-2 text-[18px] font-semibold tracking-tight text-[var(--text-primary)]">
-          <Layers className="h-4 w-4 text-[var(--text-tertiary)]" />
-          Runner binaries
-        </h1>
-        <p className="mt-0.5 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">
-          Native compiled companions create real process and window entries for Discord detection. The desktop app
-          orchestrates these automatically.
-        </p>
+      <header className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-3">
+        <div>
+          <div className="section-label flex items-center gap-1.5">
+            <Layers className="h-3 w-3" />
+            Native process layer
+          </div>
+          <h1 className="mt-1 text-[20px] font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
+            Runner binaries
+          </h1>
+          <p className="mt-0.5 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">
+            Native compiled companions create real process and window entries for Discord detection.
+          </p>
+        </div>
+        <span className="flex shrink-0 items-center gap-1.5 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" />
+          3 verified builds
+        </span>
       </header>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {RUNNERS.map((runner) => {
           const isHost = runner.platform === actualOs;
+          const test = tests[runner.id];
+          const uptime = test ? Math.floor((now - test.startedAt) / 1000) : 0;
+          const running = test?.state === "running";
           return (
             <section
               key={runner.id}
-              className={`flex min-w-0 flex-col rounded-[var(--window-radius)] border p-4 ${
-                isHost
-                  ? "border-[var(--border-strong)] bg-[var(--surface-raised)]"
-                  : "border-[var(--border-subtle)] bg-[color-mix(in_srgb,var(--surface-raised)_72%,var(--surface-canvas))]"
+              data-spotlight
+              className={`runner-card surface-card flex min-w-0 flex-col rounded-[var(--window-radius)] p-4 ${
+                isHost ? "ring-1 ring-inset ring-white/[0.06]" : ""
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -93,54 +235,116 @@ export const RunnersHub: React.FC = () => {
                     {runner.label}
                   </span>
                 </div>
-                {isHost && (
-                  <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--success)]">
-                    Host
+                <div className="flex items-center gap-1.5">
+                  {isHost && (
+                    <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[8px] uppercase text-[var(--success)]">
+                      Host
+                    </span>
+                  )}
+                  <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[8px] uppercase text-[var(--text-tertiary)]">
+                    {running ? "Running" : "Verified"}
                   </span>
-                )}
+                </div>
+              </div>
+
+              <div className="runner-schematic mt-3 h-[96px] overflow-hidden rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-1 text-[var(--text-tertiary)]">
+                <RunnerSchematic platform={runner.platform} />
               </div>
 
               <h2 className="mt-3 truncate font-mono text-[12px] font-semibold text-[var(--text-primary)]">
                 {runner.binary}
               </h2>
-              <div className="mt-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-                {runner.format}
+              <div className="mt-1 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+                <span>{runner.format}</span>
+                <span>{running ? `uptime ${formatUptime(uptime)}` : "ready"}</span>
               </div>
-              <p className="mt-2 flex-1 text-[10.5px] leading-5 text-[var(--text-secondary)]">{runner.description}</p>
+              <p className="mt-2 text-[10.5px] leading-5 text-[var(--text-secondary)]">{runner.description}</p>
 
-              <div className="mt-3 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-2">
-                <code className="block truncate font-mono text-[9.5px] text-[var(--text-secondary)] select-text">
-                  {runner.command}
-                </code>
+              <div className="mt-3 overflow-hidden rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[#09090b]">
+                <div className="flex items-center justify-between border-b border-white/[0.06] px-2 py-1.5 font-mono text-[7px] uppercase tracking-[0.08em] text-white/30">
+                  <span>Command preview</span>
+                  <span>{copiedId === runner.id ? "Copied" : "sh"}</span>
+                </div>
+                <div className="flex items-center gap-2 p-2">
+                  <code className="min-w-0 flex-1 truncate font-mono text-[9.5px] select-text">
+                    <span className="text-white/80">{runner.binary}</span>
+                    <span className="text-white/35"> --title </span>
+                    <span className="text-white/60">"{runner.platform === "windows" ? "Warhammer 40,000: Space Marine 2" : "Space Marine 2"}"</span>
+                  </code>
+                  <button
+                    type="button"
+                    aria-label={`Copy command for ${runner.label}`}
+                    onClick={() => void copyText(runner.id, runner.command)}
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-white/[0.1] bg-white/[0.03] text-white/45 transition-all hover:border-white/25 hover:text-white active:scale-95"
+                  >
+                    {copiedId === runner.id ? (
+                      <Check className="copy-check h-3 w-3 text-[var(--success)]" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                  </button>
+                </div>
               </div>
 
-              <Button
-                compact
-                className="mt-2"
-                variant={copiedId === runner.id ? "ghost" : "secondary"}
-                icon={
-                  copiedId === runner.id ? (
-                    <Check className="h-3.5 w-3.5 text-[var(--success)]" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )
+              <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-[var(--border-subtle)] pt-3">
+                <div className="rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1.5">
+                  <div className="font-mono text-[7px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">PID</div>
+                  <div className="mt-0.5 font-mono text-[10px] text-[var(--text-primary)]">
+                    {running && test.pid ? test.pid : "—"}
+                  </div>
+                </div>
+                <div className="rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1.5">
+                  <div className="font-mono text-[7px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">Uptime</div>
+                  <div className="mt-0.5 font-mono text-[10px] text-[var(--text-primary)]">
+                    {running ? formatUptime(uptime) : "—"}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={runtime !== "tauri" || test?.state === "starting"}
+                onClick={() =>
+                  running ? void stopTest(runner, test) : void spawnTest(runner)
                 }
-                onClick={() => void copyText(runner.id, runner.command)}
+                className={`mt-2 flex h-8 items-center justify-center gap-1.5 rounded-[var(--control-radius)] border text-[9px] font-medium transition-all ${
+                  running
+                    ? "border-[color-mix(in_srgb,var(--danger)_30%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] text-[var(--danger)] hover:bg-[color-mix(in_srgb,var(--danger)_14%,transparent)]"
+                    : "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                } disabled:cursor-not-allowed disabled:opacity-45`}
               >
-                {copiedId === runner.id ? "Copied" : "Copy command"}
-              </Button>
+                {running ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3" />}
+                {test?.state === "starting"
+                  ? "Starting sandbox…"
+                  : running
+                    ? "Stop sandbox window"
+                    : runtime === "tauri"
+                      ? "Test spawn sandbox window"
+                      : "Sandbox test requires desktop"}
+              </button>
+              {test?.state === "error" && (
+                <p className="mt-1.5 truncate font-mono text-[8px] text-[var(--danger)]">{test.error}</p>
+              )}
             </section>
           );
         })}
       </div>
 
-      <section className="rounded-[var(--window-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-4">
-        <h2 className="text-[11px] font-semibold text-[var(--text-primary)]">How detection works</h2>
-        <p className="mt-1.5 max-w-4xl text-[10.5px] leading-5 text-[var(--text-secondary)]">
-          Discord scans the active process table for executable names and window titles. Runners create lightweight
-          native windows with matching metadata; they never execute proprietary game code, inject into processes, or
-          interact with anti-cheat software.
-        </p>
+      <section className="surface-card rounded-[var(--window-radius)] p-4" data-spotlight>
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+          <div>
+            <div className="section-label">Detection path</div>
+            <h2 className="mt-1 text-[12px] font-semibold text-[var(--text-primary)]">How Discord matches a runner</h2>
+          </div>
+          <span className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+            OS table / read only
+          </span>
+        </div>
+        <div className="detection-grid relative mt-3 grid gap-2 md:grid-cols-3 md:gap-3">
+          <DetectionStep index="01" title="Process table scan" detail="Discord samples active process names and PIDs without reading memory." />
+          <DetectionStep index="02" title="Lightweight native window" detail="The runner exposes the exact executable name and a matching title." />
+          <DetectionStep index="03" title="Rich Presence match" detail="The active window resolves to the quest title and begins progress." />
+        </div>
       </section>
     </div>
   );

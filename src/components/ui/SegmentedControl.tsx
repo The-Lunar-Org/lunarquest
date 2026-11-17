@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
 import { cn } from "../../lib/cn";
+import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -24,6 +25,8 @@ export function SegmentedControl<T extends string>({
   className,
 }: SegmentedControlProps<T>) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const indicator = useSlidingIndicator(containerRef, value);
 
   const moveFocus = (index: number, direction: 1 | -1) => {
     let next = index;
@@ -36,7 +39,17 @@ export function SegmentedControl<T extends string>({
   };
 
   return (
-    <div role="group" aria-label={ariaLabel} className={cn("segmented", className)}>
+    <div ref={containerRef} role="group" aria-label={ariaLabel} className={cn("segmented", className)}>
+      {indicator && (
+        <span
+          aria-hidden="true"
+          className="segmented-slider"
+          style={{
+            width: indicator.width,
+            transform: `translateX(${indicator.left - 2}px)`,
+          }}
+        />
+      )}
       {options.map((option, index) => (
         <button
           key={option.value}

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { ExternalLink, Flag, History, Search } from "lucide-react";
+import { Calendar, ExternalLink, Flag, History, Search } from "lucide-react";
 import { CHANGELOG_HISTORY, CURRENT_VERSION, type ChangelogItem } from "../data/changelog";
 import { Button } from "./ui/Button";
 import { Dialog, DialogActions } from "./ui/Dialog";
@@ -11,18 +11,44 @@ interface ChangelogModalProps {
   onClose: () => void;
 }
 
-const TAG_LABELS: Record<string, string> = {
-  feat: "New",
-  fix: "Fix",
-  perf: "Perf",
-  security: "Security",
-  ui: "UI",
+const TAG_STYLES: Record<ChangelogItem["type"], { label: string; className: string }> = {
+  arch: {
+    label: "ARCH",
+    className: "border-sky-300/20 bg-sky-300/[0.05] text-sky-200",
+  },
+  ui: {
+    label: "UI",
+    className: "border-white/15 bg-white/[0.05] text-white/80",
+  },
+  a11y: {
+    label: "A11Y",
+    className: "border-emerald-300/20 bg-emerald-300/[0.05] text-emerald-200",
+  },
+  fix: {
+    label: "FIX",
+    className: "border-amber-300/20 bg-amber-300/[0.05] text-amber-200",
+  },
+  perf: {
+    label: "PERF",
+    className: "border-violet-300/20 bg-violet-300/[0.05] text-violet-200",
+  },
+  security: {
+    label: "SEC",
+    className: "border-rose-300/20 bg-rose-300/[0.05] text-rose-200",
+  },
+  feat: {
+    label: "NEW",
+    className: "border-white/15 bg-white/[0.045] text-white/70",
+  },
 };
 
 function Tag({ item }: { item: ChangelogItem }) {
+  const tag = TAG_STYLES[item.type];
   return (
-    <span className="mr-1.5 inline-flex shrink-0 rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
-      {TAG_LABELS[item.type] ?? item.type}
+    <span
+      className={`mr-2 inline-flex shrink-0 rounded border px-1.5 py-0.5 font-mono text-[8px] font-medium uppercase tracking-[0.08em] ${tag.className}`}
+    >
+      {tag.label}
     </span>
   );
 }
@@ -46,8 +72,6 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose 
     });
   }, [searchQuery, selectedCategory]);
 
-  const currentRelease = CHANGELOG_HISTORY[0];
-
   return (
     <Dialog
       open={isOpen}
@@ -58,7 +82,7 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose 
       description={`Sequential releases from v${CHANGELOG_HISTORY[CHANGELOG_HISTORY.length - 1].version} through v${CURRENT_VERSION}.`}
       icon={<History className="h-4 w-4" />}
       size="lg"
-      bodyClassName="px-0 py-0"
+      bodyClassName="p-0"
       footer={
         <DialogActions
           leading={
@@ -76,7 +100,7 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose 
         />
       }
     >
-      <div className="sticky top-0 z-10 flex flex-col gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-raised)] px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="sticky top-0 z-20 flex flex-col gap-2 border-b border-[var(--border-subtle)] bg-[color-mix(in_srgb,var(--surface-raised)_93%,transparent)] px-5 py-3 backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
         <Input
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
@@ -97,62 +121,68 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose 
         />
       </div>
 
-      <div className="space-y-5 px-5 py-4">
-        {!searchQuery && selectedCategory === "all" && currentRelease && (
-          <section className="rounded-[var(--control-radius)] border border-[var(--border-strong)] bg-[var(--surface-sunken)] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="rounded bg-[var(--text-primary)] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[var(--text-inverted)]">
-                  v{currentRelease.version}
-                </span>
-                <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-                  Current build
-                </span>
-              </div>
-              <span className="font-mono text-[9px] text-[var(--text-tertiary)]">{currentRelease.date}</span>
-            </div>
-            <h3 className="mt-2 text-[13px] font-semibold text-[var(--text-primary)]">{currentRelease.title}</h3>
-            <p className="mt-1 text-[10.5px] leading-5 text-[var(--text-secondary)]">{currentRelease.summary}</p>
-            <div className="mt-3 space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
-              {currentRelease.highlights.map((highlight, index) => (
-                <div key={index} className="flex items-start text-[10.5px] leading-5 text-[var(--text-secondary)]">
-                  <Tag item={highlight} />
-                  <span>{highlight.description}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <div className="relative ml-1.5 space-y-5 border-l border-[var(--border-subtle)] pl-5">
+      <div className="relative px-5 py-5">
+        <div className="changelog-spine absolute bottom-8 left-[30px] top-8 w-px" aria-hidden="true" />
+        <div className="space-y-4">
           {filteredReleases.map((release) => {
             const isCurrent = release.version === CURRENT_VERSION;
             return (
-              <section key={release.version} className="relative">
+              <section key={release.version} className="relative pl-8">
                 <span
-                  className={`absolute -left-[26px] top-1 flex h-2.5 w-2.5 items-center justify-center rounded-full border ${
-                    isCurrent
-                      ? "border-[var(--text-primary)] bg-[var(--text-primary)]"
-                      : "border-[var(--border-strong)] bg-[var(--surface-canvas)]"
+                  className={`changelog-node absolute left-0 top-4 flex h-3.5 w-3.5 items-center justify-center rounded-full border ${
+                    isCurrent ? "is-current border-white bg-white" : "border-[var(--border-strong)] bg-[var(--surface-canvas)]"
                   }`}
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[10px] font-semibold text-[var(--text-primary)]">v{release.version}</span>
-                  {release.isOrigin && <Flag className="h-3 w-3 text-[var(--text-tertiary)]" />}
-                  <span className="font-mono text-[8.5px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-                    {release.releaseType}
-                  </span>
-                  <span className="ml-auto font-mono text-[9px] text-[var(--text-tertiary)]">{release.date}</span>
-                </div>
-                <h3 className="mt-1 text-[11.5px] font-medium text-[var(--text-primary)]">{release.title}</h3>
-                <p className="mt-0.5 text-[10px] leading-5 text-[var(--text-secondary)]">{release.summary}</p>
-                <div className="mt-2 space-y-1">
-                  {release.highlights.map((highlight, index) => (
-                    <div key={index} className="flex items-start text-[10.5px] leading-5 text-[var(--text-secondary)]">
-                      <Tag item={highlight} />
-                      <span>{highlight.description}</span>
-                    </div>
-                  ))}
+                >
+                  {release.isOrigin && <Flag className="h-2 w-2 text-[var(--text-tertiary)]" />}
+                  {isCurrent && <span className="h-1 w-1 rounded-full bg-[var(--text-inverted)]" />}
+                </span>
+
+                <div
+                  className={`surface-card changelog-card rounded-[var(--control-radius)] border p-4 ${
+                    isCurrent ? "is-current" : ""
+                  }`}
+                  data-spotlight
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold ${
+                        isCurrent
+                          ? "bg-[var(--text-primary)] text-[var(--text-inverted)]"
+                          : "border border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      v{release.version}
+                    </span>
+                    {isCurrent && (
+                      <span className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--success)]">
+                        Current
+                      </span>
+                    )}
+                    {release.isOrigin && (
+                      <span className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+                        Genesis
+                      </span>
+                    )}
+                    <span className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+                      {release.releaseType}
+                    </span>
+                    <span className="ml-auto flex items-center gap-1 font-mono text-[9px] text-[var(--text-tertiary)]">
+                      <Calendar className="h-3 w-3" />
+                      {release.date}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-2 text-[12.5px] font-semibold text-[var(--text-primary)]">{release.title}</h3>
+                  <p className="mt-1 text-[10.5px] leading-5 text-[var(--text-secondary)]">{release.summary}</p>
+
+                  <div className={`mt-3 space-y-1.5 ${isCurrent ? "" : "border-t border-[var(--border-subtle)] pt-3"}`}>
+                    {(isCurrent ? release.highlights : release.highlights.slice(0, 2)).map((highlight, index) => (
+                      <div key={index} className="flex items-start text-[10.5px] leading-5 text-[var(--text-secondary)]">
+                        <Tag item={highlight} />
+                        <span>{highlight.description}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </section>
             );
@@ -160,8 +190,11 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose 
         </div>
 
         {filteredReleases.length === 0 && (
-          <div className="py-12 text-center text-[11px] text-[var(--text-tertiary)]">
-            No releases match this filter.
+          <div className="py-12 text-center">
+            <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
+              No matching releases
+            </div>
+            <p className="mt-2 text-[10.5px] text-[var(--text-secondary)]">Adjust the filter or search query.</p>
           </div>
         )}
       </div>

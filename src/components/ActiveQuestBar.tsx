@@ -123,7 +123,7 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
   if (activeGames.length === 0) return null;
 
   return (
-    <div className="overflow-hidden rounded-[var(--window-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] px-3">
+    <div className="surface-card overflow-hidden rounded-[var(--window-radius)] px-3" data-spotlight>
       {activeGames.length > 1 && (
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] py-2">
           <span className="flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { HelpCircle, History, Search, Settings2 } from "lucide-react";
 import { VIEW_GROUPS, VIEW_MAP, VIEWS } from "../../app/views";
 import { CURRENT_VERSION } from "../../data/changelog";
+import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
 import { usePlatform } from "../../platform/PlatformProvider";
 import { formatShortcut } from "../../platform/shortcuts";
 import type { ViewId } from "../../types";
@@ -27,6 +28,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { os } = usePlatform();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const navRef = useRef<HTMLElement>(null);
+  const activeIndicator = useSlidingIndicator(navRef, activeView);
   const [focusIndex, setFocusIndex] = useState(() => VIEWS.findIndex((view) => view.id === activeView));
 
   useEffect(() => {
@@ -71,6 +74,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       <nav
+        ref={navRef}
         className="sidebar-nav"
         role="navigation"
         aria-label="Primary"
@@ -90,6 +94,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
           }
         }}
       >
+        {activeIndicator && (
+          <span
+            aria-hidden="true"
+            className="sidebar-active-pill"
+            style={{
+              top: activeIndicator.top,
+              left: activeIndicator.left,
+              width: activeIndicator.width,
+              height: activeIndicator.height,
+            }}
+          />
+        )}
         {VIEW_GROUPS.map((group) => (
           <div key={group.label}>
             <div className="sidebar-label">{group.label}</div>

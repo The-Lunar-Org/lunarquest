@@ -43,7 +43,9 @@ import { LAST_VIEW_STORAGE_KEY } from "./platform/preferences";
 import { useHotkeys } from "./platform/useHotkeys";
 import {
   ActiveGameRecord,
+  DetectableGame,
   DiscordIpcStatus,
+  GameConflict,
   GameEntry,
   SystemDiagnosticInfo,
   ViewId,
@@ -81,6 +83,7 @@ export const App: React.FC = () => {
   const [isFetchingRemote, setIsFetchingRemote] = useState(false);
   const [isRefreshingDiagnostics, setIsRefreshingDiagnostics] = useState(false);
   const [selectedIpcGame, setSelectedIpcGame] = useState<GameEntry | null>(null);
+  const [conflicts, setConflicts] = useState<GameConflict[]>([]);
   const audioEnabled = questAudio.isEnabled();
 
   const { toasts, push: showToast, dismiss: dismissToast } = useToasts();
@@ -131,44 +134,47 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  const parseDetectableList = (rawJson: string): GameEntry[] => {
-    const list: unknown[] = JSON.parse(rawJson);
+  const refreshConflicts = useCallback(async () => {
+    try {
+      const active = await invoke<GameConflict[]>("get_active_game_conflicts");
+      setConflicts(Array.isArray(active) ? active : []);
+    } catch (error) {
+      console.error("Failed to query active game conflicts:", error);
+    }
+  }, []);
+
+  const mapDetectableGames = (list: DetectableGame[]): GameEntry[] => {
     if (!Array.isArray(list)) return [];
 
-    return list.map((entry) => {
-      const item = (entry ?? {}) as Record<string, unknown>;
-      const appId = String(item.id || item.application_id || "");
-      const iconHash = typeof item.icon_hash === "string" ? item.icon_hash : undefined;
-      const iconUrl = iconHash
-        ? `https://cdn.discordapp.com/app-icons/${appId}/${iconHash}.png`
-        : undefined;
-      const themes = Array.isArray(item.themes) ? item.themes.map(String) : [];
-      const category = themes.length > 0 ? themes.join(" / ") : "Discord Detectable";
-      const executableRows = Array.isArray(item.executables) ? item.executables : [];
+    return list
+      .filter((item) => Boolean(item && (Array.isArray(item.executables) ? item.executables.length : 0) > 0))
+      .map((item) => {
+        const appId = item.id;
+        const iconHash = item.icon_hash || undefined;
+        const iconUrl = iconHash ? `https://cdn.discordapp.com/app-icons/${appId}/${iconHash}.png` : undefined;
+        const themes = Array.isArray(item.themes) ? item.themes : [];
+        const category = themes.length > 0 ? themes.join(" / ") : "Discord Detectable";
 
-      const executables = executableRows.map((executable) => {
-        const value = (executable ?? {}) as Record<string, unknown>;
+        const executables = (item.executables || []).map((executable) => ({
+          name: executable.name,
+          os: executable.os || "win32",
+          is_launcher: Boolean(executable.is_launcher),
+        }));
+
         return {
-          name: String(value.name ?? ""),
-          os: String(value.os ?? "win32"),
-          is_launcher: Boolean(value.is_launcher),
+          id: appId,
+          name: item.name || "Unknown Game",
+          category,
+          questDurationMinutes: 15,
+          isPopular: false,
+          iconUrl,
+          icon_hash: iconHash,
+          cover_image_hash: item.cover_image_hash || undefined,
+          aliases: Array.isArray(item.aliases) ? item.aliases : undefined,
+          themes,
+          executables,
         };
       });
-
-      return {
-        id: appId,
-        name: String(item.name || "Unknown Game"),
-        category,
-        questDurationMinutes: 15,
-        isPopular: false,
-        iconUrl,
-        icon_hash: iconHash,
-        cover_image_hash: typeof item.cover_image_hash === "string" ? item.cover_image_hash : undefined,
-        aliases: Array.isArray(item.aliases) ? item.aliases.map(String) : undefined,
-        themes,
-        executables,
-      };
-    });
   };
 
   const fetchActiveQuestsFeed = useCallback(async () => {
@@ -199,6 +205,7 @@ export const App: React.FC = () => {
     void refreshActiveGames();
     void refreshIpcStatus();
     void refreshSystemInfo();
+    void refreshConflicts();
     void fetchActiveQuestsFeed();
 
     invoke<boolean>("check_onboarding_accepted")
@@ -220,15 +227,15 @@ export const App: React.FC = () => {
         setIsOnboardingModalOpen(localStorage.getItem("lunarquest_eula_accepted_v1") !== "true");
       });
 
-    invoke<string>("fetch_discord_detectable_games", { forceRefresh: false })
-      .then((jsonStr) => {
+    invoke<DetectableGame[]>("get_detectable_games", { forceRefresh: false })
+      .then((parsed) => {
         try {
-          const parsed = parseDetectableList(jsonStr);
-          if (parsed.length > 50) {
+          const mapped = mapDetectableGames(parsed);
+          if (mapped.length > 50) {
             setGames((previous) => {
               const existingIds = new Set(previous.map((game) => game.id));
               const existingNames = new Set(previous.map((game) => game.name.toLowerCase().trim()));
-              const newlyAdded = parsed.filter(
+              const newlyAdded = mapped.filter(
                 (game) =>
                   !existingIds.has(game.id) &&
                   !existingNames.has(game.name.toLowerCase().trim()) &&
@@ -246,10 +253,11 @@ export const App: React.FC = () => {
     const interval = window.setInterval(() => {
       void refreshActiveGames();
       void refreshIpcStatus();
+      void refreshConflicts();
     }, 3000);
 
     return () => window.clearInterval(interval);
-  }, [fetchActiveQuestsFeed, refreshActiveGames, refreshIpcStatus, refreshSystemInfo]);
+  }, [fetchActiveQuestsFeed, refreshActiveGames, refreshIpcStatus, refreshConflicts, refreshSystemInfo]);
 
   const handleLaunchGame = async (game: GameEntry, execName: string) => {
     try {
@@ -349,12 +357,28 @@ export const App: React.FC = () => {
     navigate("ipc");
   };
 
+  const handleTestRunnerSpawn = async (execName: string) => {
+    const result = await invoke<ActiveGameRecord>("launch_emulated_game", {
+      appId: 0,
+      gameName: "Runner Sandbox",
+      execName,
+    });
+    await refreshActiveGames();
+    return { pid: result.runner_pid, execName: result.exec_name };
+  };
+
+  const handleTestRunnerStop = async (execName: string) => {
+    await invoke("terminate_emulated_game", { execName });
+    await refreshActiveGames();
+  };
+
   const handleFetchRemoteList = async () => {
     setIsFetchingRemote(true);
     try {
       await fetchActiveQuestsFeed();
-      const jsonStr = await invoke<string>("fetch_discord_detectable_games", { forceRefresh: true });
-      const parsed = parseDetectableList(jsonStr);
+      const parsed = mapDetectableGames(
+        await invoke<DetectableGame[]>("get_detectable_games", { forceRefresh: true })
+      );
 
       setGames((previous) => {
         const existingIds = new Set(previous.map((game) => game.id));
@@ -571,6 +595,7 @@ export const App: React.FC = () => {
             currentOs={currentOs}
             addGameOpen={addGameOpen}
             onAddGameOpenChange={setAddGameOpen}
+            conflicts={conflicts}
           />
         );
       case "video":
@@ -589,7 +614,7 @@ export const App: React.FC = () => {
           />
         );
       case "runners":
-        return <RunnersHub />;
+        return <RunnersHub onTestSpawn={handleTestRunnerSpawn} onTestStop={handleTestRunnerStop} />;
       case "diagnostics":
         return (
           <SystemDiagnostics

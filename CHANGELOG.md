@@ -10,7 +10,24 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [1.3.0] - 2026-11-17 (Current Release)
+## [1.3.1] - 2026-11-17 (Current Release)
+### Where It Is Now
+Runtime detection of competing game processes, guaranteed cleanup of emulated sessions on quit, an interactive per-catalog executable selector, and a premium UI pass with sliding indicators and spotlight surfaces.
+
+### Added
+- **Game Conflict Detection**: Scans the OS process table and warns when a real running game may override a background Quest runner.
+- **Per-Game Executable Selector**: Restores each title's exact native binary path and filters out invalid launcher entries.
+- **Structured Detectable Registry**: A cache-first, typed registry of Discord's detectable games with a conservative offline fallback for conflict scanning.
+- **Sliding Indicators & Spotlight**: Sliding active indicators across sidebar and segmented controls, plus cursor-tracking spotlight surfaces on catalog and IPC cards.
+- **Live Discord Presence Preview**: A rebuilt Direct IPC surface with an elapsed timer and vector preset glyphs.
+
+### Fixed
+- Forced the macOS runner window to paint an opaque dark frame on launch so it is never shown as a blank white surface.
+- Guaranteed zero orphan emulated processes and empty sandbox folders on quit via a structured exit cleanup pass.
+
+---
+
+## [1.3.0] - 2026-11-17
 ### Where It Is Now
 Platform-native desktop redesign with adaptive macOS, Windows 11, and Linux window treatments, a command-first workspace, native dialogs, and a unified motion and design-token system.
 
@@ -21,6 +38,8 @@ Platform-native desktop redesign with adaptive macOS, Windows 11, and Linux wind
 - **Unified Design Tokens**: Semantic per-OS surfaces, typography, radii, spacing, window chrome, scrollbars, and light/dark themes.
 - **Premium Motion System**: Staggered catalog entries, view and panel transitions, tactile controls, glass dialogs, and reduced-motion equivalents.
 - **Interactive Product Showcase**: Replaced static marketing mocks with a live four-scene demo covering searchable catalog sessions, editable IPC activity, video playback controls, and runner process state.
+- **Live Telemetry Surfaces**: Added a real-time Discord presence preview, animated IPC topology with a 10-slot socket matrix, runner sandbox PID/uptime, and an interactive video visibility simulator.
+- **Architectural Empty States**: Replaced blank leaderboard states with labeled ghost rows, dot-matrix structure, and a retryable edge sync action.
 
 ### Changed
 - Rebuilt the application shell around a sidebar, adaptive titlebar, workspace canvas, session rail, and status bar.
@@ -31,6 +50,7 @@ Platform-native desktop redesign with adaptive macOS, Windows 11, and Linux wind
 - Corrected macOS `darwin` strings being classified as Windows.
 - Removed synthetic zero-value leaderboard metrics while ingestion is in build.
 - Resolved modal focus order, dialog action ordering, and WCAG AA contrast issues.
+- Removed the duplicate current release entry from Version History and normalized release metadata across the timeline.
 
 ---
 

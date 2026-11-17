@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Bell,
   Check,
+  Cpu,
   Info,
   Keyboard,
+  Laptop,
   Monitor,
   Moon,
   Palette,
@@ -12,11 +14,14 @@ import {
   Shield,
   SlidersHorizontal,
   Sun,
+  Terminal,
   Volume2,
 } from "lucide-react";
 import { CURRENT_VERSION } from "../../data/changelog";
 import { isLeaderboardOptedIn } from "../../lib/telemetry";
+import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
 import { usePlatform } from "../../platform/PlatformProvider";
+import type { OSProfile, ThemePreference } from "../../platform/types";
 import { questAudio } from "../../utils/audioChime";
 import { Button } from "../ui/Button";
 import { Dialog, DialogActions } from "../ui/Dialog";
@@ -50,6 +55,155 @@ const SECTIONS: Array<{
 
 const OS_LABEL = { macos: "macOS", windows: "Windows", linux: "Linux" } as const;
 
+const THEME_OPTIONS: Array<{ value: ThemePreference; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { value: "system", label: "System", icon: Monitor },
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+];
+
+const OS_OPTIONS: Array<{ value: OSProfile; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { value: "auto", label: "Auto", icon: Cpu },
+  { value: "macos", label: "macOS", icon: Laptop },
+  { value: "windows", label: "Windows", icon: Monitor },
+  { value: "linux", label: "Linux", icon: Terminal },
+];
+
+const DARK_MINI = {
+  canvas: "#0f1014",
+  sidebar: "#09090b",
+  raised: "#14151a",
+  line: "rgba(255,255,255,0.2)",
+  faint: "rgba(255,255,255,0.1)",
+};
+
+const LIGHT_MINI = {
+  canvas: "#ffffff",
+  sidebar: "#f2f2f7",
+  raised: "#ffffff",
+  line: "rgba(0,0,0,0.18)",
+  faint: "rgba(0,0,0,0.08)",
+};
+
+function MiniSurface({ palette }: { palette: typeof DARK_MINI }) {
+  return (
+    <div className="flex h-[54px] w-full overflow-hidden rounded-[3px]" style={{ background: palette.canvas }}>
+      <div className="w-[30%] border-r p-1.5" style={{ background: palette.sidebar, borderColor: palette.faint }}>
+        <div className="h-1 w-3/4 rounded-full" style={{ background: palette.line }} />
+        <div className="mt-1 h-1 w-1/2 rounded-full" style={{ background: palette.faint }} />
+        <div className="mt-1 h-1 w-2/3 rounded-full" style={{ background: palette.faint }} />
+      </div>
+      <div className="flex-1 p-1.5">
+        <div className="h-1.5 w-1/2 rounded-full" style={{ background: palette.line }} />
+        <div className="mt-2 rounded-[2px] border p-1" style={{ background: palette.raised, borderColor: palette.faint }}>
+          <div className="h-1 w-2/3 rounded-full" style={{ background: palette.faint }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const ThemePreview: React.FC<{ mode: ThemePreference }> = ({ mode }) => (
+  <span className="block w-full">
+    {mode === "system" ? (
+      <span className="grid grid-cols-2 gap-px overflow-hidden rounded-[3px] bg-[var(--border-subtle)]">
+        <MiniSurface palette={LIGHT_MINI} />
+        <MiniSurface palette={DARK_MINI} />
+      </span>
+    ) : (
+      <MiniSurface palette={mode === "light" ? LIGHT_MINI : DARK_MINI} />
+    )}
+  </span>
+);
+
+const OSPreview: React.FC<{ profile: OSProfile }> = ({ profile }) => {
+  if (profile === "auto") {
+    return (
+      <span className="relative flex h-[54px] items-center justify-center overflow-hidden rounded-[3px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-sunken)]">
+        <span className="grid grid-cols-2 gap-1 opacity-75">
+          <span className="h-7 w-10 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--surface-canvas)]" />
+          <span className="h-7 w-10 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--surface-canvas)]" />
+        </span>
+        <span className="absolute inset-x-0 bottom-1 text-center font-mono text-[7px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
+          Match host
+        </span>
+      </span>
+    );
+  }
+
+  return (
+    <span className="flex h-[54px] w-full flex-col overflow-hidden rounded-[3px] border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+      <span
+        className={`flex h-2.5 items-center border-b border-[var(--border-subtle)] bg-[var(--surface-sidebar)] px-1 ${
+          profile === "macos" ? "justify-start gap-[2px]" : "justify-between"
+        }`}
+      >
+        {profile === "macos" ? (
+          <>
+            <span className="h-[3px] w-[3px] rounded-full bg-[#ff5f57]" />
+            <span className="h-[3px] w-[3px] rounded-full bg-[#febc2e]" />
+            <span className="h-[3px] w-[3px] rounded-full bg-[#28c840]" />
+          </>
+        ) : (
+          <>
+            <span className="flex items-center gap-1">
+              <span className="h-1.5 w-1.5 rounded-[1px] bg-[var(--text-tertiary)]" />
+              <span className="h-1 w-6 rounded-full bg-[var(--border-strong)]" />
+            </span>
+            <span className="flex items-center gap-[2px]">
+              <span className="h-[2px] w-1.5 bg-[var(--border-strong)]" />
+              <span className="h-[2px] w-1.5 bg-[var(--border-strong)]" />
+              <span className="h-[2px] w-1.5 bg-[var(--border-strong)]" />
+            </span>
+          </>
+        )}
+      </span>
+      <span className="flex min-h-0 flex-1">
+        <span className="w-[32%] border-r border-[var(--border-subtle)] bg-[var(--surface-sidebar)] p-1">
+          <span className="block h-1 w-3/4 rounded-full bg-[var(--border-strong)]" />
+          <span className="mt-1 block h-1 w-1/2 rounded-full bg-[var(--border-subtle)]" />
+        </span>
+        <span className="flex flex-1 items-center p-1.5">
+          <span className="h-4 w-full rounded-[2px] border border-[var(--border-subtle)] bg-[var(--surface-raised)]" />
+        </span>
+      </span>
+    </span>
+  );
+};
+
+interface AppearanceChoiceProps {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  children: React.ReactNode;
+}
+
+const AppearanceChoice: React.FC<AppearanceChoiceProps> = ({
+  active,
+  onClick,
+  label,
+  icon: Icon,
+  children,
+}) => (
+  <button
+    type="button"
+    aria-pressed={active}
+    onClick={onClick}
+    data-active={active}
+    data-spotlight
+    className="appearance-choice"
+  >
+    <span className="pointer-events-none block w-full">{children}</span>
+    <span className="relative z-10 flex items-center justify-between gap-2">
+      <span className="flex items-center gap-1.5 text-[10px] font-medium">
+        <Icon className="h-3 w-3" />
+        {label}
+      </span>
+      {active && <Check className="h-3 w-3" />}
+    </span>
+  </button>
+);
+
 export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   open,
   onOpenChange,
@@ -63,6 +217,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 }) => {
   const platform = usePlatform();
   const [section, setSection] = useState<SettingsSection>(initialSection);
+  const navRef = useRef<HTMLElement>(null);
+  const navIndicator = useSlidingIndicator(navRef, open ? section : "closed");
   const [audioEnabled, setAudioEnabled] = useState(() => questAudio.isEnabled());
   const [telemetryEnabled, setTelemetryEnabled] = useState(() => isLeaderboardOptedIn());
 
@@ -105,7 +261,23 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       }
     >
       <div className="flex min-h-[470px]">
-        <nav className="w-[176px] shrink-0 border-r border-[var(--border-subtle)] p-2" aria-label="Settings sections">
+        <nav
+          ref={navRef}
+          className="settings-nav w-[176px] shrink-0 border-r border-[var(--border-subtle)] p-2"
+          aria-label="Settings sections"
+        >
+          {navIndicator && (
+            <span
+              aria-hidden="true"
+              className="settings-active-pill"
+              style={{
+                top: navIndicator.top,
+                left: navIndicator.left,
+                width: navIndicator.width,
+                height: navIndicator.height,
+              }}
+            />
+          )}
           {SECTIONS.map((item) => (
             <button
               key={item.id}
@@ -141,17 +313,19 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     Host: {OS_LABEL[platform.actualOs]}
                   </span>
                 </div>
-                <SegmentedControl
-                  ariaLabel="Operating system profile"
-                  value={platform.osProfile}
-                  onChange={platform.setOsProfile}
-                  options={[
-                    { value: "auto", label: "Auto" },
-                    { value: "macos", label: "macOS" },
-                    { value: "windows", label: "Windows" },
-                    { value: "linux", label: "Linux" },
-                  ]}
-                />
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {OS_OPTIONS.map((option) => (
+                    <AppearanceChoice
+                      key={option.value}
+                      active={platform.osProfile === option.value}
+                      onClick={() => platform.setOsProfile(option.value)}
+                      label={option.label}
+                      icon={option.icon}
+                    >
+                      <OSPreview profile={option.value} />
+                    </AppearanceChoice>
+                  ))}
+                </div>
                 {platform.isPreviewProfile && (
                   <p className="text-[10px] text-[var(--text-tertiary)]">
                     Previewing {OS_LABEL[platform.os]}. Native window materials are disabled in preview mode.
@@ -161,16 +335,19 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
               <div className="space-y-2">
                 <span className="text-[11px] font-medium text-[var(--text-secondary)]">Theme</span>
-                <SegmentedControl
-                  ariaLabel="Theme"
-                  value={platform.themePreference}
-                  onChange={platform.setTheme}
-                  options={[
-                    { value: "system", label: "System", icon: <Monitor className="h-3.5 w-3.5" /> },
-                    { value: "light", label: "Light", icon: <Sun className="h-3.5 w-3.5" /> },
-                    { value: "dark", label: "Dark", icon: <Moon className="h-3.5 w-3.5" /> },
-                  ]}
-                />
+                <div className="grid grid-cols-3 gap-2">
+                  {THEME_OPTIONS.map((option) => (
+                    <AppearanceChoice
+                      key={option.value}
+                      active={platform.themePreference === option.value}
+                      onClick={() => platform.setTheme(option.value)}
+                      label={option.label}
+                      icon={option.icon}
+                    >
+                      <ThemePreview mode={option.value} />
+                    </AppearanceChoice>
+                  ))}
+                </div>
               </div>
 
               <div className="space-y-2">

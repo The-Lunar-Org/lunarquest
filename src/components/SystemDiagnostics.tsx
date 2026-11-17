@@ -1,5 +1,15 @@
-import React from "react";
-import { Activity, CheckCircle2, AlertCircle, RefreshCw, HardDrive, Shield, Terminal } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity,
+  AlertCircle,
+  CheckCircle2,
+  HardDrive,
+  Radio,
+  RefreshCw,
+  Shield,
+  Terminal,
+  Zap,
+} from "lucide-react";
 import { SystemDiagnosticInfo, DiscordIpcStatus } from "../types";
 import { usePlatform } from "../platform/PlatformProvider";
 import { Button } from "./ui/Button";
@@ -7,7 +17,7 @@ import { Button } from "./ui/Button";
 interface SystemDiagnosticsProps {
   systemInfo: SystemDiagnosticInfo | null;
   ipcStatus: DiscordIpcStatus | null;
-  onRefresh: () => void;
+  onRefresh: () => void | Promise<void>;
   isRefreshing: boolean;
 }
 
@@ -38,6 +48,145 @@ function sandboxPath(os: string | undefined): string {
   return "~/.local/share/com.projectlunar.lunarquest";
 }
 
+function parseSocketSlot(status: DiscordIpcStatus | null): number {
+  if (!status?.is_connected || !status.socket_path) return -1;
+  const match = status.socket_path.match(/(\d+)(?!.*\d)/);
+  return match ? Number(match[1]) : 0;
+}
+
+const TopologySchematic: React.FC<{
+  connected: boolean;
+  discordRunning: boolean;
+  activeSlot: number;
+  scanning: boolean;
+}> = ({ connected, discordRunning, activeSlot, scanning }) => (
+  <svg
+    viewBox="0 0 900 244"
+    className="h-[210px] w-full min-w-[680px]"
+    role="img"
+    aria-label="Live IPC topology from LunarQuest core through the Discord socket pool to the Discord client and native runner."
+  >
+    <defs>
+      <pattern id="topology-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+        <path d="M28 0H0V28" fill="none" stroke="rgba(255,255,255,0.035)" strokeWidth="1" />
+      </pattern>
+      <radialGradient id="topology-glow">
+        <stop offset="0%" stopColor="rgba(255,255,255,0.11)" />
+        <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+      </radialGradient>
+    </defs>
+    <rect width="900" height="244" fill="url(#topology-grid)" />
+    <circle cx="120" cy="122" r="92" fill="url(#topology-glow)" />
+    <circle cx="450" cy="122" r="92" fill="url(#topology-glow)" opacity={scanning ? 0.9 : 0.45} />
+    <circle cx="774" cy="122" r="108" fill="url(#topology-glow)" opacity="0.5" />
+
+    <path
+      d="M182 122 C258 122 320 122 374 122"
+      fill="none"
+      stroke={connected ? "rgba(255,255,255,0.48)" : "rgba(255,255,255,0.18)"}
+      strokeWidth="1"
+    />
+    <path
+      d="M526 112 C610 112 646 77 704 77"
+      fill="none"
+      stroke={connected ? "rgba(255,255,255,0.48)" : "rgba(255,255,255,0.18)"}
+      strokeWidth="1"
+    />
+    <path
+      d="M526 132 C610 132 646 167 704 167"
+      fill="none"
+      stroke={connected ? "rgba(255,255,255,0.36)" : "rgba(255,255,255,0.13)"}
+      strokeWidth="1"
+    />
+    <path
+      className="telemetry-flow"
+      d="M182 122 C258 122 320 122 374 122 M526 112 C610 112 646 77 704 77"
+      fill="none"
+      stroke={connected ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.14)"}
+      strokeWidth="1"
+    />
+
+    <g>
+      <rect x="48" y="88" width="134" height="68" rx="5" fill="#0b0c0f" stroke="rgba(255,255,255,0.14)" />
+      <rect x="48" y="88" width="134" height="1" rx="0.5" fill="rgba(255,255,255,0.16)" />
+      <circle cx="66" cy="108" r="3" fill={connected ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.25)"} />
+      <text x="77" y="112" fill="rgba(255,255,255,0.42)" fontSize="7" fontFamily="var(--font-code)" letterSpacing="1">
+        LUNARQUEST CORE
+      </text>
+      <text x="66" y="134" fill="rgba(255,255,255,0.86)" fontSize="11" fontFamily="var(--font-sans)">
+        Local runtime
+      </text>
+      <text x="66" y="146" fill="rgba(255,255,255,0.34)" fontSize="7" fontFamily="var(--font-code)">
+        {connected ? "PRESENCE WRITER ACTIVE" : "PRESENCE WRITER IDLE"}
+      </text>
+    </g>
+
+    <g>
+      <rect x="374" y="80" width="152" height="84" rx="5" fill="#0b0c0f" stroke="rgba(255,255,255,0.17)" />
+      <rect x="374" y="80" width="152" height="1" rx="0.5" fill="rgba(255,255,255,0.18)" />
+      <text x="390" y="98" fill="rgba(255,255,255,0.38)" fontSize="7" fontFamily="var(--font-code)" letterSpacing="1">
+        SOCKET POOL
+      </text>
+      <text x="390" y="118" fill="rgba(255,255,255,0.88)" fontSize="11" fontFamily="var(--font-sans)">
+        discord-ipc-0..9
+      </text>
+      <g transform="translate(390 133)">
+        {Array.from({ length: 10 }, (_, index) => (
+          <rect
+            key={index}
+            x={index * 12}
+            y="0"
+            width="8"
+            height="12"
+            rx="1"
+            fill={
+              index === activeSlot
+                ? "rgba(255,255,255,0.88)"
+                : scanning && index === activeSlot + 1
+                  ? "rgba(255,255,255,0.4)"
+                  : "rgba(255,255,255,0.08)"
+            }
+            stroke={index === activeSlot ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.1)"}
+            strokeWidth="0.7"
+          />
+        ))}
+      </g>
+      <text x="390" y="157" fill="rgba(255,255,255,0.34)" fontSize="7" fontFamily="var(--font-code)">
+        {connected ? `SLOT ${activeSlot} ACTIVE` : "SCANNING / IDLE"}
+      </text>
+    </g>
+
+    <g>
+      <rect x="704" y="54" width="150" height="46" rx="5" fill="#0b0c0f" stroke="rgba(255,255,255,0.1)" />
+      <circle cx="720" cy="73" r="2.5" fill={discordRunning ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.2)"} />
+      <text x="730" y="77" fill="rgba(255,255,255,0.82)" fontSize="10" fontFamily="var(--font-sans)">
+        Discord client
+      </text>
+      <text x="720" y="91" fill="rgba(255,255,255,0.34)" fontSize="7" fontFamily="var(--font-code)">
+        {discordRunning ? "PROCESS DETECTED" : "NOT DETECTED"}
+      </text>
+    </g>
+
+    <g>
+      <rect x="704" y="144" width="150" height="46" rx="5" fill="#0b0c0f" stroke="rgba(255,255,255,0.1)" />
+      <circle cx="720" cy="163" r="2.5" fill={connected ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.2)"} />
+      <text x="730" y="167" fill="rgba(255,255,255,0.82)" fontSize="10" fontFamily="var(--font-sans)">
+        Native runner
+      </text>
+      <text x="720" y="181" fill="rgba(255,255,255,0.34)" fontSize="7" fontFamily="var(--font-code)">
+        WINDOW + PID
+      </text>
+    </g>
+
+    <text x="66" y="224" fill="rgba(255,255,255,0.22)" fontSize="6.5" fontFamily="var(--font-code)" letterSpacing="1.2">
+      READ-ONLY SIGNAL PATH / NO TOKEN ACCESS
+    </text>
+    <text x="816" y="224" textAnchor="end" fill="rgba(255,255,255,0.22)" fontSize="6.5" fontFamily="var(--font-code)">
+      {connected ? "STREAM OPEN" : "STREAM IDLE"}
+    </text>
+  </svg>
+);
+
 export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
   systemInfo,
   ipcStatus,
@@ -49,91 +198,195 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
   const discordRunning = systemInfo?.discord_running ?? false;
   const ipcReady = ipcStatus?.is_connected ?? false;
   const activeCount = systemInfo?.active_processes_count ?? 0;
+  const activeSlot = parseSocketSlot(ipcStatus);
+  const [isPinging, setIsPinging] = useState(false);
+  const [scanningSlot, setScanningSlot] = useState(0);
+  const [latency, setLatency] = useState<number | null>(null);
+  const [lastScan, setLastScan] = useState<Date | null>(null);
+  const scanTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (scanTimer.current) window.clearInterval(scanTimer.current);
+    },
+    []
+  );
+
+  const handlePing = async () => {
+    if (isPinging || isRefreshing) return;
+    setIsPinging(true);
+    setLatency(null);
+    setScanningSlot(0);
+    const started = performance.now();
+    scanTimer.current = window.setInterval(() => {
+      setScanningSlot((slot) => (slot + 1) % 10);
+    }, 70);
+
+    try {
+      await onRefresh();
+      setLatency(Math.max(1, Math.round(performance.now() - started)));
+      setLastScan(new Date());
+    } finally {
+      if (scanTimer.current) window.clearInterval(scanTimer.current);
+      scanTimer.current = null;
+      setIsPinging(false);
+    }
+  };
+
+  const socketSlots = useMemo(
+    () =>
+      Array.from({ length: 10 }, (_, index) => ({
+        index,
+        active: index === activeSlot,
+        scanning: isPinging && index === scanningSlot,
+      })),
+    [activeSlot, isPinging, scanningSlot]
+  );
 
   return (
     <div className="space-y-4">
       <header className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-3">
         <div>
-          <h1 className="flex items-center gap-2 text-[18px] font-semibold tracking-tight text-[var(--text-primary)]">
-            <Activity className="h-4 w-4 text-[var(--text-tertiary)]" />
+          <div className="section-label flex items-center gap-1.5">
+            <Activity className="h-3 w-3" />
+            Runtime inspection
+          </div>
+          <h1 className="mt-1 flex items-center gap-2 text-[20px] font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
             Diagnostics
           </h1>
           <p className="mt-0.5 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">
-            Local host, Discord client, IPC socket, and runner process inspection.
+            Trace the local signal path from the app core through the Discord socket pool to the desktop client.
           </p>
         </div>
         <Button
-          icon={<RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />}
-          disabled={isRefreshing}
-          onClick={onRefresh}
+          icon={<RefreshCw className={`h-3.5 w-3.5 ${isPinging || isRefreshing ? "animate-spin" : ""}`} />}
+          disabled={isPinging || isRefreshing}
+          onClick={() => void handlePing()}
         >
-          Refresh
+          {isPinging || isRefreshing ? "Scanning" : "Ping / re-scan socket"}
         </Button>
       </header>
 
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--window-radius)] border border-[var(--border-subtle)] bg-[var(--border-subtle)] lg:grid-cols-4">
-        <div className="bg-[var(--surface-raised)] p-3.5">
-          <div className="section-label flex items-center justify-between">
-            Host
-            <HardDrive className="h-3.5 w-3.5" />
+      <section className="topology-panel surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
+          <div>
+            <div className="section-label">Live process topology</div>
+            <div className="mt-1 flex items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+              <span className={`h-1.5 w-1.5 rounded-full ${ipcReady ? "live-dot bg-[var(--success)]" : "bg-[var(--text-tertiary)]"}`} />
+              {ipcReady ? "Signal active" : "Awaiting signal"}
+              <span className="text-[var(--border-strong)]">/</span>
+              <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+                {lastScan ? `scanned ${lastScan.toLocaleTimeString()}` : "not scanned this session"}
+              </span>
+            </div>
           </div>
-          <div className="mt-2 text-[13px] font-semibold text-[var(--text-primary)]">
-            {osLabel} · {systemInfo?.arch || "native"}
+          <div className="flex items-center gap-3 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+            <span className="flex items-center gap-1.5">
+              <Zap className="h-3 w-3" />
+              {latency != null ? `${latency} ms` : "— ms"}
+            </span>
+            <span className="h-3 w-px bg-[var(--divider)]" />
+            <span>{ipcReady ? `slot ${activeSlot}` : "no active slot"}</span>
           </div>
-          <div className="mt-1 truncate font-mono text-[9.5px] text-[var(--text-tertiary)]">
-            {architectureLabel(systemInfo?.os ?? actualOs, systemInfo?.arch)}
-          </div>
+        </div>
+        <div className="overflow-x-auto px-2 pb-2">
+          <TopologySchematic
+            connected={ipcReady}
+            discordRunning={discordRunning}
+            activeSlot={activeSlot}
+            scanning={isPinging}
+          />
         </div>
 
-        <div className="bg-[var(--surface-raised)] p-3.5">
-          <div className="section-label flex items-center justify-between">
-            Discord
-            {discordRunning ? (
-              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)]" />
-            ) : (
-              <AlertCircle className="h-3.5 w-3.5 text-[var(--warning)]" />
-            )}
+        <div className="border-t border-[var(--border-subtle)] px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="section-label">Socket matrix</span>
+            <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+              discord-ipc-0 → discord-ipc-9
+            </span>
           </div>
-          <div className="mt-2 text-[13px] font-semibold text-[var(--text-primary)]">
-            {discordRunning ? "Running" : "Not detected"}
-          </div>
-          <div className="mt-1 font-mono text-[9.5px] text-[var(--text-tertiary)]">
-            {discordRunning ? "desktop process active" : "open the desktop client"}
+          <div className="mt-2 grid grid-cols-5 gap-1.5 sm:grid-cols-10" role="list" aria-label="Discord IPC socket slots">
+            {socketSlots.map((slot) => (
+              <div
+                key={slot.index}
+                role="listitem"
+                className={`socket-slot ${slot.active ? "is-active" : ""} ${slot.scanning ? "is-scanning" : ""}`}
+                aria-label={`discord-ipc-${slot.index} ${
+                  slot.active ? "active" : slot.scanning ? "scanning" : "idle"
+                }`}
+              >
+                <span className="font-mono text-[9px] tabular-nums">{slot.index}</span>
+                <span
+                  className={`mt-1 h-1 w-1 rounded-full ${
+                    slot.active
+                      ? "live-dot bg-[var(--success)]"
+                      : slot.scanning
+                        ? "bg-[var(--text-primary)] animate-pulse"
+                        : "bg-[var(--text-tertiary)]"
+                  }`}
+                />
+              </div>
+            ))}
           </div>
         </div>
+      </section>
 
-        <div className="bg-[var(--surface-raised)] p-3.5">
-          <div className="section-label flex items-center justify-between">
-            IPC socket
-            <Terminal className="h-3.5 w-3.5" />
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {[
+          {
+            label: "Host",
+            value: `${osLabel} · ${systemInfo?.arch || "native"}`,
+            detail: architectureLabel(systemInfo?.os ?? actualOs, systemInfo?.arch),
+            icon: HardDrive,
+            tone: "neutral",
+          },
+          {
+            label: "Discord",
+            value: discordRunning ? "Running" : "Not detected",
+            detail: discordRunning ? "desktop process active" : "open the desktop client",
+            icon: discordRunning ? CheckCircle2 : AlertCircle,
+            tone: discordRunning ? "success" : "warning",
+          },
+          {
+            label: "IPC socket",
+            value: ipcReady ? "Connected" : "Ready",
+            detail: ipcReady ? ipcStatus?.socket_path || "active transport" : "local socket scan ready",
+            icon: Radio,
+            tone: ipcReady ? "success" : "neutral",
+          },
+          {
+            label: "Sessions",
+            value: `${activeCount} running`,
+            detail: activeCount > 0 ? "runner process in OS table" : "idle",
+            icon: Shield,
+            tone: activeCount > 0 ? "success" : "neutral",
+          },
+        ].map((metric) => (
+          <div key={metric.label} className="telemetry-stat surface-card rounded-[var(--control-radius)] p-3" data-spotlight>
+            <div className="flex items-center justify-between gap-2">
+              <span className="section-label">{metric.label}</span>
+              <metric.icon
+                className={`h-3.5 w-3.5 ${
+                  metric.tone === "success"
+                    ? "text-[var(--success)]"
+                    : metric.tone === "warning"
+                      ? "text-[var(--warning)]"
+                      : "text-[var(--text-tertiary)]"
+                }`}
+              />
+            </div>
+            <div className="mt-2 truncate text-[12px] font-semibold text-[var(--text-primary)]">{metric.value}</div>
+            <div className="mt-1 truncate font-mono text-[9px] text-[var(--text-tertiary)]">{metric.detail}</div>
           </div>
-          <div className="mt-2 text-[13px] font-semibold text-[var(--text-primary)]">
-            {ipcReady ? "Connected" : "Ready"}
-          </div>
-          <div className="mt-1 truncate font-mono text-[9.5px] text-[var(--text-tertiary)]">
-            {ipcReady ? ipcStatus?.socket_path || "active transport" : "scanning local sockets"}
-          </div>
-        </div>
-
-        <div className="bg-[var(--surface-raised)] p-3.5">
-          <div className="section-label flex items-center justify-between">
-            Sessions
-            <Shield className="h-3.5 w-3.5" />
-          </div>
-          <div className="mt-2 text-[13px] font-semibold text-[var(--text-primary)]">
-            {activeCount} running
-          </div>
-          <div className="mt-1 font-mono text-[9.5px] text-[var(--text-tertiary)]">
-            {activeCount > 0 ? "runner process in OS table" : "idle"}
-          </div>
-        </div>
+        ))}
       </div>
 
-      <section className="overflow-hidden rounded-[var(--window-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)]">
-        <div className="border-b border-[var(--border-subtle)] px-4 py-3">
+      <section className="surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
           <h2 className="text-[11px] font-semibold text-[var(--text-primary)]">Environment details</h2>
+          <Terminal className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
         </div>
-        <div className="divide-y divide-[var(--border-subtle)]">
+        <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] sm:grid-cols-2 sm:divide-y-0">
           {[
             ["Socket scan range", "discord-ipc-0 through discord-ipc-9"],
             ["Sandbox directory", sandboxPath(systemInfo?.os ?? actualOs)],
@@ -142,9 +395,12 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
             ["Network telemetry", "None unless leaderboard consent is enabled"],
             ["Credential access", "None; tokens and sessions are never read"],
           ].map(([label, value]) => (
-            <div key={label} className="flex flex-col gap-1 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <span className="text-[10.5px] text-[var(--text-tertiary)]">{label}</span>
-              <span className="min-w-0 truncate font-mono text-[10px] text-[var(--text-secondary)] select-text sm:max-w-[55%] sm:text-right">
+            <div
+              key={label}
+              className="flex flex-col gap-1 border-b border-[var(--border-subtle)] px-4 py-2.5 sm:border-b-0 sm:border-r sm:last:border-r-0"
+            >
+              <span className="text-[10px] text-[var(--text-tertiary)]">{label}</span>
+              <span className="min-w-0 truncate font-mono text-[9.5px] text-[var(--text-secondary)] select-text">
                 {value}
               </span>
             </div>

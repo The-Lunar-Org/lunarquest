@@ -72,7 +72,7 @@ jobs:
       - name: Verify release version
         shell: bash
         run: |
-          node scripts/check-version.mjs
+          node scripts/check-version.mjs --source-only
           TAG_VERSION="${GITHUB_REF_NAME#v}"
           PACKAGE_VERSION="$(node -p "require('./package.json').version")"
           if [ "$TAG_VERSION" != "$PACKAGE_VERSION" ]; then
@@ -104,6 +104,17 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Generate SHA-256 manifest
+        shell: bash
+        run: |
+          cd release-assets
+          for pattern in "*.dmg" "*.exe" "*.msi" "*.deb" "*.rpm" "*.AppImage"; do
+            for file in $pattern; do
+              [ -f "$file" ] && sha256sum "$file"
+            done
+          done | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
@@ -113,6 +124,7 @@ jobs:
             Full LunarQuest desktop installers for macOS, Windows, and Linux.
 
             Includes the native companion app and embedded game runner resources.
+            Verify every asset against `SHA256SUMS.txt` before opening it.
           draft: false
           prerelease: false
           files: release-assets/**/*
