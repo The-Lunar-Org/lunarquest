@@ -17,6 +17,8 @@ export interface GameEntry {
   aliases?: string[];
   themes?: string[];
   isPopular?: boolean;
+  isLiveQuest?: boolean;
+  questReward?: string;
 }
 
 export interface ActiveGameRecord {

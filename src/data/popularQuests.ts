@@ -10,6 +10,8 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "category": "Tactical Shooter / Team Jade",
     "questDurationMinutes": 15,
     "isPopular": true,
+    "isLiveQuest": true,
+    "questReward": "700 Orbs",
     "iconUrl": "https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.png?size=128",
     "icon_hash": "4bdf24b519467ca45422f7337d093ea1",
     "executables": [
@@ -36,6 +38,8 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "category": "Racing / Gameloft",
     "questDurationMinutes": 15,
     "isPopular": true,
+    "isLiveQuest": true,
+    "questReward": "700 Orbs",
     "iconUrl": "https://cdn.discordapp.com/app-icons/1124351901702570034/5ef6801f10b038424d2541b89463df2f.png?size=128",
     "icon_hash": "5ef6801f10b038424d2541b89463df2f",
     "executables": [
@@ -45,13 +49,49 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
         "is_launcher": false
       },
       {
-        "name": "Asphalt Legends Unite.app",
-        "os": "darwin",
+        "name": "asphalt9_steam_x64_rtl",
+        "os": "linux",
+        "is_launcher": false
+      }
+    ]
+  },
+  {
+    "id": "363445589247131668",
+    "name": "Roblox",
+    "category": "Metaverse / Roblox Corp",
+    "questDurationMinutes": 15,
+    "isPopular": true,
+    "isLiveQuest": true,
+    "questReward": "700 Orbs",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/363445589247131668/f2b60e350a2097289b3b0b877495e55f.png?size=128",
+    "icon_hash": "f2b60e350a2097289b3b0b877495e55f",
+    "executables": [
+      {
+        "name": "robloxplayerbeta.exe",
+        "os": "win32",
         "is_launcher": false
       },
       {
-        "name": "asphalt9_steam_x64_rtl",
-        "os": "linux",
+        "name": "roblox.exe",
+        "os": "win32",
+        "is_launcher": false
+      }
+    ]
+  },
+  {
+    "id": "1461154307171811401",
+    "name": "ARKNIGHTS: ENDFIELD",
+    "category": "3D RPG / Gryphline",
+    "questDurationMinutes": 15,
+    "isPopular": true,
+    "isLiveQuest": true,
+    "questReward": "700 Orbs",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1461154307171811401/a1c43f46f274856e6fb9edc8afda149d.png?size=128",
+    "icon_hash": "a1c43f46f274856e6fb9edc8afda149d",
+    "executables": [
+      {
+        "name": "endfield.exe",
+        "os": "win32",
         "is_launcher": false
       }
     ]
