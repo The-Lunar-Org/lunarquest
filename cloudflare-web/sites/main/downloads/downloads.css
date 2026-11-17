@@ -403,6 +403,17 @@ h2 {
   line-height: 1.7;
 }
 
+.runner-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.runner-list .text-link {
+  margin-top: 0;
+}
+
 .verify-command {
   margin-top: 14px;
   border-top: 1px solid var(--line);

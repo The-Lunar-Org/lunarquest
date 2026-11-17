@@ -18,7 +18,7 @@ const FAQ_ITEMS = [
   {
     question: "Which systems are supported?",
     answer:
-      "macOS arm64, Windows x64, and Linux musl. The download panel detects this browser locally and can be switched manually if the result is wrong.",
+      "macOS arm64, Windows x64, and Linux x64. The download panel detects this browser locally and can be switched manually if the result is wrong.",
   },
   {
     question: "Is the community leaderboard live?",
