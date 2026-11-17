@@ -10,6 +10,7 @@ import { VideoQuestHub } from "./components/VideoQuestHub";
 import { LegalDocsModal } from "./components/LegalDocsModal";
 import { UpdateModal } from "./components/UpdateModal";
 import { DiscordSupportModal } from "./components/DiscordSupportModal";
+import { OnboardingModal } from "./components/OnboardingModal";
 import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
 import { GameEntry, ActiveGameRecord, DiscordIpcStatus, SystemDiagnosticInfo } from "./types";
 import { AlertCircle, CheckCircle } from "lucide-react";
@@ -24,6 +25,7 @@ export const App: React.FC = () => {
   const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [isDiscordModalOpen, setIsDiscordModalOpen] = useState(false);
+  const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [isConnectingIpc, setIsConnectingIpc] = useState(false);
   const [isFetchingRemote, setIsFetchingRemote] = useState(false);
@@ -333,6 +335,7 @@ export const App: React.FC = () => {
         openLegalModal={() => setIsLegalModalOpen(true)}
         openUpdateModal={() => setIsUpdateModalOpen(true)}
         openDiscordModal={() => setIsDiscordModalOpen(true)}
+        openOnboardingModal={() => setIsOnboardingModalOpen(true)}
         systemInfo={systemInfo}
         ipcStatus={ipcStatus}
         activeCount={activeGames.length}
@@ -424,6 +427,13 @@ export const App: React.FC = () => {
       <DiscordSupportModal
         isOpen={isDiscordModalOpen}
         onClose={() => setIsDiscordModalOpen(false)}
+      />
+
+      {/* Onboarding / Setup Guide Modal */}
+      <OnboardingModal
+        isOpen={isOnboardingModalOpen}
+        onClose={() => setIsOnboardingModalOpen(false)}
+        detectedOs={systemInfo?.os}
       />
     </div>
   );
