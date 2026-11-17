@@ -1,77 +1,214 @@
-import React from "react";
-import { motion, useScroll, useSpring } from "framer-motion";
-import { ArrowUpRight, Download } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Download,
+  History,
+  Laptop,
+  Monitor,
+  Terminal,
+} from "lucide-react";
 import { LunarMark, Wordmark } from "./LunarMark";
-import { MagneticLink } from "./MagneticLink";
-import { LEADERBOARD_URL, NAV_ITEMS, PLATFORMS, RELEASE } from "../content";
+import {
+  NAV_ITEMS,
+  PLATFORMS,
+  PLATFORM_KEYS,
+  RELEASE,
+  type NavId,
+  type PlatformKey,
+} from "../content";
 import { useDetectedPlatform } from "../lib/platform";
+import { requestDownload } from "../lib/download";
 
-export const SiteHeader: React.FC = () => {
-  const { scrollYProgress } = useScroll();
-  const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 30, restDelta: 0.001 });
-  const platform = useDetectedPlatform();
-  const platformInfo = platform === "unknown" ? null : PLATFORMS[platform];
-  const downloadHref = platformInfo?.href ?? RELEASE.releasePage;
+const PLATFORM_ICONS = {
+  macos: Laptop,
+  windows: Monitor,
+  linux: Terminal,
+} as const;
+
+interface SiteHeaderProps {
+  onOpenChangelog: () => void;
+}
+
+export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenChangelog }) => {
+  const detected = useDetectedPlatform();
+  const detectedKey = detected === "unknown" ? null : (detected as PlatformKey);
+  const [selectedPlatform, setSelectedPlatform] = useState<PlatformKey | null>(null);
+  const activePlatform = selectedPlatform ?? detectedKey ?? "macos";
+  const activePlatformInfo = PLATFORMS[activePlatform];
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<NavId>("how-it-works");
+  const downloadRef = useRef<HTMLDivElement | null>(null);
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    const sections = NAV_ITEMS.map((item) => document.getElementById(item.id)).filter(
+      (section): section is HTMLElement => Boolean(section)
+    );
+    if (!sections.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]) {
+          setActiveSection(visible[0].target.id as NavId);
+        }
+      },
+      { rootMargin: "-24% 0px -58% 0px", threshold: [0.05, 0.2, 0.5] }
+    );
+
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!downloadOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!(event.target instanceof Node)) return;
+      if (downloadRef.current?.contains(event.target)) return;
+      setDownloadOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDownloadOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [downloadOpen]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-black/95">
-      <div className="mx-auto flex h-14 max-w-[1520px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
-        <a href="#top" aria-label="LunarQuest home" className="group flex shrink-0 items-center gap-2.5 text-white">
-          <LunarMark size={24} className="text-white" />
+    <header className="lq-header">
+      <div className="lq-container lq-header-inner">
+        <a href="#top" className="lq-brand" aria-label="LunarQuest home">
+          <LunarMark size={25} />
           <Wordmark />
-          <span className="hidden border border-white/10 px-1.5 py-0.5 font-mono text-[9px] tracking-[0.04em] text-zinc-500 lg:inline">
-            v{RELEASE.version}
-          </span>
+          <span className="lq-version-pill">v{RELEASE.appVersion}</span>
         </a>
 
-        <nav aria-label="Page sections" className="hidden items-center gap-6 lg:flex">
-          {NAV_ITEMS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="group flex items-baseline gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500 transition-colors hover:text-white"
-            >
-              <span className="text-[8px] text-zinc-500 transition-colors group-hover:text-zinc-400">{item.index}</span>
-              <span className="relative">
-                {item.label}
-                <span className="absolute -bottom-1 left-0 h-px w-full origin-left scale-x-0 bg-white transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-x-100" />
-              </span>
-            </a>
-          ))}
+        <nav className="lq-nav" aria-label="Page sections">
+          {NAV_ITEMS.map((item) => {
+            const active = activeSection === item.id;
+            return (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                className="lq-nav-link"
+                data-active={active}
+                aria-current={active ? "location" : undefined}
+                onClick={() => setActiveSection(item.id)}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="lq-nav-pill"
+                    className="lq-nav-pill"
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { type: "spring", stiffness: 360, damping: 34, mass: 0.55 }
+                    }
+                  />
+                ) : null}
+                <span>{item.label}</span>
+              </a>
+            );
+          })}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <a
-            href={LEADERBOARD_URL}
-            className="hidden h-11 items-center border border-white/10 px-3 font-mono text-[9px] uppercase tracking-[0.12em] text-zinc-400 transition-colors hover:border-white/30 hover:text-white xl:flex"
-          >
-            Leaderboard
-          </a>
-          <a
-            href={RELEASE.releasePage}
-            aria-label="All LunarQuest downloads"
-            className="hidden h-11 w-11 items-center justify-center border border-white/10 text-zinc-300 transition-colors hover:border-white/30 hover:text-white sm:flex"
-          >
-            <Download className="h-4 w-4" strokeWidth={1.5} />
-          </a>
-          <MagneticLink
-            href={downloadHref}
-            external={downloadHref.startsWith("http")}
-            ariaLabel={platformInfo ? `Download LunarQuest for ${platformInfo.label}` : "Open LunarQuest downloads"}
-            className="px-4 text-[11px]"
-          >
-            Download
-            {platformInfo && <span className="hidden xl:inline">for {platformInfo.label}</span>}
-            <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
-          </MagneticLink>
+        <div className="lq-header-actions">
+          <button type="button" className="lq-changelog-link" onClick={onOpenChangelog}>
+            <History className="h-3.5 w-3.5" aria-hidden="true" />
+            Changelog
+          </button>
+
+          <div className="lq-download-split" ref={downloadRef}>
+            <a
+              href={activePlatformInfo.href}
+              className="lq-download-main"
+              download
+              aria-label={`Download LunarQuest for ${activePlatformInfo.label}`}
+              onClick={(event) => {
+                event.preventDefault();
+                void requestDownload(activePlatformInfo.href, activePlatformInfo.fileName);
+              }}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="lq-download-label">Download</span>
+              <span className="lq-download-os">for {activePlatformInfo.label}</span>
+            </a>
+            <button
+              type="button"
+              className="lq-download-toggle"
+              aria-label="Choose another platform"
+              aria-expanded={downloadOpen}
+              aria-controls={downloadOpen ? "header-platform-menu" : undefined}
+              onClick={() => setDownloadOpen((open) => !open)}
+            >
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+
+            <AnimatePresence>
+              {downloadOpen ? (
+                <motion.div
+                  id="header-platform-menu"
+                  role="group"
+                  aria-label="Download LunarQuest for another platform"
+                  className="lq-platform-menu"
+                  initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -6, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -4, scale: 0.99 }}
+                  transition={{ duration: reduceMotion ? 0.01 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <div className="lq-platform-menu-head">
+                    <span>Choose your platform</span>
+                    <span className="lq-version-pill">installer v{RELEASE.installerVersion}</span>
+                  </div>
+                  {PLATFORM_KEYS.map((key) => {
+                    const platform = PLATFORMS[key];
+                    const Icon = PLATFORM_ICONS[key];
+                    const isSelected = key === activePlatform;
+                    return (
+                      <a
+                        key={key}
+                        href={platform.href}
+                        download
+                        className="lq-platform-option"
+                        data-active={isSelected}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          setSelectedPlatform(key);
+                          setDownloadOpen(false);
+                          void requestDownload(platform.href, platform.fileName);
+                        }}
+                      >
+                        <span className="lq-platform-option-icon">
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="lq-platform-option-copy">
+                          <span>{platform.label}</span>
+                          <small>{platform.detail} · {platform.format}</small>
+                        </span>
+                        <span className="lq-platform-option-arrow">
+                          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                      </a>
+                    );
+                  })}
+                  <a href={RELEASE.releasePage} className="lq-platform-menu-footer">
+                    All downloads and checksums
+                    <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </div>
         </div>
       </div>
-
-      <motion.span
-        aria-hidden="true"
-        style={{ scaleX: progress }}
-        className="absolute inset-x-0 bottom-0 h-px origin-left bg-white/50 will-change-transform"
-      />
     </header>
   );
 };

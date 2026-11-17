@@ -1,11 +1,19 @@
+export const APP_VERSION = "1.3.2";
+export const INSTALLER_VERSION = "1.3.1";
+/**
+ * Base URL for hosted release artifacts. Point this at your CDN/release host if installers live
+ * somewhere other than `/downloads`. Never point it at a private GitHub releases URL.
+ */
+export const RELEASE_BASE_URL = "/downloads";
+
 export const RELEASE = {
-  version: "1.3.1",
-  macos: "/downloads/LunarQuest_1.3.1_aarch64.dmg",
-  windows: "/downloads/LunarQuest_1.3.1_x64-setup.exe",
-  windowsMsi: "/downloads/LunarQuest_1.3.1_x64_en-US.msi",
-  linux: "/downloads/LunarQuest_1.3.1_amd64.deb",
-  linuxRpm: "/downloads/LunarQuest-1.3.1-1.x86_64.rpm",
-  darwinRunner: "/downloads/lunarquest-runner-darwin",
+  appVersion: APP_VERSION,
+  installerVersion: INSTALLER_VERSION,
+  macos: `${RELEASE_BASE_URL}/LunarQuest_${INSTALLER_VERSION}_aarch64.dmg`,
+  windows: `${RELEASE_BASE_URL}/LunarQuest_${INSTALLER_VERSION}_x64-setup.exe`,
+  windowsMsi: `${RELEASE_BASE_URL}/LunarQuest_${INSTALLER_VERSION}_x64_en-US.msi`,
+  linux: `${RELEASE_BASE_URL}/LunarQuest_${INSTALLER_VERSION}_amd64.deb`,
+  linuxRpm: `${RELEASE_BASE_URL}/LunarQuest-${INSTALLER_VERSION}-1.x86_64.rpm`,
   releasePage: "/downloads/",
   support: "https://ko-fi.com/1tslunar",
   email: "mailto:contact.theraj01@gmail.com",
@@ -15,138 +23,308 @@ export const LEADERBOARD_URL = "https://lunarquest-leaderboard.pages.dev";
 export const MAIN_SITE_URL = "https://lunarquest.pages.dev";
 export const LEGAL_URL = "/legal/";
 
+export type PlatformKey = "macos" | "windows" | "linux";
+
 export const PLATFORMS = {
   macos: {
     label: "macOS",
-    detail: "Apple Silicon",
+    detail: "Apple Silicon & Intel",
     format: "DMG installer",
     href: RELEASE.macos,
-    fileName: `LunarQuest_${RELEASE.version}_aarch64.dmg`,
+    fileName: `LunarQuest_${INSTALLER_VERSION}_aarch64.dmg`,
   },
   windows: {
     label: "Windows",
-    detail: "x86-64",
-    format: "Setup installer",
+    detail: "Windows 10 / 11 x64",
+    format: "Setup EXE",
     href: RELEASE.windows,
-    fileName: `LunarQuest_${RELEASE.version}_x64-setup.exe`,
+    fileName: `LunarQuest_${INSTALLER_VERSION}_x64-setup.exe`,
   },
   linux: {
     label: "Linux",
-    detail: "x86-64",
-    format: "DEB installer",
+    detail: "Debian / Ubuntu / Fedora",
+    format: "DEB / RPM",
     href: RELEASE.linux,
-    fileName: `LunarQuest_${RELEASE.version}_amd64.deb`,
+    fileName: `LunarQuest_${INSTALLER_VERSION}_amd64.deb`,
   },
 } as const;
 
-export type PlatformKey = keyof typeof PLATFORMS;
+export const PLATFORM_KEYS: PlatformKey[] = ["macos", "windows", "linux"];
 
 export const NAV_ITEMS = [
-  { label: "Community", index: "01", href: "#community" },
-  { label: "Interface", index: "02", href: "#interface" },
-  { label: "System", index: "03", href: "#system" },
-  { label: "FAQ", index: "04", href: "#faq" },
+  { label: "How It Works", shortLabel: "How", id: "how-it-works" },
+  { label: "App Preview", shortLabel: "App", id: "app-preview" },
+  { label: "Features", shortLabel: "Features", id: "features" },
+  { label: "Security", shortLabel: "Security", id: "security" },
+  { label: "FAQ", shortLabel: "FAQ", id: "faq" },
 ] as const;
 
-export type SceneId = "catalog" | "ipc" | "video" | "runners";
+export type NavId = (typeof NAV_ITEMS)[number]["id"];
 
-export interface Feature {
-  id: SceneId;
+export interface FeaturedQuest {
+  id: string;
+  name: string;
+  category: string;
+  reward: string;
+  iconUrl: string;
+  iconHash: string;
+  executables: Record<PlatformKey, string>;
+  executableOptions: Record<PlatformKey, string[]>;
+  support: Record<PlatformKey, "native" | "ipc">;
+}
+
+interface RawQuest extends Omit<FeaturedQuest, "executables" | "support"> {
+  executableOptions: Record<PlatformKey, string[]>;
+}
+
+const RAW_QUESTS: RawQuest[] = [
+  {
+    id: "1314682894106497096",
+    name: "Delta Force",
+    category: "Tactical Shooter / Team Jade",
+    reward: "700 Orbs",
+    iconUrl: "https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.png",
+    iconHash: "4bdf24b519467ca45422f7337d093ea1",
+    executableOptions: {
+      macos: ["Delta Force.app"],
+      windows: ["deltaforceclient.exe", "deltaforceclient-win64-shipping.exe"],
+      linux: ["deltaforceclient"],
+    },
+  },
+  {
+    id: "1124351901702570034",
+    name: "Asphalt Legends Unite",
+    category: "Racing / Gameloft",
+    reward: "700 Orbs",
+    iconUrl: "https://cdn.discordapp.com/app-icons/1124351901702570034/5ef6801f10b038424d2541b89463df2f.png",
+    iconHash: "5ef6801f10b038424d2541b89463df2f",
+    executableOptions: {
+      macos: ["Asphalt Legends Unite.app"],
+      windows: ["asphalt9_steam_x64_rtl.exe"],
+      linux: ["asphalt9_steam_x64_rtl"],
+    },
+  },
+  {
+    id: "363445589247131668",
+    name: "Roblox",
+    category: "Metaverse / Roblox Corp",
+    reward: "700 Orbs",
+    iconUrl: "https://cdn.discordapp.com/app-icons/363445589247131668/f2b60e350a2097289b3b0b877495e55f.png",
+    iconHash: "f2b60e350a2097289b3b0b877495e55f",
+    executableOptions: {
+      macos: ["roblox.app"],
+      windows: ["robloxplayerbeta.exe", "roblox.exe"],
+      linux: ["robloxplayerbeta"],
+    },
+  },
+  {
+    id: "1461154307171811401",
+    name: "Arknights: Endfield",
+    category: "3D RPG / Gryphline",
+    reward: "700 Orbs",
+    iconUrl: "https://cdn.discordapp.com/app-icons/1461154307171811401/a1c43f46f274856e6fb9edc8afda149d.png",
+    iconHash: "a1c43f46f274856e6fb9edc8afda149d",
+    executableOptions: {
+      macos: ["Arknights Endfield.app"],
+      windows: ["endfield.exe"],
+      linux: [],
+    },
+  },
+  {
+    id: "1437509662303059998",
+    name: "Where Winds Meet",
+    category: "Open World Wuxia",
+    reward: "700 Orbs",
+    iconUrl: "https://cdn.discordapp.com/app-icons/1437509662303059998/54b48542501564ce5e9837f7fa3171a5.png",
+    iconHash: "54b48542501564ce5e9837f7fa3171a5",
+    executableOptions: {
+      macos: ["Where Winds Meet.app"],
+      windows: ["wwm.exe", "where winds meet.exe"],
+      linux: ["wherewindsmeet"],
+    },
+  },
+  {
+    id: "700136079562375258",
+    name: "VALORANT",
+    category: "Tactical Shooter",
+    reward: "700 Orbs",
+    iconUrl: "https://cdn.discordapp.com/app-icons/700136079562375258/11f81959f4fdd76ca6c39c59eac256c1.png",
+    iconHash: "11f81959f4fdd76ca6c39c59eac256c1",
+    executableOptions: {
+      macos: ["VALORANT.app"],
+      windows: ["VALORANT-Win64-Shipping.exe"],
+      linux: ["valorant"],
+    },
+  },
+];
+
+export const QUESTS: FeaturedQuest[] = RAW_QUESTS.map((quest) => {
+  const executableOptions = {} as Record<PlatformKey, string[]>;
+  const executables = {} as Record<PlatformKey, string>;
+  const support = {} as Record<PlatformKey, "native" | "ipc">;
+  for (const platform of PLATFORM_KEYS) {
+    const options = quest.executableOptions[platform];
+    const hasNative = options.length > 0;
+    executableOptions[platform] = hasNative ? options : ["Direct Discord IPC"];
+    executables[platform] = hasNative ? options[0] : "Direct Discord IPC";
+    support[platform] = hasNative ? "native" : "ipc";
+  }
+  return { ...quest, executableOptions, executables, support };
+});
+
+export const HOW_IT_WORKS = [
+  {
+    index: "01",
+    title: "Pick an active quest",
+    detail:
+      "Choose from the synced Discord detectable games catalog or current live quests. Every entry is matched to the exact game ID Discord expects.",
+    meta: "Synced catalog",
+  },
+  {
+    index: "02",
+    title: "Spawn a 2 MB sandbox runner",
+    detail:
+      "LunarQuest creates an empty native window and matching IPC session for the game signature, using a fraction of a percent of CPU and no game install.",
+    meta: "0.1% CPU",
+  },
+  {
+    index: "03",
+    title: "Claim your Discord Orbs",
+    detail:
+      "Let the 15-minute timer finish in the background while you work or browse, then claim the reward in Discord. Stop the session whenever you want.",
+    meta: "15:00 session",
+  },
+] as const;
+
+export type FeatureId = "queue" | "video" | "ipc" | "diagnostics";
+
+export const FEATURES: Array<{
+  id: FeatureId;
   index: string;
   label: string;
   title: string;
-  meta: [string, string];
-}
-
-export const FEATURES: Feature[] = [
+  description: string;
+  meta: string;
+}> = [
   {
-    id: "catalog",
+    id: "queue",
     index: "01",
-    label: "Catalog",
-    title: "Index every detectable title.",
-    meta: ["25,296 TITLES", "DISK-CACHED"],
-  },
-  {
-    id: "ipc",
-    index: "02",
-    label: "Direct IPC",
-    title: "Write presence to the local socket.",
-    meta: ["UDS / NAMED PIPE", "LOCAL ONLY"],
+    label: "Smart Quest Queue",
+    title: "Six quests. One clean sequence.",
+    description:
+      "Queue active quests, choose the exact executable for each game, and let LunarQuest run them one at a time with a real 15:00 session timer.",
+    meta: "Sequential / 15:00 each",
   },
   {
     id: "video",
+    index: "02",
+    label: "Background Video Shield",
+    title: "Keep the tab awake. Keep it honest.",
+    description:
+      "Visibility events are intercepted, audio stays muted, and playback stays locked at 1.0x so Discord still sees real elapsed time.",
+    meta: "Muted / 1.0x locked",
+  },
+  {
+    id: "ipc",
     index: "03",
-    label: "Video quests",
-    title: "Keep the tab awake.",
-    meta: ["MUTED AUDIO", "1.0X PLAYBACK"],
+    label: "Direct Discord IPC",
+    title: "Compose the presence locally.",
+    description:
+      "Edit details, state, artwork, and elapsed time, then preview the exact Discord activity card before writing to the local socket.",
+    meta: "Local socket / no token",
   },
   {
-    id: "runners",
+    id: "diagnostics",
     index: "04",
-    label: "Runners",
-    title: "Native processes, three platforms.",
-    meta: ["MACOS / WINDOWS / LINUX", "NO WRAPPER"],
+    label: "Live Socket Diagnostics",
+    title: "Watch the signal path.",
+    description:
+      "Trace the local runtime through discord-ipc-0 through discord-ipc-9 to the Discord desktop client, with a live socket matrix.",
+    meta: "10 slots / read only",
   },
 ];
 
-export const SPECS = [
-  { label: "Runtime", value: "Tauri 2 / Rust" },
-  { label: "Targets", value: "macOS arm64 · Windows x64 · Linux x64" },
-  { label: "Catalog", value: "25,296 detectable titles" },
-  { label: "Transport", value: "Unix socket / Named pipe" },
-  { label: "Credentials", value: "None requested" },
-  { label: "Telemetry", value: "Opt-in only" },
+export const FAQ_ITEMS = [
+  {
+    question: "Does LunarQuest need the game installed?",
+    answer:
+      "No. LunarQuest starts a lightweight native process with the executable name and window title Discord already detects. The game client is never downloaded or launched.",
+  },
+  {
+    question: "Does it read my Discord token?",
+    answer:
+      "No. IPC writes activity to the local Discord socket. No token, password, cookie, or account handoff is requested at any point.",
+  },
+  {
+    question: "Which systems are supported?",
+    answer:
+      "macOS Apple Silicon and Intel, Windows 10 and 11 x64, and Linux x64. The download panel detects this browser locally and can be switched manually if the result is wrong.",
+  },
+  {
+    question: "How long does a quest take?",
+    answer:
+      "Most Discord game quests require 15 minutes of detected play time. LunarQuest shows the live remaining time and stops the runner automatically when the session ends.",
+  },
+  {
+    question: "Is the leaderboard live?",
+    answer:
+      "It is opt-in and still being built. The app never invents runners, orbs, or community totals. If you do not opt in, nothing is submitted.",
+  },
+  {
+    question: "How do video quests work?",
+    answer:
+      "The video shield intercepts visibility events and keeps the tab playing at 1.0x with audio muted. It does not alter Discord request payloads or timestamps.",
+  },
+  {
+    question: "How do I erase leaderboard data?",
+    answer:
+      "Leaderboard participation is opt-in. Erasure requires the anonymous device identifier used for submission, which removes the profile and all quest events.",
+  },
 ] as const;
 
-export const TICKER_ITEMS = [
-  "TAURI 2",
-  "RUST",
-  "REACT 19",
-  "25,296 TITLES",
-  "UNIX SOCKET / NAMED PIPE",
-  "ZERO TOKEN ACCESS",
-  "MACOS · WINDOWS · LINUX",
-  "15:00 THRESHOLD",
-  "v1.3.1",
+export interface ChangelogPreviewEntry {
+  version: string;
+  title: string;
+  date: string;
+  summary: string;
+  highlights: Array<{ type: string; description: string }>;
+}
+
+export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
+  {
+    version: "1.3.2",
+    title: "Search, Shortcut & Surface Precision Pass",
+    date: "November 18, 2026",
+    summary:
+      "A zero-regression interaction pass across every view: shared search inputs, sequential shortcuts, live Discord presence titles, consolidated conflict alerts, richer quest cards, host-aware runner controls, automatic IPC socket discovery, and masked modal scrolling.",
+    highlights: [
+      { type: "fix", description: "Search fields now use a shared flex input so the icon and placeholder can never overlap, with a clear action when text is present." },
+      { type: "fix", description: "Sidebar shortcuts follow visual order: Quests, Video, Direct IPC, Leaderboard, Runners, Diagnostics." },
+      { type: "ui", description: "Quest cards show semantic execution pills, an executable mode popover, and live 15:00 progress rings." },
+    ],
+  },
+  {
+    version: "1.3.1",
+    title: "Game Conflict Detection & Session Lifecycle Hardening",
+    date: "November 17, 2026",
+    summary:
+      "Runtime detection of competing game processes, guaranteed cleanup of emulated sessions on quit, an interactive per-catalog executable selector, and a premium UI pass with sliding indicators and spotlight surfaces.",
+    highlights: [
+      { type: "feat", description: "Active game conflict detection warns when a real game may override a background quest runner." },
+      { type: "feat", description: "Each title remembers its exact native binary and filters invalid launcher entries." },
+      { type: "arch", description: "Structured exit cleanup prevents orphan emulated processes and empty sandbox folders." },
+    ],
+  },
+  {
+    version: "1.3.0",
+    title: "Platform-Native Desktop Redesign & Adaptive Motion",
+    date: "November 17, 2026",
+    summary:
+      "A platform-native desktop rebuild with adaptive macOS, Windows 11, and Linux window chrome, a unified design-token system, command-first navigation, native dialogs, and a restrained premium motion layer.",
+    highlights: [
+      { type: "arch", description: "Reactive OS, desktop environment, theme, accent, contrast, motion, and density detection." },
+      { type: "ui", description: "macOS overlay traffic lights, Windows 11 caption controls, and Linux CSD/SSD support." },
+      { type: "feat", description: "A universal command palette and platform-aware keyboard shortcuts." },
+    ],
+  },
 ];
-
-export const CAMPAIGNS = [
-  { name: "Delta Force", code: "DF", category: "Tactical shooter", reward: "700 Orbs" },
-  { name: "Roblox", code: "RB", category: "Metaverse", reward: "700 Orbs" },
-  { name: "Genshin Impact", code: "GI", category: "Action RPG", reward: "700 Orbs" },
-  { name: "Space Marine 2", code: "SM", category: "Action shooter", reward: "700 Orbs" },
-] as const;
-
-export const FOOTER_GROUPS = [
-  {
-    title: "Product",
-    links: [
-      { label: "Interface", href: "#interface" },
-      { label: "System", href: "#system" },
-      { label: "FAQ", href: "#faq" },
-      { label: "Specification", href: "#specs" },
-      { label: "Download", href: "#download" },
-      { label: "Leaderboard", href: LEADERBOARD_URL },
-    ],
-  },
-  {
-    title: "Releases",
-    links: [
-      { label: "macOS · .dmg", href: RELEASE.macos },
-      { label: "Windows · .exe", href: RELEASE.windows },
-      { label: "Linux · .deb", href: RELEASE.linux },
-      { label: "All releases", href: RELEASE.releasePage },
-    ],
-  },
-  {
-    title: "Legal",
-    links: [
-      { label: "Legal center", href: LEGAL_URL },
-      { label: "Terms of service", href: "/legal/terms/" },
-      { label: "Privacy policy", href: "/legal/privacy/" },
-      { label: "End-user license", href: "/legal/eula/" },
-      { label: "Disclaimer", href: "/legal/disclaimer/" },
-      { label: "Data charter", href: "/legal/data/" },
-    ],
-  },
-] as const;
