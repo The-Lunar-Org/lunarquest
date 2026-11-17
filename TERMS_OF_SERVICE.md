@@ -62,9 +62,15 @@ PROJECT LUNAR, ITS FOUNDERS, MAINTAINERS, CONTRIBUTORS, AND AFFILIATES SHALL INC
 ### 5. PRIVACY, TELEMETRY, AND DATA PROCESSING
 **5.1 Local Execution Standard:** The Software is architected as an offline-first, local-workstation desktop application. All process spoofing, window attribute management, IPC communications, and activity structures are orchestrated exclusively within the memory and network stack of User's local machine.
 
-**5.2 Zero Remote Telemetry:** Licensor maintains no centralized analytics servers, collects no personal identifiable information (PII), captures no authentication tokens or passwords, and transmits zero telemetry to any remote cloud endpoint operated by Project Lunar.
+**5.2 Zero Remote Telemetry by Default:** Licensor maintains no compulsory centralized tracking infrastructure. The Software operates in a completely offline, zero-telemetry state unless User voluntarily elects to engage the community leaderboard features described in Section 5.4.
 
 **5.3 Full Privacy Terms Incorporated:** The handling, processing, and boundaries of data are governed in comprehensive detail by the [LunarQuest Privacy Policy](file:///Users/raj/Documents/Project/Project%20Lunar/PRIVACY_POLICY.md), which is incorporated herein by reference as an integral component of these Terms.
+
+**5.4 Optional Public Community Leaderboard & Telemetry:**
+- (a) **Voluntary Participation:** User may voluntarily elect to publish non-sensitive quest statistics to the LunarQuest Community Leaderboard (hosted on Cloudflare edge infrastructure). Enabling this feature requires affirmative opt-in consent.
+- (b) **Submitted Data Standards:** User warrants that any public handle or pseudonym submitted shall not be defamatory, obscene, harassing, hateful, or infringing upon any third-party intellectual property or trademark rights.
+- (c) **License to Public Metrics:** By opting into leaderboard reporting, User grants Project Lunar a royalty-free, worldwide, non-exclusive license to format, aggregate, and publicly display User's submitted alias, OS category, quest completion counts, and game statistics on the public website.
+- (d) **Right of Erasure:** User retains the right to withdraw from the public leaderboard and permanently expunge User's submitted metrics at any time pursuant to GDPR Article 17 via the automated erasure endpoints.
 
 ---
 

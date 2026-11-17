@@ -393,19 +393,28 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      {/* Minimalist Footer */}
-      <footer className="border-t border-white/[0.05] py-3.5 bg-black/30 text-center text-[11px] text-zinc-500">
+      {/* Minimalist Monochrome Footer */}
+      <footer className="border-t border-white/10 py-3.5 bg-black text-center text-[11px] text-zinc-500">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>LunarQuest &copy; 2026 Project Lunar. Minimalist Discord Companion.</span>
           <div className="flex items-center space-x-3 text-zinc-400">
+            <a
+              href="https://ko-fi.com/1tslunar"
+              target="_blank"
+              rel="noreferrer"
+              className="text-zinc-300 hover:text-white transition-colors"
+            >
+              Support on Ko-fi
+            </a>
+            <span>&bull;</span>
             <button
               onClick={() => setIsLegalModalOpen(true)}
               className="hover:text-zinc-200 transition-colors"
             >
-              Legal & Compliance Terms
+              Legal Terms
             </button>
             <span>&bull;</span>
-            <span>Zero Remote Telemetry</span>
+            <span>Zero Telemetry</span>
           </div>
         </div>
       </footer>

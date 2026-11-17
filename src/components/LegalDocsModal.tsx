@@ -43,6 +43,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
           {[
             { id: "tos", label: "Terms of Service", icon: FileText },
             { id: "privacy", label: "Privacy Policy", icon: Lock },
+            { id: "charter", label: "Telemetry & Leaderboard Charter", icon: Shield },
             { id: "eula", label: "EULA", icon: Scale },
             { id: "disclaimer", label: "Non-Affiliation Disclaimer", icon: AlertTriangle },
             { id: "license", label: "MIT License", icon: CheckCircle2 },
@@ -121,9 +122,55 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
               <p>
                 Window generation, process emulation, and IPC socket communications occur exclusively through local Unix Domain Sockets ($TMPDIR/discord-ipc-0) or Windows Named Pipes (\\.\pipe\discord-ipc-0).
               </p>
-              <h4 className="text-sm font-semibold text-cyan-300">3. International Compliance (GDPR & CCPA)</h4>
+              <h4 className="text-sm font-semibold text-cyan-300">3. Optional Leaderboard (Section 7)</h4>
               <p>
-                Because no personal data is collected or transmitted to external servers, Project Lunar acts neither as a Data Controller nor Data Processor under GDPR Regulation (EU) 2016/679, and sells no consumer data under the California Consumer Privacy Act (CCPA).
+                Participation in the Cloudflare-hosted public leaderboard is strictly opt-in. Safe non-sensitive metrics (alias, OS, completed quest name, and duration) are only broadcast when the user explicitly provides consent.
+              </p>
+            </div>
+          )}
+
+          {activeDoc === "charter" && (
+            <div className="space-y-4">
+              <h2 className="text-lg font-bold text-white border-b border-white/10 pb-2 flex items-center gap-2">
+                <Shield className="w-5 h-5 text-sky-400" />
+                Community Leaderboard & Safe Data Charter
+              </h2>
+              <p className="text-slate-400 font-mono text-[11px]">
+                Effective Date: November 16, 2026 | Cloudflare Global Edge Telemetry
+              </p>
+              <div className="p-4 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-300 space-y-1">
+                <span className="font-bold block">Zero Account Credentials Stored or Transmitted</span>
+                <p className="text-xs">
+                  LunarQuest never reads, collects, or transmits Discord authentication tokens, passwords, MFA secrets, or chat messages. All presence is emulated locally.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-slate-950 border border-emerald-500/20 text-emerald-300 space-y-1">
+                  <span className="font-bold block text-emerald-400">✅ Permitted Safe Telemetry (Opt-In):</span>
+                  <ul className="list-disc list-inside space-y-0.5 text-slate-300">
+                    <li>Public handle / alias (e.g. AstroRunner#4021)</li>
+                    <li>OS Platform category (macOS / Windows / Linux)</li>
+                    <li>Completed quest title & game name</li>
+                    <li>Emulated time in minutes & Orbs count</li>
+                    <li>Application client version</li>
+                  </ul>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-950 border border-rose-500/20 text-rose-300 space-y-1">
+                  <span className="font-bold block text-rose-400">🛑 Strictly Forbidden Data:</span>
+                  <ul className="list-disc list-inside space-y-0.5 text-slate-300">
+                    <li>Zero Discord tokens, sessions, or cookies</li>
+                    <li>Zero passwords, email addresses, or phone numbers</li>
+                    <li>Zero direct messages or channel logs</li>
+                    <li>Zero persistent IP address storage</li>
+                    <li>Zero local directory or filesystem scanning</li>
+                  </ul>
+                </div>
+              </div>
+
+              <h4 className="text-sm font-semibold text-cyan-300">GDPR & CCPA Rights: Right to be Forgotten</h4>
+              <p>
+                Under GDPR Article 17, any user may instantly purge their public profile and all historical quest records using the self-service erasure endpoint (<code className="text-cyan-400">POST /api/user/delete</code>) or through the Cloudflare web dashboard.
               </p>
             </div>
           )}

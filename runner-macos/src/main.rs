@@ -170,61 +170,50 @@ fn main() {
                         let t = (elapsed.as_millis() as f64) / 400.0;
                         let pulse_factor = (t.sin() * 0.5 + 0.5) as f32; // 0.0 to 1.0
 
-                        // 1. Background: Deep Cyber Dark Gradient
-                        for y in 0..height {
-                            let ratio = y as f32 / height as f32;
-                            let r = (6.0 + ratio * 8.0) as u32;
-                            let g = (8.0 + ratio * 10.0) as u32;
-                            let b = (15.0 + ratio * 18.0) as u32;
-                            let bg_color = (r << 16) | (g << 8) | b;
-                            for x in 0..width {
+                        // 1. Background: Matte Pitch Black
+                        let bg_color = 0x0009090b;
+                        for x in 0..width {
+                            for y in 0..height {
                                 buffer[y * width + x] = bg_color;
                             }
                         }
 
-                        // 2. Subtle Starfield / Grid Dots
-                        for star_x in (20..width).step_by(40) {
-                            for star_y in (20..height).step_by(40) {
-                                set_pixel(&mut buffer, width, height, star_x, star_y, 0x001e293b);
-                            }
-                        }
-
-                        // 3. Central HUD Card Box
-                        let card_w = (width as isize - 40).max(300) as usize;
-                        let card_h = (height as isize - 40).max(200) as usize;
+                        // 2. Central HUD Card Box
+                        let card_w = (width as isize - 32).max(300) as usize;
+                        let card_h = (height as isize - 32).max(200) as usize;
                         let card_x = (width - card_w) / 2;
                         let card_y = (height - card_h) / 2;
 
-                        fill_rect(&mut buffer, width, height, card_x, card_y, card_w, card_h, 0x000d111a);
+                        fill_rect(&mut buffer, width, height, card_x, card_y, card_w, card_h, 0x000c0c0e);
 
-                        // Card Border: Sleek luminous cyan/indigo highlight
+                        // Card Border: Clean Minimalist Hairline
                         for x in card_x..(card_x + card_w) {
-                            set_pixel(&mut buffer, width, height, x, card_y, 0x0038bdf8);
-                            set_pixel(&mut buffer, width, height, x, card_y + card_h - 1, 0x001e293b);
+                            set_pixel(&mut buffer, width, height, x, card_y, 0x0027272a);
+                            set_pixel(&mut buffer, width, height, x, card_y + card_h - 1, 0x0027272a);
                         }
                         for y in card_y..(card_y + card_h) {
-                            set_pixel(&mut buffer, width, height, card_x, y, 0x001e293b);
-                            set_pixel(&mut buffer, width, height, card_x + card_w - 1, y, 0x001e293b);
+                            set_pixel(&mut buffer, width, height, card_x, y, 0x0027272a);
+                            set_pixel(&mut buffer, width, height, card_x + card_w - 1, y, 0x0027272a);
                         }
 
-                        // 4. Header: Brand & Status
+                        // 3. Header: Clean Monospace Identifier
                         draw_text(
                             &mut buffer,
                             width,
                             height,
-                            "LUNARQUEST GAME EMULATION",
+                            "LUNARQUEST // DISCORD GAME BRIDGE",
                             card_x + 20,
                             card_y + 18,
                             1,
-                            0x0038bdf8,
+                            0x0071717a,
                         );
 
-                        // Animated Beacon Dot (emerald glow)
-                        let dot_g = (160.0 + pulse_factor * 95.0) as u32;
-                        let dot_color = (0x0010 << 16) | (dot_g << 8) | 0x0060;
-                        fill_rect(&mut buffer, width, height, card_x + card_w - 32, card_y + 18, 8, 8, dot_color);
+                        // Animated Minimal Beacon Dot (emerald / white glow)
+                        let dot_g = (180.0 + pulse_factor * 75.0) as u32;
+                        let dot_color = (0x0010 << 16) | (dot_g << 8) | 0x0080;
+                        fill_rect(&mut buffer, width, height, card_x + card_w - 28, card_y + 18, 6, 6, dot_color);
 
-                        // 5. Game Title Banner (Scale 2 for crisp visibility)
+                        // 4. Game Title (Crisp Pure White Scale 2)
                         let title_display = if game_title.len() > 24 {
                             format!("{}...", &game_title[..21])
                         } else {
@@ -236,81 +225,80 @@ fn main() {
                             height,
                             &title_display,
                             card_x + 20,
-                            card_y + 45,
+                            card_y + 44,
                             2,
-                            0x00ffffff,
+                            0x00fafafa,
                         );
 
-                        // 6. Subtitle & Process Info
-                        let pid_text = format!("HOST PROCESS PID: {} | ACTIVE WIN32 / DARWIN WINDOW", pid);
+                        // 5. Process & System Metadata
+                        let pid_text = format!("HOST PID: {} • NATIVE DARWIN WINDOW • ACTIVE BRIDGE", pid);
                         draw_text(
                             &mut buffer,
                             width,
                             height,
                             &pid_text,
                             card_x + 20,
-                            card_y + 80,
+                            card_y + 78,
                             1,
-                            0x0094a3b8,
+                            0x0052525b,
                         );
 
-                        // Divider line
-                        fill_rect(&mut buffer, width, height, card_x + 20, card_y + 102, card_w - 40, 1, 0x001e293b);
+                        // Subtle Divider Line
+                        fill_rect(&mut buffer, width, height, card_x + 20, card_y + 98, card_w - 40, 1, 0x001f1f23);
 
-                        // 7. Quest Timer Section
-                        let timer_text = format!("QUEST PROGRESS: {:02}:{:02} / 15:00  ({}%)", mins, secs, progress);
-                        let timer_color = if progress >= 100 { 0x0034d399 } else { 0x00f8fafc };
+                        // 6. Quest Timer Section
+                        let timer_text = format!("QUEST PROGRESS: {:02}:{:02} / 15:00   ({}%)", mins, secs, progress);
+                        let timer_color = if progress >= 100 { 0x0034d399 } else { 0x00e4e4e7 };
                         draw_text(
                             &mut buffer,
                             width,
                             height,
                             &timer_text,
                             card_x + 20,
-                            card_y + 120,
+                            card_y + 115,
                             1,
                             timer_color,
                         );
 
-                        // 8. Progress Bar
+                        // 7. Sleek Thin Progress Bar (6px Height)
                         let bar_x = card_x + 20;
-                        let bar_y = card_y + 140;
+                        let bar_y = card_y + 135;
                         let bar_w = card_w - 40;
-                        let bar_h = 14;
+                        let bar_h = 6;
 
-                        // Bar background
-                        fill_rect(&mut buffer, width, height, bar_x, bar_y, bar_w, bar_h, 0x00161d2b);
+                        // Track
+                        fill_rect(&mut buffer, width, height, bar_x, bar_y, bar_w, bar_h, 0x0018181b);
 
-                        // Bar fill (glowing cyan / emerald)
+                        // Fill (pure white or emerald)
                         let fill_w = ((bar_w as f32) * (progress as f32 / 100.0)) as usize;
                         if fill_w > 0 {
-                            let bar_color = if progress >= 100 { 0x0010b981 } else { 0x000ea5e9 };
+                            let bar_color = if progress >= 100 { 0x0010b981 } else { 0x00ffffff };
                             fill_rect(&mut buffer, width, height, bar_x, bar_y, fill_w, bar_h, bar_color);
                         }
 
-                        // Bar border
+                        // Subtle border
                         for x in bar_x..(bar_x + bar_w) {
-                            set_pixel(&mut buffer, width, height, x, bar_y, 0x00334155);
-                            set_pixel(&mut buffer, width, height, x, bar_y + bar_h - 1, 0x00334155);
+                            set_pixel(&mut buffer, width, height, x, bar_y, 0x0027272a);
+                            set_pixel(&mut buffer, width, height, x, bar_y + bar_h - 1, 0x0027272a);
                         }
                         for y in bar_y..(bar_y + bar_h) {
-                            set_pixel(&mut buffer, width, height, bar_x, y, 0x00334155);
-                            set_pixel(&mut buffer, width, height, bar_x + bar_w - 1, y, 0x00334155);
+                            set_pixel(&mut buffer, width, height, bar_x, y, 0x0027272a);
+                            set_pixel(&mut buffer, width, height, card_x + bar_w - 1, y, 0x0027272a);
                         }
 
-                        // 9. Status Footer Inside Card
-                        let footer_text = if progress >= 100 {
-                            "QUEST THRESHOLD MET! YOU CAN CLAIM YOUR REWARD."
+                        // 8. Status Footer Inside Card
+                        let (footer_text, footer_color) = if progress >= 100 {
+                            ("[ 15:00 COMPLETE ] DISCORD REWARD READY TO CLAIM", 0x0034d399)
                         } else {
-                            "KEEP WINDOW OPEN TO COMPLETE DISCORD QUEST PROGRESS"
+                            ("KEEP WINDOW OPEN TO COMPLETE DISCORD QUEST PROGRESS", 0x0071717a)
                         };
-                        let footer_color = if progress >= 100 { 0x0034d399 } else { 0x0038bdf8 };
                         draw_text(
                             &mut buffer,
                             width,
                             height,
                             footer_text,
                             card_x + 20,
-                            card_y + card_h - 30,
+                            card_y + card_h - 26,
                             1,
                             footer_color,
                         );

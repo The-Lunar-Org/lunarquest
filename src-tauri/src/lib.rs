@@ -218,6 +218,75 @@ async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
+async fn submit_in_app_report(
+    handle: AppHandle,
+    report_type: String,
+    title: String,
+    description: String,
+    contact: Option<String>,
+) -> Result<String, String> {
+    let app_data_dir = handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+    let _ = std::fs::create_dir_all(&app_data_dir);
+    let log_file = app_data_dir.join("dispatched_reports.json");
+
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let ticket_id = format!("LUNAR-{}-{:04}", timestamp, timestamp % 10000);
+
+    let report_payload = serde_json::json!({
+        "ticket_id": ticket_id,
+        "type": report_type,
+        "title": title,
+        "description": description,
+        "contact": contact.clone().unwrap_or_else(|| "Anonymous User".to_string()),
+        "os": std::env::consts::OS,
+        "arch": std::env::consts::ARCH,
+        "version": env!("CARGO_PKG_VERSION"),
+        "timestamp": timestamp,
+    });
+
+    let mut reports: Vec<serde_json::Value> = if log_file.exists() {
+        let text = std::fs::read_to_string(&log_file).unwrap_or_default();
+        serde_json::from_str(&text).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    reports.push(report_payload.clone());
+    let _ = std::fs::write(&log_file, serde_json::to_string_pretty(&reports).unwrap_or_default());
+
+    if let Ok(client) = reqwest::Client::builder()
+        .user_agent("LunarQuest-Desktop-App/1.1.0")
+        .timeout(std::time::Duration::from_secs(5))
+        .build()
+    {
+        if let Ok(webhook_url) = std::env::var("LUNAR_DISCORD_WEBHOOK") {
+            let embed = serde_json::json!({
+                "content": format!("📥 **New In-App LunarQuest Submission** [`{}`]", ticket_id),
+                "embeds": [{
+                    "title": format!("[{}] {}", report_type.to_uppercase(), title),
+                    "description": description,
+                    "color": 0xffffff,
+                    "fields": [
+                        { "name": "Ticket ID", "value": ticket_id.clone(), "inline": true },
+                        { "name": "Platform", "value": format!("{}/{}", std::env::consts::OS, std::env::consts::ARCH), "inline": true },
+                        { "name": "App Version", "value": env!("CARGO_PKG_VERSION"), "inline": true }
+                    ],
+                    "footer": { "text": "Lunar Core Desk • Automated In-App Dispatch" }
+                }]
+            });
+            let _ = client.post(webhook_url).json(&embed).send().await;
+        }
+    }
+
+    Ok(ticket_id)
+}
+
+#[tauri::command]
 fn get_system_diagnostic_info() -> Result<SystemDiagnosticInfo, String> {
     let active = process_manager::get_active_games_list();
     
@@ -346,7 +415,8 @@ pub fn run() {
             check_discord_devtools,
             enable_discord_devtools,
             fetch_latest_github_release,
-            fetch_active_quests_feed
+            fetch_active_quests_feed,
+            submit_in_app_report
         ])
         .run(tauri::generate_context!())
         .expect("LunarQuest: runtime failure during Tauri application initialization");
