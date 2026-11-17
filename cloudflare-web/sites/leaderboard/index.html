@@ -20,12 +20,7 @@
 
     <header class="site-header">
       <a class="brand" href="https://lunarquest.pages.dev" aria-label="LunarQuest home">
-        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <rect x="0.5" y="0.5" width="31" height="31" rx="6.5" stroke="currentColor" stroke-opacity="0.16" />
-          <path d="M16 5.25 25.6 10.75v10.5L16 26.75 6.4 21.25v-10.5L16 5.25Z" stroke="currentColor" stroke-opacity="0.32" stroke-width="1.1" />
-          <path d="M20.34 10.12a7.45 7.45 0 1 0 0 11.76 8.3 8.3 0 0 1 0-11.76Z" fill="currentColor" />
-          <path d="M22.7 7.25v3.6M20.9 9.05h3.6" stroke="currentColor" stroke-opacity="0.72" stroke-width="1.1" />
-        </svg>
+        <img class="brand-mark" src="/lunar-mark.svg" alt="" width="24" height="24" />
         <span class="brand-word">LUNARQUEST</span>
         <span class="brand-meta">COMMUNITY LEDGER</span>
       </a>
@@ -59,6 +54,41 @@
         </div>
       </section>
 
+      <section class="campaign-banner" aria-labelledby="campaign-title">
+        <div class="campaign-head">
+          <div class="section-label"><span>Live</span><span>Discord campaigns</span></div>
+          <div class="section-state">04 active</div>
+        </div>
+        <div class="campaign-layout">
+          <div class="campaign-copy">
+            <h2 id="campaign-title">The quests behind the numbers.</h2>
+            <p>Current Discord campaigns indexed by LunarQuest. Standings stay separate from the campaign catalog.</p>
+            <a class="campaign-link" href="https://lunarquest.pages.dev/#interface">
+              Open quest catalog
+              <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+          <div class="game-grid">
+            <div class="game-tile">
+              <img src="./games/delta-force.png" alt="Delta Force campaign icon" width="64" height="64" loading="lazy" />
+              <div><span class="game-name">Delta Force</span><span class="game-meta">Tactical shooter / 700 Orbs</span></div>
+            </div>
+            <div class="game-tile">
+              <img src="./games/roblox.png" alt="Roblox campaign icon" width="64" height="64" loading="lazy" />
+              <div><span class="game-name">Roblox</span><span class="game-meta">Metaverse / 700 Orbs</span></div>
+            </div>
+            <div class="game-tile">
+              <img src="./games/genshin-impact.png" alt="Genshin Impact campaign icon" width="64" height="64" loading="lazy" />
+              <div><span class="game-name">Genshin Impact</span><span class="game-meta">Action RPG / 700 Orbs</span></div>
+            </div>
+            <div class="game-tile">
+              <img src="./games/space-marine-2.png" alt="Space Marine 2 campaign icon" width="64" height="64" loading="lazy" />
+              <div><span class="game-name">Space Marine 2</span><span class="game-meta">Action shooter / 700 Orbs</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="metrics" aria-label="Community totals">
         <article class="metric-cell">
           <div class="metric-label"><span>Total runners</span><span>01</span></div>
@@ -85,7 +115,10 @@
       <section class="ledger" id="ledger" aria-labelledby="ledger-title">
         <div class="section-head">
           <div class="section-label"><span>02</span><span>Verified standings</span></div>
-          <div class="section-state" id="ledger-state" aria-live="polite">In build</div>
+          <div class="section-actions">
+            <button type="button" class="refresh-btn" id="refresh-btn">Refresh</button>
+            <div class="section-state" id="ledger-state" aria-live="polite">In build</div>
+          </div>
         </div>
         <div class="section-title-row">
           <h2 id="ledger-title">No synthetic runners.</h2>
@@ -107,19 +140,23 @@
         </div>
 
         <div class="empty-ledger" id="empty-ledger">
-          <div class="orbit" aria-hidden="true">
-            <span class="orbit-ring orbit-ring-a"></span>
-            <span class="orbit-ring orbit-ring-b"></span>
-            <span class="orbit-core"></span>
-            <span class="orbit-satellite"></span>
+          <div class="game-mosaic" aria-hidden="true">
+            <img src="./games/delta-force.png" alt="" width="128" height="128" loading="lazy" />
+            <img src="./games/roblox.png" alt="" width="128" height="128" loading="lazy" />
+            <img src="./games/genshin-impact.png" alt="" width="128" height="128" loading="lazy" />
+            <img src="./games/space-marine-2.png" alt="" width="128" height="128" loading="lazy" />
           </div>
           <div class="empty-copy">
             <div class="empty-kicker">Edge ingestion / in build</div>
-            <h3>Real records only.</h3>
+            <h3>Standings open after verification.</h3>
             <p>
-              The public table will appear when verification completes and a real opt-in completion reaches the D1
-              ledger. Nothing is cached or substituted.
+              The public table appears when a real opt-in completion reaches the D1 ledger. Nothing is cached or
+              substituted. Install the companion, opt in, and the first verified entry renders here.
             </p>
+            <div class="empty-actions">
+              <a href="https://lunarquest.pages.dev/downloads/">Download app</a>
+              <a href="https://lunarquest.pages.dev/legal/privacy/">Privacy details</a>
+            </div>
           </div>
         </div>
 

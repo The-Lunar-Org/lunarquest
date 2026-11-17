@@ -106,7 +106,9 @@ input {
   text-decoration: none;
 }
 
-.legal-brand svg {
+.legal-brand svg,
+.legal-brand img {
+  display: block;
   width: 24px;
   height: 24px;
 }

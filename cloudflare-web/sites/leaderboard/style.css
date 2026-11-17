@@ -226,11 +226,121 @@ h1 span {
   color: #c4c4c4;
 }
 
+.campaign-banner {
+  margin-top: 64px;
+}
+
+.campaign-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+
+.campaign-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  gap: 48px;
+  align-items: end;
+  margin-top: 32px;
+}
+
+.campaign-copy h2 {
+  max-width: 10ch;
+}
+
+.campaign-copy p {
+  max-width: 38ch;
+  margin: 16px 0 0;
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.campaign-link {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.3);
+  text-underline-offset: 3px;
+  text-transform: uppercase;
+}
+
+.game-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+
+.game-tile {
+  display: flex;
+  min-height: 104px;
+  align-items: center;
+  gap: 14px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 14px;
+  transition: background 180ms ease;
+}
+
+.game-tile:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.game-tile img {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  background: #090909;
+  object-fit: cover;
+  filter: grayscale(1) contrast(1.08) brightness(0.9);
+  opacity: 0.88;
+  transition: opacity 180ms ease;
+}
+
+.game-tile:hover img {
+  opacity: 1;
+}
+
+.game-name,
+.game-meta {
+  display: block;
+}
+
+.game-name {
+  color: #fff;
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+}
+
+.game-meta {
+  margin-top: 5px;
+  color: var(--quiet);
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
 .metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   border-left: 1px solid var(--line);
   border-top: 1px solid var(--line);
+  margin-top: 64px;
 }
 
 .metric-cell {
@@ -301,6 +411,36 @@ h1 span {
   border: 1px solid var(--line);
   padding: 5px 8px;
   font-size: 8px;
+}
+
+.section-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.refresh-btn {
+  min-height: 32px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--quiet);
+  padding: 0 9px;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: border-color 180ms ease, color 180ms ease;
+}
+
+.refresh-btn:hover {
+  border-color: var(--line-strong);
+  color: #fff;
+}
+
+.refresh-btn:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 
 .section-title-row {
@@ -411,6 +551,65 @@ h2 {
   background: #fff;
   transform-origin: 0 calc(150px - 2px);
   animation: orbit 32s linear infinite;
+}
+
+.game-mosaic {
+  display: grid;
+  width: min(100%, 290px);
+  aspect-ratio: 1;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  background: var(--line);
+  overflow: hidden;
+}
+
+.game-mosaic img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: cover;
+  filter: grayscale(1) contrast(1.08) brightness(0.72);
+  opacity: 0.72;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.empty-actions a {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  border: 1px solid var(--line-strong);
+  padding: 0 13px;
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: background 180ms ease, color 180ms ease;
+}
+
+.empty-actions a:first-child {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+}
+
+.empty-actions a:first-child:hover {
+  background: #000;
+  color: #fff;
+}
+
+.empty-actions a:last-child:hover {
+  border-color: #fff;
 }
 
 @keyframes orbit {
@@ -620,6 +819,42 @@ tbody tr:hover {
   border: 0;
 }
 
+.metric-label,
+.metric-foot,
+.section-label,
+.section-state,
+.hero-label,
+.hero-status,
+.footer-note,
+.footer-links,
+.footer-bottom,
+.game-meta,
+.record-count,
+.empty-kicker,
+.ledger-foot,
+.refresh-btn {
+  font-size: 10px;
+}
+
+.game-name {
+  font-size: 13px;
+}
+
+.hero-side p,
+.campaign-copy p,
+.empty-copy p,
+.privacy-row {
+  font-size: 14px;
+}
+
+.empty-actions a {
+  font-size: 10px;
+}
+
+.campaign-link {
+  font-size: 10px;
+}
+
 @media (max-width: 900px) {
   .site-nav a:not(.nav-download) {
     display: none;
@@ -627,7 +862,8 @@ tbody tr:hover {
 
   .hero-grid,
   .privacy-grid,
-  .empty-ledger {
+  .empty-ledger,
+  .campaign-layout {
     grid-template-columns: 1fr;
   }
 
@@ -648,6 +884,14 @@ tbody tr:hover {
 
   .empty-ledger {
     gap: 28px;
+  }
+
+  .campaign-layout {
+    gap: 28px;
+  }
+
+  .campaign-copy h2 {
+    max-width: 16ch;
   }
 
   .orbit {
@@ -694,6 +938,14 @@ tbody tr:hover {
   .ledger,
   .privacy {
     margin-top: 60px;
+  }
+
+  .campaign-banner {
+    margin-top: 48px;
+  }
+
+  .game-grid {
+    grid-template-columns: 1fr;
   }
 
   .ledger-tools {

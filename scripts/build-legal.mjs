@@ -119,7 +119,7 @@ function renderDocument(doc, index) {
 <div class="legal-grid" aria-hidden="true"></div>
 <header class="legal-header">
   <a class="legal-brand" href="/" aria-label="LunarQuest home">
-    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="31" height="31" rx="6.5" stroke="currentColor" stroke-opacity="0.16"/><path d="M16 5.25 25.6 10.75v10.5L16 26.75 6.4 21.25v-10.5L16 5.25Z" stroke="currentColor" stroke-opacity="0.32" stroke-width="1.1"/><path d="M20.34 10.12a7.45 7.45 0 1 0 0 11.76 8.3 8.3 0 0 1 0-11.76Z" fill="currentColor"/><path d="M22.7 7.25v3.6M20.9 9.05h3.6" stroke="currentColor" stroke-opacity="0.72" stroke-width="1.1"/></svg>
+    <img src="/lunar-mark.svg" alt="" width="24" height="24">
     <span>LUNARQUEST</span><span class="legal-badge">LEGAL</span>
   </a>
   <nav aria-label="Legal navigation">
@@ -174,7 +174,7 @@ function renderHub() {
 <div class="legal-grid" aria-hidden="true"></div>
 <header class="legal-header">
   <a class="legal-brand" href="/" aria-label="LunarQuest home">
-    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="31" height="31" rx="6.5" stroke="currentColor" stroke-opacity="0.16"/><path d="M16 5.25 25.6 10.75v10.5L16 26.75 6.4 21.25v-10.5L16 5.25Z" stroke="currentColor" stroke-opacity="0.32" stroke-width="1.1"/><path d="M20.34 10.12a7.45 7.45 0 1 0 0 11.76 8.3 8.3 0 0 1 0-11.76Z" fill="currentColor"/><path d="M22.7 7.25v3.6M20.9 9.05h3.6" stroke="currentColor" stroke-opacity="0.72" stroke-width="1.1"/></svg>
+    <img src="/lunar-mark.svg" alt="" width="24" height="24">
     <span>LUNARQUEST</span><span class="legal-badge">LEGAL</span>
   </a>
   <nav aria-label="Legal navigation">
