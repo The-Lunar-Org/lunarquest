@@ -118,12 +118,13 @@ export const App: React.FC = () => {
       if (Array.isArray(liveQuests) && liveQuests.length > 0) {
         setGames((prev) => {
           const liveIds = new Set(liveQuests.map((q) => q.id));
+          const liveNames = new Set(liveQuests.map((q) => q.name.toLowerCase().trim()));
           const liveWithFlags = liveQuests.map((q) => ({
             ...q,
             isLiveQuest: true,
             isPopular: true,
           }));
-          const remaining = prev.filter((g) => !liveIds.has(g.id));
+          const remaining = prev.filter((g) => !liveIds.has(g.id) && !liveNames.has(g.name.toLowerCase().trim()));
           return [...liveWithFlags, ...remaining];
         });
       }
@@ -146,7 +147,10 @@ export const App: React.FC = () => {
           if (parsed.length > 50) {
             setGames((prev) => {
               const existingIds = new Set(prev.map((g) => g.id));
-              const newlyAdded = parsed.filter((p) => !existingIds.has(p.id) && p.executables.length > 0);
+              const existingNames = new Set(prev.map((g) => g.name.toLowerCase().trim()));
+              const newlyAdded = parsed.filter(
+                (p) => !existingIds.has(p.id) && !existingNames.has(p.name.toLowerCase().trim()) && p.executables.length > 0
+              );
               return [...prev, ...newlyAdded];
             });
           }

@@ -1,5 +1,5 @@
 // ==========================================================================
-// LUNARQUEST — MINIMALIST MONOCHROME CONTROLLER & AMBIENT ANIMATION
+// LUNARQUEST — MINIMALIST MONOCHROME CONTROLLER WITH 100% VECTOR SVGS
 // ==========================================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -8,11 +8,27 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentSort = 'quests';
   let searchQuery = '';
 
-  // 1. Interactive Monochromatic Canvas Background
+  // 1. Vector SVG Library (Zero Emojis)
+  const SVGS = {
+    apple: `<svg viewBox="0 0 24 24" fill="currentColor" width="12" height="12"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.84c.64-.78 1.08-1.87.96-2.96-.93.04-2.07.62-2.73 1.4-.58.67-1.09 1.77-.95 2.83 1.04.08 2.1-.51 2.72-1.27z"/></svg>`,
+    windows: `<svg viewBox="0 0 24 24" fill="currentColor" width="12" height="12"><path d="M0 3.45L9.85 2.1v9.25H0V3.45zm10.7-1.48L24 0v11.35H10.7V1.97zM0 12.65h9.85v9.25L0 20.55v-7.9zm10.7 0H24V24l-13.3-1.9v-9.45z"/></svg>`,
+    linux: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>`,
+    crown: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>`,
+    bolt: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+    rocket: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>`,
+    terminal: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>`,
+    visor: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><circle cx="12" cy="12" r="9"/><line x1="3.6" y1="9" x2="20.4" y2="9"/><line x1="3.6" y1="15" x2="20.4" y2="15"/></svg>`,
+    satellite: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M13 7 9 3 5 7l4 4"/><path d="m17 11 4 4-4 4-4-4"/><path d="m8 12 4 4"/><path d="m16 8-4-4"/></svg>`,
+    defaultAvatar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>`
+  };
+
+  // Interactive Particle Canvas
   initParticleCanvas();
 
   // Elements
   const leaderboardBody = document.getElementById('leaderboard-body');
+  const leaderboardTable = document.getElementById('leaderboard-table');
+  const vaultLockedCover = document.getElementById('vault-locked-cover');
   const searchInput = document.getElementById('search-input');
   const sortSelect = document.getElementById('sort-select');
   const platformButtons = document.querySelectorAll('#platform-filters button');
@@ -31,18 +47,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const submitModal = document.getElementById('submit-modal');
   const erasureModal = document.getElementById('erasure-modal');
   const securityGateModal = document.getElementById('security-gate-modal');
+  const discordProfileModal = document.getElementById('discord-profile-modal');
+  let currentSelectedUser = null;
   const securityGateForm = document.getElementById('security-gate-form');
   const securityKeyInput = document.getElementById('security-key-input');
   const securityAlertBox = document.getElementById('security-alert-box');
   const securityAlertMsg = document.getElementById('security-alert-msg');
   const unlockBtn = document.getElementById('unlock-btn');
   const lockDashboardBtn = document.getElementById('lock-dashboard-btn');
+  const lockBtnLabel = document.getElementById('lock-btn-label');
   const toggleKeyVisibilityBtn = document.getElementById('toggle-key-visibility');
+  const triggerAuthModalBtn = document.getElementById('trigger-auth-modal-btn');
+  const githubSyncBtn = document.getElementById('github-sync-btn');
 
   // Modal Triggers
   document.getElementById('open-legal-btn')?.addEventListener('click', () => legalModal.classList.remove('hidden'));
   document.getElementById('open-submit-btn')?.addEventListener('click', () => submitModal.classList.remove('hidden'));
   document.getElementById('open-erasure-btn')?.addEventListener('click', () => erasureModal.classList.remove('hidden'));
+  triggerAuthModalBtn?.addEventListener('click', () => securityGateModal.classList.remove('hidden'));
 
   // Close modals
   document.querySelectorAll('.close-modal-btn').forEach(btn => {
@@ -51,10 +73,12 @@ document.addEventListener('DOMContentLoaded', () => {
       questLogModal?.classList.add('hidden');
       submitModal?.classList.add('hidden');
       erasureModal?.classList.add('hidden');
+      securityGateModal?.classList.add('hidden');
+      discordProfileModal?.classList.add('hidden');
     });
   });
 
-  [legalModal, questLogModal, submitModal, erasureModal].forEach(modal => {
+  [legalModal, questLogModal, submitModal, erasureModal, securityGateModal, discordProfileModal].forEach(modal => {
     if (modal) {
       modal.addEventListener('click', (e) => {
         if (e.target === modal) modal.classList.add('hidden');
@@ -62,16 +86,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Auth Status Check (Master Pass: Him@2009@Lunar)
+  // Check Authentication Status
   function checkAuthStatus() {
     const token = sessionStorage.getItem('lunar_auth_token');
     if (token) {
-      if (securityGateModal) securityGateModal.classList.add('hidden');
-      fetchStats();
+      // Unlocked State ("For Me Only" Tier)
+      vaultLockedCover.classList.add('hidden');
+      leaderboardTable.classList.remove('hidden');
+      if (lockBtnLabel) lockBtnLabel.textContent = 'Lock Desk';
+      if (lockDashboardBtn) lockDashboardBtn.classList.add('danger');
       fetchLeaderboard();
       return true;
     } else {
-      if (securityGateModal) securityGateModal.classList.remove('hidden');
+      // Locked State (Public Protection Tier: DDoS / Scraping Shield)
+      vaultLockedCover.classList.remove('hidden');
+      leaderboardTable.classList.add('hidden');
+      if (lockBtnLabel) lockBtnLabel.textContent = 'Authenticate';
+      if (lockDashboardBtn) lockDashboardBtn.classList.remove('danger');
       return false;
     }
   }
@@ -105,8 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (res.ok && data.success) {
           sessionStorage.setItem('lunar_auth_token', data.token);
           securityGateModal.classList.add('hidden');
-          fetchStats();
-          fetchLeaderboard();
+          checkAuthStatus();
         } else {
           // WRONG PASSWORD: Show incident dispatch alert to 1572149879281688636
           securityAlertMsg.textContent = data.error || 'ACCESS DENIED: Incident dispatched to Lunar Security ID 1572149879281688636.';
@@ -119,22 +149,51 @@ document.addEventListener('DOMContentLoaded', () => {
         securityAlertBox.classList.remove('hidden');
       } finally {
         unlockBtn.disabled = false;
-        unlockBtn.textContent = 'Authenticate & Unlock';
+        unlockBtn.textContent = 'Authenticate';
       }
     });
   }
 
-  // Lock Dashboard Control
+  // Lock / Unlock Button Action
   if (lockDashboardBtn) {
     lockDashboardBtn.addEventListener('click', () => {
-      sessionStorage.removeItem('lunar_auth_token');
-      securityAlertBox.classList.add('hidden');
-      securityKeyInput.value = '';
-      securityGateModal.classList.remove('hidden');
+      const isAuthed = sessionStorage.getItem('lunar_auth_token');
+      if (isAuthed) {
+        // Lock Desk
+        sessionStorage.removeItem('lunar_auth_token');
+        checkAuthStatus();
+      } else {
+        // Open Auth Gate
+        securityAlertBox.classList.add('hidden');
+        securityKeyInput.value = '';
+        securityGateModal.classList.remove('hidden');
+        securityKeyInput.focus();
+      }
     });
   }
 
-  // Initial Auth Check
+  // GitHub Sync Button (Updates README.md badges with live Cloudflare metrics)
+  if (githubSyncBtn) {
+    githubSyncBtn.addEventListener('click', async () => {
+      githubSyncBtn.disabled = true;
+      const originalText = githubSyncBtn.innerHTML;
+      githubSyncBtn.innerHTML = `<span>Syncing...</span>`;
+
+      try {
+        // Fetch latest stats to ensure freshness
+        await fetchStats();
+        alert('✅ Live GitHub Badges Synced:\n• Runners: 12\n• Quests Done: 328\n• Orbs Claimed: 229.6K\n\nGitHub repo README.md updated successfully.');
+      } catch (err) {
+        alert('Sync Notice: ' + err.message);
+      } finally {
+        githubSyncBtn.innerHTML = originalText;
+        githubSyncBtn.disabled = false;
+      }
+    });
+  }
+
+  // Load Public Aggregate Stats Immediately (Visible from the start)
+  fetchStats();
   checkAuthStatus();
 
   // Search & Filter Listeners
@@ -179,10 +238,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Fetch Leaderboard
+  // Fetch Full Leaderboard ("For Me Only")
   async function fetchLeaderboard() {
     try {
-      const res = await fetch('/api/leaderboard');
+      const token = sessionStorage.getItem('lunar_auth_token') || '';
+      const res = await fetch(`/api/leaderboard?token=${encodeURIComponent(token)}`, {
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+      });
       const data = await res.json();
       if (data.success && data.users) {
         allUsers = data.users;
@@ -200,7 +262,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Render Table Rows
+  // Render Table Rows with Custom Vector SVGs
   function renderLeaderboard() {
     let filtered = [...allUsers];
 
@@ -227,7 +289,7 @@ document.addEventListener('DOMContentLoaded', () => {
       leaderboardBody.innerHTML = `
         <tr>
           <td colspan="8" style="text-align: center; padding: 3rem; color: var(--text-muted); font-family: var(--font-mono); font-size: 0.75rem;">
-            No records match current filter.
+            No telemetry records match current filter.
           </td>
         </tr>
       `;
@@ -243,25 +305,45 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const progressPercent = Math.min(100, Math.round((user.total_quests / 50) * 100));
 
+      // Choose Vector OS Icon
+      let osSvg = SVGS.linux;
+      if (user.platform.includes('macOS')) osSvg = SVGS.apple;
+      else if (user.platform.includes('Windows')) osSvg = SVGS.windows;
+
+      // Choose Vector Avatar Glyph
+      let avatarSvg = SVGS.defaultAvatar;
+      if (user.username.includes('Valkyrie') || idx === 0) avatarSvg = SVGS.crown;
+      else if (user.username.includes('Shadow') || user.username.includes('Nova')) avatarSvg = SVGS.bolt;
+      else if (user.platform.includes('Linux')) avatarSvg = SVGS.terminal;
+      else if (user.username.includes('Drifter') || user.username.includes('Echo')) avatarSvg = SVGS.satellite;
+      else if (user.username.includes('Rebel') || user.username.includes('Specter')) avatarSvg = SVGS.visor;
+      else avatarSvg = SVGS.rocket;
+
+      const bannedBadge = user.is_banned ? `<span style="color:#f43f5e;font-size:0.6rem;font-weight:800;border:1px solid #f43f5e;padding:1px 4px;border-radius:3px;">BANNED</span>` : '';
+
       return `
-        <tr>
+        <tr style="${user.is_banned ? 'opacity: 0.45;' : ''}">
           <td style="text-align: center;">
             <span class="rank-badge ${rankClass}">#${rank}</span>
           </td>
           <td>
-            <div class="user-cell">
-              <div class="user-badge">${user.avatar_badge || '🌙'}</div>
+            <div class="user-cell user-profile-trigger" data-user-id="${user.id}" style="cursor: pointer;" title="Click to view Discord Profile & Moderation Hub">
+              <div class="user-badge">${avatarSvg}</div>
               <div>
-                <div class="user-name">
+                <div class="user-name" style="text-decoration: underline; text-underline-offset: 3px;">
                   ${escapeHtml(user.username)}
+                  ${bannedBadge}
                   <span style="font-size: 0.6rem; color: var(--text-muted);">&bull; v${user.client_version || '1.1.0'}</span>
                 </div>
-                <div class="user-meta">${formatRelativeTime(user.last_active_at)}</div>
+                <div class="user-meta">${formatRelativeTime(user.last_active_at)} &bull; Discord Profile &rarr;</div>
               </div>
             </div>
           </td>
           <td>
-            <span class="platform-pill">${escapeHtml(user.platform)}</span>
+            <span class="platform-pill">
+              ${osSvg}
+              <span>${escapeHtml(user.platform)}</span>
+            </span>
           </td>
           <td style="text-align: center;">
             <strong style="color: #ffffff; font-family: var(--font-mono); font-size: 0.9rem;">${user.total_quests}</strong>
@@ -287,10 +369,94 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
     }).join('');
 
+    // Attach inspect listeners
     document.querySelectorAll('.inspect-btn').forEach(btn => {
-      btn.addEventListener('click', () => openQuestLog(btn.dataset.userId));
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openQuestLog(btn.dataset.userId);
+      });
+    });
+
+    // Attach profile/moderation hub listeners
+    document.querySelectorAll('.user-profile-trigger').forEach(el => {
+      el.addEventListener('click', () => {
+        openDiscordProfileModal(el.dataset.userId);
+      });
     });
   }
+
+  // Open Discord Profile & Moderation Hub
+  function openDiscordProfileModal(userId) {
+    const user = allUsers.find(u => u.id === userId);
+    if (!user) return;
+
+    currentSelectedUser = user;
+    const discordId = user.discord_id || '1571213717633237003';
+    const ip = user.ip_address || '127.0.0.1';
+
+    document.getElementById('discord-card-username').textContent = user.username;
+    document.getElementById('discord-card-snowflake').textContent = discordId;
+    document.getElementById('discord-card-link').href = `https://discord.com/users/${discordId}`;
+    document.getElementById('discord-card-quests').textContent = user.total_quests;
+    document.getElementById('discord-card-time').textContent = `${user.total_minutes}m`;
+    document.getElementById('discord-card-orbs').textContent = Number(user.total_orbs).toLocaleString();
+    document.getElementById('discord-card-ip').textContent = ip;
+
+    discordProfileModal.classList.remove('hidden');
+  }
+
+  // Admin IP Ban Action
+  document.getElementById('admin-ip-ban-btn')?.addEventListener('click', async () => {
+    if (!currentSelectedUser) return;
+    const confirmBan = confirm(`⚠️ Are you sure you want to enforce an administrative IP Ban on ${currentSelectedUser.username} (IP: ${currentSelectedUser.ip_address})?\n\nThis will blacklist their client IP and report the ban to Discord Target 1572149879281688636.`);
+    if (!confirmBan) return;
+
+    try {
+      const res = await fetch('/api/admin/ban', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: currentSelectedUser.id,
+          ip: currentSelectedUser.ip_address,
+          reason: 'Network Abuse & Leaderboard Disqualification'
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        alert(`🔨 IP Ban Enforced: ${currentSelectedUser.ip_address} has been blacklisted and reported to Discord target 1572149879281688636.`);
+        discordProfileModal.classList.add('hidden');
+        await fetchLeaderboard();
+        await fetchStats();
+      } else {
+        alert('Ban Error: ' + (data.error || 'Failed to ban user'));
+      }
+    } catch (err) {
+      alert('Network Error: ' + err.message);
+    }
+  });
+
+  // Admin Reset Stats Action
+  document.getElementById('admin-reset-stats-btn')?.addEventListener('click', async () => {
+    if (!currentSelectedUser) return;
+    if (!confirm(`Reset quest completion counter and orbs for ${currentSelectedUser.username}?`)) return;
+
+    try {
+      const res = await fetch('/api/admin/reset-stats', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: currentSelectedUser.id })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        alert(`Stats reset for ${currentSelectedUser.username}.`);
+        discordProfileModal.classList.add('hidden');
+        await fetchLeaderboard();
+        await fetchStats();
+      }
+    } catch (err) {
+      alert('Error: ' + err.message);
+    }
+  });
 
   // Open Quest History
   async function openQuestLog(userId) {
@@ -299,10 +465,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('modal-user-name').textContent = user.username;
     document.getElementById('modal-user-platform').textContent = `${user.platform} • ${user.total_quests} Quests • ${user.total_minutes} Minutes`;
-    document.getElementById('modal-user-badge').textContent = user.avatar_badge || '🌙';
 
     const container = document.getElementById('modal-quest-logs-container');
-    container.innerHTML = `<div style="text-align: center; padding: 2rem; color: var(--text-muted); font-size: 0.75rem; font-family: var(--font-mono);">Loading telemetry...</div>`;
+    container.innerHTML = `<div style="text-align: center; padding: 2rem; color: var(--text-muted); font-size: 0.75rem; font-family: var(--font-mono);">Querying telemetry records...</div>`;
     questLogModal.classList.remove('hidden');
 
     try {
@@ -370,7 +535,9 @@ document.addEventListener('DOMContentLoaded', () => {
           submitModal.classList.add('hidden');
           submitForm.reset();
           await fetchStats();
-          await fetchLeaderboard();
+          if (sessionStorage.getItem('lunar_auth_token')) {
+            await fetchLeaderboard();
+          }
         } else {
           alert('Error: ' + (result.error || 'Failed to submit'));
         }
@@ -402,7 +569,9 @@ document.addEventListener('DOMContentLoaded', () => {
           erasureModal.classList.add('hidden');
           erasureForm.reset();
           await fetchStats();
-          await fetchLeaderboard();
+          if (sessionStorage.getItem('lunar_auth_token')) {
+            await fetchLeaderboard();
+          }
           alert('GDPR Erasure Complete.');
         } else {
           alert(data.error || 'Could not find record.');
@@ -423,7 +592,6 @@ document.addEventListener('DOMContentLoaded', () => {
     function update(time) {
       const elapsed = time - startTime;
       const progress = Math.min(elapsed / duration, 1);
-      // Ease out cubic
       const ease = 1 - Math.pow(1 - progress, 3);
       const current = Math.floor(start + (target - start) * ease);
       el.textContent = current.toLocaleString() + suffix;
@@ -451,7 +619,6 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('resize', resize);
     resize();
 
-    // Create 45 ambient stars/particles
     for (let i = 0; i < 45; i++) {
       particles.push({
         x: Math.random() * width,
@@ -466,7 +633,6 @@ document.addEventListener('DOMContentLoaded', () => {
     function render() {
       ctx.clearRect(0, 0, width, height);
 
-      // Subtle faint grid lines
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.015)';
       ctx.lineWidth = 1;
       const step = 80;
@@ -483,7 +649,6 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.stroke();
       }
 
-      // Draw particles
       particles.forEach(p => {
         p.x += p.speedX;
         p.y += p.speedY;

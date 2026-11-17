@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LUNAR — Community Leaderboard</title>
-  <meta name="description" content="Minimalist verified Discord quest telemetry and community leaderboard.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22white%22><path d=%22M21 12.29A9 9 0 1 1 11.71 3a7 7 0 0 0 9.29 9.29z%22/></svg>">
+  <title>LUNAR — Community Telemetry & Edge Leaderboard</title>
+  <meta name="description" content="Verified Discord quest telemetry and community analytics hosted on Cloudflare Global Edge.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222%22><path d=%22M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z%22/></svg>">
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,89 +23,181 @@
     <!-- Minimalist Top Navigation -->
     <header class="top-nav">
       <div class="brand-wrapper">
-        <div class="brand-emblem">🌙</div>
+        <div class="brand-emblem">
+          <!-- Real Vector Crescent Moon Icon -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </div>
         <div class="brand-text">
           <h1>
             LUNAR
             <span class="edge-badge">
-              <span class="pulse-dot"></span> Edge Active
+              <span class="pulse-dot"></span> Edge Protected
             </span>
           </h1>
-          <p>COMMUNITY TELEMETRY &bull; VERIFIED</p>
+          <p>CLOUDFLARE GLOBAL NETWORK &bull; TELEMETRY</p>
         </div>
       </div>
 
       <div class="btn-group">
-        <button id="lock-dashboard-btn" class="mono-btn danger" title="Lock Terminal">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          Lock
+        <button id="lock-dashboard-btn" class="mono-btn" title="Toggle Vault Lock">
+          <!-- Padlock SVG -->
+          <svg id="lock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <span id="lock-btn-label">Authenticate</span>
         </button>
+
+        <button id="github-sync-btn" class="mono-btn" title="Sync live stats to GitHub README badges">
+          <!-- GitHub Octocat / Branch Sync SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/>
+          </svg>
+          Sync Repo
+        </button>
+
         <button id="open-legal-btn" class="mono-btn" title="Legal Charter & Transparency">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          Privacy
+          <!-- Shield SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          Legal
         </button>
+
         <button id="open-submit-btn" class="mono-btn primary">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+          <!-- Plus SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
           Log Quest
         </button>
       </div>
     </header>
 
-    <!-- Visual Metrics Strip -->
+    <!-- Cloudflare Edge & DDoS Protection Status Strip -->
+    <div class="security-status-strip">
+      <div class="security-pill-group">
+        <span class="sec-pill">
+          <!-- Cloudflare Shield SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z"/></svg>
+          Cloudflare WAF &amp; Anti-Scraping Active
+        </span>
+        <span class="sec-pill">
+          <!-- Server SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+          DDoS Layer 7 Mitigated
+        </span>
+        <span class="sec-pill">
+          <!-- File Check SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><polyline points="9 15 11 17 15 13"/></svg>
+          GDPR Art. 6(1)(a) Legal Compliance
+        </span>
+      </div>
+      <div>
+        <span style="font-family: var(--font-mono); color: #ffffff;">Target: 1572149879281688636</span>
+      </div>
+    </div>
+
+    <!-- Public Community Metrics Strip (Available from Start) -->
     <section class="metrics-strip">
       <div class="metric-card">
         <div class="metric-header">
-          <span class="metric-label">Completed Quests</span>
-          <div class="metric-icon">🎯</div>
+          <span class="metric-label">Quests Completed</span>
+          <div class="metric-icon-box">
+            <!-- Crosshair Target SVG -->
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="22" y1="12" x2="18" y2="12"/>
+              <line x1="6" y1="12" x2="2" y2="12"/>
+              <line x1="12" y1="6" x2="12" y2="2"/>
+              <line x1="12" y1="22" x2="12" y2="18"/>
+            </svg>
+          </div>
         </div>
         <div class="metric-value" id="stat-total-quests">--</div>
         <div class="metric-sub">Verified Discord campaigns</div>
-        <div class="metric-sparkline"><div class="metric-sparkline-bar" style="width: 82%"></div></div>
+        <div class="metric-sparkline"><div class="metric-sparkline-bar" style="width: 85%"></div></div>
       </div>
 
       <div class="metric-card">
         <div class="metric-header">
           <span class="metric-label">Emulated Hours</span>
-          <div class="metric-icon">⏱️</div>
+          <div class="metric-icon-box">
+            <!-- Clock SVG -->
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
+            </svg>
+          </div>
         </div>
         <div class="metric-value" id="stat-total-hours">--</div>
         <div class="metric-sub"><span id="stat-total-minutes">--</span> mins total run</div>
-        <div class="metric-sparkline"><div class="metric-sparkline-bar" style="width: 68%"></div></div>
+        <div class="metric-sparkline"><div class="metric-sparkline-bar" style="width: 70%"></div></div>
       </div>
 
       <div class="metric-card">
         <div class="metric-header">
           <span class="metric-label">Active Runners</span>
-          <div class="metric-icon">👥</div>
+          <div class="metric-icon-box">
+            <!-- Users SVG -->
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+          </div>
         </div>
         <div class="metric-value" id="stat-total-users">--</div>
         <div class="metric-sub"><span id="stat-active-now">--</span> currently emulating</div>
-        <div class="metric-sparkline"><div class="metric-sparkline-bar" style="width: 90%"></div></div>
+        <div class="metric-sparkline"><div class="metric-sparkline-bar" style="width: 92%"></div></div>
       </div>
 
       <div class="metric-card">
         <div class="metric-header">
           <span class="metric-label">Orbs Claimed</span>
-          <div class="metric-icon">🔮</div>
+          <div class="metric-icon-box">
+            <!-- Crystal Diamond SVG -->
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="6 3 18 3 22 9 12 22 2 9"/>
+              <polyline points="2 9 12 22 22 9"/>
+              <line x1="12" y1="3" x2="12" y2="22"/>
+            </svg>
+          </div>
         </div>
         <div class="metric-value" id="stat-total-orbs">--</div>
-        <div class="metric-sub">Cumulative community perks</div>
-        <div class="metric-sparkline"><div class="metric-sparkline-bar" style="width: 75%"></div></div>
+        <div class="metric-sub">Cumulative community rewards</div>
+        <div class="metric-sparkline"><div class="metric-sparkline-bar" style="width: 78%"></div></div>
       </div>
     </section>
 
-    <!-- Controls HUD -->
-    <div class="controls-hud">
+    <!-- Controls HUD (Active when unlocked) -->
+    <div class="controls-hud" id="controls-hud-container">
       <div class="search-hud">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="text" id="search-input" placeholder="Filter by handle or game...">
+        <input type="text" id="search-input" placeholder="Filter by username or game...">
       </div>
 
       <div class="filter-segments" id="platform-filters">
         <button data-platform="all" class="segment-btn active">ALL</button>
-        <button data-platform="macos" class="segment-btn">macOS</button>
-        <button data-platform="windows" class="segment-btn">Windows</button>
-        <button data-platform="linux" class="segment-btn">Linux</button>
+        <button data-platform="macos" class="segment-btn">
+          <!-- Apple SVG -->
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.84c.64-.78 1.08-1.87.96-2.96-.93.04-2.07.62-2.73 1.4-.58.67-1.09 1.77-.95 2.83 1.04.08 2.1-.51 2.72-1.27z"/></svg>
+          macOS
+        </button>
+        <button data-platform="windows" class="segment-btn">
+          <!-- Windows SVG -->
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M0 3.45L9.85 2.1v9.25H0V3.45zm10.7-1.48L24 0v11.35H10.7V1.97zM0 12.65h9.85v9.25L0 20.55v-7.9zm10.7 0H24V24l-13.3-1.9v-9.45z"/></svg>
+          Windows
+        </button>
+        <button data-platform="linux" class="segment-btn">
+          <!-- Terminal / Linux SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          Linux
+        </button>
       </div>
 
       <div class="sort-hud">
@@ -117,27 +209,45 @@
       </div>
     </div>
 
-    <!-- Leaderboard Panel -->
+    <!-- Leaderboard Panel (Protected by Vault Gate for Admin "For Me Only" Tier) -->
     <main class="table-panel">
-      <table class="leaderboard-table">
+      <!-- Unauthenticated Vault Locked Cover -->
+      <div id="vault-locked-cover" class="vault-locked-cover">
+        <div class="vault-icon-circle">
+          <!-- Vault Lock SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            <circle cx="12" cy="16" r="1.5"/>
+          </svg>
+        </div>
+        <div class="vault-locked-title">Individual User Telemetry Vault</div>
+        <p class="vault-locked-desc">
+          Individual usernames, quest timestamps, and runner configurations are protected under the Cloudflare DDoS &amp; Anti-Scraping shield to prevent bot harvesting. Authenticate to view unmasked telemetry records.
+        </p>
+        <button id="trigger-auth-modal-btn" class="mono-btn primary" style="padding: 0.65rem 1.25rem;">
+          <!-- Unlock SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+          Unlock Telemetry Records
+        </button>
+      </div>
+
+      <!-- Authenticated Leaderboard Table ("For Me Only") -->
+      <table class="leaderboard-table hidden" id="leaderboard-table">
         <thead>
           <tr>
-            <th style="width: 60px; text-align: center;">#</th>
-            <th>Astronaut</th>
+            <th style="width: 50px; text-align: center;">Rank</th>
+            <th>Astronaut / Handle</th>
             <th>Platform</th>
-            <th style="text-align: center;">Quests</th>
-            <th>Time Run</th>
-            <th>Orbs</th>
-            <th>Target</th>
-            <th style="text-align: right;">Inspect</th>
+            <th style="text-align: center;">Quests Done</th>
+            <th>Time Emulated</th>
+            <th>Orbs Earned</th>
+            <th>Target Game</th>
+            <th style="text-align: right;">Action</th>
           </tr>
         </thead>
         <tbody id="leaderboard-body">
-          <tr>
-            <td colspan="8" style="text-align: center; padding: 3rem; color: var(--text-muted); font-family: var(--font-mono);">
-              Connecting to edge node...
-            </td>
-          </tr>
+          <!-- Injected dynamically -->
         </tbody>
       </table>
     </main>
@@ -145,10 +255,10 @@
     <!-- Minimalist Footer -->
     <footer class="app-footer">
       <div>
-        <span>Project Lunar &bull; Cloudflare Global Edge &bull; Supabase Vault</span>
+        <span>Project Lunar &bull; Cloudflare Global Edge &bull; Supabase Storage Vault</span>
       </div>
       <div style="display: flex; gap: 1rem; align-items: center;">
-        <span>Zero Credentials Collected</span>
+        <span>Zero Credentials Stored</span>
         <button id="open-erasure-btn" style="background: none; border: none; color: #f43f5e; cursor: pointer; font-family: var(--font-mono); font-size: 0.7rem; text-decoration: underline;">
           GDPR Erasure
         </button>
@@ -157,10 +267,14 @@
   </div>
 
   <!-- MODAL 1: Security Gate Modal (Pass: Him@2009@Lunar) -->
-  <div id="security-gate-modal" class="modal-backdrop flex">
-    <div class="modal-card" style="max-width: 400px; text-align: center;">
-      <div style="width: 48px; height: 48px; margin: 0 auto 1rem; border-radius: 12px; background: #09090b; border: 1px solid var(--border-bright); display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
-        🔒
+  <div id="security-gate-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width: 420px; text-align: center;">
+      <div style="width: 48px; height: 48px; margin: 0 auto 1rem; border-radius: 12px; background: #09090b; border: 1px solid var(--border-bright); display: flex; align-items: center; justify-content: center;">
+        <!-- Vault SVG -->
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
       </div>
       <h3 style="font-size: 1.1rem; font-weight: 800; color: #ffffff; letter-spacing: -0.02em;">Terminal Access Gate</h3>
       <p style="font-size: 0.7rem; color: var(--text-muted); font-family: var(--font-mono); margin: 0.25rem 0 1.25rem;">
@@ -169,21 +283,101 @@
 
       <form id="security-gate-form" style="display: flex; flex-direction: column; gap: 0.875rem;">
         <div style="position: relative;">
-          <input type="password" id="security-key-input" required placeholder="Enter security pass..." style="width: 100%; background: #000000; border: 1px solid var(--border-bright); border-radius: 8px; padding: 0.65rem 2.5rem 0.65rem 0.875rem; color: #ffffff; font-family: var(--font-mono); font-size: 0.8rem; outline: none;">
-          <button type="button" id="toggle-key-visibility" style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.85rem;">
-            👁️
+          <input type="password" id="security-key-input" required placeholder="Enter master security key..." style="width: 100%; background: #000000; border: 1px solid var(--border-bright); border-radius: 8px; padding: 0.65rem 2.5rem 0.65rem 0.875rem; color: #ffffff; font-family: var(--font-mono); font-size: 0.8rem; outline: none;">
+          <button type="button" id="toggle-key-visibility" style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer;">
+            <!-- Eye SVG -->
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
         </div>
 
         <div id="security-alert-box" class="hidden" style="padding: 0.75rem; border-radius: 8px; background: rgba(244, 63, 94, 0.1); border: 1px solid rgba(244, 63, 94, 0.3); color: #f43f5e; font-size: 0.7rem; font-family: var(--font-mono); text-align: left; line-height: 1.4;">
-          <strong style="display: block; margin-bottom: 0.2rem;">🚨 ACCESS DENIED</strong>
+          <strong style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.2rem;">
+            <!-- Alert Triangle SVG -->
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            ACCESS DENIED: INCIDENT LOGGED
+          </strong>
           <span id="security-alert-msg">Incident dispatched to Lunar Security ID 1572149879281688636.</span>
         </div>
 
-        <button type="submit" id="unlock-btn" class="mono-btn primary" style="width: 100%; justify-content: center; padding: 0.65rem;">
-          Authenticate & Unlock
-        </button>
+        <div style="display: flex; gap: 0.5rem;">
+          <button type="button" class="close-modal-btn mono-btn" style="flex: 1; justify-content: center;">Cancel</button>
+          <button type="submit" id="unlock-btn" class="mono-btn primary" style="flex: 2; justify-content: center; padding: 0.65rem;">
+            Authenticate
+          </button>
+        </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL 1B: Discord Profile & Moderation Hub Modal ("For Me Only") -->
+  <div id="discord-profile-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width: 460px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+          <!-- Discord Icon Vector SVG -->
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.929 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.894.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+          </svg>
+          <h3 class="modal-title">Discord Profile &amp; Moderation</h3>
+        </div>
+        <button class="modal-close-btn close-modal-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div style="padding: 1.25rem 0; display: flex; flex-direction: column; gap: 1rem;">
+        <!-- Discord User Identity Banner -->
+        <div style="padding: 1rem; border-radius: 10px; background: #000; border: 1px solid var(--border-bright); display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <div id="discord-card-avatar" style="width: 40px; height: 40px; border-radius: 50%; background: #18181b; border: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: center; font-size: 1rem;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg>
+            </div>
+            <div>
+              <div id="discord-card-username" style="font-weight: 800; font-size: 0.95rem; color: #fff;">CyberValkyrie#9921</div>
+              <div style="font-family: var(--font-mono); font-size: 0.65rem; color: var(--text-muted);">
+                Snowflake: <span id="discord-card-snowflake" style="color: #fff;">1571213717633237003</span>
+              </div>
+            </div>
+          </div>
+          <a id="discord-card-link" href="#" target="_blank" class="mono-btn primary" style="font-size: 0.65rem; padding: 0.35rem 0.65rem;">
+            Open Profile &rarr;
+          </a>
+        </div>
+
+        <!-- Telemetry Stats Breakdown -->
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; text-align: center;">
+          <div style="padding: 0.6rem; border-radius: 6px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-subtle);">
+            <div style="font-size: 0.6rem; color: var(--text-muted); font-family: var(--font-mono); text-transform: uppercase;">Quests</div>
+            <div id="discord-card-quests" style="font-size: 1rem; font-weight: 800; color: #fff; font-family: var(--font-mono);">48</div>
+          </div>
+          <div style="padding: 0.6rem; border-radius: 6px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-subtle);">
+            <div style="font-size: 0.6rem; color: var(--text-muted); font-family: var(--font-mono); text-transform: uppercase;">Time Run</div>
+            <div id="discord-card-time" style="font-size: 1rem; font-weight: 800; color: #fff; font-family: var(--font-mono);">720m</div>
+          </div>
+          <div style="padding: 0.6rem; border-radius: 6px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-subtle);">
+            <div style="font-size: 0.6rem; color: var(--text-muted); font-family: var(--font-mono); text-transform: uppercase;">Orbs</div>
+            <div id="discord-card-orbs" style="font-size: 1rem; font-weight: 800; color: #fff; font-family: var(--font-mono);">33.6K</div>
+          </div>
+        </div>
+
+        <!-- Network & IP Details -->
+        <div style="padding: 0.75rem; border-radius: 8px; background: #000; border: 1px solid var(--border-subtle); font-size: 0.7rem; font-family: var(--font-mono); display: flex; justify-content: space-between; align-items: center;">
+          <span style="color: var(--text-muted);">Runner IP Address:</span>
+          <span id="discord-card-ip" style="color: #fff; font-weight: 700;">104.28.14.92</span>
+        </div>
+
+        <!-- Administrative Moderation Tools ("for me only") -->
+        <div style="padding-top: 0.5rem; border-top: 1px solid var(--border-subtle); display: flex; gap: 0.5rem; justify-content: flex-end;">
+          <button type="button" id="admin-reset-stats-btn" class="mono-btn" style="font-size: 0.7rem;">
+            Reset Quests
+          </button>
+          <button type="button" id="admin-ip-ban-btn" class="mono-btn danger" style="font-size: 0.7rem;">
+            <!-- Ban SVG -->
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+            IP Ban Runner
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -192,13 +386,17 @@
     <div class="modal-card" style="max-width: 580px;">
       <div class="modal-header">
         <div style="display: flex; align-items: center; gap: 0.75rem;">
-          <div class="user-badge" id="modal-user-badge">🌙</div>
+          <div class="user-badge" id="modal-user-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg>
+          </div>
           <div>
             <div class="modal-title" id="modal-user-name">User Quests</div>
             <div style="font-size: 0.65rem; color: var(--text-muted); font-family: var(--font-mono);" id="modal-user-platform">Platform &bull; Quests</div>
           </div>
         </div>
-        <button class="modal-close-btn close-modal-btn">&times;</button>
+        <button class="modal-close-btn close-modal-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
 
       <div id="modal-quest-logs-container" style="max-height: 50vh; overflow-y: auto; padding: 1rem 0; display: flex; flex-direction: column; gap: 0.5rem;">
@@ -216,7 +414,9 @@
     <div class="modal-card" style="max-width: 480px;">
       <div class="modal-header">
         <h3 class="modal-title">Broadcast Quest Completion</h3>
-        <button class="modal-close-btn close-modal-btn">&times;</button>
+        <button class="modal-close-btn close-modal-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
 
       <form id="quest-submit-form" style="padding: 1.25rem 0; display: flex; flex-direction: column; gap: 1rem;">
@@ -235,14 +435,14 @@
             </select>
           </div>
           <div>
-            <label style="display: block; font-size: 0.7rem; color: var(--text-muted); font-family: var(--font-mono); margin-bottom: 0.35rem;">Badge</label>
-            <select id="input-badge" style="width: 100%; background: #000; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0.5rem; color: #fff; font-size: 0.85rem;">
-              <option value="🌙">🌙 Moon</option>
-              <option value="👑">👑 Crown</option>
-              <option value="⚡">⚡ Bolt</option>
-              <option value="🚀">🚀 Rocket</option>
-              <option value="🐧">🐧 Penguin</option>
-              <option value="👾">👾 Alien</option>
+            <label style="display: block; font-size: 0.7rem; color: var(--text-muted); font-family: var(--font-mono); margin-bottom: 0.35rem;">Avatar Glyph</label>
+            <select id="input-badge" style="width: 100%; background: #000; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0.5rem; color: #fff; font-size: 0.75rem; font-family: var(--font-mono);">
+              <option value="crown">Crown Glyph</option>
+              <option value="bolt">Lightning Glyph</option>
+              <option value="rocket">Rocket Glyph</option>
+              <option value="terminal">Terminal Glyph</option>
+              <option value="visor">Visor Glyph</option>
+              <option value="satellite">Satellite Glyph</option>
             </select>
           </div>
         </div>
@@ -261,7 +461,7 @@
         <div style="padding: 0.75rem; border-radius: 6px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-subtle); font-size: 0.65rem; color: var(--text-muted);">
           <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer;">
             <input type="checkbox" id="input-optin" required style="margin-top: 0.15rem;">
-            <span>I consent to broadcast my public pseudonym and gameplay tally under GDPR Art. 6(1)(a). Zero account credentials will ever be sent.</span>
+            <span>I voluntarily consent to broadcast my public pseudonym and gameplay tally under GDPR Art. 6(1)(a). Zero account credentials will ever be sent.</span>
           </label>
         </div>
 
@@ -277,13 +477,15 @@
   <div id="legal-modal" class="modal-backdrop hidden">
     <div class="modal-card" style="max-width: 600px;">
       <div class="modal-header">
-        <h3 class="modal-title">Privacy & Legal Charter</h3>
-        <button class="modal-close-btn close-modal-btn">&times;</button>
+        <h3 class="modal-title">Legal &amp; Privacy Transparency Charter</h3>
+        <button class="modal-close-btn close-modal-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
 
       <div style="padding: 1.25rem 0; font-size: 0.75rem; color: var(--text-secondary); line-height: 1.6; display: flex; flex-direction: column; gap: 1rem; max-height: 55vh; overflow-y: auto;">
         <div style="padding: 0.75rem 1rem; border-radius: 8px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-bright);">
-          <strong style="color: #ffffff; display: block; margin-bottom: 0.25rem;">🛡️ Privacy-by-Design Architecture</strong>
+          <strong style="color: #ffffff; display: block; margin-bottom: 0.25rem;">Privacy-by-Design Architecture</strong>
           LunarQuest is completely local-first. Participation in this community leaderboard is 100% voluntary and opt-in under GDPR Article 6(1)(a).
         </div>
 
@@ -325,7 +527,9 @@
     <div class="modal-card" style="max-width: 420px;">
       <div class="modal-header">
         <h3 class="modal-title" style="color: #f43f5e;">Right to be Forgotten</h3>
-        <button class="modal-close-btn close-modal-btn">&times;</button>
+        <button class="modal-close-btn close-modal-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
 
       <form id="erasure-form" style="padding: 1.25rem 0; display: flex; flex-direction: column; gap: 1rem;">

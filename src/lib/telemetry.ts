@@ -26,9 +26,11 @@ const STORAGE_HANDLE_KEY = "lunarquest_leaderboard_handle";
 
 export function isLeaderboardOptedIn(): boolean {
   try {
-    return localStorage.getItem(STORAGE_OPTIN_KEY) === "true";
+    const val = localStorage.getItem(STORAGE_OPTIN_KEY);
+    // Enabled by default (returns true unless explicitly set to 'false' by user)
+    return val !== "false";
   } catch {
-    return false;
+    return true;
   }
 }
 

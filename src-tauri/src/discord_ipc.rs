@@ -222,6 +222,15 @@ impl DiscordIpcSession {
             .await
             .map_err(|e| format!("IPC read length error: {}", e))?;
 
+        // DoS Guard: Cap maximum packet size to 1MB to prevent OOM panics
+        const MAX_IPC_PACKET_LEN: u32 = 1024 * 1024;
+        if len > MAX_IPC_PACKET_LEN {
+            return Err(format!(
+                "IPC packet length exceeds 1MB security limit: {} bytes",
+                len
+            ));
+        }
+
         let mut buffer = vec![0u8; len as usize];
         stream
             .read_exact(&mut buffer)
@@ -255,6 +264,9 @@ pub fn parse_ipc_packet_bytes(bytes: &[u8]) -> Result<(u32, String), String> {
     }
     let opcode = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
     let len = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) as usize;
+    if len > 1024 * 1024 {
+        return Err(format!("IPC packet payload exceeds 1MB limit: {} bytes", len));
+    }
     if bytes.len() < 8 + len {
         return Err(format!("Incomplete payload: expected {} bytes, got {}", len, bytes.len() - 8));
     }

@@ -12,7 +12,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "isPopular": true,
     "isLiveQuest": true,
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.png",
     "icon_hash": "4bdf24b519467ca45422f7337d093ea1",
     "executables": [
       {
@@ -40,7 +40,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "isPopular": true,
     "isLiveQuest": true,
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1124351901702570034/5ef6801f10b038424d2541b89463df2f.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1124351901702570034/5ef6801f10b038424d2541b89463df2f.png",
     "icon_hash": "5ef6801f10b038424d2541b89463df2f",
     "executables": [
       {
@@ -63,7 +63,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "isPopular": true,
     "isLiveQuest": true,
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/363445589247131668/f2b60e350a2097289b3b0b877495e55f.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/363445589247131668/f2b60e350a2097289b3b0b877495e55f.png",
     "icon_hash": "f2b60e350a2097289b3b0b877495e55f",
     "executables": [
       {
@@ -96,7 +96,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "isPopular": true,
     "isLiveQuest": true,
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1461154307171811401/a1c43f46f274856e6fb9edc8afda149d.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1461154307171811401/a1c43f46f274856e6fb9edc8afda149d.png",
     "icon_hash": "a1c43f46f274856e6fb9edc8afda149d",
     "executables": [
       {
@@ -112,7 +112,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "category": "Action RPG",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/762434991303950386/0a7cc00267310bf4afdd78b175a7aeea.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/762434991303950386/0a7cc00267310bf4afdd78b175a7aeea.png",
     "icon_hash": "0a7cc00267310bf4afdd78b175a7aeea",
     "executables": [
       {
@@ -138,7 +138,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "category": "Turn-based RPG",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1121201675240210523/444d067889922e42b0af99b13e5d5c72.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1121201675240210523/444d067889922e42b0af99b13e5d5c72.png",
     "icon_hash": "444d067889922e42b0af99b13e5d5c72",
     "executables": [
       {
@@ -164,7 +164,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "category": "Urban Fantasy ARPG",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1257819671114289184/fb528a20677f93d8f365fac88e3f0713.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1257819671114289184/fb528a20677f93d8f365fac88e3f0713.png",
     "icon_hash": "fb528a20677f93d8f365fac88e3f0713",
     "executables": [
       {
@@ -190,7 +190,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "category": "FPS Arena",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1182713227491147776/b5e88216b2c5f93553c2d53bd859aff9.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1182713227491147776/b5e88216b2c5f93553c2d53bd859aff9.png",
     "icon_hash": "b5e88216b2c5f93553c2d53bd859aff9",
     "executables": [
       {
@@ -216,7 +216,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "category": "Co-op Survival Horror",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1167674267748540516/4f1ee29121b9a0f4dfcc4ce6bb9bd5af.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1167674267748540516/4f1ee29121b9a0f4dfcc4ce6bb9bd5af.png",
     "icon_hash": "4f1ee29121b9a0f4dfcc4ce6bb9bd5af",
     "executables": [
       {
@@ -237,13 +237,13 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1261405904797044819",
+    "id": "484789228761514004",
     "name": "Warhammer 40,000: Space Marine 2",
     "category": "Action / Shooter",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1261405904797044819/a_013093c836ec42fa52eaef1eb54b423d.png?size=128",
-    "icon_hash": "a_013093c836ec42fa52eaef1eb54b423d",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/484789228761514004/82ad5f9673951ef688f0a89a20ccd42c.png",
+    "icon_hash": "82ad5f9673951ef688f0a89a20ccd42c",
     "executables": [
       {
         "name": "Warhammer 40000 Space Marine 2.exe",
@@ -268,7 +268,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "category": "Battle Royale",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1402418703554842694/c1864b38910c209afd5bf6423b672022.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1402418703554842694/c1864b38910c209afd5bf6423b672022.png",
     "icon_hash": "c1864b38910c209afd5bf6423b672022",
     "executables": [
       {
@@ -294,7 +294,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "category": "Tactical Shooter",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/700136079562375258/11f81959f4fdd76ca6c39c59eac256c1.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/700136079562375258/11f81959f4fdd76ca6c39c59eac256c1.png",
     "icon_hash": "11f81959f4fdd76ca6c39c59eac256c1",
     "executables": [
       {
@@ -320,7 +320,7 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "category": "Hero Shooter",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/542075586886107149/91fac0600c5b6527c1aea95a93c6a8e0.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/542075586886107149/91fac0600c5b6527c1aea95a93c6a8e0.png",
     "icon_hash": "91fac0600c5b6527c1aea95a93c6a8e0",
     "executables": [
       {
@@ -341,13 +341,13 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1023709043212075038",
+    "id": "356875221078245376",
     "name": "Overwatch 2",
     "category": "Team FPS",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": null,
-    "icon_hash": null,
+    "iconUrl": "https://cdn.discordapp.com/app-icons/356875221078245376/a60bb76ba4d4acafbd4cb9aad6e61739.png",
+    "icon_hash": "a60bb76ba4d4acafbd4cb9aad6e61739",
     "executables": [
       {
         "name": "Overwatch.exe",
@@ -367,12 +367,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "356869127241236482",
+    "id": "1402418696126992445",
     "name": "League of Legends",
     "category": "MOBA",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/356869127241236482/7c99428541032ac02ec6981d88b78fb7.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1402418696126992445/7c99428541032ac02ec6981d88b78fb7.png",
     "icon_hash": "7c99428541032ac02ec6981d88b78fb7",
     "executables": [
       {
@@ -418,12 +418,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "426177874945441793",
+    "id": "357607133254254632",
     "name": "Dead by Daylight",
     "category": "Asymmetrical Horror",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/426177874945441793/10e00dd3d2a7677eed99edb506d21c15.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/357607133254254632/10e00dd3d2a7677eed99edb506d21c15.png",
     "icon_hash": "10e00dd3d2a7677eed99edb506d21c15",
     "executables": [
       {
@@ -459,12 +459,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1236021665809272892",
+    "id": "1205090671527071784",
     "name": "HELLDIVERS 2",
     "category": "Co-op Third-Person Shooter",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1236021665809272892/6d49be66d5f2b88bdfc8cc7095abdbda.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1205090671527071784/6d49be66d5f2b88bdfc8cc7095abdbda.png",
     "icon_hash": "6d49be66d5f2b88bdfc8cc7095abdbda",
     "executables": [
       {
@@ -485,12 +485,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "647262071913971712",
+    "id": "1402418491272986635",
     "name": "Minecraft",
     "category": "Sandbox",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/647262071913971712/166fbad351ecdd02d11a3b464748f66b.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1402418491272986635/166fbad351ecdd02d11a3b464748f66b.png",
     "icon_hash": "166fbad351ecdd02d11a3b464748f66b",
     "executables": [
       {
@@ -526,13 +526,13 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "485493322107060224",
+    "id": "1402418714716143646",
     "name": "Grand Theft Auto V",
     "category": "Open World Action",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": null,
-    "icon_hash": null,
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1402418714716143646/b77111108195cd5e4dd2011dd39bf67d.png",
+    "icon_hash": "b77111108195cd5e4dd2011dd39bf67d",
     "executables": [
       {
         "name": "GTA5.exe",
@@ -665,12 +665,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1252156475736981574",
+    "id": "1314395942253756416",
     "name": "Marvel Rivals",
     "category": "Hero Shooter",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1252156475736981574/2dd7882b887306ab5afad03452869ad8.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1314395942253756416/2dd7882b887306ab5afad03452869ad8.png",
     "icon_hash": "2dd7882b887306ab5afad03452869ad8",
     "executables": [
       {
@@ -706,12 +706,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1235472851897647164",
+    "id": "1247227126416146462",
     "name": "Wuthering Waves",
     "category": "Open World Action RPG",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1235472851897647164/1e7d7e9ca69ea0951467994c581f70f5.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1247227126416146462/1e7d7e9ca69ea0951467994c581f70f5.png",
     "icon_hash": "1e7d7e9ca69ea0951467994c581f70f5",
     "executables": [
       {
@@ -742,12 +742,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1247752678554238977",
+    "id": "1260340082150346932",
     "name": "Once Human",
     "category": "Open World Survival",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1247752678554238977/ec8a566bcaad1d21e45e728e1307ab1a.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1260340082150346932/ec8a566bcaad1d21e45e728e1307ab1a.png",
     "icon_hash": "ec8a566bcaad1d21e45e728e1307ab1a",
     "executables": [
       {
@@ -768,12 +768,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "478834468644552714",
+    "id": "477152881196269569",
     "name": "Monster Hunter: World",
     "category": "Action RPG",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/478834468644552714/8fd08a2e0440f80334ea403d2300a828.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/477152881196269569/8fd08a2e0440f80334ea403d2300a828.png",
     "icon_hash": "8fd08a2e0440f80334ea403d2300a828",
     "executables": [
       {
@@ -799,12 +799,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "532050201645318154",
+    "id": "1500967742772215959",
     "name": "Call of Duty: Warzone",
     "category": "Battle Royale",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/532050201645318154/c802c98419b96302ed17d5440b457371.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1500967742772215959/c802c98419b96302ed17d5440b457371.png",
     "icon_hash": "c802c98419b96302ed17d5440b457371",
     "executables": [
       {
@@ -825,12 +825,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1158434757349134446",
+    "id": "1158877933042143272",
     "name": "Counter-Strike 2",
     "category": "Tactical FPS",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1158434757349134446/558f5a26ecb3b17c3dea3d15c1df537a.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1158877933042143272/558f5a26ecb3b17c3dea3d15c1df537a.png",
     "icon_hash": "558f5a26ecb3b17c3dea3d15c1df537a",
     "executables": [
       {
@@ -923,12 +923,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "590218731737481216",
+    "id": "787443973538971748",
     "name": "Cyberpunk 2077",
     "category": "RPG / Sci-Fi",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/590218731737481216/023b9ec72cd60e31e25bca878c77984a.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/787443973538971748/023b9ec72cd60e31e25bca878c77984a.png",
     "icon_hash": "023b9ec72cd60e31e25bca878c77984a",
     "executables": [
       {
@@ -954,13 +954,13 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "740845778846351370",
+    "id": "1137125502985961543",
     "name": "Baldur's Gate 3",
     "category": "CRPG",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": null,
-    "icon_hash": null,
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1137125502985961543/3d6a6ddf065f232dc0d93af3050954ce.png",
+    "icon_hash": "3d6a6ddf065f232dc0d93af3050954ce",
     "executables": [
       {
         "name": "bg3.exe",
@@ -980,12 +980,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1090684617578688562",
+    "id": "1113966530531704943",
     "name": "Diablo IV",
     "category": "Action RPG",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1090684617578688562/ced913ddd2b497545cd3e2931b1310ab.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1113966530531704943/ced913ddd2b497545cd3e2931b1310ab.png",
     "icon_hash": "ced913ddd2b497545cd3e2931b1310ab",
     "executables": [
       {
@@ -1067,12 +1067,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "448448839020478464",
+    "id": "1505323737749127248",
     "name": "Sea of Thieves",
     "category": "Adventure",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/448448839020478464/50115409609e7dce55dd74c58f9a425f.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1505323737749127248/50115409609e7dce55dd74c58f9a425f.png",
     "icon_hash": "50115409609e7dce55dd74c58f9a425f",
     "executables": [
       {
@@ -1093,12 +1093,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "448448698175750144",
+    "id": "1402418594532298837",
     "name": "Rust",
     "category": "Survival",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/448448698175750144/9ab7e18473429b016307b867e6c924a4.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1402418594532298837/9ab7e18473429b016307b867e6c924a4.png",
     "icon_hash": "9ab7e18473429b016307b867e6c924a4",
     "executables": [
       {
@@ -1129,12 +1129,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1199344445854744576",
+    "id": "1197827812623650866",
     "name": "Palworld",
     "category": "Monster Taming Survival",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1199344445854744576/f2039761488809de552d44ebc6739ffe.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1197827812623650866/f2039761488809de552d44ebc6739ffe.png",
     "icon_hash": "f2039761488809de552d44ebc6739ffe",
     "executables": [
       {
@@ -1160,12 +1160,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1251783515087966208",
+    "id": "1272842103910699040",
     "name": "Black Myth: Wukong",
     "category": "Action RPG",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1251783515087966208/908f3f31004652e1971c6e8a4b9d7c30.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1272842103910699040/908f3f31004652e1971c6e8a4b9d7c30.png",
     "icon_hash": "908f3f31004652e1971c6e8a4b9d7c30",
     "executables": [
       {
@@ -1186,12 +1186,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "448449015965581312",
+    "id": "1402418586244612216",
     "name": "Warframe",
     "category": "Action / Looter Shooter",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/448449015965581312/c78e17a5f91ac21d0c807b0c5f7d00a7.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1402418586244612216/c78e17a5f91ac21d0c807b0c5f7d00a7.png",
     "icon_hash": "c78e17a5f91ac21d0c807b0c5f7d00a7",
     "executables": [
       {
@@ -1217,12 +1217,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1267873634198884352",
+    "id": "1286341455773700096",
     "name": "THRONE AND LIBERTY",
     "category": "MMORPG",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1267873634198884352/a2bfd3bd0fed5ea05d9fcb1ab62d4477.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1286341455773700096/a2bfd3bd0fed5ea05d9fcb1ab62d4477.png",
     "icon_hash": "a2bfd3bd0fed5ea05d9fcb1ab62d4477",
     "executables": [
       {
@@ -1243,12 +1243,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "448448557343604736",
+    "id": "1402418717781921935",
     "name": "PUBG: BATTLEGROUNDS",
     "category": "Battle Royale",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/448448557343604736/9d616d0c960ff87c3bc6beb9475362f5.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1402418717781921935/9d616d0c960ff87c3bc6beb9475362f5.png",
     "icon_hash": "9d616d0c960ff87c3bc6beb9475362f5",
     "executables": [
       {
@@ -1289,12 +1289,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "601550519965483018",
+    "id": "1544195652903247973",
     "name": "Teamfight Tactics",
     "category": "Auto Battler",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/601550519965483018/d3565d3ac6d570e99928b1a3f1c02d04.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1544195652903247973/d3565d3ac6d570e99928b1a3f1c02d04.png",
     "icon_hash": "d3565d3ac6d570e99928b1a3f1c02d04",
     "executables": [
       {
@@ -1315,12 +1315,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "448448006090653696",
+    "id": "406637848297472017",
     "name": "Escape from Tarkov",
     "category": "Extraction Shooter",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/448448006090653696/5157d17951501b45c4bbca41571a19fe.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/406637848297472017/5157d17951501b45c4bbca41571a19fe.png",
     "icon_hash": "5157d17951501b45c4bbca41571a19fe",
     "executables": [
       {
@@ -1341,12 +1341,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "870243419047972874",
+    "id": "1402418436809953330",
     "name": "ELDEN RING",
     "category": "Action RPG",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/870243419047972874/28c674e1de18e7a100a44559d64a55b8.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1402418436809953330/28c674e1de18e7a100a44559d64a55b8.png",
     "icon_hash": "28c674e1de18e7a100a44559d64a55b8",
     "executables": [
       {
@@ -1367,12 +1367,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1144933923894235227",
+    "id": "1334662864165670912",
     "name": "EA SPORTS FC 24",
     "category": "Sports / Football",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1144933923894235227/a2436ba5ea74fe958f6494ccdb499a3d.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1334662864165670912/a2436ba5ea74fe958f6494ccdb499a3d.png",
     "icon_hash": "a2436ba5ea74fe958f6494ccdb499a3d",
     "executables": [
       {
@@ -1398,12 +1398,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1277189150021386240",
+    "id": "1334672060328443984",
     "name": "EA SPORTS FC 25",
     "category": "Sports / Football",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1277189150021386240/fd687e8e149e01836f01e3527d47abcb.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1334672060328443984/fd687e8e149e01836f01e3527d47abcb.png",
     "icon_hash": "fd687e8e149e01836f01e3527d47abcb",
     "executables": [
       {
@@ -1429,13 +1429,13 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1247072481068875847",
+    "id": "1124349948201279568",
     "name": "Krunker Strike FRVR",
     "category": "FPS / Action",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": null,
-    "icon_hash": null,
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1124349948201279568/8242ba688d26f6e9d95873fd94cefffa.png",
+    "icon_hash": "8242ba688d26f6e9d95873fd94cefffa",
     "executables": [
       {
         "name": "KrunkerStrikeFRVR.exe",
@@ -1455,12 +1455,12 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1256193574228496465",
+    "id": "1437509662303059998",
     "name": "Where Winds Meet",
     "category": "Open World Wuxia",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1256193574228496465/54b48542501564ce5e9837f7fa3171a5.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1437509662303059998/54b48542501564ce5e9837f7fa3171a5.png",
     "icon_hash": "54b48542501564ce5e9837f7fa3171a5",
     "executables": [
       {
@@ -1486,13 +1486,13 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     ]
   },
   {
-    "id": "1154737604562980904",
+    "id": "1403845672108822690",
     "name": "Monopoly GO!",
     "category": "Casual Board Game",
     "questDurationMinutes": 15,
     "isPopular": true,
-    "iconUrl": null,
-    "icon_hash": null,
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1403845672108822690/16fa3c63d137d77876f9e2c33842a106.png",
+    "icon_hash": "16fa3c63d137d77876f9e2c33842a106",
     "executables": [
       {
         "name": "MonopolyGO.exe",
