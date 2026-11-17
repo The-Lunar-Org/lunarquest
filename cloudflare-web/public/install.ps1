@@ -7,7 +7,7 @@
 # launches setup. Audit this file before running it.
 $ErrorActionPreference = "Stop"
 
-$Version = "1.5.0"
+$Version = "1.4.0"
 $BaseUrl = "https://lunarquest.pages.dev"
 $Artifact = "LunarQuest_${Version}_x64-setup.exe"
 

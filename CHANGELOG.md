@@ -10,10 +10,18 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.4.0` (Zero-trust security hardening, unified web suite, and session reliability)
 * `1.4.1` (macOS signature fix, clean-download hardening, and zero-quarantine installers)
 * `1.5.0` (Evergreen autonomy, self-healing state, and zero-server escape hatches)
+* `1.5.1` (Security-only edge authentication and session hardening)
 
 ---
 
-## [1.5.0] - 2026-11-18 (Current Release)
+## [1.5.1] - 2026-11-18 (Current Release)
+### Security
+- **Edge authentication hardening**: SEC: Hardened server-side PBKDF2 admin session authentication and strict HttpOnly cookie isolation.
+- **Mutation boundary**: Administrator state changes require strict origin validation and CSRF tokens.
+
+---
+
+## [1.5.0] - 2026-11-18
 ### Where It Is Now
 An evergreen autonomy release: if LunarQuest is never updated again and every hosted service disappears, installed copies still discover games, run quests, and keep working. The registry has an eight-step fallback cascade that ends in a compressed snapshot compiled into the binary, the hero is a user-pinned queue instead of a dated campaign list, and every remote feature degrades into a local, useful state.
 

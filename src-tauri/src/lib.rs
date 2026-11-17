@@ -698,7 +698,7 @@ async fn fetch_discord_detectable_games(handle: AppHandle, force_refresh: Option
 #[tauri::command]
 async fn fetch_latest_github_release() -> Result<String, String> {
     let client = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.5.0 (macOS/Darwin)")
+        .user_agent("LunarQuest-Desktop-App/1.5.1 (macOS/Darwin)")
         // A sunset release channel must never stall the UI: fail fast and stay local.
         .timeout(Duration::from_secs(4))
         .build()
@@ -742,7 +742,7 @@ async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
     let cache_file = app_data_dir.join("active_quests_cache.json");
 
     let client = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.5.0")
+        .user_agent("LunarQuest-Desktop-App/1.5.1")
         .timeout(std::time::Duration::from_secs(10))
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
@@ -906,7 +906,7 @@ async fn submit_in_app_report(
 
     let mut dispatched = false;
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.5.0")
+        .user_agent("LunarQuest-Desktop-App/1.5.1")
         .timeout(std::time::Duration::from_secs(4))
         .build()
     {
@@ -1150,7 +1150,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.5.0"
+        "version": "v1.5.1"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());

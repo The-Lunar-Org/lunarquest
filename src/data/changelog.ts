@@ -14,15 +14,35 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.5.0";
+export const CURRENT_VERSION = "1.5.1";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.5.1",
+    title: "Edge Authentication Hardening",
+    date: "November 18, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "A security-only edge update hardening administrator authentication and session isolation without changing the public leaderboard data model.",
+    highlights: [
+      {
+        type: "security",
+        description:
+          "SEC: Hardened server-side PBKDF2 admin session authentication and strict HttpOnly cookie isolation.",
+      },
+      {
+        type: "security",
+        description:
+          "Administrator mutations now require strict origin validation and CSRF tokens before any state change.",
+      },
+    ],
+  },
   {
     version: "1.5.0",
     title: "Evergreen Autonomy & Self-Healing Architecture",
     date: "November 18, 2026",
     releaseType: "major",
-    isLatest: true,
     summary:
       "A zero-maintenance release: LunarQuest now discovers games through a resilient multi-endpoint registry cascade with a compressed baseline compiled into the binary, lets you pin and queue anything with per-game timers and offline JSON catalogs, keeps a personal achievements vault when the cloud is gone, and repairs its own corrupted state without crashing.",
     highlights: [
