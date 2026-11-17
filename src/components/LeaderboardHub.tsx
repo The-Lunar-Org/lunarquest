@@ -10,8 +10,13 @@ import {
   Clock,
   Layers,
   Award,
+  Lock,
+  User,
+  CheckCircle2,
+  Shield,
 } from "lucide-react";
 import { LeaderboardUser, CommunityLeaderboardStats } from "../types";
+import { isLeaderboardOptedIn, setLeaderboardOptIn, getSavedHandle } from "../lib/telemetry";
 
 const FALLBACK_USERS: LeaderboardUser[] = [
   { id: "usr_01", displayName: "Cyber Valkyrie", totalQuests: 48, totalMinutes: 720, totalOrbs: 33600, platform: "Desktop", favoriteGame: "Delta Force" },
@@ -49,6 +54,24 @@ export const LeaderboardHub: React.FC = () => {
   const [sortBy, setSortBy] = useState<"quests" | "orbs" | "minutes">("quests");
   const [isLoading, setIsLoading] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
+
+  const [optedIn, setOptedIn] = useState<boolean>(isLeaderboardOptedIn());
+  const [handle, setHandle] = useState<string>(getSavedHandle());
+  const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
+
+  const handleToggleOptIn = (enabled: boolean) => {
+    setOptedIn(enabled);
+    setLeaderboardOptIn(enabled, handle);
+    setSaveSuccess(true);
+    setTimeout(() => setSaveSuccess(false), 2500);
+  };
+
+  const handleSaveHandle = (e: React.FormEvent) => {
+    e.preventDefault();
+    setLeaderboardOptIn(optedIn, handle);
+    setSaveSuccess(true);
+    setTimeout(() => setSaveSuccess(false), 2500);
+  };
 
   const fetchEdgeLeaderboard = async () => {
     setIsLoading(true);
@@ -162,6 +185,76 @@ export const LeaderboardHub: React.FC = () => {
           <p className="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">
             Only non-identifying display names and basic gameplay achievements are presented. Discord discriminators, snowflake IDs, external profile URLs, IP addresses, and activity schedules are strictly excluded to prevent social scraping or targeted harassment.
           </p>
+        </div>
+      </div>
+
+      {/* GDPR Article 6(1)(a) Affirmative Consent & Opt-In Control Card */}
+      <div className="rounded-xl p-4 bg-black/40 border border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className={`p-2 rounded-xl border mt-0.5 shrink-0 ${
+            optedIn 
+              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" 
+              : "bg-zinc-500/10 text-zinc-400 border-zinc-500/20"
+          }`}>
+            {optedIn ? <Shield className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-white">
+                Public Community Telemetry: {optedIn ? "Opted In (GDPR Art. 6(1)(a))" : "Offline & Zero Telemetry (Default)"}
+              </span>
+              <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+                optedIn ? "bg-emerald-500/20 text-emerald-300" : "bg-white/10 text-zinc-400"
+              }`}>
+                {optedIn ? "BROADCASTING SAFE STATS" : "100% PRIVATE"}
+              </span>
+              {saveSuccess && (
+                <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1 animate-pulse">
+                  <CheckCircle2 className="w-3 h-3" /> Saved
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-zinc-400 mt-1 max-w-xl">
+              {optedIn
+                ? "You have affirmatively consented to share your public handle, OS type, and quest milestones. No tokens, passwords, or personal data are ever collected."
+                : "Your client operates in 100% offline mode. Zero quest records or metadata are ever transmitted unless you choose to opt in below."}
+            </p>
+          </div>
+        </div>
+
+        {/* Toggle Switch & Handle Customizer */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto justify-end">
+          {optedIn && (
+            <form onSubmit={handleSaveHandle} className="flex items-center gap-2">
+              <input
+                type="text"
+                value={handle}
+                onChange={(e) => setHandle(e.target.value)}
+                placeholder="AstroRunner#4021"
+                maxLength={32}
+                className="px-2.5 py-1.5 rounded-lg bg-black/60 border border-white/10 text-xs text-white font-mono placeholder:text-zinc-600 focus:outline-none focus:border-white/30"
+                title="Your public display handle"
+              />
+              <button
+                type="submit"
+                className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition-all border border-white/10"
+              >
+                Save
+              </button>
+            </form>
+          )}
+
+          <button
+            type="button"
+            onClick={() => handleToggleOptIn(!optedIn)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border shrink-0 ${
+              optedIn
+                ? "bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border-rose-500/30"
+                : "bg-white text-black hover:bg-zinc-200 border-white shadow-sm"
+            }`}
+          >
+            {optedIn ? "Withdraw Consent & Go Offline" : "Opt In to Leaderboard"}
+          </button>
         </div>
       </div>
 

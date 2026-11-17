@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { X, RefreshCw, Download, CheckCircle2, AlertCircle, Sparkles, ExternalLink } from "lucide-react";
+import { X, RefreshCw, Download, CheckCircle2, AlertCircle, Sparkles, ExternalLink, History } from "lucide-react";
 
 interface ReleaseInfo {
   tag_name: string;
@@ -19,12 +19,14 @@ interface UpdateModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentVersion: string;
+  openChangelog?: () => void;
 }
 
 export const UpdateModal: React.FC<UpdateModalProps> = ({
   isOpen,
   onClose,
   currentVersion,
+  openChangelog,
 }) => {
   const [loading, setLoading] = useState(false);
   const [release, setRelease] = useState<ReleaseInfo | null>(null);
@@ -212,14 +214,30 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 
         {/* Footer */}
         <div className="px-5 py-3 border-t border-white/[0.06] bg-black/40 flex items-center justify-between text-xs">
-          <button
-            onClick={checkForUpdates}
-            disabled={loading}
-            className="flex items-center space-x-1.5 text-zinc-400 hover:text-white transition-all disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-sky-400" : ""}`} />
-            <span>Check Again</span>
-          </button>
+          <div className="flex items-center space-x-3">
+            <button
+              onClick={checkForUpdates}
+              disabled={loading}
+              className="flex items-center space-x-1.5 text-zinc-400 hover:text-white transition-all disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-sky-400" : ""}`} />
+              <span>Check Again</span>
+            </button>
+
+            {openChangelog && (
+              <button
+                onClick={() => {
+                  onClose();
+                  openChangelog();
+                }}
+                className="flex items-center space-x-1 text-zinc-400 hover:text-white transition-all"
+              >
+                <History className="w-3.5 h-3.5 text-zinc-400" />
+                <span>Full Changelog</span>
+              </button>
+            )}
+          </div>
+
           <button
             onClick={onClose}
             className="px-4 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 hover:text-white border border-white/[0.06] transition-all"

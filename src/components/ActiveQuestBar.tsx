@@ -4,6 +4,8 @@ import confetti from "canvas-confetti";
 import { ActiveGameRecord } from "../types";
 import { GameBadge } from "./GameBadge";
 import { questAudio } from "../utils/audioChime";
+import { isLeaderboardOptedIn, reportQuestCompletionSafely, getSavedHandle } from "../lib/telemetry";
+import { CURRENT_VERSION } from "../data/changelog";
 
 interface ActiveQuestBarProps {
   activeGames: ActiveGameRecord[];
@@ -37,6 +39,22 @@ const SingleActiveGameRow: React.FC<{
           origin: { y: 0.6 },
           colors: ["#ffffff", "#e4e4e7", "#a1a1aa"],
         });
+
+        // Only report if user has explicitly provided affirmative opt-in consent (GDPR Art. 6(1)(a))
+        if (isLeaderboardOptedIn()) {
+          reportQuestCompletionSafely({
+            username: getSavedHandle(),
+            platform: "Desktop",
+            clientVersion: CURRENT_VERSION,
+            gameId: String(game.app_id),
+            gameName: game.game_name,
+            questTitle: game.game_name + " Quest",
+            durationMinutes: 15,
+            orbsEarned: 700,
+          }).catch((err) => {
+            console.warn("[LunarQuest Safe Telemetry]", err);
+          });
+        }
       }
     };
 

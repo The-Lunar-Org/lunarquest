@@ -7,6 +7,9 @@
 // 5. Default Public Telemetry Ingestion (Non-sensitive gameplay tallies only)
 
 const LUNAR_SECURITY_TARGET = '1572149879281688636';
+const DEFAULT_SUPABASE_URL = 'https://wvcffggtvloufvlubjka.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind2Y2ZmZ2d0dmxvdWZ2bHViamthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5MDE3NTAsImV4cCI6MjExMDQ3Nzc1MH0.oDChsXH4LTtMM9Jk-CPQpM7evmlYmyFzdZink3PAfZk';
+const DEFAULT_SUPABASE_BUCKET = 'lunar-vault';
 
 const ALLOWED_ORIGINS = [
   'https://lunarquest.pages.dev',
@@ -30,6 +33,20 @@ function getCorsHeaders(request) {
     'Vary': 'Origin',
     'Content-Type': 'application/json'
   };
+}
+
+// Anonymize IP address at edge ingest to satisfy Legal Charter (No persistent plaintext IPs)
+function anonymizeIp(ip) {
+  if (!ip) return '0.0.xx.xx';
+  if (ip.includes('.')) {
+    const parts = ip.split('.');
+    return `${parts[0]}.${parts[1]}.xx.xx`;
+  }
+  if (ip.includes(':')) {
+    const parts = ip.split(':');
+    return `${parts.slice(0, 3).join(':')}:xxxx:xxxx:xxxx`;
+  }
+  return 'anonymized';
 }
 
 const activeAdminTokens = new Set();
@@ -333,7 +350,7 @@ export async function onRequest(context) {
       return new Response(JSON.stringify({ success: true, message: 'User stats reset successfully.' }), { headers: corsHeaders });
     }
 
-    // 7. POST /api/telemetry/quest-complete - Ingest Public Quest Completion (Default Enabled)
+    // 7. POST /api/telemetry/quest-complete - Ingest Public Quest Completion (Strict Opt-In)
     if (path === 'telemetry/quest-complete' && request.method === 'POST') {
       // Check if client IP is banned
       if (bannedIps.has(clientIp)) {
@@ -343,6 +360,13 @@ export async function onRequest(context) {
       }
 
       const payload = await request.json();
+
+      // Check affirmative legal opt-in under GDPR Art. 6(1)(a)
+      if (!payload.hasOptedIn) {
+        return new Response(JSON.stringify({
+          error: 'Consent Required: User must affirmatively opt into the public community leaderboard pursuant to GDPR Art. 6(1)(a).'
+        }), { status: 400, headers: corsHeaders });
+      }
 
       // STRICT PRIVACY SHIELD
       const payloadString = JSON.stringify(payload);
@@ -361,8 +385,7 @@ export async function onRequest(context) {
         gameName,
         questTitle,
         durationMinutes = 15,
-        orbsEarned = 700,
-        discordId
+        orbsEarned = 700
       } = payload;
 
       if (!username || !gameName) {
@@ -379,8 +402,7 @@ export async function onRequest(context) {
       if (!user) {
         user = {
           id: 'usr_' + Math.random().toString(36).substring(2, 11),
-          discord_id: discordId || '157' + Math.floor(1000000000000000 + Math.random() * 9000000000000000),
-          ip_address: clientIp,
+          ip_address: anonymizeIp(clientIp),
           username: cleanUsername,
           avatar_badge: avatarBadge,
           platform,
@@ -402,7 +424,7 @@ export async function onRequest(context) {
         user.total_orbs += (Number(orbsEarned) || 700);
         user.favorite_game = cleanGame;
         user.last_active_at = nowIso;
-        user.ip_address = clientIp;
+        user.ip_address = anonymizeIp(clientIp);
       }
 
       const logEntry = {
@@ -452,8 +474,11 @@ export async function onRequest(context) {
       return new Response(JSON.stringify({
         project: 'Project Lunar',
         service: 'LunarQuest Community Leaderboard & Quest Stats',
-        effectiveDate: 'November 16, 2026',
-        lawfulBasis: 'Public Non-Sensitive Telemetry (Default Enabled, Opt-Out Supported)',
+        effectiveDate: 'November 17, 2026',
+        lawfulBasis: 'Strict Opt-In Consent (GDPR Article 6(1)(a) & CCPA)',
+        defaultState: '100% Offline & Zero Remote Telemetry by Default',
+        dataMinimization: 'Public handle, OS category, quest title, and duration only. Zero credentials, zero persistent plaintext IPs, zero tokens.',
+        rightToErasure: 'Automated 60-second deletion via POST /api/user/delete',
         securityTarget: LUNAR_SECURITY_TARGET,
         securityPolicy: 'Protected by Master Access Gate with Automated Incident Dispatch & IP Moderation'
       }), { headers: corsHeaders });

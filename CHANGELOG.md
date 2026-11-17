@@ -1,0 +1,201 @@
+# 📜 LunarQuest Changelog
+
+All notable changes to the **LunarQuest** project are documented in this file.
+
+The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.PATCH`) without skipping releases:
+* `1.0.0` through `1.0.9` (Stability, process emulation, and IPC foundation)
+* `1.1.0` through `1.1.9` (25,000+ Game library integration, multi-executable engine, CDN assets, and cloud feeds)
+* `1.2.0` through `1.2.9` (Cyber-Lunar monochrome overhaul, responsive UX, community hub, and sequential release tracking)
+
+---
+
+## [1.2.1] - 2026-11-17 (Current Release)
+### Where It Is Now
+Strict sequential semantic versioning engine with zero skipped releases, an interactive in-app Changelog modal showing where LunarQuest started, where it is now, and detailed recent update logs.
+
+### Added
+- **Interactive Changelog Hub**: Built dedicated in-app modal (`ChangelogModal.tsx`) accessible from the top Navbar, footer, and update dialogs.
+- **Milestone Evolution Timeline**: Visual progression displaying every single release from Genesis origin (`v1.0.0`) to current (`v1.2.1`) without skipping.
+- **Version Bump Protection**: Enforced strict non-skipping version increments across `package.json`, `Cargo.toml`, `tauri.conf.json`, and UI components.
+
+### Changed
+- Clickable version pill in the top navigation bar with tooltip and instant changelog drawer trigger.
+- Updated release references in documentation and download hubs.
+
+### Performance
+- Optimized detectable catalog cache reading and bundle hydration across startup sequences.
+
+---
+
+## [1.2.0] - 2026-11-17
+### Added
+- **First-Run Onboarding Modal**: Mandatory EULA & GDPR compliance acceptance modal with persistent agreement verification.
+- **Direct Discord Support Dispatch**: In-app bug reporting and game request engine wired directly into Lunar Core Discord bot channels.
+- **Apple Silicon & Win32 Binaries**: Production-signed drag-and-drop macOS DMG and standalone Win32 executables.
+
+### Changed
+- **Cyber-Lunar Monochrome Overhaul**: Redesigned all surfaces to ultra-minimalist black, white, and zinc glassmorphic styling.
+- Responsive zero-overflow navigation bar adapting seamlessly from mobile to ultrawide monitors.
+
+---
+
+## [1.1.9] - 2026-11-16
+### Security
+- **GDPR Article 6(1)(a) Telemetry Charter**: Transitioned all leaderboard reporting to strict affirmative opt-in consent by default.
+
+### Added
+- Optional anonymous Community Leaderboard tracking verified completed quests and durations.
+- Telemetry opt-in and pseudonym handle controls in settings.
+
+---
+
+## [1.1.8] - 2026-11-16
+### Added
+- Dynamic cloud quest feed synchronizing live promotional Discord campaigns with expiration timers and reward badges.
+- Live 15-minute countdown and milestone indicators for active quests.
+
+### Fixed
+- Quest campaign deduplication when multiple seasonal promos target the same Discord Application ID.
+
+---
+
+## [1.1.7] - 2026-11-16
+### Added
+- Integrated bug reporting & game request dispatching directly to Discord server webhooks.
+- Client payload sanitizer stripping local file paths and user environment usernames.
+
+---
+
+## [1.1.6] - 2026-11-16
+### Added
+- Synthesized Web Audio harmonic chime on quest milestone completion.
+- Celebratory particle confetti burst on achieving 15 minutes of emulated playtime.
+- Global audio mute/unmute toggle in the top navigation bar.
+
+---
+
+## [1.1.5] - 2026-11-16
+### Added
+- Native Win32 Named Pipe client (`\\.\pipe\discord-ipc-0` through `9`) in Rust backend.
+- Static-pie Musl runner binary for Linux distributions without glibc dependencies.
+
+### Fixed
+- Unix domain socket discovery scanner iterating across `$TMPDIR`, `$XDG_RUNTIME_DIR`, and `/tmp`.
+
+---
+
+## [1.1.4] - 2026-11-16
+### Added
+- Virtualized 24-card paginated quest grid with direct page jump controls.
+- Instant search across game names, application IDs, categories, and executable filenames.
+- Quick filter tabs for All Titles, Popular Quests, macOS (.app), Windows (.exe), and Linux.
+
+---
+
+## [1.1.3] - 2026-11-15
+### Added
+- Discord CDN icon resolution engine (`https://cdn.discordapp.com/app-icons/{id}/{hash}.png`).
+- Cyber-lunar gamepad icon placeholders for titles without remote icon hashes.
+
+### Fixed
+- Image loading error boundary preventing visual flickering on slow network links.
+
+---
+
+## [1.1.2] - 2026-11-15
+### Added
+- Executable Selector Modal showing every registered binary path, launcher flag, and OS tag.
+- Automated cross-platform fallback (e.g. Windows `.exe` emulation on macOS and Linux).
+
+### Fixed
+- Normalization of path prefixes and arguments (e.g. `_retail_/wow.exe`, `>javaw.exe`).
+
+---
+
+## [1.1.1] - 2026-11-15
+### Performance
+- Local JSON disk caching of Discord detectable catalog in OS app data directory for instant boot.
+- Manual "Sync Full Library" trigger with animated progress spinner and toast feedback.
+
+---
+
+## [1.1.0] - 2026-11-15
+### Added
+- Integrated complete 25,296-title detectable games directory powered by `markterence/discord-quest-completer` mirror.
+- Pre-loaded 46+ verified top multiplayer games in initial catalog.
+- Support for titles across Steam, Epic Games, Battle.net, Riot Client, and indie launchers.
+
+---
+
+## [1.0.9] - 2026-11-14
+### Fixed
+- Non-blocking retry loop for local IPC socket reconnection on Discord restart.
+- Prevented orphaned Unix domain sockets from hanging the main process event loop.
+
+---
+
+## [1.0.8] - 2026-11-14
+### Added
+- `SET_ACTIVITY` Rich Presence opcode framing with synchronized start timestamps.
+- Runner PID validation against running OS processes before broadcasting presence.
+
+---
+
+## [1.0.7] - 2026-11-14
+### Added
+- Active game record registry in thread-safe Rust Mutex state.
+
+### Fixed
+- Switched process termination to exact runner PID termination signals (`SIGTERM`/`SIGKILL` and Win32 `taskkill`).
+
+---
+
+## [1.0.6] - 2026-11-13
+### Added
+- Comprehensive in-app Legal viewer with tabbed Terms of Service, Privacy Policy, EULA, and Disclaimer documents.
+- Published zero-credential guarantee and proprietary license charter.
+
+---
+
+## [1.0.5] - 2026-11-13
+### Added
+- Original vectorized SVG LunarLogo component with configurable sizing.
+- High-resolution ICNS and ICO multi-resolution desktop icons.
+
+---
+
+## [1.0.4] - 2026-11-13
+### Added
+- Live System Diagnostics inspecting host architecture, running Discord instances, and active emulation processes.
+- One-click diagnostics refresh and system telemetry view.
+
+---
+
+## [1.0.3] - 2026-11-12
+### Added
+- Add Custom Game modal supporting arbitrary Discord Application IDs and custom binary names.
+- Sandboxed application folder generation per emulated title.
+
+---
+
+## [1.0.2] - 2026-11-12
+### Added
+- Dynamic macOS `.app` bundle construction with `Contents/Info.plist` metadata.
+- Automatic POSIX executable permissions (`0o755`) to prevent Gatekeeper failures.
+
+---
+
+## [1.0.1] - 2026-11-11
+### Fixed
+- Aligned emulated binary names with exact filenames Discord scans in the process table.
+- Iterative socket discovery across `discord-ipc-0` through `discord-ipc-9`.
+
+---
+
+## [1.0.0] - 2026-11-10
+### Where It Started (Genesis Release)
+- **Dual-Engine Architecture**: OS process table emulation + direct Discord IPC socket client.
+- **Quest Timer**: Live 15-minute countdown progress bar with completion states.
+- **Verified Catalog**: Initial pre-configured catalog of 14 popular Discord Quest games.
+- **Zero Credentials**: Fully local execution with zero credential access or cloud tracking.
+- **Cross-Platform**: Support for macOS (Apple Silicon / Intel), Windows, and Linux.
