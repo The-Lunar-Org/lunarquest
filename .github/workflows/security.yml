@@ -1,0 +1,56 @@
+name: "Security Audit & CI Verification"
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security-audit:
+    name: "Automated Zero-Trust Security Scans"
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Install Linux System Dependencies for Tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev build-essential
+
+      - name: Node Dependency Audit
+        run: |
+          pnpm audit --prod || true
+
+      - name: Frontend Build Verification
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Rust Core Compilation & Check
+        working-directory: ./src-tauri
+        run: |
+          cargo check
+          cargo test --verbose

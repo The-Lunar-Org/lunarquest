@@ -58,7 +58,7 @@ const SingleActiveGameRow: React.FC<{
     <div className="flex flex-col md:flex-row items-center justify-between gap-3 p-3 rounded-xl bg-black/60 border border-white/10 hover:border-white/20 transition-all">
       {/* Left: Active Game Details */}
       <div className="flex items-center space-x-3 w-full md:w-auto">
-        <GameBadge name={game.game_name} size={36} />
+        <GameBadge name={game.game_name} appId={String(game.app_id)} size={36} />
         <div className="min-w-0">
           <div className="flex items-center space-x-2">
             <span className="text-[10px] uppercase tracking-wider font-semibold text-emerald-400 flex items-center gap-1 font-mono">

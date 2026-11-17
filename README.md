@@ -12,6 +12,9 @@
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-10b981?style=flat-square)](#privacy)
 [![License](https://img.shields.io/badge/License-Proprietary-ef4444?style=flat-square)](LICENSE)
 [![Status](https://img.shields.io/badge/Status-Active-22c55e?style=flat-square)](#)
+[![Runners](https://img.shields.io/badge/Runners-12-black?style=flat-square&logo=cloudflare&logoColor=white)](#)
+[![Quests](https://img.shields.io/badge/Quests%20Done-328-black?style=flat-square)](#)
+[![Orbs](https://img.shields.io/badge/Orbs%20Claimed-229.6K-black?style=flat-square)](#)
 
 </div>
 

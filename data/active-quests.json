@@ -8,8 +8,8 @@
     "isPopular": true,
     "isLiveQuest": true,
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1314682894106497096/cb4f932f9c9dc755d7f16ef062fcbda1.png?size=128",
-    "icon_hash": "cb4f932f9c9dc755d7f16ef062fcbda1",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.png",
+    "icon_hash": "4bdf24b519467ca45422f7337d093ea1",
     "executables": [
       {
         "name": "deltaforceclient.exe",
@@ -42,8 +42,8 @@
     "isPopular": true,
     "isLiveQuest": true,
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1124351901702570034/00735cb4f7dc39ecaafe72778c187be0.png?size=128",
-    "icon_hash": "00735cb4f7dc39ecaafe72778c187be0",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1124351901702570034/5ef6801f10b038424d2541b89463df2f.png",
+    "icon_hash": "5ef6801f10b038424d2541b89463df2f",
     "executables": [
       {
         "name": "asphalt9_steam_x64_rtl.exe",
@@ -66,7 +66,7 @@
     "isPopular": true,
     "isLiveQuest": true,
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/363445589247131668/f2b60e350a2097289b3b0b877495e55f.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/363445589247131668/f2b60e350a2097289b3b0b877495e55f.png",
     "icon_hash": "f2b60e350a2097289b3b0b877495e55f",
     "executables": [
       {
@@ -100,8 +100,8 @@
     "isPopular": true,
     "isLiveQuest": true,
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1461154307171811401/a57a0662d0016ba88fec296f8a84617a.png?size=128",
-    "icon_hash": "a57a0662d0016ba88fec296f8a84617a",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1461154307171811401/a1c43f46f274856e6fb9edc8afda149d.png",
+    "icon_hash": "a1c43f46f274856e6fb9edc8afda149d",
     "executables": [
       {
         "name": "endfield.exe",
@@ -124,7 +124,7 @@
     "isPopular": true,
     "isLiveQuest": true,
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1565580212664795249/fe17ff11b4cb337c3d03185ac8cdd997.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1565580212664795249/fe17ff11b4cb337c3d03185ac8cdd997.png",
     "icon_hash": "fe17ff11b4cb337c3d03185ac8cdd997",
     "executables": [
       {
@@ -145,7 +145,7 @@
     ]
   },
   {
-    "id": "1256193574228496465",
+    "id": "1437509662303059998",
     "name": "Where Winds Meet",
     "category": "Open World Wuxia / NetEase",
     "questTitle": "ANNIVERSARY | CLAIM OVER $150 IN REWARDS QUEST",
@@ -153,7 +153,7 @@
     "isPopular": true,
     "isLiveQuest": true,
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1256193574228496465/54b48542501564ce5e9837f7fa3171a5.png?size=128",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1437509662303059998/54b48542501564ce5e9837f7fa3171a5.png",
     "icon_hash": "54b48542501564ce5e9837f7fa3171a5",
     "executables": [
       {

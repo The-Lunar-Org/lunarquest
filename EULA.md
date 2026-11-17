@@ -1,94 +1,127 @@
 # LUNARQUEST END-USER LICENSE AGREEMENT ("EULA")
 
-**Last Revised: November 16, 2026**  
-**Effective Date: November 16, 2026**
+**Last Revised: November 17, 2026**  
+**Effective Date: November 17, 2026**
 
 ---
 
-### IMPORTANT NOTICE TO ALL USERS:
-PLEASE CAREFULLY REVIEW THIS END-USER LICENSE AGREEMENT ("EULA" OR "AGREEMENT") BEFORE INSTALLING, DOWNLOADING, COPYING, OR USING THE LUNARQUEST SOFTWARE SYSTEM, RUNNER EXECUTABLES, ACCOMPANYING DOCUMENTATION, AND ASSOCIATED INTELLECTUAL PROPERTY (COLLECTIVELY, THE "SOFTWARE").
+### IMPORTANT NOTICE TO ALL USERS: BINDING LEGAL AGREEMENT
+PLEASE CAREFULLY REVIEW THIS END-USER LICENSE AGREEMENT ("EULA" OR "AGREEMENT") BEFORE DOWNLOADING, INSTALLING, COPYING, RUNNING, OR USING THE LUNARQUEST APPLICATION, ITS DESKTOP BINARIES, PLATFORM RUNNERS, USER INTERFACE, ACCOMPANYING DOCUMENTATION, AND ASSOCIATED SOFTWARE ARTIFACTS (COLLECTIVELY, THE "SOFTWARE"), DEVELOPED BY PROJECT LUNAR ("LICENSOR", "WE", "US", OR "PROJECT LUNAR").
 
-BY DOWNLOADING, INSTALLING, EXECUTING, OR OTHERWISE USING THE SOFTWARE, YOU CONFIRM YOUR ACCEPTANCE OF THIS EULA AND AGREE TO BE BOUND BY ITS TERMS. IF YOU DO NOT AGREE TO EACH AND EVERY PROVISION OF THIS EULA, DO NOT INSTALL, COPY, OR USE THE SOFTWARE, AND DELETE ALL COPIES IMMEDIATELY.
+BY CLICKING "I AGREE", DOWNLOADING, INSTALLING, EXECUTING, OR OTHERWISE USING THE SOFTWARE, YOU ("USER", "LICENSEE", OR "YOU") CONFIRM THAT YOU HAVE READ, UNDERSTOOD, AND AGREE TO BE UNCONDITIONALLY BOUND BY ALL PROVISIONS OF THIS EULA. 
 
----
-
-### 1. GRANT OF LICENSE
-**1.1 License Scope:** Subject to your continuous adherence to this EULA and the applicable terms of the MIT open-source license (`LICENSE`), Project Lunar ("Licensor") hereby grants you a personal, revocable, non-exclusive, non-transferable, non-sublicensable, royalty-free license to install, execute, and utilize the Software in binary executable form on computing devices running compatible versions of Apple macOS or Microsoft Windows that you own or legitimately control.
-
-**1.2 Non-Commercial and Development Use:** This license is granted primarily for personal, research, simulation, educational, and developer testing purposes. Commercial redistribution of the compiled binaries under false branding or deceptive claims of affiliation with trademark holders is expressly prohibited.
+**IF YOU DO NOT AGREE TO EACH AND EVERY TERM OF THIS EULA, YOU HAVE NO RIGHT TO ACCESS, DOWNLOAD, INSTALL, OR RUN THE SOFTWARE, AND YOU MUST IMMEDIATELY EXPUNGE AND PERMANENTLY DESTROY ALL COPIES IN YOUR POSSESSION.**
 
 ---
 
-### 2. INTELLECTUAL PROPERTY RIGHTS & BRANDING RESTRICTIONS
-**2.1 Ownership:** The Software, including all custom source code, user interface designs, visual layouts, branding assets, documentation, and original compilations, is the intellectual property of Project Lunar and its individual contributors. The Software is licensed, not sold.
+### 1. GRANT OF LIMITED, REVOCABLE LICENSE
+**1.1 License Scope:** Subject to your ongoing, strict compliance with all provisions of this EULA and the Proprietary Software License (`LICENSE`), Licensor hereby grants you a personal, revocable, non-exclusive, non-transferable, non-sublicensable, royalty-free, limited license to install and execute the compiled binary distributions of the Software solely on hardware that you personally own or legitimately control, running compatible versions of Apple macOS, Microsoft Windows, or GNU/Linux.
 
-**2.2 Trademark Protection:** "LunarQuest", "Project Lunar", the LunarQuest crescent insignia, and related stylistic logos are distinctive marks of Project Lunar. Nothing in this EULA or the underlying open-source license confers any right, title, or license to use Project Lunar's trademarks, trade dress, or trade names in a manner that implies official endorsement, sponsorship, or association with any unauthorized third-party product or service.
+**1.2 Non-Commercial Evaluation & Personal Companion Use:** This license is granted strictly for personal, non-commercial, developer interoperability, and simulation testing purposes. You may not sell, resell, rent, lease, sublicense, distribute on a commercial basis, host as a commercial cloud service, or monetize the Software or its compiled binaries in any manner.
 
-**2.3 Third-Party Marks:** All third-party game names, trademarks, service marks, application icons, and corporate identifiers (including "Discord", "Steam", "Epic Games", "Xbox", "PlayStation", and various publisher titles) referenced within the Software are the exclusive property of their respective owners. Their inclusion within the Software's catalog is purely for informational, nominative identification, and technical protocol compatibility purposes.
-
----
-
-### 3. RESTRICTIONS ON USE & LICENSE LIMITATIONS
-You expressly agree that you shall NOT:
-- **3.1 Malicious Distribution:** Distribute, publish, or bundle the Software with trojans, ransomware, adware, spyware, keyloggers, remote access trojans (RATs), or other harmful computer instructions.
-- **3.2 Circumvention:** Use the Software to bypass, defeat, impair, or compromise security mechanisms, access controls, payment gateways, or anti-fraud protections of any computer system or online service.
-- **3.3 Unlawful Exploitation:** Use the Software for any purpose that violates municipal, state, federal, or international laws, including export control laws, privacy statutes, and intellectual property protections.
-- **3.4 Fraudulent Misrepresentation:** Misrepresent the origin of the Software or present the Software as an official product released or authorized by Discord Inc. or any digital game distribution platform.
+**1.3 Reservation of Rights:** All rights not expressly granted to you in this EULA are reserved exclusively by Licensor. No title to or ownership of the Software or any intellectual property therein is transferred to you.
 
 ---
 
-### 4. THIRD-PARTY DEPENDENCIES & OPEN-SOURCE LICENSES
-The Software incorporates and links against various third-party open-source libraries and runtimes (including Tauri, Rust standard crates, and frontend libraries). Each of these components is licensed under its respective open-source license terms (e.g., MIT, Apache 2.0, or BSD). Nothing in this EULA limits, supersedes, or restricts your rights under the specific open-source licenses governing those underlying modules. Copies of relevant licenses are maintained within the source code distribution.
+### 2. INTELLECTUAL PROPERTY & BRANDING DISCLOSURE
+**2.1 Licensor Intellectual Property:** The Software, including its proprietary codebase, architecture, visual interfaces, icons, branding elements ("LunarQuest", "Project Lunar"), and documentation, is the exclusive intellectual property of Project Lunar and its contributors, protected by copyright, trademark, and trade secret laws.
+
+**2.2 Third-Party Trademarks & Absolute Non-Affiliation:**
+- All third-party game names, corporate trade names, trademarks, service marks, logos, and digital storefront identifiers (including but not limited to "Discord", "Steam", "Valve", "Epic Games", "Riot Games", "HoYoverse", "Xbox", "PlayStation", "EA", "Blizzard") referenced in the Software or documentation are the exclusive property of their respective owners.
+- Inclusion of third-party names or IDs within the Software catalog is solely for **nominative, descriptive, and technical interoperability purposes** to identify process targets compatible with Discord's public Rich Presence IPC interface.
+- **LUNARQUEST AND PROJECT LUNAR ARE COMPLETELY INDEPENDENT AND HAVE ZERO AFFILIATION, SPONSORSHIP, AUTHORIZATION, OR ENDORSEMENT BY DISCORD INC. OR ANY GAME PUBLISHER.**
 
 ---
 
-### 5. DISCLAIMER OF WARRANTIES ("AS IS")
-**5.1 COMPLETE DISCLAIMER:** TO THE MAXIMUM EXTENT PERMITTED UNDER APPLICABLE LAW, THE SOFTWARE IS PROVIDED TO YOU STRICTLY "AS IS", "WITH ALL DEFECTS", AND "AS AVAILABLE". LICENSOR MAKES NO REPRESENTATIONS, WARRANTIES, COVENANTS, OR CONDITIONS OF ANY KIND, EXPRESS, IMPLIED, STATUTORY, OR COLLATERAL.
+### 3. STRICT LICENSE RESTRICTIONS & PROHIBITED CONDUCT
+You expressly agree and covenant that you shall NOT, directly or indirectly:
+- **3.1 Malicious Distribution:** Bundle, embed, or distribute the Software with any trojan horse, worm, ransomware, adware, spyware, keylogger, cryptominer, remote access trojan (RAT), or any other malicious or unauthorized code.
+- **3.2 Circumvention & Anti-Cheat Interference:** Use the Software to tamper with, disable, bypass, or circumvent any anti-cheat software (such as Easy Anti-Cheat, BattlEye, Riot Vanguard, Ricochet, VAC), digital rights management (DRM), access controls, or payment mechanisms of any platform or game.
+- **3.3 Memory Injection & Tampering:** Inject code, manipulate process memory, patch binaries, or intercept network traffic belonging to Discord Inc., any digital storefront, or any third-party game publisher.
+- **3.4 Credential Harvesting & Cybercrime:** Intercept, capture, harvest, or log any third-party user credentials, Discord authentication tokens, passwords, session cookies, or private communications.
+- **3.5 Inducement & Deceptive Misrepresentation:** Present or market the Software as an official Discord product, or use the Software to induce others to commit fraud or violate third-party Terms of Service.
+- **3.6 Unlawful Use:** Deploy the Software in violation of any applicable local, state, national, or international statute, ordinance, or regulation.
 
-**5.2 SPECIFIC EXCLUSIONS:** LICENSOR EXPRESSLY DISCLAIMS ALL IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, SATISFACTORY QUALITY, WORKMANLIKE PERFORMANCE, TITLE, ACCURACY, NON-INFRINGEMENT, AND QUIET ENJOYMENT. LICENSOR DOES NOT WARRANT THAT THE SOFTWARE WILL FUNCTION WITHOUT INTERRUPTION, BE FREE OF ERRORS OR SECURITY DEFECTS, OR OPERATE COMPATIBLY WITH ALL HARDWARE, OPERATING SYSTEM RELEASES, OR THIRD-PARTY APPLICATIONS.
-
-**5.3 USER ASSUMPTION OF RISK:** YOU ACKNOWLEDGE AND AGREE THAT YOUR INSTALLATION, EXECUTION, AND RELIANCE UPON THE SOFTWARE OCCURS AT YOUR SOLE AND EXCLUSIVE RISK. YOU BEAR FULL RESPONSIBILITY FOR ANY SYSTEM DAMAGE, OPERATING SYSTEM ANOMALIES, LOSS OF DATA, OR SANCTIONS IMPOSED BY THIRD-PARTY ONLINE PLATFORMS.
-
----
-
-### 6. LIMITATION OF LIABILITY
-**6.1 EXCLUSION OF CONSEQUENTIAL DAMAGES:** TO THE FULLEST EXTENT PERMISSIBLE UNDER APPLICABLE LAW, IN NO EVENT SHALL PROJECT LUNAR, ITS FOUNDERS, CONTRIBUTORS, OR AFFILIATES BE LIABLE TO YOU OR ANY THIRD PARTY FOR ANY DIRECT, INDIRECT, SPECIAL, INCIDENTAL, EXEMPLARY, PUNITIVE, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF REVENUE, LOSS OF ACTUAL OR ANTICIPATED PROFITS, LOSS OF BUSINESS, LOSS OF GOODWILL, LOSS OF REPUTATION, ACCOUNT BANNING OR SUSPENSION BY THIRD-PARTY SERVICES, FORFEITURE OF REWARDS OR PROMOTIONS, DATA LOSS OR CORRUPTION, OR SYSTEM DOWNTIME), REGARDLESS OF THE LEGAL THEORY ADVANCED (WHETHER IN CONTRACT, TORT, NEGLIGENCE, STRICT LIABILITY, OR OTHERWISE), EVEN IF LICENSOR HAS BEEN EXPRESSLY INFORMED OF THE POSSIBILITY OF SUCH LOSSES.
-
-**6.2 AGGREGATE MONETARY CEILING:** IF, NOTWITHSTANDING THE FOREGOING LIMITATIONS, LIABILITY IS FOUND AGAINST LICENSOR BY A COURT OF COMPETENT JURISDICTION, LICENSOR’S AGGREGATE CUMULATIVE LIABILITY UNDER THIS EULA SHALL IN ALL EVENTS BE LIMITED TO AND NOT EXCEED THE TOTAL AMOUNT OF FIVE UNITED STATES DOLLARS ($5.00 USD).
+Violation of any restriction in this Section 3 constitutes an immediate, incurable breach of this Agreement, resulting in automatic termination of your license and exposing you to civil and criminal liability.
 
 ---
 
-### 7. INDEMNIFICATION
-You agree to defend, indemnify, and hold harmless Project Lunar, its contributors, developers, and agents from and against all losses, damages, liabilities, claims, actions, penalties, fines, and legal expenses (including reasonable legal counsel fees) resulting from or related to:
-- (a) Your installation, operation, or misuse of the Software;
+### 4. STATUTORY INTEROPERABILITY (DMCA § 1201(f) & EU DIRECTIVE 2009/24/EC)
+The Software is designed and operates solely through standard local inter-process communication (IPC) sockets/pipes published by the local operating system and the local Discord desktop client. The methods of communication utilized fall strictly under statutory exemptions for interoperability under Section 1201(f) of the U.S. Digital Millennium Copyright Act (17 U.S.C. § 1201(f)) and Article 6 of the European Union Software Directive (Directive 2009/24/EC).
+
+---
+
+### 5. ABSOLUTE DISCLAIMER OF WARRANTIES ("AS IS" / "WITH ALL FAULTS")
+**5.1 COMPLETE DISCLAIMER:** TO THE MAXIMUM EXTENT PERMITTED UNDER APPLICABLE LAW, THE SOFTWARE IS PROVIDED TO YOU STRICTLY ON AN "AS IS", "WITH ALL FAULTS", AND "AS AVAILABLE" BASIS. LICENSOR MAKES NO REPRESENTATIONS, WARRANTIES, COVENANTS, OR CONDITIONS OF ANY KIND, WHETHER EXPRESS, IMPLIED, STATUTORY, OR COLLATERAL.
+
+**5.2 EXCLUSION OF ALL IMPLIED WARRANTIES:** LICENSOR EXPRESSLY DISCLAIMS ALL IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, SATISFACTORY QUALITY, TITLE, QUIET ENJOYMENT, SYSTEM INTEGRATION, ACCURACY, WORKMANLIKE EFFORT, FREEDOM FROM COMPUTER VIRUSES, AND NON-INFRINGEMENT.
+
+**5.3 ZERO OUTCOME OR QUEST REWARD GUARANTEE:** LICENSOR DOES NOT WARRANT OR GUARANTEE THAT:
+- (a) THE SOFTWARE WILL MEET YOUR REQUIREMENTS OR OPERATE WITHOUT INTERRUPTION OR ERRORS;
+- (b) THE SOFTWARE WILL REMAIN COMPATIBLE WITH FUTURE VERSIONS OF ANY OPERATING SYSTEM OR THIRD-PARTY APPLICATION;
+- (c) USE OF THE SOFTWARE WILL RESULT IN THE SUCCESSFUL RECEIPT, ACCRUAL, OR REDEMPTION OF ANY DISCORD QUEST REWARDS, NITRO BENEFITS, ORB CREDITS, OR PROMOTIONAL ASSETS.
+
+---
+
+### 6. BAN, ACCOUNT RESTRICTION & USER RISK DISCLAIMER
+**6.1 VOLUNTARY ASSUMPTION OF RISK:** You acknowledge that online service providers (including Discord Inc.) enforce automated detection algorithms, heuristic telemetry, and anti-fraud policies. **YOU VOLUNTARILY ASSUME ALL RISKS ASSOCIATED WITH USING THE SOFTWARE IN CONJUNCTION WITH ANY EXTERNAL ACCOUNT.**
+
+**6.2 ZERO BAN IMMUNITY:** LICENSOR BEARS ZERO LIABILITY IF YOUR DISCORD ACCOUNT, GAME ACCOUNT, OR ANY THIRD-PARTY ACCOUNT IS AUDITED, FLAGGED, WARNED, RATE-LIMITED, SUSPENDED, PERMANENTLY BANNED, OR IF ANY PROMOTIONAL REWARDS ARE FORFEITED, REVOKED, OR ROLLED BACK. YOU EXPRESSLY RELEASE LICENSOR FROM ANY CLAIMS RELATED TO ACCOUNT SANCTIONS OR FINANCIAL LOSSES.
+
+**6.3 ANTIVIRUS FALSE-POSITIVE NOTICE:** Because the Software emulates processes and local socket traffic, security software (e.g., Windows Defender, SmartScreen) may flag the Software with heuristic false positives. Licensor disclaims all liability for blocked executions, file quarantines, or false alerts.
+
+---
+
+### 7. LIMITATION OF LIABILITY
+**7.1 EXCLUSION OF CONSEQUENTIAL & INCIDENTAL DAMAGES:** TO THE FULLEST EXTENT PERMITTED BY APPLICABLE JURISDICTIONAL LAW, IN NO EVENT SHALL PROJECT LUNAR, ITS FOUNDERS, DEVELOPERS, CONTRIBUTORS, REVIEWERS, OR AGENTS BE LIABLE TO YOU OR ANY THIRD PARTY FOR ANY DIRECT, INDIRECT, SPECIAL, INCIDENTAL, EXEMPLARY, PUNITIVE, OR CONSEQUENTIAL DAMAGES WHATSOEVER (INCLUDING, WITHOUT LIMITATION, DAMAGES FOR LOSS OF PROFITS, LOSS OF REVENUE, LOSS OF GOODWILL, LOSS OF DATA, DEVICE SYSTEM CORRUPTION, THIRD-PARTY ACCOUNT TERMINATION, OR COST OF REPLACEMENT SOFTWARE), REGARDLESS OF THE THEORY OF LIABILITY (WHETHER IN CONTRACT, TORT, NEGLIGENCE, STRICT LIABILITY, OR OTHERWISE), EVEN IF LICENSOR HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+
+**7.2 STRICT MONETARY CEILING:** IF, NOTWITHSTANDING THE FOREGOING LIMITATIONS, LIABILITY IS ASSESSED AGAINST LICENSOR BY A COURT OF COMPETENT JURISDICTION, LICENSOR'S AGGREGATE, CUMULATIVE LIABILITY UNDER THIS EULA SHALL IN ALL EVENTS BE STRICTLY LIMITED TO AND SHALL NOT EXCEED THE TOTAL SUM OF **ZERO UNITED STATES DOLLARS ($0.00 USD)**, OR THE ACTUAL AMOUNT PAID BY YOU DIRECTLY TO LICENSOR FOR THE SPECIFIC COPY OF THE SOFTWARE GIVING RISE TO THE CLAIM, WHICHEVER IS LESS.
+
+---
+
+### 8. INDEMNIFICATION BY USER
+You agree to defend, indemnify, and hold completely harmless Project Lunar, its creators, maintainers, contributors, and legal agents from and against any and all claims, demands, liabilities, damages, judgments, losses, penalties, fines, costs, and expenses (including reasonable attorneys' fees and litigation expenses) arising out of, relating to, or resulting from:
+- (a) Your installation, operation, execution, or misuse of the Software;
 - (b) Any breach by you of this EULA or the Terms of Service;
 - (c) Your violation of any applicable law, rule, or regulation;
-- (d) Any action taken by third-party platforms (such as Discord Inc.) concerning your external account in connection with your use of the Software.
+- (d) Your infringement or violation of any third-party intellectual property or contractual right;
+- (e) Any action, inquiry, or legal claim brought against Licensor by Discord Inc., any game publisher, or any governmental agency resulting from your conduct, deployments, or account activities.
 
 ---
 
-### 8. EXPORT CONTROLS AND COMPLIANCE
-You represent and warrant that: (a) You are not located in, under the control of, or a national or resident of any country or region subject to United States government embargo or comprehensive sanctions (including but not limited to Cuba, Iran, North Korea, Syria, or the Crimea/Donetsk/Luhansk regions of Ukraine); and (b) You are not listed on any United States or international government list of prohibited or restricted persons or parties (including the U.S. Treasury Department’s Specially Designated Nationals List or the U.S. Commerce Department’s Denied Persons List). You agree not to export, re-export, transfer, or release the Software in violation of any applicable export administration laws.
+### 9. EXPORT CONTROLS & COMPLIANCE
+You represent and warrant that: (a) You are not located in, under the control of, or a national or resident of any territory or region subject to United States government embargo or comprehensive sanctions (including Cuba, Iran, North Korea, Syria, or the Crimea/Donetsk/Luhansk regions of Ukraine); and (b) You are not listed on any U.S. or international denied-party or designated sanctions list. You agree not to export, re-export, transfer, or release the Software in violation of any applicable export administration laws.
 
 ---
 
-### 9. TERMINATION
-**9.1 Termination by You:** You may terminate this EULA at any time by completely uninstalling the Software and deleting all binary and data files associated with LunarQuest.
-**9.2 Immediate Termination by Licensor:** Licensor may terminate your license at any time without notice if you fail to comply with any provision of this EULA. Upon such termination, you must immediately destroy all copies of the Software in your possession.
-**9.3 Survival:** Sections 2, 3, 5, 6, 7, 8, 9.3, 10, and 11 shall survive termination of this EULA for any reason.
+### 10. DISPUTE RESOLUTION: MANDATORY BINDING ARBITRATION & CLASS ACTION WAIVER
+**10.1 Good-Faith Informal Consultation:** Before initiating any formal legal proceeding, you and Project Lunar agree to engage in informal, good-faith consultations for a minimum of thirty (30) days following receipt of written notice specifying the details of the dispute.
+
+**10.2 Mandatory Individual Arbitration:** Any controversy, dispute, claim, or difference arising out of or relating to this EULA, the breach thereof, or the Software shall be resolved exclusively through final and binding individual arbitration administered by an established international arbitration forum, rather than in a court of law.
+
+**10.3 CLASS ACTION & JURY TRIAL WAIVER:** YOU AND PROJECT LUNAR EXPRESSLY AND IRREVOCABLY WAIVE ANY RIGHT TO COMMENCE, JOIN, OR PARTICIPATE IN ANY CLASS ACTION, COLLECTIVE ACTION, PRIVATE ATTORNEY GENERAL ACTION, OR REPRESENTATIVE PROCEEDING AGAINST THE OTHER PARTY. ALL DISPUTES MUST BE ADJUDICATED ON AN INDIVIDUAL BASIS. YOU EXPLICITLY WAIVE ANY RIGHT TO A TRIAL BY JURY.
+
+**10.4 STATUTE OF LIMITATIONS:** ANY CLAIM OR CAUSE OF ACTION ARISING OUT OF OR RELATING TO THIS EULA OR THE SOFTWARE MUST BE FILED WITHIN ONE (1) YEAR AFTER SUCH CLAIM OR CAUSE OF ACTION AROSE, OR BE FOREVER BARRED.
 
 ---
 
-### 10. GOVERNING LAW AND SEVERABILITY
-This EULA shall be governed by, construed, and interpreted in accordance with the substantive laws of the State of California, United States of America, without giving effect to any principles of conflicts of law. If any provision of this EULA is held to be invalid, void, or unenforceable, that provision shall be enforced to the maximum extent permissible, and the remaining provisions of this EULA shall continue in full legal force and effect.
+### 11. TERMINATION
+**11.1 Termination by You:** You may terminate this EULA at any time by uninstalling the Software and destroying all copies in your possession.
+**11.2 Termination by Licensor:** Licensor may revoke, terminate, or suspend this license immediately and without prior notice if you violate any term of this Agreement or challenge Licensor's intellectual property rights.
+**11.3 Survival:** Sections 2, 3, 4, 5, 6, 7, 8, 10, 11.3, 12, and 13 shall survive any termination of this EULA.
 
 ---
 
-### 11. ENTIRE AGREEMENT
-This EULA, along with the Terms of Service, Privacy Policy, Disclaimer, and Software License, constitutes the complete, unified agreement between you and Project Lunar concerning the Software, superseding all prior discussions, understandings, or agreements regarding the subject matter herein.
+### 12. GOVERNING LAW & SEVERABILITY
+This EULA shall be governed by and construed in accordance with the substantive laws of the State of California, United States of America, without regard to conflict of laws principles. The United Nations Convention on Contracts for the International Sale of Goods (CISG) is expressly disclaimed. If any provision of this EULA is held to be invalid, void, or unenforceable, that provision shall be enforced to the maximum extent permissible and all other provisions shall remain in full force and effect.
 
 ---
 
-### 12. CONTACT INFORMATION
-For licensing inquiries, legal notices, or questions concerning this EULA, please contact:  
+### 13. ENTIRE AGREEMENT
+This EULA, together with the Proprietary Software License (`LICENSE`), Terms of Service (`TERMS_OF_SERVICE.md`), Privacy Policy (`PRIVACY_POLICY.md`), and Disclaimer (`DISCLAIMER.md`), constitutes the complete and exclusive agreement between you and Project Lunar with respect to the Software, superseding all prior oral or written agreements or understandings.
+
+---
+
+### 14. CONTACT INFORMATION
+For licensing inquiries, legal notices, or formal questions regarding this EULA:  
 **Email:** `contact.theraj01@gmail.com`

@@ -400,7 +400,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 {/* Header: App Icon, Title & Quest Badge */}
                 <div className="flex items-start gap-2.5 mb-2.5">
                   {/* Game Icon Badge */}
-                  <GameBadge name={game.name} iconUrl={game.iconUrl} size={40} />
+                  <GameBadge name={game.name} iconUrl={game.iconUrl} appId={game.id} size={40} />
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-1.5">
@@ -621,6 +621,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 <GameBadge
                   name={selectedGameForExecModal.name}
                   iconUrl={selectedGameForExecModal.iconUrl}
+                  appId={selectedGameForExecModal.id}
                   size={36}
                 />
                 <div>

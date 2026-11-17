@@ -242,6 +242,64 @@ async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
+async fn fetch_game_icon_from_discord(app_id: String) -> Result<String, String> {
+    let clean_id = app_id.trim();
+    if clean_id.is_empty() {
+        return Err("Application ID cannot be empty".to_string());
+    }
+
+    let client = reqwest::Client::builder()
+        .user_agent("Discord/26.0 (Macintosh; OS X 14.5; en-US)")
+        .timeout(std::time::Duration::from_secs(6))
+        .build()
+        .map_err(|e| format!("Client error: {}", e))?;
+
+    // 1. Query Discord's public RPC endpoint
+    let rpc_url = format!("https://discord.com/api/v10/applications/{}/rpc", clean_id);
+    if let Ok(res) = client.get(&rpc_url).send().await {
+        if res.status().is_success() {
+            if let Ok(val) = res.json::<serde_json::Value>().await {
+                if let Some(icon) = val.get("icon").and_then(|v| v.as_str()) {
+                    if !icon.is_empty() {
+                        return Ok(format!("https://cdn.discordapp.com/app-icons/{}/{}.png", clean_id, icon));
+                    }
+                }
+                if let Some(bot_avatar) = val.get("bot").and_then(|b| b.get("avatar")).and_then(|a| a.as_str()) {
+                    if !bot_avatar.is_empty() {
+                        return Ok(format!("https://cdn.discordapp.com/app-icons/{}/{}.png", clean_id, bot_avatar));
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Query Discord's detectable application endpoint fallback
+    let detectable_url = "https://discord.com/api/applications/detectable";
+    if let Ok(res) = client.get(detectable_url).send().await {
+        if res.status().is_success() {
+            if let Ok(arr) = res.json::<serde_json::Value>().await {
+                if let Some(list) = arr.as_array() {
+                    for item in list {
+                        let id_str = item.get("id").and_then(|v| v.as_str()).map(|s| s.to_string()).or_else(|| {
+                            item.get("id").and_then(|v| v.as_i64()).map(|n| n.to_string())
+                        });
+                        if id_str.as_deref() == Some(clean_id) {
+                            if let Some(hash) = item.get("icon_hash").and_then(|v| v.as_str()) {
+                                if !hash.is_empty() {
+                                    return Ok(format!("https://cdn.discordapp.com/app-icons/{}/{}.png", clean_id, hash));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Err(format!("No icon found for application {}", clean_id))
+}
+
+#[tauri::command]
 async fn submit_in_app_report(
     handle: AppHandle,
     report_type: String,
@@ -464,6 +522,7 @@ pub fn run() {
             enable_discord_devtools,
             fetch_latest_github_release,
             fetch_active_quests_feed,
+            fetch_game_icon_from_discord,
             submit_in_app_report
         ])
         .run(tauri::generate_context!())

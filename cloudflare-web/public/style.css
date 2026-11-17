@@ -1,12 +1,12 @@
 /* ==========================================================================
    LUNARQUEST — PREMIUM MONOCHROME BLACK & WHITE MINIMAL DESIGN SYSTEM
-   Ultra-Minimalist, High-Contrast, Glassmorphism, Micro-Animations
+   100% Vector SVG Icons (Zero Emojis), DDoS Shield, Tiered Telemetry Vault
    ========================================================================== */
 
 :root {
   --bg-pure: #000000;
-  --bg-card: rgba(14, 14, 17, 0.75);
-  --bg-card-hover: rgba(22, 22, 26, 0.9);
+  --bg-card: rgba(12, 12, 14, 0.75);
+  --bg-card-hover: rgba(20, 20, 24, 0.9);
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-bright: rgba(255, 255, 255, 0.22);
   --border-glow: rgba(255, 255, 255, 0.4);
@@ -24,6 +24,10 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+}
+
+.hidden {
+  display: none !important;
 }
 
 body {
@@ -48,7 +52,7 @@ body {
   opacity: 0.6;
 }
 
-/* Subtle Vignette & Ambient Radial Glows */
+/* Subtle Ambient Radial Glows */
 .ambient-glow {
   position: fixed;
   width: 600px;
@@ -98,21 +102,25 @@ body {
 }
 
 .brand-emblem {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius-md);
   background: #09090b;
   border: 1px solid var(--border-bright);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.25rem;
   box-shadow: 0 0 20px rgba(255, 255, 255, 0.05);
   transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease;
 }
 .brand-emblem:hover {
   transform: scale(1.05) rotate(-5deg);
   border-color: #ffffff;
+}
+.brand-emblem svg {
+  width: 22px;
+  height: 22px;
+  color: #ffffff;
 }
 
 .brand-text h1 {
@@ -160,6 +168,39 @@ body {
   50% { opacity: 0.3; transform: scale(0.8); }
 }
 
+/* Security & DDoS Status Strip */
+.security-status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  margin-top: 1rem;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  flex-wrap: wrap;
+}
+.security-pill-group {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.sec-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-secondary);
+}
+.sec-pill svg {
+  width: 13px;
+  height: 13px;
+}
+
 /* Buttons */
 .btn-group {
   display: flex;
@@ -183,6 +224,10 @@ body {
   border: 1px solid var(--border-subtle);
   background: rgba(255, 255, 255, 0.03);
   color: var(--text-secondary);
+}
+.mono-btn svg {
+  width: 14px;
+  height: 14px;
 }
 .mono-btn:hover {
   background: rgba(255, 255, 255, 0.08);
@@ -215,7 +260,7 @@ body {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 1rem;
-  margin: 2rem 0;
+  margin: 1.75rem 0;
 }
 
 .metric-card {
@@ -250,17 +295,20 @@ body {
   color: var(--text-muted);
   font-family: var(--font-mono);
 }
-.metric-icon {
-  width: 28px;
-  height: 28px;
+.metric-icon-box {
+  width: 32px;
+  height: 32px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.85rem;
-  color: var(--text-secondary);
+  color: #ffffff;
+}
+.metric-icon-box svg {
+  width: 16px;
+  height: 16px;
 }
 
 .metric-value {
@@ -354,6 +402,9 @@ body {
   overflow-x: auto;
 }
 .segment-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   padding: 0.35rem 0.75rem;
   border-radius: 4px;
   font-size: 0.7rem;
@@ -365,6 +416,10 @@ body {
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.15s ease;
+}
+.segment-btn svg {
+  width: 12px;
+  height: 12px;
 }
 .segment-btn:hover {
   color: #ffffff;
@@ -391,11 +446,8 @@ body {
   outline: none;
   cursor: pointer;
 }
-.sort-hud select:focus {
-  border-color: var(--border-bright);
-}
 
-/* Leaderboard Table */
+/* Leaderboard Table & Vault Panel */
 .table-panel {
   flex: 1;
   background: var(--bg-card);
@@ -404,6 +456,47 @@ body {
   overflow: hidden;
   backdrop-filter: blur(20px);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  position: relative;
+}
+
+/* Vault Locked Cover (Shown when unauthenticated for DDoS/Legal protection) */
+.vault-locked-cover {
+  padding: 4rem 2rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+.vault-icon-circle {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #09090b;
+  border: 1px solid var(--border-bright);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  box-shadow: 0 0 30px rgba(255, 255, 255, 0.05);
+}
+.vault-icon-circle svg {
+  width: 26px;
+  height: 26px;
+}
+.vault-locked-title {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+.vault-locked-desc {
+  max-width: 500px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  line-height: 1.6;
 }
 
 .leaderboard-table {
@@ -481,6 +574,10 @@ body {
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
 }
+.platform-pill svg {
+  width: 12px;
+  height: 12px;
+}
 
 /* User Identity Cell */
 .user-cell {
@@ -497,8 +594,13 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.95rem;
+  color: #ffffff;
 }
+.user-badge svg {
+  width: 16px;
+  height: 16px;
+}
+
 .user-name {
   font-weight: 700;
   color: #ffffff;
@@ -604,15 +706,17 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1rem;
   transition: all 0.15s ease;
+}
+.modal-close-btn svg {
+  width: 14px;
+  height: 14px;
 }
 .modal-close-btn:hover {
   color: #ffffff;
   border-color: #ffffff;
 }
 
-/* Responsive adjustments */
 @media (max-width: 768px) {
   .app-container {
     padding: 1rem;

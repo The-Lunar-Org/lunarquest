@@ -1,9 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { Gamepad2, Flame, Crosshair, Shield, Zap, Car, Compass, Swords, Skull, Trophy } from "lucide-react";
 
 interface GameBadgeProps {
   name: string;
   iconUrl?: string | null;
+  appId?: string | number | null;
   size?: number; // size in px, default 40
   className?: string;
 }
@@ -195,10 +197,57 @@ function getGamePresetKey(name: string): string | null {
 export const GameBadge: React.FC<GameBadgeProps> = ({
   name,
   iconUrl,
+  appId,
   size = 40,
   className = "",
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(iconUrl || null);
+  const [isResolving, setIsResolving] = useState(false);
+
+  // Sync when prop updates
+  useEffect(() => {
+    setResolvedUrl(iconUrl || null);
+    setImgFailed(false);
+  }, [iconUrl]);
+
+  // Proactively extract real logo using Discord API if missing
+  useEffect(() => {
+    if (!resolvedUrl && appId && !imgFailed && !isResolving) {
+      setIsResolving(true);
+      invoke<string>("fetch_game_icon_from_discord", { appId: String(appId) })
+        .then((fresh) => {
+          if (fresh) {
+            setResolvedUrl(fresh);
+            setImgFailed(false);
+          }
+        })
+        .catch(() => {})
+        .finally(() => setIsResolving(false));
+    }
+  }, [appId, resolvedUrl, imgFailed, isResolving]);
+
+  const handleImageError = () => {
+    // If the image failed and we have an appId, attempt a live API extraction recovery before falling back
+    if (appId && !isResolving) {
+      setIsResolving(true);
+      invoke<string>("fetch_game_icon_from_discord", { appId: String(appId) })
+        .then((fresh) => {
+          if (fresh && fresh !== resolvedUrl) {
+            setResolvedUrl(fresh);
+            setImgFailed(false);
+          } else {
+            setImgFailed(true);
+          }
+        })
+        .catch(() => {
+          setImgFailed(true);
+        })
+        .finally(() => setIsResolving(false));
+    } else {
+      setImgFailed(true);
+    }
+  };
 
   const presetKey = getGamePresetKey(name);
   const preset = presetKey ? GAME_PRESETS[presetKey] : null;
@@ -213,8 +262,8 @@ export const GameBadge: React.FC<GameBadgeProps> = ({
   const initials = preset?.label || getGameInitials(name);
   const IconComponent = preset?.icon || Gamepad2;
 
-  // If iconUrl exists and hasn't failed, show the image with smooth fallback
-  const canShowImage = Boolean(iconUrl) && !imgFailed;
+  // If resolvedUrl exists and hasn't failed, show the image
+  const canShowImage = Boolean(resolvedUrl) && !imgFailed;
 
   return (
     <div
@@ -223,11 +272,11 @@ export const GameBadge: React.FC<GameBadgeProps> = ({
     >
       {canShowImage && (
         <img
-          src={iconUrl!}
+          src={resolvedUrl!}
           alt={name}
           className="w-full h-full object-cover rounded-xl"
           loading="lazy"
-          onError={() => setImgFailed(true)}
+          onError={handleImageError}
         />
       )}
 

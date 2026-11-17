@@ -14,10 +14,13 @@ const distRunnersDir = path.join(rootDir, "dist-runners");
 fs.mkdirSync(tauriResourcesDir, { recursive: true });
 fs.mkdirSync(distRunnersDir, { recursive: true });
 
-const rustupBin = "/Users/raj/.rustup/toolchains/stable-aarch64-apple-darwin/bin";
+import os from "node:os";
+
+const homeDir = os.homedir();
+const defaultCargoBin = path.join(homeDir, ".cargo", "bin");
 const env = {
   ...process.env,
-  PATH: `${rustupBin}:${process.env.PATH || ""}`,
+  PATH: `${defaultCargoBin}:${process.env.PATH || ""}`,
 };
 
 console.log("🔨 [LunarQuest] 1/3: Building macOS Game Runner (ARM64)...");
