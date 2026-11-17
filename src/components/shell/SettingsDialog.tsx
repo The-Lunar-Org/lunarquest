@@ -27,7 +27,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { CURRENT_VERSION } from "../../data/changelog";
-import { eraseLeaderboardData, getDeviceId, isLeaderboardOptedIn } from "../../lib/telemetry";
+import { eraseLeaderboardData, getDeviceId, getErasureToken, isLeaderboardOptedIn } from "../../lib/telemetry";
 import { toErrorMessage } from "../../lib/errors";
 import { formatDuration } from "../../lib/games";
 import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
@@ -278,7 +278,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const [eraseArmed, setEraseArmed] = useState(false);
   const [eraseStatus, setEraseStatus] = useState("");
   const [deviceId, setDeviceId] = useState("");
+  const [erasureToken, setErasureToken] = useState("");
   const [deviceCopied, setDeviceCopied] = useState(false);
+  const [tokenCopied, setTokenCopied] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -299,16 +301,18 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     setEraseArmed(false);
     setEraseStatus("");
     setDeviceId(getDeviceId());
+    setErasureToken(getErasureToken());
     setDeviceCopied(false);
+    setTokenCopied(false);
   }, [initialSection, open, settings.customRegistryUrl, settings.questDurationSeconds]);
 
-  const copyDeviceId = async () => {
+  const copyCredential = async (value: string, setCopied: (copied: boolean) => void) => {
     try {
-      await navigator.clipboard.writeText(deviceId);
-      setDeviceCopied(true);
-      window.setTimeout(() => setDeviceCopied(false), 1800);
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      setDeviceCopied(false);
+      setCopied(false);
     }
   };
 
@@ -872,20 +876,38 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 <div className="space-y-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
                   <div className="section-label">Erasure identifier</div>
                   <p className="text-[10px] leading-5 text-[var(--text-secondary)]">
-                    Use this with <strong className="font-medium text-[var(--text-primary)]">Erase my handle</strong> on
-                    the leaderboard website if you uninstall this device. It is stored server-side only as a one-way
-                    hash.
+                    Use these with <strong className="font-medium text-[var(--text-primary)]">Erase my handle</strong> on
+                    the leaderboard website if you uninstall this device. The edge stores only one-way hashes.
                   </p>
                   <div className="flex items-center gap-2">
+                    <span className="w-[86px] shrink-0 font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+                      Identifier
+                    </span>
                     <code className="min-w-0 flex-1 truncate font-mono text-[10px] text-[var(--text-secondary)] select-text">
                       {deviceId}
                     </code>
-                    <Button compact variant="ghost" onClick={() => void copyDeviceId()}>
+                    <Button compact variant="ghost" onClick={() => void copyCredential(deviceId, setDeviceCopied)}>
                       {deviceCopied ? "Copied" : "Copy"}
                     </Button>
                   </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-[86px] shrink-0 font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+                      Erasure token
+                    </span>
+                    <code className="min-w-0 flex-1 truncate font-mono text-[10px] text-[var(--text-secondary)] select-text">
+                      {erasureToken}
+                    </code>
+                    <Button compact variant="ghost" onClick={() => void copyCredential(erasureToken, setTokenCopied)}>
+                      {tokenCopied ? "Copied" : "Copy"}
+                    </Button>
+                  </div>
+                  <p className="text-[9.5px] leading-4 text-[var(--text-tertiary)]">
+                    Keep both values private. The erasure token is proof you own the record; the edge stores only its
+                    one-way hash.
+                  </p>
                   <span className="sr-only" role="status" aria-live="polite">
                     {deviceCopied ? "Device identifier copied to clipboard." : ""}
+                    {tokenCopied ? "Erasure token copied to clipboard." : ""}
                   </span>
                 </div>
               )}

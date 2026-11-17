@@ -309,12 +309,14 @@
           <button type="button" class="lb-icon-btn" data-close-dialog="erase-dialog" aria-label="Close erasure form"><svg class="icon"><use href="#i-x"></use></svg></button>
         </header>
         <p class="lb-dialog-copy">
-          Enter the anonymous device identifier used when you opted in. It never leaves this request except as a
-          server-side hash, and it is not displayed on the board.
+          Enter the anonymous device identifier and the erasure token generated when you opted in. They never leave
+          this request except as server-side hashes, and they are never displayed on the board.
         </p>
         <form class="lb-erase-form" id="erase-form">
           <label for="device-id">Device identifier</label>
           <input id="device-id" name="device-id" type="password" autocomplete="off" spellcheck="false" minlength="16" maxlength="128" required placeholder="Paste the identifier from the app" />
+          <label for="erasure-token">Erasure token</label>
+          <input id="erasure-token" name="erasure-token" type="password" autocomplete="off" spellcheck="false" minlength="16" maxlength="128" required placeholder="Paste the erasure token from the app" />
           <button type="submit" class="lb-btn lb-btn--primary" id="erase-submit">Erase public record</button>
           <p class="lb-form-status" id="erase-status" role="status" aria-live="polite"></p>
         </form>

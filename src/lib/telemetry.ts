@@ -19,6 +19,7 @@ export interface SafeQuestReportPayload {
   durationMinutes?: number;
   orbsEarned?: number;
   deviceId?: string;
+  erasureToken?: string;
 }
 
 const DEFAULT_EDGE_API_URL = "https://lunarquest-leaderboard.pages.dev/api/telemetry/quest-complete";
@@ -26,6 +27,7 @@ const DEFAULT_EDGE_DELETE_URL = "https://lunarquest-leaderboard.pages.dev/api/us
 const STORAGE_OPTIN_KEY = "lunarquest_leaderboard_optin";
 const STORAGE_HANDLE_KEY = "lunarquest_leaderboard_handle";
 const STORAGE_DEVICE_KEY = "lunarquest_device_id";
+const STORAGE_ERASURE_TOKEN_KEY = "lunarquest_client_erasure_token";
 
 export function getDeviceId(): string {
   try {
@@ -36,6 +38,23 @@ export function getDeviceId(): string {
     return next;
   } catch {
     return "anonymous-session";
+  }
+}
+
+/**
+ * Client-generated bearer proof for self-serve erasure (Charter §5.1).
+ * Only its salted SHA-256 hash is stored by the edge, so possessing the token
+ * is what authorises deletion — preventing grief erasure by third parties.
+ */
+export function getErasureToken(): string {
+  try {
+    const existing = localStorage.getItem(STORAGE_ERASURE_TOKEN_KEY);
+    if (existing) return existing;
+    const next = crypto.randomUUID();
+    localStorage.setItem(STORAGE_ERASURE_TOKEN_KEY, next);
+    return next;
+  } catch {
+    return "anonymous-erasure-token";
   }
 }
 
@@ -80,10 +99,11 @@ export async function eraseLeaderboardData(
   let remoteOk = false;
   try {
     const deviceId = getDeviceId();
+    const erasureToken = getErasureToken();
     const response = await fetch(apiUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ deviceId }),
+      body: JSON.stringify({ deviceId, erasureToken }),
     });
     const result = await response.json().catch(() => ({}));
     remoteOk = response.ok && Boolean(result?.success);
@@ -96,6 +116,7 @@ export async function eraseLeaderboardData(
     localStorage.removeItem(STORAGE_OPTIN_KEY);
     localStorage.removeItem(STORAGE_HANDLE_KEY);
     localStorage.removeItem(STORAGE_DEVICE_KEY);
+    localStorage.removeItem(STORAGE_ERASURE_TOKEN_KEY);
   } catch {
     // Storage disabled — in-memory consent is still revoked for this session.
   }
@@ -143,6 +164,7 @@ export async function reportQuestCompletionSafely(
       body: JSON.stringify({
         ...payload,
         deviceId: getDeviceId(),
+        erasureToken: getErasureToken(),
         hasOptedIn: true
       })
     });

@@ -5,6 +5,9 @@ import { marked } from "marked";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+/** Single source of truth for the published revision date on every legal surface. */
+const LEGAL_REVISION_DATE = "November 18, 2026";
+
 const LEGAL_DOCS = [
   {
     slug: "terms",
@@ -42,18 +45,18 @@ const LEGAL_DOCS = [
     summary: "The exact public fields used by the optional leaderboard and the data that is never collected.",
   },
   {
-    slug: "accessibility",
-    file: "docs/legal/ACCESSIBILITY.md",
-    label: "Accessibility Statement",
-    short: "A11Y",
-    summary: "WCAG 2.2 AA conformance target, keyboard shortcuts, motion and contrast controls, and feedback channels.",
-  },
-  {
     slug: "license",
     file: "LICENSE",
     label: "Software License",
     short: "License",
-    summary: "Proprietary source and binary licensing terms for Project Lunar.",
+    summary: "Proprietary closed-source licensing and distribution terms for LunarQuest.",
+  },
+  {
+    slug: "accessibility",
+    file: "docs/legal/ACCESSIBILITY.md",
+    label: "Accessibility Statement",
+    short: "A11Y",
+    summary: "WCAG 2.2 AA conformance target, keyboard operation, motion and contrast controls, and feedback channels.",
   },
 ];
 
@@ -105,7 +108,7 @@ function renderDocument(doc, index) {
     .replace(/^\s*<h1[^>]*>[\s\S]*?<\/h1>/i, "")
     .replace(/<table>/g, '<div class="legal-table"><table>')
     .replace(/<\/table>/g, "</table></div>");
-  const updated = formatDate(fs.statSync(sourcePath).mtime);
+  const updated = LEGAL_REVISION_DATE;
   const nav = LEGAL_DOCS.map(
     (item, itemIndex) => `<a href="/legal/${item.slug}/"${item.slug === doc.slug ? ' aria-current="page"' : ""}><span>${String(itemIndex + 1).padStart(2, "0")}</span>${escapeHtml(item.short)}</a>`
   ).join("");
@@ -157,7 +160,7 @@ function renderDocument(doc, index) {
 
 function renderHub() {
   const items = LEGAL_DOCS.map((doc, index) => {
-    const updated = formatDate(fs.statSync(path.join(root, doc.file)).mtime);
+    const updated = LEGAL_REVISION_DATE;
     return `<a class="legal-card" href="/legal/${doc.slug}/">
       <span class="legal-card-index">${String(index + 1).padStart(2, "0")}</span>
       <span class="legal-card-copy"><strong>${escapeHtml(doc.label)}</strong><span>${escapeHtml(doc.summary)}</span></span>
@@ -261,7 +264,7 @@ export function buildLegalDesktopModule(outputPath) {
       label: doc.label,
       short: doc.short,
       summary: doc.summary,
-      updated: formatDate(fs.statSync(sourcePath).mtime),
+      updated: LEGAL_REVISION_DATE,
       html: markdownToModalHtml(doc.file),
     };
   });

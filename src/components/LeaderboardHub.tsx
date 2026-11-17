@@ -144,6 +144,7 @@ export const LeaderboardHub: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState(new Date());
   const [optedIn, setOptedIn] = useState(isLeaderboardOptedIn);
+  const [consentChecked, setConsentChecked] = useState(isLeaderboardOptedIn);
   const [handle, setHandle] = useState(getSavedHandle);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [localLedger, setLocalLedger] = useState<LedgerSummary | null>(null);
@@ -154,8 +155,14 @@ export const LeaderboardHub: React.FC = () => {
     window.setTimeout(() => setSaveSuccess(false), 2200);
   };
 
+  // Charter §4 / GDPR Art. 6(1)(a): consent must be an explicit, affirmative act.
+  const consentText =
+    "I agree to share my public alias, platform, and completed quest statistics on the public LunarQuest leaderboard.";
+
   const toggleOptIn = (enabled: boolean) => {
+    if (enabled && !consentChecked) return;
     setOptedIn(enabled);
+    if (!enabled) setConsentChecked(false);
     setLeaderboardOptIn(enabled, handle);
     flashSaved();
   };
@@ -342,10 +349,26 @@ export const LeaderboardHub: React.FC = () => {
                 </span>
               )}
             </div>
-            <Button compact variant={optedIn ? "danger" : "primary"} onClick={() => toggleOptIn(!optedIn)}>
+            <Button
+              compact
+              variant={optedIn ? "danger" : "primary"}
+              disabled={!optedIn && !consentChecked}
+              onClick={() => toggleOptIn(!optedIn)}
+            >
               {optedIn ? "Withdraw" : "Opt in"}
             </Button>
           </div>
+          {!optedIn && (
+            <label className="mt-2.5 flex items-start gap-2 text-[10px] leading-5 text-[var(--text-secondary)]">
+              <input
+                type="checkbox"
+                checked={consentChecked}
+                onChange={(event) => setConsentChecked(event.target.checked)}
+                className="mt-1 h-3.5 w-3.5 shrink-0 accent-[var(--accent)]"
+              />
+              <span>{consentText}</span>
+            </label>
+          )}
           {optedIn && (
             <form onSubmit={saveHandle} className="mt-2.5 flex gap-1.5">
               <Input

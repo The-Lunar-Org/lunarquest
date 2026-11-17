@@ -1,12 +1,12 @@
 # LUNARQUEST TERMS OF SERVICE & USER AGREEMENT
 
-**Last Revised: November 17, 2026**  
-**Effective Date: November 17, 2026**
+**Last Revised: November 18, 2026**  
+**Effective Date: November 18, 2026**
 
 ---
 
 ### IMPORTANT NOTICE: BINDING LEGAL AGREEMENT
-PLEASE READ THIS TERMS OF SERVICE AGREEMENT ("AGREEMENT" OR "TERMS") CAREFULLY PRIOR TO DOWNLOADING, INSTALLING, EXECUTING, ACCESSING, OR OTHERWISE UTILIZING THE LUNARQUEST DESKTOP APPLICATION, ITS ANCILLARY RUNNER UTILITIES, DOCUMENTATION, SOURCE CODE, AND ASSOCIATED SOFTWARE ASSETS (COLLECTIVELY, "LUNARQUEST", THE "APPLICATION", OR THE "SOFTWARE"), DEVELOPED BY PROJECT LUNAR ("PROJECT LUNAR", "WE", "US", OR "LICENSOR").
+PLEASE READ THIS TERMS OF SERVICE AGREEMENT ("AGREEMENT" OR "TERMS") CAREFULLY PRIOR TO DOWNLOADING, INSTALLING, EXECUTING, ACCESSING, OR OTHERWISE UTILIZING THE LUNARQUEST DESKTOP APPLICATION, ITS ANCILLARY RUNNER UTILITIES, THE LUNARQUEST VIDEO SHIELD BROWSER EXTENSION AND BOOKMARKLET, DOCUMENTATION, AND ASSOCIATED SOFTWARE ASSETS (COLLECTIVELY, "LUNARQUEST", THE "APPLICATION", OR THE "SOFTWARE"), DEVELOPED BY PROJECT LUNAR ("PROJECT LUNAR", "WE", "US", OR "LICENSOR").
 
 BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTING OR UTILIZING THE SOFTWARE, YOU ("USER", "LICENSEE", OR "YOU") UNCONDITIONALLY AND IRREVOCABLY ACKNOWLEDGE THAT YOU HAVE READ, UNDERSTOOD, AND COVENANT TO BE LEGALLY BOUND BY ALL TERMS, CONDITIONS, OBLIGATIONS, AND STIPULATIONS CONTAINED HEREIN. 
 
@@ -19,7 +19,7 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 
 **1.2 Independent Nature & Absolute Non-Affiliation:** User expressly recognizes that LunarQuest is an autonomous, standalone software utility completely unaffiliated with Discord Inc., Microsoft Corporation, Valve Corporation, Epic Games Inc., Riot Games Inc., miHoYo Co., Ltd. (HoYoverse), Electronic Arts Inc., Blizzard Entertainment Inc., Sony Interactive Entertainment, or any other commercial entities, platforms, publishers, or game studios.
 
-**1.3 Local Interoperability Standard:** The Software operates strictly locally by broadcasting standard local Rich Presence messages to the local Discord desktop client through the standard local IPC socket/pipe interface (`discord-ipc-0`) and managing local dummy process instances. The Software is provided strictly for lawful administrative, testing, interoperability, and simulation purposes.
+**1.3 Local Interoperability Standard:** The Software operates strictly locally by broadcasting standard local Rich Presence messages to the local Discord desktop client through the standard local IPC socket/pipe interfaces (`discord-ipc-0` through `discord-ipc-9`) and managing local dummy process instances. The Software is provided strictly for lawful administrative, testing, interoperability, and simulation purposes.
 
 ---
 
@@ -79,7 +79,8 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 - (a) **Voluntary Participation:** User may voluntarily elect to publish non-sensitive quest statistics to the LunarQuest Community Leaderboard (hosted on Cloudflare edge infrastructure). Enabling this feature requires affirmative opt-in consent.
 - (b) **Submitted Data Standards:** User warrants that any public handle or pseudonym submitted shall not be defamatory, obscene, harassing, hateful, or infringing upon any third-party intellectual property or trademark rights.
 - (c) **License to Public Metrics:** By opting into leaderboard reporting, User grants Project Lunar a royalty-free, worldwide, non-exclusive license to format, aggregate, and publicly display User's submitted alias, OS category, quest completion counts, and game statistics on the public website.
-- (d) **Right of Erasure:** User retains the right to withdraw from the public leaderboard and permanently expunge User's submitted metrics at any time pursuant to GDPR Article 17 via the automated erasure endpoints.
+- (d) **Right of Erasure & Access:** User retains the right to withdraw from the public leaderboard and permanently expunge User's submitted metrics at any time pursuant to GDPR Article 17 and the India DPDP Act 2023 via the self-serve controls in Settings → Privacy, the leaderboard website, or the automated endpoints `POST /api/user/delete` and `GET /api/user/logs`. Erasure and access require the device identifier and the client-generated erasure token, so third parties cannot delete or enumerate another user's record.
+- (e) **No Snowflake Identifiers:** Discord account snowflake identifiers are never requested, accepted in a leaderboard payload, or stored. Only the public alias and the platform category are published.
 
 ---
 
@@ -115,7 +116,7 @@ User agrees to defend, indemnify, and hold harmless Project Lunar, its creators,
 ---
 
 ### 9. TERMINATION
-**9.1 Termination by User:** User may terminate this Agreement at any time by permanently halting all use of the Software and deleting all instances, binary installations, copies, and source repositories from User's storage media.
+**9.1 Termination by User:** User may terminate this Agreement at any time by permanently halting all use of the Software and deleting all instances, binary installations, and stored copies from User's storage media.
 
 **9.2 Automatic Termination for Cause:** This Agreement and the limited license granted hereunder shall terminate automatically, immediately, and without necessity of judicial notice or prior written communication from Licensor, if User violates, breaches, or acts in contravention of any provision of this Agreement or challenges Licensor's intellectual property rights.
 
@@ -126,7 +127,7 @@ User agrees to defend, indemnify, and hold harmless Project Lunar, its creators,
 ### 10. DISPUTE RESOLUTION, MANDATORY BINDING ARBITRATION & CLASS ACTION WAIVER
 **10.1 Good-Faith Informal Resolution:** Prior to commencing any formal adjudicative proceeding, User and Project Lunar agree to engage in informal, good-faith consultations for a duration of not less than thirty (30) business days following receipt of written notification specifying the precise nature of the grievance.
 
-**10.2 Mandatory Individual Arbitration:** Any controversy, dispute, claim, or difference of opinion arising out of, connected with, or relating to this Agreement, the breach, termination, enforcement, interpretation, or validity thereof, or the Software, which cannot be settled through informal consultation, shall be resolved exclusively through final and binding individual arbitration administered by an established international commercial arbitration provider in accordance with its streamlined commercial arbitration rules.
+**10.2 Mandatory Individual Arbitration:** Any controversy, dispute, claim, or difference of opinion arising out of, connected with, or relating to this Agreement, the breach, termination, enforcement, interpretation, or validity thereof, or the Software, which cannot be settled through informal consultation, shall be resolved exclusively through final and binding individual arbitration administered by **JAMS** under its **Streamlined Arbitration Rules & Procedures** (or, where JAMS is unavailable, the American Arbitration Association under its **Consumer Arbitration Rules**). If neither administrator can hear the dispute, the parties shall agree on a comparable arbitral seat; absent agreement, arbitration shall be seated in the State of California, United States. Either party may instead bring an individual claim in **small-claims court** if the claim qualifies. Nothing in this Section prevents User from exercising a non-waivable statutory right.
 
 **10.3 CLASS ACTION AND JURY TRIAL WAIVER:** USER AND PROJECT LUNAR MUTUALLY, VOLUNTARILY, AND EXPRESSLY WAIVE ANY RIGHT TO COMMENCE, JOIN, PARTICIPATE IN, OR PROSECUTE ANY LAWSUIT OR PROCEEDING AGAINST THE OTHER PARTY AS A PLAINTIFF, COLLECTIVE CLAIMANT, REPRESENTATIVE, OR CLASS MEMBER IN ANY PURPORTED CLASS ACTION, COLLECTIVE PROCEEDING, MASS LITIGATION, OR PRIVATE ATTORNEY GENERAL ACTION. ALL PROCEEDINGS MUST OCCUR ON A STRICTLY INDIVIDUAL BASIS. USER EXPRESSLY WAIVES ANY STATUTORY OR CONSTITUTIONAL RIGHT TO A TRIAL BY JURY.
 
@@ -143,7 +144,9 @@ User agrees to defend, indemnify, and hold harmless Project Lunar, its creators,
 
 **11.4 Entire Agreement:** This Agreement, together with the End-User License Agreement (`EULA.md`), Privacy Policy (`PRIVACY_POLICY.md`), Disclaimer (`DISCLAIMER.md`), and the Proprietary Software License (`LICENSE`), constitutes the complete, final, and exclusive expression of agreement between User and Project Lunar regarding the subject matter hereof, and supersedes and merges all antecedent or contemporaneous oral, written, electronic, or implied proposals, understandings, negotiations, and representations.
 
-**11.5 Revisions and Modifications:** Project Lunar reserves the right to amend, revise, update, or replace this Agreement periodically by committing revised terms to the official project repository. User's continued execution, installation, or use of the Software subsequent to the posting of updated Terms constitutes affirmative and binding acceptance of the revised Terms.
+**11.5 Revisions and Modifications:** Project Lunar reserves the right to amend, revise, update, or replace this Agreement periodically by publishing revised terms at **https://lunarquest.pages.dev/legal/terms/**. User's continued execution, installation, or use of the Software subsequent to the posting of updated Terms constitutes affirmative and binding acceptance of the revised Terms.
+
+**11.6 Consumer Statutory Rights Savings Clause:** Nothing in this Agreement excludes, restricts, or waives any right or remedy User holds under mandatory consumer-protection, accessibility, or data-protection law in User's country of residence, including the **India Digital Personal Data Protection Act, 2023 (DPDP Act)**, the **GDPR (EU/EEA)**, **UK GDPR**, and the **CCPA/CPRA (California)**. Where any provision of this Agreement conflicts with such mandatory law, that law prevails to the minimum extent necessary. Data-subject requests are acknowledged within forty-eight (48) hours at `contact.theraj01@gmail.com`, through the in-app Support & Report Desk, or via the self-serve controls at **https://lunarquest.pages.dev**.
 
 ---
 *Questions, legal notices, or inquiries regarding these Terms of Service may be directed to: `contact.theraj01@gmail.com`.*

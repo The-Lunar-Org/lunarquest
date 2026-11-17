@@ -1,7 +1,7 @@
 # LUNARQUEST COMPREHENSIVE LEGAL DISCLAIMER & REGULATORY NOTICE
 
-**Last Revised: November 17, 2026**  
-**Effective Date: November 17, 2026**
+**Last Revised: November 18, 2026**  
+**Effective Date: November 18, 2026**
 
 ---
 
@@ -15,7 +15,7 @@ The official Discord platform and client software are operated and owned solely 
 ---
 
 ### 2. NOMINATIVE FAIR USE OF TRADEMARKS & BRAND NAMES
-All trademarks, registered trademarks, service marks, product names, game titles, corporate trade names, and logos referenced or displayed within the LunarQuest application, documentation, source code, metadata, or repositories are the sole intellectual property of their respective owners.
+All trademarks, registered trademarks, service marks, product names, game titles, corporate trade names, and logos referenced or displayed within the LunarQuest application, documentation, metadata, or distributed materials are the sole intellectual property of their respective owners.
 
 The reference to any trademark, registered mark, or trade name within LunarQuest:
 - Is strictly for **nominative, descriptive, and technical interoperability purposes** under statutory and common law principles (including 15 U.S.C. § 1115(b)(4));
@@ -38,7 +38,7 @@ To protect platform integrity and prevent any unauthorized computer access claim
 1. **No Code Injection or Memory Tampering:** LunarQuest does **NOT** inject DLLs, dylibs, shellcode, or threads into the memory space of the Discord desktop application, any game executable, or any anti-cheat software.
 2. **No Anti-Cheat Interference:** LunarQuest does **NOT** disable, bypass, tamper with, defeat, or manipulate any anti-cheat software (including, without limitation, Easy Anti-Cheat, BattlEye, Riot Vanguard, Valve Anti-Cheat, Ricochet, or Denuvo).
 3. **No Network Traffic Interception:** LunarQuest does **NOT** perform man-in-the-middle (MitM) attacks, proxy interception, packet spoofing, or protocol cracking against Discord's remote servers or any game publisher servers.
-4. **Standard Local IPC Only:** LunarQuest communicates strictly via Discord's published local Inter-Process Communication (IPC) socket/pipe interface (`discord-ipc-0`) or standard operating system process table entries created with user-level privileges.
+4. **Standard Local IPC Only:** LunarQuest communicates strictly via Discord's published local Inter-Process Communication (IPC) socket/pipe interfaces (`discord-ipc-0` through `discord-ipc-9`) or standard operating system process table entries created with user-level privileges.
 5. **No Credential Harvesting (CFAA Compliance):** LunarQuest **NEVER** asks for, captures, extracts, stores, or transmits user authentication tokens, passwords, session tokens, cookies, or multi-factor authentication codes. Use of this software does not constitute unauthorized access under the Computer Fraud and Abuse Act (18 U.S.C. § 1030) or any state or international cybercrime statute.
 
 ---
@@ -80,7 +80,7 @@ Because LunarQuest creates lightweight dummy processes, manages local window tit
 ---
 
 ### 9. DMCA NOTICE & TAKEDOWN PROCEDURE (17 U.S.C. § 512)
-Project Lunar respects the intellectual property rights of all content creators, developers, artists, and publishers. If you believe that any graphic, emblem, artwork, logo, trade name, or code segment in this repository or software infringes your copyright or trademark rights:
+Project Lunar respects the intellectual property rights of all content creators, developers, artists, and publishers. If you believe that any graphic, emblem, artwork, logo, trade name, or code segment in the Software or its distributed materials infringes your copyright or trademark rights:
 
 Please send a formal Notice of Infringement containing:
 1. Identification of the copyrighted work or trademark claimed to have been infringed;

@@ -14,15 +14,60 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.5.2";
+export const CURRENT_VERSION = "1.5.3";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.5.3",
+    title: "Legal Suite Correction & Enforced Data Boundaries",
+    date: "November 18, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Every legal surface now matches the shipped code and our closed-source distribution model. Consent is an explicit checkbox, erasure and access are authenticated by a client-generated token, the edge rejects credential-shaped payloads, and the seventh legal document — the Accessibility Statement — is published as LEGAL / 07.",
+    highlights: [
+      {
+        type: "legal",
+        description:
+          "Privacy Policy §7.1 now states telemetry is strictly disabled by default with zero data transmitted until explicit opt-in, matching the Terms and Data Charter.",
+      },
+      {
+        type: "legal",
+        description:
+          "Removed the leaked internal Discord channel ID, all raw worker-domain placeholders, source-availability claims, and dead issue-tracker links; added GNU/Linux and Video Shield coverage.",
+      },
+      {
+        type: "legal",
+        description:
+          "Published LEGAL / 07 Accessibility Statement (WCAG 2.2 AA, EN 301 549, ADA, RPwD/IS 17802) across the website Legal Center, footer, and the desktop legal modal.",
+      },
+      {
+        type: "security",
+        description:
+          "The worker now rejects Discord-token, Bearer, password, and authorization patterns with 400, hashes client addresses with a daily-rotating salt instead of storing plaintext IPs, and never accepts snowflake identifiers.",
+      },
+      {
+        type: "security",
+        description:
+          "Grief-safe GDPR Art. 15/17: erasure and access require a client-generated erasure token whose salted hash is stored in D1; added GET /api/user/logs and the token field to the web erase drawer.",
+      },
+      {
+        type: "legal",
+        description:
+          "Opt-in now requires ticking the exact Charter §4 consent statement before the Opt in control becomes available.",
+      },
+      {
+        type: "legal",
+        description:
+          "Unified all seven legal documents on the November 18, 2026 revision date and added consumer statutory-rights savings clauses (DPDP Act 2023, GDPR, UK GDPR, CCPA/CPRA).",
+      },
+    ],
+  },
   {
     version: "1.5.2",
     title: "Accessible by Structure, Honest by Policy",
     date: "November 17, 2026",
     releaseType: "patch",
-    isLatest: true,
     summary:
       "A structural accessibility pass across every surface: skip links and landmarks, real focus traps and restoration, live status announcements, keyboard-only setup paths, and working reduced-motion, high-contrast, and text-scaling overrides. The legal set now matches the code, with a published accessibility statement and self-serve erasure in Settings.",
     highlights: [

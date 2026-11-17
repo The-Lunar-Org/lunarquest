@@ -1,10 +1,12 @@
 LUNARQUEST PROPRIETARY SOFTWARE LICENSE
 
 Copyright (c) 2026 Project Lunar Contributors. All Rights Reserved.
+Last Revised: November 18, 2026
 
-NOTICE: This software and its source code, documentation, assets, and all associated
-intellectual property ("Software") are the exclusive proprietary property of
-Project Lunar Contributors.
+NOTICE: This software, documentation, assets, and all associated intellectual
+property ("Software") are the exclusive proprietary property of Project Lunar
+Contributors. The Software is closed-source. Official binaries are distributed
+exclusively through https://lunarquest.pages.dev.
 
 GRANT OF LICENSE
 A limited, non-exclusive, non-transferable, non-sublicensable license is granted to
@@ -21,11 +23,12 @@ You may NOT, under any circumstances:
   4. Use the Software for commercial purposes without prior written authorization.
   5. Sublicense, sell, rent, lease, or transfer rights to the Software.
 
-NO OPEN-SOURCE LICENSE IS GRANTED
-This repository is made publicly visible for reference and download of official
-release artifacts only. Public visibility does NOT constitute an open-source license.
-No license under any open-source or free-software license (including MIT, Apache,
-GPL, LGPL, or similar) is granted, implied, or applicable.
+NO SOURCE-CODE LICENSE IS GRANTED
+The Software is proprietary and closed-source, distributed only as compiled
+binaries through https://lunarquest.pages.dev. No public source-code
+distribution is offered for access or contribution. No free-software, copyleft, MIT,
+Apache, GPL, or LGPL license is granted, implied, or applicable to the Software
+or its compiled artifacts.
 
 DISCLAIMER OF WARRANTIES
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
