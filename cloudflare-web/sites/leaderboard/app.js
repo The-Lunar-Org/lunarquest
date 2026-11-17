@@ -17,6 +17,7 @@ const elements = {
   sort: document.getElementById("sort"),
   count: document.getElementById("ledger-count"),
   updated: document.getElementById("ledger-updated"),
+  refreshBtn: document.getElementById("refresh-btn"),
 };
 
 const state = {
@@ -181,6 +182,14 @@ elements.search?.addEventListener("input", (event) => {
 elements.sort?.addEventListener("change", (event) => {
   state.sort = event.target.value;
   renderUsers();
+});
+
+elements.refreshBtn?.addEventListener("click", async () => {
+  elements.refreshBtn.disabled = true;
+  elements.refreshBtn.textContent = "Refreshing";
+  await load();
+  elements.refreshBtn.disabled = false;
+  elements.refreshBtn.textContent = "Refresh";
 });
 
 load();

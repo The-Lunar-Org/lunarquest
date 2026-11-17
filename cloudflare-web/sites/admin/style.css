@@ -620,7 +620,27 @@ tbody tr:last-child td {
   padding: 24px 0 48px;
   margin-top: 96px;
   color: var(--quiet);
-  font-size: 7px;
+  font-size: 10px;
+}
+
+.brand-meta,
+.header-state,
+.eyebrow,
+.panel-label,
+.metric-label,
+.section-label,
+.form-status,
+.login-meta,
+.records-foot,
+.state-note,
+.record-count,
+.empty-kicker,
+.site-footer {
+  font-size: 10px;
+}
+
+.metric-value {
+  font-size: clamp(2rem, 3.4vw, 3.2rem);
 }
 
 .footer-legal {
