@@ -48,7 +48,10 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 - (v) Inject code, hook memory, patch binaries, or intercept network traffic belonging to Discord Inc., any digital storefront, or any third-party game publisher;
 - (vi) Harvest, extract, capture, intercept, or log any third-party authentication credentials, Discord user tokens, bot tokens, passwords, session cookies, or private communications;
 - (vii) Attempt to interfere with, disrupt, overload, or degrade third-party remote networks, servers, or cloud infrastructure using the Software;
-- (viii) Utilize the Software in any manner that directly violates municipal, state, federal, or international cybercrime laws, including the Computer Fraud and Abuse Act (18 U.S.C. § 1030).
+- (viii) Utilize the Software in any manner that directly violates municipal, state, federal, or international cybercrime laws, including the Computer Fraud and Abuse Act (18 U.S.C. § 1030);
+- (ix) Submit synthetic, replayed, duplicate, rate-flooded, or otherwise falsified quest telemetry to the Community Leaderboard or the Support Queue, or use automated scripts to inflate leaderboard totals or flood support submissions;
+- (x) Attempt to circumvent, evade, or tamper with any leaderboard ban, rate limit, abuse filter, shadow restriction, integrity check, or administrative control;
+- (xi) Submit a handle, alias, or support message that impersonates Project Lunar, Discord, a game publisher, or another person, or that contains hate speech, slurs, harassment, or spam.
 
 **3.3 Anti-Inducement & Sole Responsibility for Configuration:** Project Lunar does not induce, encourage, or solicit any breach of third-party contracts or platform rules. User retains sole, non-delegable responsibility for the configuration of game identifiers, window titles, activity parameters, and local execution choices.
 
@@ -81,6 +84,7 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 - (c) **License to Public Metrics:** By opting into leaderboard reporting, User grants Project Lunar a royalty-free, worldwide, non-exclusive license to format, aggregate, and publicly display User's submitted alias, OS category, quest completion counts, and game statistics on the public website.
 - (d) **Right of Erasure & Access:** User retains the right to withdraw from the public leaderboard and permanently expunge User's submitted metrics at any time pursuant to GDPR Article 17 and the India DPDP Act 2023 via the self-serve controls in Settings → Privacy, the leaderboard website, or the automated endpoints `POST /api/user/delete` and `GET /api/user/logs`. Erasure and access require the device identifier and the client-generated erasure token, so third parties cannot delete or enumerate another user's record.
 - (e) **No Snowflake Identifiers:** Discord account snowflake identifiers are never requested, accepted in a leaderboard payload, or stored. Only the public alias and the platform category are published.
+- (f) **Absolute Administrative Moderation Rights:** Project Lunar may, at its sole administrative discretion and without prior notice or liability, automatically flag or risk-score submissions; reset, recalculate, or zero leaderboard totals; revoke individual quest events; sanitize or reject offensive, impersonating, or spam handles; temporarily suspend; permanently ban by non-reversible salted device or network integrity hash; or silently shadow-restrict any leaderboard record or handle. Timed bans expire automatically. Silent shadow-restrictions may return a normal success response while discarding the submission. Every enforcement action is recorded in an immutable administrative audit log, and only anonymous salted ban hashes may be retained after erasure to prevent ban-evasion re-registration.
 
 ---
 

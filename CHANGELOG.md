@@ -13,10 +13,28 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.5.1` (Security-only edge authentication and session hardening)
 * `1.5.2` (Structural accessibility pass and legal-to-code parity)
 * `1.5.3` (Legal suite correction and enforced data boundaries)
+* `1.5.4` (Zero loose ends and verification sweep)
+* `1.5.5` (Mission Control command suite, anti-abuse engine, and legal parity)
 
 ---
 
-## [1.5.4] - 2026-11-18 (Current Release)
+## [1.5.5] - 2026-11-18 (Current Release)
+### Security
+- **Fortress admin gate**: PBKDF2-SHA256 administrator verification, `__Host-lq_admin_sess` HttpOnly/Secure/SameSite=Strict cookie bound to a User-Agent hash and D1 session epoch, 4-hour absolute and 30-minute idle expiry, D1-backed 30-minute lockout after five failures, exact-origin plus CSRF enforcement, and panic revoke-all. [SEC]
+- **No pre-auth data exposure**: The static admin shell contains no D1 metrics; every dataset is fetched only after the server verifies the session. Strict `default-src 'none'` CSP, HSTS preload, frame denial, noindex, and no-store headers. [SEC]
+- **Injection immunity**: 100% parameterized D1 `.prepare().bind()` queries and `textContent`-only rendering for handles, tickets, audit details, and member data. [SEC]
+
+### Admin
+- **Members & Telemetry**: Searchable/filterable member directory with six sort modes, a slide-over inspector (salted device/network hashes, OS/client, opt-in and sync timestamps, totals, quests/day), full quest timeline with single-event revocation, handle sanitization, score reset/recalculation, JSON export, and permanent GDPR purge. [ADMIN]
+- **Abuse & Bans**: Permanent, timed (1h/24h/7d/30d), and silent shadow bans with mandatory reason and UTC expiry; editable handle/profanity/impersonation filter; orb-bound, duration, velocity, duplicate/replay risk scoring; Strict Auto-Shield; bulk ban-and-wipe; full ban registry with one-click lift. [ADMIN]
+- **Audit & control**: Append-only audit log for logins, lockouts, bans, resets, triage, and config; live ingestion/support/auto-shadow/visibility kill-switches; full D1 snapshot export; catalog verification; and dynamic version rendering that eliminates app/installer drift. [ADMIN]
+
+### Legal
+- **Transparent moderation**: Terms §3.2/§5.4, Privacy §7.2/§7.4/§7.5, and the Data Charter §3/§5.1/§6 now disclose salted device/network integrity hashes (never plaintext IPs), automated velocity and integrity checks, temporary/permanent/shadow enforcement, handle filtering, event rollbacks, audit logging, and the sealed ban-hash erasure carve-out under GDPR Article 6(1)(f) and Article 17(3). [LEGAL]
+
+---
+
+## [1.5.4] - 2026-11-18
 ### Fixes
 - **Honest downloads**: The downloads page and both CLI installers now resolve the highest published, SHA-256-verified build from `SHA256SUMS.txt`; the current source version shows an explicit in-build state instead of dead 404 links. [WEB]
 - **Support ticket parity**: In-app reports now return the edge-issued ticket id, so the id shown to the user matches the ticket visible in Mission Control. [FIX]
@@ -30,7 +48,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 ### Legal
 - **Telemetry default corrected**: Privacy Policy §7.1 now states Community Leaderboard telemetry is strictly disabled by default, 100% offline, and transmits zero data until explicit opt-in — consistent with the Terms of Service and Data Collection Charter. [LEGAL]
 - **Closed-source alignment**: Removed the "open-source and auditable within this repository" claim and internal file-tree references from the Data Charter, replaced the "publicly visible repository" line in the Software License, and removed dead repository and issue-tracker references from the Privacy Policy and Terms. [LEGAL]
-- **Placeholders and leaks removed**: Replaced every `<your-worker-domain>` placeholder with the live `lunarquest-leaderboard.pages.dev` endpoints and removed the internal Discord channel snowflake from Privacy Policy §7.4. [LEGAL]
+- **Placeholders and leaks removed**: Replaced every worker-domain placeholder with the live `lunarquest-leaderboard.pages.dev` endpoints and removed the internal Discord channel snowflake from Privacy Policy §7.4. [LEGAL]
 - **Scope and jurisdiction**: Documented GNU/Linux and the LunarQuest Video Shield extension/bookmarklet, extended IPC references to `discord-ipc-0` through `discord-ipc-9`, named JAMS/AAA streamlined arbitration with a small-claims carve-out, and added consumer statutory-rights savings clauses covering India's DPDP Act 2023, GDPR, UK GDPR, and CCPA/CPRA. [LEGAL]
 - **LEGAL / 07 Accessibility Statement**: Published `docs/legal/ACCESSIBILITY.md` as the seventh document across the website Legal Center, footer, and desktop legal modal (WCAG 2.2 AA, EN 301 549, ADA, RPwD / IS 17802, 48-hour response commitment). [LEGAL]
 - **Uniform revision date**: All seven documents now carry the November 18, 2026 revision date. [LEGAL]

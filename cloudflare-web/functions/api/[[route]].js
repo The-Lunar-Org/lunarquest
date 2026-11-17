@@ -1,3 +1,5 @@
+import { evaluateIngestion, commitTelemetry, handleAdminSuite, getSystemFlags, findActiveBan, recordAudit } from "./admin_suite.js";
+
 const ALLOWED_ORIGINS = [
   "https://lunarquest.pages.dev",
   "https://lunarquest-leaderboard.pages.dev",
@@ -9,10 +11,12 @@ const ALLOWED_ORIGINS = [
   "https://tauri.localhost",
 ];
 
-const ADMIN_SESSION_COOKIE = "lunar_admin";
-const ADMIN_CSRF_COOKIE = "lunar_admin_csrf";
-const ADMIN_SESSION_VERSION = 1;
-const ADMIN_SESSION_TTL_SECONDS = 12 * 60 * 60;
+const ADMIN_SESSION_COOKIE = "__Host-lq_admin_sess";
+const ADMIN_CSRF_COOKIE = "__Host-lq_admin_csrf";
+const ADMIN_SESSION_VERSION = 2;
+const ADMIN_SESSION_TTL_SECONDS = 4 * 60 * 60;
+const ADMIN_IDLE_TIMEOUT_SECONDS = 30 * 60;
+const ADMIN_LOGIN_LOCK_SECONDS = 30 * 60;
 const ADMIN_LOGIN_WINDOW_SECONDS = 15 * 60;
 const ADMIN_LOGIN_MAX_FAILURES = 5;
 const ADMIN_LOGIN_FAILURE_DELAY_MS = 400;
@@ -330,7 +334,7 @@ function delay(ms) {
 
 function requireCsrf(request) {
   const cookie = getCookie(request, ADMIN_CSRF_COOKIE);
-  const header = request.headers.get("x-csrf-token") || "";
+  const header = request.headers.get("x-admin-csrf") || request.headers.get("x-csrf-token") || "";
   return Boolean(cookie && header && timingSafeEqual(cookie, header));
 }
 
@@ -395,13 +399,27 @@ function adminConfigReady(env) {
   );
 }
 
-async function createAdminSession(signingKey) {
+async function getSessionEpoch(db) {
+  const row = await db.prepare("SELECT epoch FROM admin_session_state WHERE id = 1").first();
+  return Number(row?.epoch || 1);
+}
+
+async function getUaHash(request, env) {
+  return sha256Hex(`${request.headers.get("user-agent") || "unknown"}:${env.HASH_PEPPER}`);
+}
+
+async function createAdminSession(signingKey, uaHash, epoch) {
+  const nonce = crypto.randomUUID();
+  const issuedAt = Math.floor(Date.now() / 1000);
   const payload = bytesToBase64Url(
     new TextEncoder().encode(
       JSON.stringify({
         v: ADMIN_SESSION_VERSION,
-        exp: Math.floor(Date.now() / 1000) + ADMIN_SESSION_TTL_SECONDS,
-        nonce: crypto.randomUUID(),
+        exp: issuedAt + ADMIN_SESSION_TTL_SECONDS,
+        iat: issuedAt,
+        ua: uaHash,
+        ep: epoch,
+        nonce,
       })
     )
   );
@@ -413,13 +431,13 @@ async function createAdminSession(signingKey) {
     ["sign"]
   );
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
-  return `${payload}.${bytesToBase64Url(new Uint8Array(signature))}`;
+  return { token: `${payload}.${bytesToBase64Url(new Uint8Array(signature))}`, nonce };
 }
 
-async function verifyAdminSession(token, signingKey) {
-  if (!token || !signingKey || token.length > 2048) return false;
+async function verifyAdminSession(token, signingKey, uaHash, epoch) {
+  if (!token || !signingKey || token.length > 2048) return null;
   const [payload, providedSignature] = token.split(".");
-  if (!payload || !providedSignature) return false;
+  if (!payload || !providedSignature) return null;
 
   const key = await crypto.subtle.importKey(
     "raw",
@@ -428,60 +446,76 @@ async function verifyAdminSession(token, signingKey) {
     false,
     ["verify"]
   );
-
   const signatureBytes = Uint8Array.from(
     atob(providedSignature.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (providedSignature.length % 4)) % 4)),
     (character) => character.charCodeAt(0)
   );
-
-  const valid = await crypto.subtle.verify(
-    "HMAC",
-    key,
-    signatureBytes,
-    new TextEncoder().encode(payload)
-  );
-  if (!valid) return false;
+  const valid = await crypto.subtle.verify("HMAC", key, signatureBytes, new TextEncoder().encode(payload));
+  if (!valid) return null;
 
   try {
     const parsed = JSON.parse(
       atob(payload.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (payload.length % 4)) % 4))
     );
-    return (
-      parsed.v === ADMIN_SESSION_VERSION &&
-      Number.isFinite(parsed.exp) &&
-      parsed.exp > Math.floor(Date.now() / 1000)
-    );
+    if (
+      parsed.v !== ADMIN_SESSION_VERSION ||
+      !Number.isFinite(parsed.exp) ||
+      parsed.exp <= Math.floor(Date.now() / 1000) ||
+      parsed.ua !== uaHash ||
+      Number(parsed.ep) !== Number(epoch) ||
+      typeof parsed.nonce !== "string"
+    ) {
+      return null;
+    }
+    return parsed;
   } catch {
-    return false;
+    return null;
   }
 }
 
-function adminLoginRateKey(ipHash) {
-  const bucket = Math.floor(Date.now() / 1000 / ADMIN_LOGIN_WINDOW_SECONDS);
-  return `${ipHash}:admin_login:${bucket}`;
+async function verifyAdminSessionForRequest(token, env, request, db) {
+  if (!token) return null;
+  const uaHash = await getUaHash(request, env);
+  const epoch = await getSessionEpoch(db);
+  const parsed = await verifyAdminSession(token, env.ADMIN_SESSION_SIGNING_KEY, uaHash, epoch);
+  if (!parsed) return null;
+  const row = await db.prepare("SELECT * FROM admin_sessions WHERE id = ?").bind(parsed.nonce).first();
+  if (!row || Number(row.revoked) === 1) return null;
+  if (Number(row.epoch) !== epoch || row.ua_hash !== uaHash) return null;
+  const lastSeen = new Date(row.last_seen).getTime();
+  const created = new Date(row.created_at).getTime();
+  const now = Date.now();
+  if (!Number.isFinite(lastSeen) || now - lastSeen > ADMIN_IDLE_TIMEOUT_SECONDS * 1000) return null;
+  if (!Number.isFinite(created) || now - created > ADMIN_SESSION_TTL_SECONDS * 1000) return null;
+  await db.prepare("UPDATE admin_sessions SET last_seen = ? WHERE id = ?").bind(new Date(now).toISOString(), parsed.nonce).run();
+  return parsed;
 }
 
-async function countAdminLoginFailures(db, ipHash) {
-  const row = await db
-    .prepare("SELECT count FROM rate_limits WHERE rate_key = ?")
-    .bind(adminLoginRateKey(ipHash))
+async function getAdminLoginAttempt(db, ipHash) {
+  return db
+    .prepare("SELECT failures, locked_until FROM admin_login_attempts WHERE ip_hash = ?")
+    .bind(ipHash)
     .first();
-  return Number(row?.count || 0);
 }
 
 async function recordAdminLoginFailure(db, ipHash) {
-  const bucket = Math.floor(Date.now() / 1000 / ADMIN_LOGIN_WINDOW_SECONDS);
+  const now = new Date().toISOString();
   const row = await db
     .prepare(
-      "INSERT INTO rate_limits (rate_key, window_start, count) VALUES (?, ?, 1) ON CONFLICT(rate_key) DO UPDATE SET count = count + 1 RETURNING count"
+      "INSERT INTO admin_login_attempts (ip_hash, failures, locked_until, updated_at) VALUES (?, 1, '', ?) ON CONFLICT(ip_hash) DO UPDATE SET failures = admin_login_attempts.failures + 1, updated_at = excluded.updated_at RETURNING failures"
     )
-    .bind(adminLoginRateKey(ipHash), bucket)
+    .bind(ipHash, now)
     .first();
-  return Number(row?.count || 0);
+  const failures = Number(row?.failures || 1);
+  if (failures >= ADMIN_LOGIN_MAX_FAILURES) {
+    const locked = new Date(Date.now() + ADMIN_LOGIN_LOCK_SECONDS * 1000).toISOString();
+    await db.prepare("UPDATE admin_login_attempts SET locked_until = ? WHERE ip_hash = ?").bind(locked, ipHash).run();
+  }
+  return failures;
 }
 
 async function clearAdminLoginFailures(db, ipHash) {
-  await db.prepare("DELETE FROM rate_limits WHERE rate_key = ?").bind(adminLoginRateKey(ipHash)).run();
+  await db.prepare("DELETE FROM admin_login_attempts WHERE ip_hash = ?").bind(ipHash).run();
 }
 
 async function forwardReport(env, payload) {
@@ -566,10 +600,11 @@ export async function onRequest(context) {
     }
 
     const sessionValue = getCookie(request, ADMIN_SESSION_COOKIE);
-    const authenticated = await verifyAdminSession(sessionValue, env.ADMIN_SESSION_SIGNING_KEY);
+    const sessionParsed = await verifyAdminSessionForRequest(sessionValue, env, request, db);
+    const authenticated = Boolean(sessionParsed);
     const secureCookie = url.protocol === "https:";
     const sessionCookie = (value, maxAge) =>
-      makeCookie(ADMIN_SESSION_COOKIE, value, { maxAge, path: "/api/admin", httpOnly: true, secure: secureCookie });
+      makeCookie(ADMIN_SESSION_COOKIE, value, { maxAge, path: "/", httpOnly: true, secure: secureCookie });
     const csrfCookie = (value, maxAge) =>
       makeCookie(ADMIN_CSRF_COOKIE, value, { maxAge, path: "/", httpOnly: false, secure: secureCookie });
 
@@ -589,8 +624,10 @@ export async function onRequest(context) {
       }
 
       const ipHash = await hashClientIp(request, env);
-      if ((await countAdminLoginFailures(db, ipHash)) >= ADMIN_LOGIN_MAX_FAILURES) {
-        return jsonResponse({ success: false, error: "Too many attempts. Try again later." }, 429, origin);
+      const attempt = await getAdminLoginAttempt(db, ipHash);
+      const lockedUntil = attempt?.locked_until ? new Date(attempt.locked_until).getTime() : 0;
+      if (lockedUntil > Date.now()) {
+        return jsonResponse({ success: false, error: "Too many attempts. Locked for 30 minutes." }, 429, origin);
       }
 
       const body = await request.json();
@@ -600,13 +637,24 @@ export async function onRequest(context) {
         password.length <= 200 &&
         (await verifyAdminPassword(password, env.ADMIN_PASSWORD_HASH, env.ADMIN_PASSWORD_SALT));
       if (!valid) {
-        await recordAdminLoginFailure(db, ipHash);
+        const failures = await recordAdminLoginFailure(db, ipHash);
+        if (failures >= ADMIN_LOGIN_MAX_FAILURES) {
+          await recordAudit(db, request, { action: "admin.login_lockout", target: "admin", detail: "5 failures; 30m lock", ipHash });
+        }
         await delay(ADMIN_LOGIN_FAILURE_DELAY_MS);
         return jsonResponse({ success: false, error: "Invalid credentials" }, 401, origin);
       }
 
       await clearAdminLoginFailures(db, ipHash);
-      const token = await createAdminSession(env.ADMIN_SESSION_SIGNING_KEY);
+      const uaHash = await getUaHash(request, env);
+      const epoch = await getSessionEpoch(db);
+      const { token, nonce } = await createAdminSession(env.ADMIN_SESSION_SIGNING_KEY, uaHash, epoch);
+      const sessionNow = new Date().toISOString();
+      await db
+        .prepare("INSERT INTO admin_sessions (id, ua_hash, epoch, created_at, last_seen, revoked) VALUES (?, ?, ?, ?, ?, 0)")
+        .bind(nonce, uaHash, epoch, sessionNow, sessionNow)
+        .run();
+      await recordAudit(db, request, { action: "admin.login", target: "admin", detail: "success", ipHash });
       const csrfToken = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
       return jsonResponse(
         { success: true },
@@ -625,6 +673,10 @@ export async function onRequest(context) {
       if (!isStrictSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
+      if (sessionParsed?.nonce) {
+        await db.prepare("UPDATE admin_sessions SET revoked = 1 WHERE id = ?").bind(sessionParsed.nonce).run();
+      }
+      await recordAudit(db, request, { action: "admin.logout", target: "admin", detail: "session revoked", ipHash: await hashClientIp(request, env) });
       return jsonResponse(
         { success: true },
         200,
@@ -636,6 +688,10 @@ export async function onRequest(context) {
     if (!authenticated) {
       return jsonResponse({ success: false, error: "Authentication required." }, 401, origin);
     }
+
+    const adminIpHash = await hashClientIp(request, env);
+    const suiteResponse = await handleAdminSuite({ path, request, url, db, env, origin, ipHash: adminIpHash });
+    if (suiteResponse) return suiteResponse;
 
     if (path === "admin/data" && request.method === "GET") {
       const leaderboardStatus = await getLeaderboardStatus(db);
@@ -725,6 +781,7 @@ export async function onRequest(context) {
         .bind(nextStatus)
         .run();
 
+      await recordAudit(db, request, { action: "config.leaderboard_status", target: nextStatus, detail: "public visibility changed", ipHash: await hashClientIp(request, env) });
       return jsonResponse({ success: true, leaderboardStatus: nextStatus }, 200, origin);
     }
 
@@ -750,6 +807,7 @@ export async function onRequest(context) {
         db.prepare("DELETE FROM community_users WHERE id = ?").bind(userId),
       ]);
 
+      await recordAudit(db, request, { action: "member.purge", target: userId, detail: "admin erase", ipHash: await hashClientIp(request, env) });
       return jsonResponse({ success: true }, 200, origin);
     }
 
@@ -1124,7 +1182,9 @@ export async function onRequest(context) {
       const platform = cleanText(payload?.platform, 32) || "Desktop";
       const clientVersion = cleanText(payload?.clientVersion, 24) || "unknown";
       const durationMinutes = toInteger(payload?.durationMinutes, 1, 180, 15);
-      // Cap per-quest orbs at a realistic ceiling so a crafted payload cannot inflate standings.
+      // Keep the raw claim for integrity scoring; clamp the stored value so a crafted payload
+      // can never inflate standings.
+      const claimOrbs = Number(payload?.orbsEarned) || 700;
       const orbsEarned = toInteger(payload?.orbsEarned, 0, 2000, 700);
 
       if (deviceId.length < 16 || erasureToken.length < 16 || handle.length < 2 || !gameName) {
@@ -1137,6 +1197,26 @@ export async function onRequest(context) {
       const dedupKey = await sha256Hex(`${deviceHash}:${gameId}:${day}`);
       const userId = `usr_${deviceHash.slice(0, 24)}`;
       const now = new Date().toISOString();
+      const networkHash = ipHash; // ephemeral daily-salted network hash; never plaintext
+      const gate = await evaluateIngestion(db, {
+        userId,
+        deviceHash,
+        networkHash,
+        handle,
+        orbsEarned: claimOrbs,
+        durationMinutes,
+        dedupKey,
+      });
+      if (gate.action === "pause") {
+        return jsonResponse({ success: false, error: "Leaderboard ingestion is paused." }, 503, origin);
+      }
+      if (gate.action === "shadow") {
+        // Silent success so automated abusers cannot detect enforcement.
+        return jsonResponse({ success: true, message: "Quest recorded." }, 200, origin);
+      }
+      if (gate.action === "reject") {
+        return jsonResponse({ success: false, error: "Submission blocked by integrity policy." }, 403, origin);
+      }
       const moderated = await db
         .prepare("SELECT status FROM leaderboard_moderation WHERE user_id = ?")
         .bind(userId)
@@ -1198,7 +1278,14 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Duplicate completion already recorded." }, 409, origin);
       }
 
-      return jsonResponse({ success: true, message: "Quest recorded." }, 201, origin);
+      await commitTelemetry(db, {
+        userId,
+        deviceHash,
+        networkHash,
+        risk: gate.risk,
+        telemetry: gate.telemetry,
+      });
+      return jsonResponse({ success: true, message: "Quest recorded.", riskScore: gate.risk }, 201, origin);
     }
 
     if (path === "user/delete" && request.method === "POST") {
@@ -1359,6 +1446,17 @@ export async function onRequest(context) {
       const ipHash = await hashClientIp(request, env);
       if (!(await checkRateLimit(db, ipHash, "reports", 5, 3600))) {
         return jsonResponse({ success: false, error: "Rate limit exceeded." }, 429, origin);
+      }
+      const supportFlags = await getSystemFlags(db);
+      if (supportFlags.pauseSupport) {
+        return jsonResponse({ success: false, error: "Support submissions are paused." }, 503, origin);
+      }
+      const supportBan = await findActiveBan(db, { deviceHash: "", networkHash: ipHash });
+      if (supportBan) {
+        if (supportBan.mode === "SHADOW") {
+          return jsonResponse({ success: true, ticketId: "LQ-SHADOW", delivered: false, message: "Report queued." }, 202, origin);
+        }
+        return jsonResponse({ success: false, error: "Submission blocked." }, 403, origin);
       }
 
       const shielded = await readShieldedJson(request, 8192);

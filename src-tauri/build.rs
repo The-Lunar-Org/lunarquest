@@ -43,17 +43,25 @@ fn main() {
         .expect("failed to write runner hash constants");
 
     // Bundle a compressed registry snapshot so a brand-new install can discover games even when
-    // every network endpoint and every cache file is gone.
-    let baseline_path = manifest_dir.join("../data/detectable_baseline.json");
-    println!("cargo:rerun-if-changed={}", baseline_path.display());
-    let baseline = std::fs::read(&baseline_path).expect("bundled detectable baseline exists");
-    let mut encoder = GzEncoder::new(Vec::new(), Compression::best());
-    encoder
-        .write_all(&baseline)
-        .expect("compress bundled registry baseline");
-    let compressed = encoder.finish().expect("finish bundled registry baseline");
-    std::fs::write(out_dir.join("detectable_baseline.json.gz"), compressed)
-        .expect("write bundled registry baseline");
+    // every network endpoint and every cache file is gone. The precompressed `.gz` snapshot is
+    // preferred so builds never re-compress a multi-megabyte document on every compile.
+    let precompressed = manifest_dir.join("../data/detectable_baseline.json.gz");
+    let baseline_json = manifest_dir.join("../data/detectable_baseline.json");
+    let target = out_dir.join("detectable_baseline.json.gz");
+    println!("cargo:rerun-if-changed={}", precompressed.display());
+    println!("cargo:rerun-if-changed={}", baseline_json.display());
+
+    if precompressed.is_file() {
+        std::fs::copy(&precompressed, &target).expect("copy bundled registry snapshot");
+    } else {
+        let baseline = std::fs::read(&baseline_json).expect("bundled detectable baseline exists");
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::best());
+        encoder
+            .write_all(&baseline)
+            .expect("compress bundled registry baseline");
+        let compressed = encoder.finish().expect("finish bundled registry baseline");
+        std::fs::write(&target, compressed).expect("write bundled registry baseline");
+    }
 
     tauri_build::build();
 }

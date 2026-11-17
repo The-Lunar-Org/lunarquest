@@ -1836,3 +1836,33 @@ button {
 .skip-link:focus-visible {
   transform: translateY(0);
 }
+
+/* ---------- Mission Control suite additions ---------- */
+.ad-switch-grid { display: grid; gap: 8px; margin-top: 12px; }
+.ad-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 10px 12px; }
+.ad-switch-row span { display: flex; flex-direction: column; gap: 3px; }
+.ad-switch-row strong { font-size: 11px; font-weight: 600; color: var(--text); }
+.ad-switch-row small { font-size: 10px; line-height: 1.5; color: var(--muted); }
+.ad-switch-row input { appearance: none; width: 38px; height: 22px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--raised); position: relative; cursor: pointer; transition: background .18s var(--ease); flex: 0 0 auto; }
+.ad-switch-row input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--label); transition: transform .18s var(--ease), background .18s var(--ease); }
+.ad-switch-row input:checked { background: #ffffff; border-color: #ffffff; }
+.ad-switch-row input:checked::after { transform: translateX(16px); background: #050507; }
+.ad-select-label { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: var(--label); }
+.ad-select { height: 32px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--body); font-family: var(--mono); font-size: 10px; padding: 0 8px; }
+.ad-subhead { margin: 22px 0 10px; font-size: 12px; font-weight: 600; color: var(--text); }
+.ad-status-badge { display: inline-flex; align-items: center; min-height: 20px; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; font-family: var(--mono); font-size: 8.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--label); }
+.ad-status-badge--ok { color: var(--text); border-color: var(--line-strong); }
+.ad-status-badge--warn { color: #f5d90a; border-color: rgba(245, 217, 10, .35); }
+.ad-status-badge--danger { color: #ff8a8a; border-color: rgba(255, 138, 138, .35); }
+.ad-status-badge--muted { color: var(--muted); }
+.ad-actions-cell { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.ad-actions-cell .ad-text-btn { font-size: 8.5px; }
+.ad-mono { display: block; font-family: var(--mono); font-size: 9.5px; }
+.ad-subtle { color: var(--muted); }
+.ad-drawer { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(620px, 94vw); max-width: none; height: 100vh; max-height: 100vh; border-radius: 0; }
+.ad-drawer-panel { width: 100%; height: 100%; max-height: 100vh; overflow-y: auto; border-radius: 0; }
+.ad-detail-actions { display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.ad-timeline { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 240px; overflow-y: auto; }
+.ad-timeline-row { display: grid; grid-template-columns: minmax(0, 1.4fr) auto auto auto auto; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 7px 9px; font-size: 10px; color: var(--body); }
+.ad-timeline-row strong { color: var(--text); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 720px) { .ad-timeline-row { grid-template-columns: 1fr 1fr; } }

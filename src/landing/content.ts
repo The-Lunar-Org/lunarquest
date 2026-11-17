@@ -1,7 +1,7 @@
 import { CURRENT_VERSION } from "../data/changelog";
 
 export const APP_VERSION = CURRENT_VERSION;
-export const INSTALLER_VERSION = "1.4.0";
+export const INSTALLER_VERSION = CURRENT_VERSION;
 /**
  * Base URL for hosted release artifacts. Point this at your CDN/release host if installers live
  * somewhere other than `/downloads`. Never point it at a private GitHub releases URL.

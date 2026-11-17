@@ -104,6 +104,24 @@
 <td align="left">Client-generated. Stored only as a one-way salted hash and never displayed publicly; proves ownership for erasure and access requests.</td>
 </tr>
 <tr>
+<td align="left"><strong>Salted Device Integrity Hash</strong> (SHA-256)</td>
+<td align="left">Anti-Abuse Identifier</td>
+<td align="center">Yes <strong>SAFE</strong></td>
+<td align="left">Non-reversible salted hash of the random device identifier. Used only for erasure authentication, rate-limiting, and ban enforcement; it cannot be reversed to the raw device identifier.</td>
+</tr>
+<tr>
+<td align="left"><strong>Salted Network Integrity Hash</strong> (SHA-256, daily salt)</td>
+<td align="left">Ephemeral Anti-Abuse Identifier</td>
+<td align="center">Yes <strong>SAFE</strong></td>
+<td align="left">Non-reversible, daily-rotating hash derived at the Cloudflare edge. Used only for rate-limiting, DDoS/abuse mitigation, and ban enforcement. Plaintext IP addresses are never written to D1 or KV.</td>
+</tr>
+<tr>
+<td align="left"><strong>Automated Risk Score</strong> (0–100)</td>
+<td align="left">Moderation Metric</td>
+<td align="center">Yes <strong>SAFE</strong></td>
+<td align="left">Derived from plausibility checks (orb bounds, quest duration, timestamp velocity, duplicates). Used to detect synthetic score inflation; contains no content, handle, or identity.</td>
+</tr>
+<tr>
 <td align="left"><strong>Discord Auth Token / Session Cookies</strong></td>
 <td align="left">Account Credential</td>
 <td align="center"><strong>STRICTLY FORBIDDEN</strong></td>
@@ -155,12 +173,13 @@
 <ul>
 <li><strong>Desktop App:</strong> Settings → Privacy → <strong>Erase my leaderboard data</strong> (withdraws consent and deletes locally and at the edge).</li>
 <li><strong>Web Interface:</strong> Open <strong>Erase my handle</strong> on the leaderboard website (header, privacy section, or footer) and submit your device identifier together with the erasure token shown in the app&#39;s Privacy section.</li>
-<li><strong>Automated API:</strong> Dispatch a <code>POST</code> request to <code>https://lunarquest-leaderboard.pages.dev/api/user/delete</code> with <code>{&quot;deviceId&quot;: &quot;&lt;your-device-identifier&gt;&quot;, &quot;erasureToken&quot;: &quot;&lt;your-erasure-token&gt;&quot;}</code>. Only the salted hash of each value is stored, so possessing the token is what authorises deletion — third parties cannot grief-erase your record.</li>
+<li><strong>Automated API:</strong> Dispatch a <code>POST</code> request to <code>https://lunarquest.pages.dev/api/user/delete</code> with <code>{&quot;deviceId&quot;: &quot;&lt;your-device-identifier&gt;&quot;, &quot;erasureToken&quot;: &quot;&lt;your-erasure-token&gt;&quot;}</code>. Only the salted hash of each value is stored, so possessing the token is what authorises deletion — third parties cannot grief-erase your record.</li>
 <li>All records in Cloudflare D1 (profile, quest events, moderation state) are permanently removed, normally within sixty (60) seconds. No email or support ticket is required.</li>
+<li><strong>Erasure timing and sealed ban-hash carve-out:</strong> Your public handle, profile, cumulative counters, and quest history are permanently purged within sixty (60) seconds. If a device or network hash was previously sanctioned for platform abuse, only the non-reversible, anonymous salted ban hash — containing zero PII, no handle, and no raw identifier — may be retained strictly to prevent ban-evasion re-registration, as expressly permitted by GDPR Article 6(1)(f) (legitimate security interest) and Article 17(3)(b)/(e).</li>
 </ul>
 <h3>5.2 Right to Access &amp; Transparency (GDPR Article 15 / DPDP §11)</h3>
 <p>You can retrieve the full published history bound to your device at:
-<code>GET https://lunarquest-leaderboard.pages.dev/api/user/logs?deviceId=&lt;your-device-identifier&gt;&amp;token=&lt;your-erasure-token&gt;</code></p>
+<code>GET https://lunarquest.pages.dev/api/user/logs?deviceId=&lt;your-device-identifier&gt;&amp;token=&lt;your-erasure-token&gt;</code></p>
 <p>The request is authenticated by the erasure token and returns only your own profile and quest events. Public pseudonym lookups are intentionally not offered, because they would let third parties enumerate another person&#39;s activity history.</p>
 <h3>5.3 CCPA/CPRA &quot;Do Not Sell or Share My Data&quot;</h3>
 <p>Project Lunar does not sell, broker, or monetize user data. All telemetry is used exclusively for community leaderboard gamification.</p>
@@ -170,7 +189,9 @@
 <ol>
 <li><strong>DDoS Protection &amp; Web Application Firewall (WAF):</strong> Mitigates abusive automated queries.</li>
 <li><strong>Payload Sanitization &amp; Security Shield:</strong> The Cloudflare Worker inspects every telemetry, erasure, and support-report payload before it reaches the database. Requests matching Discord user-token shapes, <code>Bearer</code> credentials, <code>password</code>, or <code>authorization</code> patterns are rejected with <strong>400 Bad Request</strong> and are never written to D1 or KV.</li>
-<li><strong>No Plaintext Network Addresses:</strong> Rate-limit keys use a salted SHA-256 hash of the client address that rotates every UTC day. Plaintext IP addresses are never written to any table, and no IP address is ever returned by the public API.</li>
+<li><strong>No Plaintext Network Addresses:</strong> Rate-limit and anti-abuse keys use a non-reversible, salted SHA-256 hash of the client network address that rotates every UTC day. Plaintext IP addresses are never written to any table, and no IP address is ever returned by the public API.</li>
+<li><strong>Automated Velocity &amp; Integrity Checks:</strong> Every opted-in leaderboard submission undergoes automated plausibility checks before it reaches the leaderboard: per-quest Orb bounds (a single event may not claim more than 2,500 Orbs), realistic quest-duration thresholds, duplicate/replay detection, and timestamp velocity (for example, more than one completion within fourteen minutes, or more than 10,000 Orbs within one hour, per device or network integrity hash). High-risk submissions are flagged, and when <strong>Strict Auto-Shield</strong> is enabled they are silently discarded server-side.</li>
+<li><strong>Hash-Based Enforcement, Never Plaintext Surveillance:</strong> Administrative bans are keyed only to non-reversible salted device and network integrity hashes. Permanent bans, automatically expiring temporary bans, and silent shadow-restrictions never require or retain a plaintext IP address. Shadow-restricted submissions receive a normal success response while being discarded, so automated abusers cannot detect enforcement.</li>
 <li><strong>Transport Layer Security (TLS 1.3):</strong> All traffic is encrypted in transit using industry-standard TLS.</li>
 </ol>
 <hr>
