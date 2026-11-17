@@ -23,7 +23,13 @@ The main deployment is the Vite landing page. The leaderboard and admin sites ar
 ```bash
 npx wrangler d1 execute lunarquest-ledger --remote --file=schema.sql
 npx wrangler d1 execute lunarquest-ledger --remote --file=migrations/0002_admin_ops.sql
+npx wrangler d1 execute lunarquest-ledger --remote --file=migrations/0003_erasure_hash.sql
 ```
+
+All three Pages projects must use the same `DB` binding from the shared `wrangler.toml`
+(`lunarquest-ledger`). The desktop app and leaderboard site call the canonical API at
+`https://lunarquest.pages.dev/api/*`; the admin console stays same-origin on its own hostname
+because its session cookies are host-bound, but it reads and writes the same D1 ledger.
 
 The only initial state is:
 
