@@ -285,10 +285,10 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         </div>
       </div>
 
-      {/* Search & Actions Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      {/* Search & Actions Bar - Responsive */}
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
         {/* Sleek Search */}
-        <div className="relative flex-1 max-w-md">
+        <div className="relative flex-1 min-w-[220px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
           <input
             type="text"
@@ -308,15 +308,15 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center space-x-2 shrink-0">
+        <div className="flex items-center space-x-2 shrink-0 flex-wrap gap-y-2">
           <button
             onClick={onFetchRemoteList}
             disabled={isFetchingRemote}
-            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.04] hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white transition-all disabled:opacity-50"
+            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.04] hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white transition-all disabled:opacity-50 shrink-0"
             title="Sync latest detectable games library and cloud active quest feed"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-zinc-400 ${isFetchingRemote ? "animate-spin" : ""}`} />
-            <span>{isFetchingRemote ? "Syncing..." : "Sync Full Library"}</span>
+            <span>{isFetchingRemote ? "Syncing..." : "Sync Library"}</span>
           </button>
 
           <button
@@ -328,7 +328,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 openUrl(url).catch(() => window.open(url, "_blank"));
               }
             }}
-            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.04] hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white transition-all shadow-sm"
+            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.04] hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white transition-all shadow-sm shrink-0"
             title="Request a missing game or report an issue directly in-app"
           >
             <MessageSquarePlus className="w-3.5 h-3.5 text-zinc-400" />
@@ -337,7 +337,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 
           <button
             onClick={() => setShowCustomModal(true)}
-            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white hover:bg-zinc-200 text-black font-semibold transition-all shadow-sm active:scale-98"
+            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white hover:bg-zinc-200 text-black font-semibold transition-all shadow-sm active:scale-98 shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Custom Game</span>
@@ -361,8 +361,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               onClick={() => handleFilterChange(tab.key as any)}
               className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-all ${
                 selectedFilter === tab.key
-                  ? "bg-white/[0.08] text-white border border-white/[0.1]"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.02]"
+                  ? "bg-white text-black font-semibold shadow-sm"
+                  : "text-zinc-400 hover:text-white hover:bg-white/5"
               }`}
             >
               {tab.label}
@@ -372,7 +372,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 
         <div className="flex items-center justify-between sm:justify-end space-x-3 text-[11px] font-mono text-zinc-400">
           <span>
-            Showing <strong className="text-zinc-200">{filteredGames.length > 0 ? startIndex + 1 : 0}–{Math.min(startIndex + pageSize, filteredGames.length)}</strong> of <strong className="text-sky-400">{filteredGames.length.toLocaleString()}</strong> games
+            Showing <strong className="text-zinc-200">{filteredGames.length > 0 ? startIndex + 1 : 0}–{Math.min(startIndex + pageSize, filteredGames.length)}</strong> of <strong className="text-white">{filteredGames.length.toLocaleString()}</strong> games
           </span>
           <span className="text-zinc-600 hidden sm:inline">&bull;</span>
           <span className="px-2 py-0.5 rounded bg-white/[0.04] text-[10px] uppercase text-zinc-300">
@@ -381,8 +381,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         </div>
       </div>
 
-      {/* Game Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+      {/* Game Cards Grid - Responsive 2 columns on medium, 3 on xl */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
         {pageGames.map((game) => {
           const { targetExec, displayExec, isFallback, osTag, totalCount } = getGameExecInfo(game);
           const isCurrentlyActive = activeExecNames.has(targetExec) || activeExecNames.has(displayExec);

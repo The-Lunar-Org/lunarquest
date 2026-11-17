@@ -1,0 +1,108 @@
+/**
+ * LunarQuest Safe Telemetry Client
+ * Connects desktop client to Cloudflare Leaderboard & Quest Stats Edge API.
+ * 
+ * Strict Privacy Safeguards:
+ * 1. Checks that the user has explicitly opted in (GDPR Art. 6(1)(a)).
+ * 2. Blocks any payload containing credential patterns (tokens, passwords, keys).
+ * 3. Transmits ONLY safe, non-sensitive public gameplay metadata.
+ */
+
+export interface SafeQuestReportPayload {
+  username: string;
+  avatarBadge?: string;
+  platform: string;
+  clientVersion?: string;
+  gameId: string;
+  gameName: string;
+  questTitle: string;
+  durationMinutes?: number;
+  orbsEarned?: number;
+}
+
+const DEFAULT_EDGE_API_URL = "https://lunarquest.pages.dev/api/telemetry/quest-complete";
+const STORAGE_OPTIN_KEY = "lunarquest_leaderboard_optin";
+const STORAGE_HANDLE_KEY = "lunarquest_leaderboard_handle";
+
+export function isLeaderboardOptedIn(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_OPTIN_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function setLeaderboardOptIn(enabled: boolean, handle?: string): void {
+  try {
+    localStorage.setItem(STORAGE_OPTIN_KEY, enabled ? "true" : "false");
+    if (handle) {
+      localStorage.setItem(STORAGE_HANDLE_KEY, handle.trim().slice(0, 32));
+    }
+  } catch (err) {
+    console.error("Failed to update opt-in state:", err);
+  }
+}
+
+export function getSavedHandle(): string {
+  try {
+    return localStorage.getItem(STORAGE_HANDLE_KEY) || "AstroRunner#" + Math.floor(1000 + Math.random() * 9000);
+  } catch {
+    return "AstroRunner#4021";
+  }
+}
+
+/**
+ * Report quest completion to Cloudflare Edge API safely
+ */
+export async function reportQuestCompletionSafely(
+  payload: SafeQuestReportPayload,
+  apiUrl: string = DEFAULT_EDGE_API_URL
+): Promise<{ success: boolean; message: string }> {
+  // 1. Verify user explicit consent
+  if (!isLeaderboardOptedIn()) {
+    return {
+      success: false,
+      message: "Telemetry skipped: User has not opted into the public community leaderboard."
+    };
+  }
+
+  // 2. Security Shield: Prevent accidental leak of sensitive credentials
+  const serialized = JSON.stringify(payload);
+  if (/token|password|auth|secret|credential|cookie|discord_token/i.test(serialized)) {
+    console.error("[Privacy Shield] Blocked telemetry payload containing sensitive keys.");
+    return {
+      success: false,
+      message: "Security violation: Sensitive parameters detected. Payload blocked by local privacy shield."
+    };
+  }
+
+  // 3. Dispatch safe telemetry to Cloudflare Edge
+  try {
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        ...payload,
+        hasOptedIn: true
+      })
+    });
+
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || `HTTP ${response.status}`);
+    }
+
+    return {
+      success: true,
+      message: result.message || "Quest broadcast successfully."
+    };
+  } catch (error: any) {
+    console.warn("[LunarQuest Telemetry] Notice:", error.message);
+    return {
+      success: false,
+      message: error.message
+    };
+  }
+}

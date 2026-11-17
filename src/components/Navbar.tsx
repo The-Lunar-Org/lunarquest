@@ -1,13 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
-  Shield,
   Radio,
   Terminal,
   Laptop,
   Activity,
   Film,
   MessageSquarePlus,
-  ArrowUpRight,
   Heart,
   Volume2,
   VolumeX,
@@ -34,7 +32,6 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   setActiveTab,
-  openLegalModal,
   openUpdateModal,
   openDiscordModal,
   openOnboardingModal,
@@ -55,34 +52,34 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="border-b border-white/10 bg-black/90 backdrop-blur-xl sticky top-0 z-30 transition-all">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
+    <header className="border-b border-white/10 bg-black/90 backdrop-blur-xl sticky top-0 z-30 transition-all select-none">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 h-14 flex items-center justify-between gap-2">
         {/* Brand identity: Clean Minimal Logo in Code */}
         <button
           onClick={() => setActiveTab("catalog")}
-          className="flex items-center space-x-2.5 group text-left focus:outline-none"
+          className="flex items-center space-x-2 group text-left focus:outline-none shrink-0"
         >
-          <div className="flex items-center justify-center w-7.5 h-7.5 rounded-lg bg-white/5 border border-white/10 group-hover:border-white/30 transition-all duration-200">
-            <LunarLogo size={20} glow={false} />
+          <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-white/5 border border-white/10 group-hover:border-white/30 transition-all duration-200">
+            <LunarLogo size={18} glow={false} />
           </div>
-          <div className="flex items-baseline space-x-1.5">
-            <span className="text-sm font-bold tracking-tight text-white font-sans">
+          <div className="flex items-center space-x-1.5">
+            <span className="text-sm font-bold tracking-tight text-white font-sans hidden sm:inline">
               LunarQuest
             </span>
-            <span className="hidden sm:inline-block text-[9px] font-mono text-zinc-400 uppercase tracking-widest border border-white/10 px-1 py-0.5 rounded">
-              v1.1.0
+            <span className="text-[9px] font-mono text-zinc-400 border border-white/10 px-1 py-0.5 rounded shrink-0">
+              v1.2.0
             </span>
           </div>
         </button>
 
-        {/* Minimal Center Navigation Tabs */}
-        <nav className="flex items-center p-0.5 rounded-xl bg-white/[0.04] border border-white/10 overflow-x-auto scrollbar-none">
+        {/* Minimal Center Navigation Tabs - Fully Responsive */}
+        <nav className="flex items-center p-0.5 rounded-xl bg-white/[0.04] border border-white/10 shrink-0">
           {[
-            { id: "catalog", label: "Quests", icon: Laptop },
-            { id: "video", label: "Video Quests", icon: Film },
-            { id: "ipc", label: "Direct IPC", icon: Radio },
-            { id: "runners", label: "Runners", icon: Terminal },
-            { id: "diagnostics", label: "Diagnostics", icon: Activity },
+            { id: "catalog", label: "Quests", shortLabel: "Quests", icon: Laptop },
+            { id: "video", label: "Video Quests", shortLabel: "Videos", icon: Film },
+            { id: "ipc", label: "Direct IPC", shortLabel: "IPC", icon: Radio },
+            { id: "runners", label: "Runners", shortLabel: "Runners", icon: Terminal },
+            { id: "diagnostics", label: "Diagnostics", shortLabel: "Stats", icon: Activity },
           ].map((item) => {
             const Icon = item.icon;
             const isCurrent = activeTab === item.id;
@@ -90,37 +87,35 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id as any)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-all duration-150 flex items-center space-x-1.5 ${
+                className={`px-2 sm:px-2.5 md:px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all duration-150 flex items-center space-x-1.5 ${
                   isCurrent
                     ? "bg-white text-black font-semibold shadow-sm"
                     : "text-zinc-400 hover:text-white hover:bg-white/[0.05]"
                 }`}
+                title={item.label}
               >
                 <Icon className={`w-3.5 h-3.5 shrink-0 ${isCurrent ? "text-black" : "text-zinc-400"}`} />
-                <span className="whitespace-nowrap">{item.label}</span>
+                <span className="hidden md:inline">{item.label}</span>
+                <span className="inline md:hidden">{item.shortLabel}</span>
               </button>
             );
           })}
         </nav>
 
-        {/* Minimal Right Controls */}
-        <div className="flex items-center space-x-2">
-          {activeCount > 0 ? (
-            <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-white/10 border border-white/20 text-white text-xs font-mono">
+        {/* Minimal Right Controls - Zero Overflow Grid */}
+        <div className="flex items-center space-x-1.5 shrink-0">
+          {/* Active Session Indicator */}
+          {activeCount > 0 && (
+            <div className="flex items-center space-x-1.5 px-2 py-1 rounded-lg bg-white/10 border border-white/20 text-white text-[11px] font-mono shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               <span>{activeCount} Active</span>
-            </div>
-          ) : (
-            <div className="hidden sm:flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-white/[0.02] border border-white/5 text-zinc-500 text-xs font-mono">
-              <span className="w-1.5 h-1.5 rounded-full bg-zinc-600" />
-              <span>Idle</span>
             </div>
           )}
 
           {/* Sound Alert Toggle */}
           <button
             onClick={handleToggleAudio}
-            className={`p-1.5 rounded-lg border text-xs transition-all ${
+            className={`p-1.5 rounded-lg border text-xs transition-all shrink-0 ${
               isAudioEnabled
                 ? "bg-white/10 border-white/20 text-white"
                 : "bg-white/[0.02] border-white/5 text-zinc-500 hover:text-zinc-300"
@@ -133,11 +128,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Support Lunar on Ko-fi */}
           <button
             onClick={handleOpenKofi}
-            className="flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white transition-all shrink-0"
+            className="flex items-center space-x-1 px-2 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white transition-all shrink-0"
             title="Support Project Lunar on Ko-fi (ko-fi.com/1tslunar)"
           >
             <Heart className="w-3.5 h-3.5 text-red-400 fill-red-400/20" />
-            <span className="hidden md:inline">Support</span>
+            <span className="hidden xl:inline">Support</span>
           </button>
 
           {/* In-App Report / Request Button */}
@@ -147,13 +142,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             title="Submit Bug Report or Game Request directly to server"
           >
             <MessageSquarePlus className="w-3.5 h-3.5 text-white" />
-            <span className="hidden sm:inline">Report / Request</span>
+            <span className="hidden lg:inline">Report / Request</span>
           </button>
 
           {/* Setup / Onboarding Guide */}
           <button
             onClick={openOnboardingModal}
-            className="p-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 text-zinc-400 hover:text-white transition-all"
+            className="p-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 text-zinc-400 hover:text-white transition-all shrink-0"
             title="Open Setup Guide & OS Instructions"
           >
             <HelpCircle className="w-3.5 h-3.5" />
@@ -162,11 +157,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Auto-Updater */}
           <button
             onClick={openUpdateModal}
-            className="hidden lg:flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 text-zinc-400 hover:text-white transition-all"
+            className="p-1.5 lg:px-2.5 lg:py-1.5 rounded-lg text-xs font-medium bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 text-zinc-400 hover:text-white transition-all shrink-0"
             title="Check latest releases"
           >
-            <RefreshCw className="w-3 h-3" />
-            <span>Update</span>
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span className="hidden xl:inline ml-1">Update</span>
           </button>
         </div>
       </div>
