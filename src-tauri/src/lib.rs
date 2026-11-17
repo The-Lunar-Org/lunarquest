@@ -146,6 +146,33 @@ async fn fetch_discord_detectable_games(handle: AppHandle, force_refresh: Option
 }
 
 #[tauri::command]
+async fn fetch_latest_github_release() -> Result<String, String> {
+    let client = reqwest::Client::builder()
+        .user_agent("LunarQuest-Desktop-App/1.1.0 (macOS/Darwin)")
+        .build()
+        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+
+    let url = "https://api.github.com/repos/The-Lunar-Org/lunarquest/releases/latest";
+    let res = client
+        .get(url)
+        .header("Accept", "application/vnd.github.v3+json")
+        .send()
+        .await
+        .map_err(|e| format!("Failed to connect to GitHub releases: {}", e))?;
+
+    if !res.status().is_success() {
+        return Err(format!("GitHub API responded with status {}", res.status()));
+    }
+
+    let text = res
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read release data: {}", e))?;
+
+    Ok(text)
+}
+
+#[tauri::command]
 fn get_system_diagnostic_info() -> Result<SystemDiagnosticInfo, String> {
     let active = process_manager::get_active_games_list();
     
@@ -272,7 +299,8 @@ pub fn run() {
             fetch_gamelist_gh_mirror,
             get_system_diagnostic_info,
             check_discord_devtools,
-            enable_discord_devtools
+            enable_discord_devtools,
+            fetch_latest_github_release
         ])
         .run(tauri::generate_context!())
         .expect("LunarQuest: runtime failure during Tauri application initialization");
