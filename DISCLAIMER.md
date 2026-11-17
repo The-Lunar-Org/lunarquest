@@ -44,6 +44,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ---
 
-### 5. CONTACT & INQUIRIES
+### 5. ARTWORK & LOGO ATTRIBUTION NOTICE
+The LunarQuest emblem illustration (celestial hand and starlight visual) is sourced from Pinterest. All copyrights, moral rights, and intellectual property in the original illustration belong entirely to the original author, artist, and copyright owner. Project Lunar and LunarQuest claim no proprietary ownership or exclusive rights over the original artwork.
+
+If you are the original artist or copyright holder of this artwork and wish to request modification of attribution or removal, please contact us immediately:  
+**Email:** `contact.theraj01@gmail.com`
+
+---
+
+### 6. CONTACT & INQUIRIES
 For trademark notices, takedown requests, or inquiries regarding this Disclaimer, please reach out to:  
 **Email:** `contact.theraj01@gmail.com`

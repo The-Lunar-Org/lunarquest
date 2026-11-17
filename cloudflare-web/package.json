@@ -1,0 +1,14 @@
+{
+  "name": "lunarquest-cloudflare-dashboard",
+  "version": "1.1.0",
+  "description": "LunarQuest Community Leaderboard & Quest Stats on Cloudflare",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "pages:dev": "wrangler pages dev ./public",
+    "deploy": "wrangler pages deploy ./public --project-name=lunarquest-leaderboard"
+  },
+  "devDependencies": {
+    "wrangler": "^3.109.0"
+  }
+}

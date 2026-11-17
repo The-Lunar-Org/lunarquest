@@ -172,6 +172,30 @@ async fn fetch_latest_github_release() -> Result<String, String> {
     Ok(text)
 }
 
+fn validate_quest_feed_json(text: &str) -> bool {
+    if let Ok(val) = serde_json::from_str::<serde_json::Value>(text) {
+        if let Some(arr) = val.as_array() {
+            return !arr.is_empty()
+                && arr.iter().all(|item| {
+                    item.get("id").is_some() && item.get("name").is_some()
+                })
+                && arr.iter().all(|item| {
+                    if let Some(execs) = item.get("executables").and_then(|e| e.as_array()) {
+                        execs.iter().all(|ex| {
+                            ex.get("name")
+                                .and_then(|n| n.as_str())
+                                .map(|n| !n.contains("..") && !n.starts_with('/') && !n.starts_with('\\'))
+                                .unwrap_or(true)
+                        })
+                    } else {
+                        true
+                    }
+                });
+        }
+    }
+    false
+}
+
 #[tauri::command]
 async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
     let app_data_dir = handle
@@ -196,7 +220,7 @@ async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
         if let Ok(res) = client.get(*url).send().await {
             if res.status().is_success() {
                 if let Ok(text) = res.text().await {
-                    if text.len() > 10 && text.contains("id") {
+                    if validate_quest_feed_json(&text) {
                         let _ = std::fs::write(&cache_file, &text);
                         return Ok(text);
                     }
@@ -208,13 +232,13 @@ async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
     // Fallback: cached file
     if cache_file.exists() {
         if let Ok(text) = std::fs::read_to_string(&cache_file) {
-            if text.len() > 10 {
+            if validate_quest_feed_json(&text) {
                 return Ok(text);
             }
         }
     }
 
-    Err("Could not fetch active quests feed and no offline cache available.".to_string())
+    Err("Could not fetch active quests feed and no valid offline cache available.".to_string())
 }
 
 #[tauri::command]
@@ -236,14 +260,33 @@ async fn submit_in_app_report(
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs();
-    let ticket_id = format!("LUNAR-{}-{:04}", timestamp, timestamp % 10000);
+
+    // LOW-02: Cryptographically unguessable ticket ID
+    let random_suffix = uuid::Uuid::new_v4().to_string();
+    let ticket_id = format!("LUNAR-{}-{}", timestamp, &random_suffix[..8].to_uppercase());
+
+    // MED-04: Sanitize user input to prevent Discord webhook injection / @everyone abuse
+    let sanitize_input = |text: &str, max_len: usize| -> String {
+        text.chars()
+            .take(max_len)
+            .collect::<String>()
+            .replace('@', "(at)")
+            .replace('`', "'")
+    };
+
+    let safe_title = sanitize_input(&title, 128);
+    let safe_desc = sanitize_input(&description, 2048);
+    let safe_contact = contact
+        .as_deref()
+        .map(|c| sanitize_input(c, 128))
+        .unwrap_or_else(|| "Anonymous User".to_string());
 
     let report_payload = serde_json::json!({
         "ticket_id": ticket_id,
         "type": report_type,
-        "title": title,
-        "description": description,
-        "contact": contact.clone().unwrap_or_else(|| "Anonymous User".to_string()),
+        "title": safe_title,
+        "description": safe_desc,
+        "contact": safe_contact,
         "os": std::env::consts::OS,
         "arch": std::env::consts::ARCH,
         "version": env!("CARGO_PKG_VERSION"),
@@ -268,8 +311,8 @@ async fn submit_in_app_report(
             let embed = serde_json::json!({
                 "content": format!("📥 **New In-App LunarQuest Submission** [`{}`]", ticket_id),
                 "embeds": [{
-                    "title": format!("[{}] {}", report_type.to_uppercase(), title),
-                    "description": description,
+                    "title": format!("[{}] {}", report_type.to_uppercase(), safe_title),
+                    "description": safe_desc,
                     "color": 0xffffff,
                     "fields": [
                         { "name": "Ticket ID", "value": ticket_id.clone(), "inline": true },
@@ -358,7 +401,12 @@ fn check_discord_devtools() -> Result<bool, String> {
 }
 
 #[tauri::command]
-fn enable_discord_devtools() -> Result<String, String> {
+fn enable_discord_devtools(confirmation_token: String) -> Result<String, String> {
+    const REQUIRED_TOKEN: &str = "I_UNDERSTAND_THIS_ENABLES_DISCORD_DEVTOOLS";
+    if confirmation_token != REQUIRED_TOKEN {
+        return Err("Security Confirmation Failed: Invalid confirmation token provided.".to_string());
+    }
+
     let mut updated_any = false;
     let mut errors = Vec::new();
 
