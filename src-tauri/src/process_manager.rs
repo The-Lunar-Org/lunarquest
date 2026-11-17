@@ -154,32 +154,52 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
         p
     };
 
-    let is_bundle = clean_exec.ends_with(".app");
+    let _is_bundle = clean_exec.ends_with(".app");
 
     #[cfg(target_os = "macos")]
     {
-        let final_bundle_path: PathBuf;
-        if is_bundle {
-            let bundle_path = target_dir.join(&clean_exec);
-            let macos_dir = bundle_path.join("Contents/MacOS");
-            fs::create_dir_all(&macos_dir)
-                .map_err(|e| format!("Failed to create bundle directories: {}", e))?;
+        // On macOS, ALWAYS construct a proper macOS Application Bundle (.app)
+        // Discord's macOS game detection engine (discord_game_utils.node) exclusively
+        // recognizes macOS GUI applications with an Info.plist containing CFBundleDisplayName
+        // and registered in NSWorkspace. Running a bare POSIX binary directly (especially .exe)
+        // is ignored by Discord Quests.
+        let bundle_name = if clean_exec.ends_with(".app") {
+            clean_exec.clone()
+        } else {
+            let stripped = clean_exec.strip_suffix(".exe").unwrap_or(&clean_exec);
+            format!("{}.app", stripped)
+        };
 
-            let binary_name = clean_exec.strip_suffix(".app").unwrap_or(&clean_exec);
-            let dst_binary = macos_dir.join(binary_name);
-            fs::copy(&runner_src, &dst_binary)
-                .map_err(|e| format!("Failed to copy runner binary to bundle: {}", e))?;
+        let bundle_path = target_dir.join(&bundle_name);
+        let macos_dir = bundle_path.join("Contents/MacOS");
+        fs::create_dir_all(&macos_dir)
+            .map_err(|e| format!("Failed to create bundle directories: {}", e))?;
 
-            use std::os::unix::fs::PermissionsExt;
-            let mut perms = fs::metadata(&dst_binary)
-                .map_err(|e| format!("Failed to read metadata: {}", e))?
-                .permissions();
-            perms.set_mode(0o755);
-            fs::set_permissions(&dst_binary, perms)
-                .map_err(|e| format!("Failed to set permissions: {}", e))?;
+        let binary_name = bundle_name.strip_suffix(".app").unwrap_or(&bundle_name);
+        let dst_binary = macos_dir.join(binary_name);
+        fs::copy(&runner_src, &dst_binary)
+            .map_err(|e| format!("Failed to copy runner binary to bundle: {}", e))?;
 
-            let info_plist_content = format!(
-                r#"<?xml version="1.0" encoding="UTF-8"?>
+        use std::os::unix::fs::PermissionsExt;
+        let mut perms = fs::metadata(&dst_binary)
+            .map_err(|e| format!("Failed to read metadata: {}", e))?
+            .permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&dst_binary, perms.clone())
+            .map_err(|e| format!("Failed to set permissions: {}", e))?;
+
+        // If the game also expects the original raw binary name (e.g. asphalt9_steam_x64_rtl.exe),
+        // copy runner inside Contents/MacOS so both process name lookups succeed
+        if !clean_exec.ends_with(".app") && clean_exec != binary_name {
+            let alt_binary = macos_dir.join(&clean_exec);
+            let _ = fs::copy(&runner_src, &alt_binary);
+            let mut alt_perms = perms.clone();
+            alt_perms.set_mode(0o755);
+            let _ = fs::set_permissions(&alt_binary, alt_perms);
+        }
+
+        let info_plist_content = format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -188,7 +208,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
     <key>CFBundleExecutable</key>
     <string>{binary}</string>
     <key>CFBundleIdentifier</key>
-    <string>com.projectlunar.sim.{binary}</string>
+    <string>com.projectlunar.sim.{app_id}</string>
     <key>CFBundleName</key>
     <string>{title}</string>
     <key>CFBundlePackageType</key>
@@ -199,76 +219,40 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
     <string>11.0</string>
 </dict>
 </plist>"#,
-                title = config.game_name,
-                binary = binary_name
-            );
+            title = config.game_name,
+            binary = binary_name,
+            app_id = config.app_id
+        );
 
-            fs::write(bundle_path.join("Contents/Info.plist"), info_plist_content)
-                .map_err(|e| format!("Failed to write Info.plist: {}", e))?;
+        fs::write(bundle_path.join("Contents/Info.plist"), info_plist_content)
+            .map_err(|e| format!("Failed to write Info.plist: {}", e))?;
 
-            // Spawn the bundle binary directly to guarantee long-lived process PID
-            // that matches the CFBundleExecutable and stays alive for the entire quest session
-            let mut cmd = std::process::Command::new(&dst_binary);
-            cmd.args(["--title", &config.game_name]);
+        // Spawn the bundle binary directly to guarantee long-lived process PID
+        // that matches the CFBundleExecutable and stays alive for the entire quest session
+        let mut cmd = std::process::Command::new(&dst_binary);
+        cmd.args(["--title", &config.game_name]);
 
-            let child = cmd
-                .spawn()
-                .map_err(|e| format!("Failed to spawn bundle executable {:?}: {}", dst_binary, e))?;
-            let runner_pid = child.id();
+        let child = cmd
+            .spawn()
+            .map_err(|e| format!("Failed to spawn bundle executable {:?}: {}", dst_binary, e))?;
+        let runner_pid = child.id();
 
-            final_bundle_path = bundle_path;
+        let final_bundle_path = bundle_path;
 
-            let record = ActiveGameRecord {
-                app_id: config.app_id,
-                game_name: config.game_name,
-                exec_name: config.exec_name,
-                bundle_path: final_bundle_path.to_string_lossy().to_string(),
-                launched_at: chrono_timestamp_now(),
-                runner_pid,
-            };
+        let record = ActiveGameRecord {
+            app_id: config.app_id,
+            game_name: config.game_name,
+            exec_name: config.exec_name,
+            bundle_path: final_bundle_path.to_string_lossy().to_string(),
+            launched_at: chrono_timestamp_now(),
+            runner_pid,
+        };
 
-            let mut lock = ACTIVE_GAMES.lock().unwrap();
-            lock.retain(|g| g.exec_name != record.exec_name);
-            lock.push(record.clone());
+        let mut lock = ACTIVE_GAMES.lock().unwrap();
+        lock.retain(|g| g.exec_name != record.exec_name);
+        lock.push(record.clone());
 
-            return Ok(record);
-        } else {
-            let direct_binary = target_dir.join(&clean_exec);
-            fs::copy(&runner_src, &direct_binary)
-                .map_err(|e| format!("Failed to copy runner binary: {}", e))?;
-
-            use std::os::unix::fs::PermissionsExt;
-            let mut perms = fs::metadata(&direct_binary)
-                .map_err(|e| format!("Failed to read metadata: {}", e))?
-                .permissions();
-            perms.set_mode(0o755);
-            fs::set_permissions(&direct_binary, perms)
-                .map_err(|e| format!("Failed to set permissions: {}", e))?;
-
-            let mut cmd = std::process::Command::new(&direct_binary);
-            cmd.args(["--title", &config.game_name]);
-            let child = cmd
-                .spawn()
-                .map_err(|e| format!("Failed to spawn process {:?}: {}", direct_binary, e))?;
-            let runner_pid = child.id();
-
-            final_bundle_path = direct_binary;
-
-            let record = ActiveGameRecord {
-                app_id: config.app_id,
-                game_name: config.game_name,
-                exec_name: config.exec_name,
-                bundle_path: final_bundle_path.to_string_lossy().to_string(),
-                launched_at: chrono_timestamp_now(),
-                runner_pid,
-            };
-
-            let mut lock = ACTIVE_GAMES.lock().unwrap();
-            lock.retain(|g| g.exec_name != record.exec_name);
-            lock.push(record.clone());
-
-            return Ok(record);
-        }
+        return Ok(record);
     }
 
     #[cfg(target_os = "windows")]

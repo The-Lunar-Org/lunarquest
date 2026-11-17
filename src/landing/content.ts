@@ -14,9 +14,9 @@ export const RELEASE = {
 } as const;
 
 export const NAV_ITEMS = [
-  { label: "Interface", index: "01", href: "#interface" },
-  { label: "System", index: "02", href: "#system" },
-  { label: "Specs", index: "03", href: "#specs" },
+  { label: "Community", index: "01", href: "#community" },
+  { label: "Interface", index: "02", href: "#interface" },
+  { label: "System", index: "03", href: "#system" },
 ] as const;
 
 export type SceneId = "catalog" | "ipc" | "video" | "runners";
@@ -26,7 +26,6 @@ export interface Feature {
   index: string;
   label: string;
   title: string;
-  description: string;
   meta: [string, string];
 }
 
@@ -36,8 +35,6 @@ export const FEATURES: Feature[] = [
     index: "01",
     label: "Catalog",
     title: "Index every detectable title.",
-    description:
-      "Search 25,296 entries, inspect executables, and start a session without the game.",
     meta: ["25,296 TITLES", "DISK-CACHED"],
   },
   {
@@ -45,8 +42,6 @@ export const FEATURES: Feature[] = [
     index: "02",
     label: "Direct IPC",
     title: "Write presence to the local socket.",
-    description:
-      "Opcode 0 handshake. Opcode 1 SET_ACTIVITY. No account token involved.",
     meta: ["UDS / NAMED PIPE", "LOCAL ONLY"],
   },
   {
@@ -54,8 +49,6 @@ export const FEATURES: Feature[] = [
     index: "03",
     label: "Video quests",
     title: "Keep the tab awake.",
-    description:
-      "Suppress away-pause while audio stays muted and playback remains at 1.0x.",
     meta: ["MUTED AUDIO", "1.0X PLAYBACK"],
   },
   {
@@ -63,22 +56,17 @@ export const FEATURES: Feature[] = [
     index: "04",
     label: "Runners",
     title: "Native processes, three platforms.",
-    description:
-      "ARM64, x86-64, and Musl binaries with the window titles Discord validates.",
     meta: ["MACOS / WINDOWS / LINUX", "NO WRAPPER"],
   },
 ];
 
 export const SPECS = [
-  { label: "Runtime", value: "Tauri 2 / Rust", detail: "Native host and IPC bridge" },
-  { label: "Frontend", value: "React 19 / TypeScript", detail: "Typed interface layer" },
-  { label: "Targets", value: "macOS arm64 · Windows x64 · Linux musl", detail: "Three compiled runner formats" },
-  { label: "Catalog", value: "25,296 detectable titles", detail: "Searchable and disk-cached" },
-  { label: "Transport", value: "Unix socket / Named pipe", detail: "Discord local IPC" },
-  { label: "Credentials", value: "None requested", detail: "No token access by design" },
-  { label: "Telemetry", value: "Opt-in only", detail: "Leaderboard requires consent" },
-  { label: "Quest threshold", value: "15:00", detail: "Live progress and claim alert" },
-  { label: "Release", value: "v1.2.1 / stable", detail: "Apple Silicon build" },
+  { label: "Runtime", value: "Tauri 2 / Rust" },
+  { label: "Targets", value: "macOS arm64 · Windows x64 · Linux musl" },
+  { label: "Catalog", value: "25,296 detectable titles" },
+  { label: "Transport", value: "Unix socket / Named pipe" },
+  { label: "Credentials", value: "None requested" },
+  { label: "Telemetry", value: "Opt-in only" },
 ] as const;
 
 export const TICKER_ITEMS = [

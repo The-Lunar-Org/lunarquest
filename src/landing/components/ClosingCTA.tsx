@@ -25,7 +25,7 @@ export const ClosingCTA: React.FC = () => (
       <div className="grid gap-12 lg:grid-cols-12 lg:gap-10">
         <Reveal className="lg:col-span-8">
           <div className="flex items-center gap-2 font-mono text-[8px] uppercase tracking-[0.16em] text-zinc-500">
-            <span className="text-zinc-500">04</span>
+            <span className="text-zinc-500">05</span>
             <span className="h-px w-4 bg-white/20" />
             <span>Download</span>
           </div>
@@ -35,8 +35,7 @@ export const ClosingCTA: React.FC = () => (
             <span className="text-[#8f8f8f]">Zero tokens.</span>
           </h2>
           <p className="mt-6 max-w-lg text-[13px] leading-7 text-zinc-500">
-            Install the native app, keep the Discord desktop client open, and let the local runner handle the
-            process table.
+            Keep Discord open. The native runner handles the process table.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-[8px] uppercase tracking-[0.12em] text-zinc-500">
             <span>macOS 11+</span>

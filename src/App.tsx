@@ -143,11 +143,30 @@ export const App: React.FC = () => {
     refreshSystemInfo();
     fetchActiveQuestsFeed();
 
-    // First-run onboarding check: Prompt EULA acceptance if not already accepted
-    const eulaAccepted = localStorage.getItem("lunarquest_eula_accepted_v1");
-    if (eulaAccepted !== "true") {
-      setIsOnboardingModalOpen(true);
-    }
+    // Permanent one-time onboarding check: Checks disk file ~/.lunarquest/ and localStorage
+    invoke<boolean>("check_onboarding_accepted")
+      .then((accepted) => {
+        if (accepted) {
+          localStorage.setItem("lunarquest_eula_accepted_v1", "true");
+          setIsOnboardingModalOpen(false);
+        } else {
+          const eulaLocal = localStorage.getItem("lunarquest_eula_accepted_v1");
+          if (eulaLocal === "true") {
+            invoke("save_onboarding_accepted", { accepted: true }).catch(() => {});
+            setIsOnboardingModalOpen(false);
+          } else {
+            setIsOnboardingModalOpen(true);
+          }
+        }
+      })
+      .catch(() => {
+        const eulaLocal = localStorage.getItem("lunarquest_eula_accepted_v1");
+        if (eulaLocal === "true") {
+          setIsOnboardingModalOpen(false);
+        } else {
+          setIsOnboardingModalOpen(true);
+        }
+      });
 
     // Silently load cached games from disk if available
     invoke<string>("fetch_discord_detectable_games", { forceRefresh: false })

@@ -18,37 +18,22 @@ import {
 import { LeaderboardUser, CommunityLeaderboardStats } from "../types";
 import { isLeaderboardOptedIn, setLeaderboardOptIn, getSavedHandle } from "../lib/telemetry";
 
-const FALLBACK_USERS: LeaderboardUser[] = [
-  { id: "usr_01", displayName: "Cyber Valkyrie", totalQuests: 48, totalMinutes: 720, totalOrbs: 33600, platform: "Desktop", favoriteGame: "Delta Force" },
-  { id: "usr_02", displayName: "Shadow Runner", totalQuests: 42, totalMinutes: 630, totalOrbs: 29400, platform: "Desktop", favoriteGame: "Warhammer 40,000: Space Marine 2" },
-  { id: "usr_03", displayName: "Astro Nova", totalQuests: 37, totalMinutes: 555, totalOrbs: 25900, platform: "Desktop", favoriteGame: "Genshin Impact" },
-  { id: "usr_04", displayName: "Kernel Panic", totalQuests: 35, totalMinutes: 525, totalOrbs: 24500, platform: "Desktop", favoriteGame: "THE FINALS" },
-  { id: "usr_05", displayName: "Neon Specter", totalQuests: 31, totalMinutes: 465, totalOrbs: 21700, platform: "Desktop", favoriteGame: "Honkai: Star Rail" },
-  { id: "usr_06", displayName: "Chrome Vanguard", totalQuests: 29, totalMinutes: 435, totalOrbs: 20300, platform: "Extension", favoriteGame: "Genshin Impact" },
-  { id: "usr_07", displayName: "Void Drifter", totalQuests: 28, totalMinutes: 420, totalOrbs: 19600, platform: "Desktop", favoriteGame: "Asphalt Legends Unite" },
-  { id: "usr_08", displayName: "Glitch Weaver", totalQuests: 25, totalMinutes: 375, totalOrbs: 17500, platform: "Desktop", favoriteGame: "Marvel Rivals" },
-  { id: "usr_09", displayName: "Lunar Echo", totalQuests: 22, totalMinutes: 330, totalOrbs: 15400, platform: "Desktop", favoriteGame: "Fortnite" },
-  { id: "usr_10", displayName: "Browser Pilot", totalQuests: 21, totalMinutes: 315, totalOrbs: 14700, platform: "Extension", favoriteGame: "Delta Force" },
-  { id: "usr_11", displayName: "Tux Pilot", totalQuests: 19, totalMinutes: 285, totalOrbs: 13300, platform: "Desktop", favoriteGame: "Dead by Daylight" },
-  { id: "usr_12", displayName: "Web Surge", totalQuests: 18, totalMinutes: 270, totalOrbs: 12600, platform: "Extension", favoriteGame: "Honkai: Star Rail" },
-  { id: "usr_13", displayName: "Quantum Rebel", totalQuests: 16, totalMinutes: 240, totalOrbs: 11200, platform: "Desktop", favoriteGame: "Lethal Company" },
-  { id: "usr_14", displayName: "Solaris Zen", totalQuests: 14, totalMinutes: 210, totalOrbs: 9800, platform: "Desktop", favoriteGame: "Zenless Zone Zero" },
-  { id: "usr_15", displayName: "Pixel Samurai", totalQuests: 11, totalMinutes: 165, totalOrbs: 7700, platform: "Desktop", favoriteGame: "Overwatch 2" },
-];
-
-const FALLBACK_STATS: CommunityLeaderboardStats = {
-  totalUsers: 15,
-  desktopRunners: 12,
-  extensionUsers: 3,
-  totalQuests: 396,
-  totalHours: 99,
-  totalOrbs: 277200,
-  activeNow: 6,
+const EMPTY_STATS: CommunityLeaderboardStats = {
+  totalUsers: 0,
+  desktopRunners: 0,
+  extensionUsers: 0,
+  totalQuests: 0,
+  totalHours: 0,
+  totalOrbs: 0,
+  activeNow: 0,
 };
 
+type LeaderboardStatus = "loading" | "live" | "building" | "offline";
+
 export const LeaderboardHub: React.FC = () => {
-  const [users, setUsers] = useState<LeaderboardUser[]>(FALLBACK_USERS);
-  const [stats, setStats] = useState<CommunityLeaderboardStats>(FALLBACK_STATS);
+  const [users, setUsers] = useState<LeaderboardUser[]>([]);
+  const [stats, setStats] = useState<CommunityLeaderboardStats>(EMPTY_STATS);
+  const [leaderboardStatus, setLeaderboardStatus] = useState<LeaderboardStatus>("loading");
   const [platformFilter, setPlatformFilter] = useState<"all" | "Desktop" | "Extension">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"quests" | "orbs" | "minutes">("quests");
@@ -76,8 +61,7 @@ export const LeaderboardHub: React.FC = () => {
   const fetchEdgeLeaderboard = async () => {
     setIsLoading(true);
     try {
-      // Try local edge development server or production Pages domain
-      const edgeHosts = ["http://localhost:8787", "https://lunarquest.pages.dev"];
+      const edgeHosts = ["https://lunar.pages.dev", "http://localhost:8787"];
       let loaded = false;
 
       for (const host of edgeHosts) {
@@ -92,18 +76,16 @@ export const LeaderboardHub: React.FC = () => {
             const statsData = await statsRes.json();
 
             if (leaderboardData.success && Array.isArray(leaderboardData.users)) {
-              // Map to strictly sanitized anti-stalking model
               const mappedUsers: LeaderboardUser[] = leaderboardData.users.map((u: any) => ({
                 id: u.id,
-                // Use display_name (clean name) and NEVER expose raw handles or discriminators
-                displayName: (u.display_name || u.username || "Astronaut Runner")
+                displayName: String(u.display_name || "Astronaut Runner")
                   .replace(/#\d+$/, "")
                   .replace(/[_-]([a-zA-Z0-9]+)$/, " $1")
                   .replace(/([a-z])([A-Z])/g, "$1 $2")
                   .trim(),
-                totalQuests: Number(u.total_quests || 0),
-                totalMinutes: Number(u.total_minutes || 0),
-                totalOrbs: Number(u.total_orbs || 0),
+                totalQuests: Number(u.total_quests) || 0,
+                totalMinutes: Number(u.total_minutes) || 0,
+                totalOrbs: Number(u.total_orbs) || 0,
                 platform: String(u.platform || "").toLowerCase().includes("extension")
                   ? "Extension"
                   : "Desktop",
@@ -115,26 +97,27 @@ export const LeaderboardHub: React.FC = () => {
 
             if (statsData.success && statsData.stats) {
               setStats({
-                totalUsers: statsData.stats.totalUsers || 15,
-                desktopRunners: statsData.stats.desktopRunners || 12,
-                extensionUsers: statsData.stats.extensionUsers || 3,
-                totalQuests: statsData.stats.totalQuests || 396,
-                totalHours: statsData.stats.totalHours || 99,
-                totalOrbs: statsData.stats.totalOrbs || 277200,
-                activeNow: statsData.stats.activeNow || 6,
+                totalUsers: Number(statsData.stats.totalUsers) || 0,
+                desktopRunners: Number(statsData.stats.desktopRunners) || 0,
+                extensionUsers: Number(statsData.stats.extensionUsers) || 0,
+                totalQuests: Number(statsData.stats.totalQuests) || 0,
+                totalHours: Number(statsData.stats.totalHours) || 0,
+                totalOrbs: Number(statsData.stats.totalOrbs) || 0,
+                activeNow: Number(statsData.stats.activeNow) || 0,
               });
+              setLeaderboardStatus(statsData.leaderboardStatus === "in_build" ? "building" : "live");
             }
 
             loaded = true;
             break;
           }
         } catch {
-          // Continue to next host fallback
+          continue;
         }
       }
 
       if (!loaded) {
-        console.log("Using cached community leaderboard data.");
+        setLeaderboardStatus("offline");
       }
       setLastRefreshed(new Date());
     } finally {
@@ -165,6 +148,8 @@ export const LeaderboardHub: React.FC = () => {
 
     return result.map((u, index) => ({ ...u, rank: index + 1 }));
   }, [users, platformFilter, searchQuery, sortBy]);
+
+  const hasStats = leaderboardStatus === "live" || leaderboardStatus === "building";
 
   return (
     <div className="max-w-6xl mx-auto space-y-5 animate-fade-in pb-12">
@@ -261,12 +246,23 @@ export const LeaderboardHub: React.FC = () => {
       {/* Header & Metric Summary Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-white/[0.08]">
         <div>
-          <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2 font-sans">
-            <Trophy className="w-5 h-5 text-white" />
-            <span>Community Quest Leaderboard</span>
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2 font-sans">
+              <Trophy className="w-5 h-5 text-white" />
+              <span>Community Quest Leaderboard</span>
+            </h2>
+            <span className="border border-white/15 bg-white/[0.04] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-zinc-300">
+              {leaderboardStatus === "building"
+                ? "In build"
+                : leaderboardStatus === "live"
+                ? "Live"
+                : leaderboardStatus === "loading"
+                ? "Connecting"
+                : "Offline"}
+            </span>
+          </div>
           <p className="text-xs text-zinc-400 mt-0.5">
-            Verified quest campaigns and community orbs claimed across Desktop runners and Chrome Companion extensions.
+            Verified community totals. No synthetic entries are displayed.
           </p>
         </div>
         <button
@@ -286,7 +282,9 @@ export const LeaderboardHub: React.FC = () => {
             <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">Total Quests</span>
             <Award className="w-3.5 h-3.5 text-zinc-400" />
           </div>
-          <div className="text-xl font-bold text-white font-mono">{stats.totalQuests.toLocaleString()}</div>
+          <div className="text-xl font-bold text-white font-mono">
+            {hasStats ? stats.totalQuests.toLocaleString() : "—"}
+          </div>
           <div className="text-[10px] text-zinc-400 mt-1">Verified Discord completions</div>
         </div>
 
@@ -295,7 +293,9 @@ export const LeaderboardHub: React.FC = () => {
             <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">Orbs Claimed</span>
             <Sparkles className="w-3.5 h-3.5 text-zinc-400" />
           </div>
-          <div className="text-xl font-bold text-white font-mono">{stats.totalOrbs.toLocaleString()}</div>
+          <div className="text-xl font-bold text-white font-mono">
+            {hasStats ? stats.totalOrbs.toLocaleString() : "—"}
+          </div>
           <div className="text-[10px] text-zinc-400 mt-1">Total community rewards</div>
         </div>
 
@@ -304,9 +304,11 @@ export const LeaderboardHub: React.FC = () => {
             <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">Active Runners</span>
             <Layers className="w-3.5 h-3.5 text-zinc-400" />
           </div>
-          <div className="text-xl font-bold text-white font-mono">{stats.totalUsers}</div>
+          <div className="text-xl font-bold text-white font-mono">
+            {hasStats ? stats.totalUsers : "—"}
+          </div>
           <div className="text-[10px] text-zinc-400 mt-1">
-            {stats.desktopRunners} desktop &bull; {stats.extensionUsers} extension
+            {hasStats ? `${stats.desktopRunners} desktop · ${stats.extensionUsers} extension` : "Awaiting verified records"}
           </div>
         </div>
 
@@ -315,7 +317,9 @@ export const LeaderboardHub: React.FC = () => {
             <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">Emulated Hours</span>
             <Clock className="w-3.5 h-3.5 text-zinc-400" />
           </div>
-          <div className="text-xl font-bold text-white font-mono">{stats.totalHours}h</div>
+          <div className="text-xl font-bold text-white font-mono">
+            {hasStats ? `${stats.totalHours}h` : "—"}
+          </div>
           <div className="text-[10px] text-zinc-400 mt-1">Cumulative simulation time</div>
         </div>
       </div>
@@ -402,7 +406,11 @@ export const LeaderboardHub: React.FC = () => {
               {filteredUsers.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-zinc-500 font-mono text-xs">
-                    No astronaut records found matching current filter.
+                    {leaderboardStatus === "building"
+                      ? "Leaderboard ingestion is in build. No synthetic records are displayed."
+                      : leaderboardStatus === "offline"
+                      ? "Edge ledger unreachable. No cached records are substituted."
+                      : "No verified records match the current filter."}
                   </td>
                 </tr>
               ) : (
@@ -508,7 +516,7 @@ export const LeaderboardHub: React.FC = () => {
         {/* Footer info strip */}
         <div className="p-3 border-t border-white/[0.06] bg-white/[0.01] flex flex-col sm:flex-row items-center justify-between text-[11px] text-zinc-500 font-mono gap-2">
           <div>
-            Showing {filteredUsers.length} of {users.length} verified community runners
+            Showing {filteredUsers.length} of {users.length} verified records
           </div>
           <div>
             Synced with Cloudflare Edge &bull; Updated {lastRefreshed.toLocaleTimeString()}

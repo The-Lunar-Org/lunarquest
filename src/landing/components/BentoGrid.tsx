@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, ArrowUpRight, Check, CheckCircle2, Copy, Radio, ShieldCheck, Terminal } from "lucide-react";
 import { SectionHeading } from "./SectionHeading";
 import { Reveal } from "./Reveal";
@@ -39,6 +40,22 @@ const LedgerRow: React.FC<{ label: string; value: string; muted?: boolean }> = (
     </span>
   </div>
 );
+
+const LiveProgress: React.FC = () => {
+  const reduceMotion = useReducedMotion();
+
+  return (
+    <div className="mt-4 h-[3px] w-full bg-white/10">
+      <motion.div
+        initial={reduceMotion ? false : { width: 0 }}
+        whileInView={{ width: "78%" }}
+        viewport={{ once: true, amount: 0.8 }}
+        transition={{ duration: reduceMotion ? 0.01 : 1.5, ease: [0.16, 1, 0.3, 1] }}
+        className="h-full bg-white"
+      />
+    </div>
+  );
+};
 
 const CommandCard: React.FC = () => {
   const [copied, setCopied] = useState(false);
@@ -106,17 +123,12 @@ export const BentoGrid: React.FC = () => (
       className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_44%_36%_at_68%_45%,rgba(255,255,255,0.035),transparent_75%)]"
     />
     <div className="relative mx-auto max-w-[1520px] px-4 sm:px-6 lg:px-10">
-      <SectionHeading
-        index="02"
-        eyebrow="System"
-        title="Local by construction."
-        description="Every moving part is visible: the session clock, the transport, the binary, and the privacy boundary. Nothing is routed through a remote account."
-      />
+      <SectionHeading index="03" eyebrow="System" title="Local by construction." />
 
       <div className="mt-12 grid grid-cols-1 border-l border-t border-white/[0.08] md:grid-cols-12 lg:mt-16">
         <BentoCell
           label="Live session / 01"
-          index="02.1"
+          index="03.1"
           className="md:col-span-7"
           contentClassName="min-h-[286px]"
         >
@@ -145,9 +157,7 @@ export const BentoGrid: React.FC = () => (
                 </div>
                 <div className="pb-1 font-mono text-[10px] text-zinc-500">/ 15:00</div>
               </div>
-              <div className="mt-4 h-[3px] w-full bg-white/10">
-                <div className="h-full w-[78%] bg-white" />
-              </div>
+              <LiveProgress />
               <div className="mt-3 flex items-center justify-between font-mono text-[8px] uppercase tracking-[0.1em] text-zinc-500">
                 <span>78% elapsed</span>
                 <span>Claim at 15:00</span>
@@ -173,16 +183,11 @@ export const BentoGrid: React.FC = () => (
           </div>
         </BentoCell>
 
-        <BentoCell label="Privacy ledger" index="02.2" className="md:col-span-5" contentClassName="min-h-[286px]">
+        <BentoCell label="Privacy ledger" index="03.2" className="md:col-span-5" contentClassName="min-h-[286px]">
           <div className="flex h-full flex-col justify-between gap-6">
             <div className="flex items-start justify-between gap-5">
-              <div>
-                <div className="text-lg font-medium tracking-[-0.03em] text-white">No account handoff.</div>
-                <p className="mt-2 max-w-xs text-[12px] leading-6 text-zinc-500">
-                  LunarQuest writes activity packets locally. It never asks for your Discord password or token.
-                </p>
-              </div>
-              <ShieldCheck className="h-6 w-6 shrink-0 text-zinc-500" strokeWidth={1.5} />
+              <div className="text-lg font-medium tracking-[-0.03em] text-white">Zero handoff.</div>
+              <ShieldCheck className="h-9 w-9 shrink-0 text-zinc-500" strokeWidth={1.25} />
             </div>
 
             <div>
@@ -199,15 +204,10 @@ export const BentoGrid: React.FC = () => (
           </div>
         </BentoCell>
 
-        <BentoCell label="Catalog crop" index="02.3" className="md:col-span-5" contentClassName="min-h-[268px]">
+        <BentoCell label="Catalog crop" index="03.3" className="md:col-span-5" contentClassName="min-h-[268px]">
           <div className="flex h-full flex-col">
             <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-lg font-medium tracking-[-0.03em] text-white">25,296 entries</div>
-                <div className="mt-1 font-mono text-[8px] uppercase tracking-[0.1em] text-zinc-500">
-                  Search / cache / inspect
-                </div>
-              </div>
+              <div className="text-lg font-medium tracking-[-0.03em] text-white">25,296 entries</div>
               <div className="border border-white/10 bg-white/[0.03] p-2">
                 <Terminal className="h-3.5 w-3.5 text-zinc-500" strokeWidth={1.5} />
               </div>
@@ -244,14 +244,9 @@ export const BentoGrid: React.FC = () => (
           </div>
         </BentoCell>
 
-        <BentoCell label="Transport diagram" index="02.4" className="md:col-span-4" contentClassName="min-h-[268px]">
+        <BentoCell label="Transport diagram" index="03.4" className="md:col-span-4" contentClassName="min-h-[268px]">
           <div className="flex h-full flex-col justify-between gap-4">
-            <div>
-              <div className="text-lg font-medium tracking-[-0.03em] text-white">Two hops. No cloud.</div>
-              <p className="mt-2 text-[11px] leading-5 text-zinc-500">
-                A Unix domain socket or Windows named pipe carries the activity packet.
-              </p>
-            </div>
+            <div className="text-lg font-medium tracking-[-0.03em] text-white">Two hops. No cloud.</div>
 
             <svg viewBox="0 0 340 112" className="w-full" fill="none" aria-hidden="true">
               <rect x="2" y="30" width="92" height="48" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
@@ -296,19 +291,14 @@ export const BentoGrid: React.FC = () => (
           </div>
         </BentoCell>
 
-        <BentoCell label="Runner command" index="02.5" className="md:col-span-3" contentClassName="min-h-[268px]">
+        <BentoCell label="Runner command" index="03.5" className="md:col-span-3" contentClassName="min-h-[268px]">
           <CommandCard />
         </BentoCell>
 
-        <BentoCell label="Platform matrix" index="02.6" className="md:col-span-8" contentClassName="min-h-[290px]">
+        <BentoCell label="Platform matrix" index="03.6" className="md:col-span-8" contentClassName="min-h-[290px]">
           <div className="flex h-full flex-col justify-between gap-6">
             <div className="flex items-start justify-between gap-4">
-              <div>
-                <div className="text-lg font-medium tracking-[-0.03em] text-white">Compiled, not wrapped.</div>
-                <p className="mt-2 max-w-md text-[11px] leading-5 text-zinc-500">
-                  Native runner binaries create a lightweight window with the process name Discord already detects.
-                </p>
-              </div>
+              <div className="text-lg font-medium tracking-[-0.03em] text-white">Compiled, not wrapped.</div>
               <div className="hidden border border-white/10 px-2 py-1 font-mono text-[7px] uppercase tracking-[0.1em] text-zinc-500 sm:block">
                 3 / 3 verified
               </div>
@@ -344,7 +334,7 @@ export const BentoGrid: React.FC = () => (
           </div>
         </BentoCell>
 
-        <BentoCell label="Campaign queue" index="02.7" className="md:col-span-4" contentClassName="min-h-[290px]">
+        <BentoCell label="Campaign queue" index="03.7" className="md:col-span-4" contentClassName="min-h-[290px]">
           <div className="flex h-full flex-col justify-between gap-5">
             <div className="flex items-start justify-between gap-3">
               <div>

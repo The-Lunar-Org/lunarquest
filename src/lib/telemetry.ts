@@ -18,11 +18,25 @@ export interface SafeQuestReportPayload {
   questTitle: string;
   durationMinutes?: number;
   orbsEarned?: number;
+  deviceId?: string;
 }
 
-const DEFAULT_EDGE_API_URL = "https://lunarquest.pages.dev/api/telemetry/quest-complete";
+const DEFAULT_EDGE_API_URL = "https://lunar.pages.dev/api/telemetry/quest-complete";
 const STORAGE_OPTIN_KEY = "lunarquest_leaderboard_optin";
 const STORAGE_HANDLE_KEY = "lunarquest_leaderboard_handle";
+const STORAGE_DEVICE_KEY = "lunarquest_device_id";
+
+export function getDeviceId(): string {
+  try {
+    const existing = localStorage.getItem(STORAGE_DEVICE_KEY);
+    if (existing) return existing;
+    const next = crypto.randomUUID();
+    localStorage.setItem(STORAGE_DEVICE_KEY, next);
+    return next;
+  } catch {
+    return "anonymous-session";
+  }
+}
 
 export function isLeaderboardOptedIn(): boolean {
   try {
@@ -87,6 +101,7 @@ export async function reportQuestCompletionSafely(
       },
       body: JSON.stringify({
         ...payload,
+        deviceId: getDeviceId(),
         hasOptedIn: true
       })
     });
