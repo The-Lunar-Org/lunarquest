@@ -1,3 +1,5 @@
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+
 const formatNumber = new Intl.NumberFormat("en-US");
 
 const elements = {
@@ -144,6 +146,7 @@ function toast(message) {
 }
 
 function showLogin(message = "") {
+  window.scrollTo(0, 0);
   elements.dashboard.hidden = true;
   elements.loginView.hidden = false;
   elements.password.value = "";
@@ -157,6 +160,7 @@ function showLogin(message = "") {
 }
 
 function showDashboard() {
+  window.scrollTo(0, 0);
   elements.loginView.hidden = true;
   elements.dashboard.hidden = false;
   elements.paletteOpen.hidden = false;
