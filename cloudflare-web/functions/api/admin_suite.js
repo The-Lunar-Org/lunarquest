@@ -534,6 +534,7 @@ export async function handleAdminSuite(ctx) {
       await db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(userId).run();
       await db.prepare("DELETE FROM leaderboard_moderation WHERE user_id = ?").bind(userId).run();
       await db.prepare("DELETE FROM member_telemetry WHERE user_id = ?").bind(userId).run();
+      await db.prepare("DELETE FROM abuse_flags WHERE user_id = ?").bind(userId).run();
       await db.prepare("DELETE FROM community_users WHERE id = ?").bind(userId).run();
       // Ban hashes are intentionally retained only when a sanction exists (GDPR Art. 17(3) carve-out).
       await audit("member.purge", userId, "GDPR purge; ban hashes retained only if sanctioned");

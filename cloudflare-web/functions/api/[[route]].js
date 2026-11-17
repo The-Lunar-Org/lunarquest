@@ -804,6 +804,8 @@ export async function onRequest(context) {
       await db.batch([
         db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM leaderboard_moderation WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM member_telemetry WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM abuse_flags WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM community_users WHERE id = ?").bind(userId),
       ]);
 
@@ -1333,6 +1335,8 @@ export async function onRequest(context) {
       // successful erasure when nothing was actually purged.
       await db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(user.id).run();
       await db.prepare("DELETE FROM leaderboard_moderation WHERE user_id = ?").bind(user.id).run();
+      await db.prepare("DELETE FROM member_telemetry WHERE user_id = ?").bind(user.id).run();
+      await db.prepare("DELETE FROM abuse_flags WHERE user_id = ?").bind(user.id).run();
       const deleted = await db
         .prepare("DELETE FROM community_users WHERE id = ?")
         .bind(user.id)
