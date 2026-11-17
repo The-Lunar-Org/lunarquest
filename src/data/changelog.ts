@@ -14,15 +14,55 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.2.1";
+export const CURRENT_VERSION = "1.3.0";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.3.0",
+    title: "Platform-Native Desktop Redesign & Adaptive Motion",
+    date: "November 17, 2026",
+    releaseType: "current",
+    isLatest: true,
+    summary:
+      "A platform-native desktop rebuild with adaptive macOS, Windows 11, and Linux window chrome, a unified design-token system, command-first navigation, native dialogs, and a restrained premium motion layer.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "Added reactive OS, desktop environment, theme, accent, contrast, motion, and density detection with a persisted appearance inspector.",
+      },
+      {
+        type: "feat",
+        description:
+          "Implemented macOS overlay traffic lights and vibrancy, Windows 11 caption controls with Mica fallback, and Linux CSD/SSD plus tiling-WM detection.",
+      },
+      {
+        type: "feat",
+        description:
+          "Added a universal command palette, platform-aware shortcuts, roving sidebar navigation, and a native macOS application menu.",
+      },
+      {
+        type: "ui",
+        description:
+          "Rebuilt every workspace and modal around shared accessible primitives, semantic tokens, and native dialog behavior.",
+      },
+      {
+        type: "ui",
+        description:
+          "Added structural workspace lighting, staggered catalog motion, tactile controls, glass surfaces, and reduced-motion equivalents.",
+      },
+      {
+        type: "fix",
+        description:
+          "Corrected macOS platform classification, removed synthetic zero-value leaderboard metrics, and resolved WCAG AA contrast and focus issues.",
+      },
+    ],
+  },
   {
     version: "1.2.1",
     title: "Sequential SemVer Enforcement & Interactive Changelog Hub",
     date: "November 17, 2026",
-    releaseType: "current",
-    isLatest: true,
+    releaseType: "patch",
     summary:
       "Strict sequential semantic versioning engine with zero skipped releases, an interactive in-app Changelog modal showing where LunarQuest started, where it is now, and detailed recent update logs.",
     highlights: [

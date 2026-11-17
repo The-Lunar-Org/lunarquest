@@ -1,25 +1,67 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Navbar } from "./components/Navbar";
+import {
+  DownloadCloud,
+  History,
+  LifeBuoy,
+  Monitor,
+  Moon,
+  Plus,
+  RefreshCw,
+  Scale,
+  Search,
+  Settings2,
+  Square,
+  Sun,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import type { AppCommand } from "./app/commands";
+import { isViewId, VIEWS } from "./app/views";
 import { ActiveQuestBar } from "./components/ActiveQuestBar";
-import { QuestCatalog } from "./components/QuestCatalog";
+import { ChangelogModal } from "./components/ChangelogModal";
 import { DirectIpcController } from "./components/DirectIpcController";
-import { RunnersHub } from "./components/RunnersHub";
-import { SystemDiagnostics } from "./components/SystemDiagnostics";
-import { VideoQuestHub } from "./components/VideoQuestHub";
+import { DiscordSupportModal } from "./components/DiscordSupportModal";
 import { LeaderboardHub } from "./components/LeaderboardHub";
 import { LegalDocsModal } from "./components/LegalDocsModal";
-import { UpdateModal } from "./components/UpdateModal";
-import { DiscordSupportModal } from "./components/DiscordSupportModal";
 import { OnboardingModal } from "./components/OnboardingModal";
-import { ChangelogModal } from "./components/ChangelogModal";
-import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
+import { QuestCatalog } from "./components/QuestCatalog";
+import { RunnersHub } from "./components/RunnersHub";
+import { SystemDiagnostics } from "./components/SystemDiagnostics";
+import { UpdateModal } from "./components/UpdateModal";
+import { VideoQuestHub } from "./components/VideoQuestHub";
+import { AppShell } from "./components/shell/AppShell";
+import { CommandPalette } from "./components/shell/CommandPalette";
+import { SettingsDialog, type SettingsSection } from "./components/shell/SettingsDialog";
+import { ToastViewport, useToasts } from "./components/ui/Toast";
 import { CURRENT_VERSION } from "./data/changelog";
-import { GameEntry, ActiveGameRecord, DiscordIpcStatus, SystemDiagnosticInfo } from "./types";
-import { AlertCircle, CheckCircle } from "lucide-react";
+import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
+import { toErrorMessage } from "./lib/errors";
+import { subscribeToMenuCommands } from "./platform/nativeWindow";
+import { usePlatform } from "./platform/PlatformProvider";
+import { LAST_VIEW_STORAGE_KEY } from "./platform/preferences";
+import { useHotkeys } from "./platform/useHotkeys";
+import {
+  ActiveGameRecord,
+  DiscordIpcStatus,
+  GameEntry,
+  SystemDiagnosticInfo,
+  ViewId,
+} from "./types";
+import { questAudio } from "./utils/audioChime";
+
+function loadLastView(): ViewId {
+  try {
+    const saved = localStorage.getItem(LAST_VIEW_STORAGE_KEY);
+    return saved && isViewId(saved) ? saved : "catalog";
+  } catch {
+    return "catalog";
+  }
+}
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<"catalog" | "video" | "leaderboard" | "ipc" | "runners" | "diagnostics">("catalog");
+  const platform = usePlatform();
+  const [activeView, setActiveView] = useState<ViewId>(loadLastView);
   const [games, setGames] = useState<GameEntry[]>(POPULAR_QUEST_GAMES);
   const [activeGames, setActiveGames] = useState<ActiveGameRecord[]>([]);
   const [ipcStatus, setIpcStatus] = useState<DiscordIpcStatus | null>(null);
@@ -30,129 +72,144 @@ export const App: React.FC = () => {
   const [isDiscordModalOpen, setIsDiscordModalOpen] = useState(false);
   const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
   const [isChangelogModalOpen, setIsChangelogModalOpen] = useState(false);
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("appearance");
+  const [addGameOpen, setAddGameOpen] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [isConnectingIpc, setIsConnectingIpc] = useState(false);
   const [isFetchingRemote, setIsFetchingRemote] = useState(false);
   const [isRefreshingDiagnostics, setIsRefreshingDiagnostics] = useState(false);
-
-  // Selected game for IPC prefill
   const [selectedIpcGame, setSelectedIpcGame] = useState<GameEntry | null>(null);
+  const audioEnabled = questAudio.isEnabled();
 
-  // Notification Toast State
-  const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
+  const { toasts, push: showToast, dismiss: dismissToast } = useToasts();
 
-  const showToast = (message: string, type: "success" | "error" = "success") => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
-  };
+  const navigate = useCallback((view: ViewId) => {
+    setActiveView(view);
+    try {
+      localStorage.setItem(LAST_VIEW_STORAGE_KEY, view);
+    } catch {
+      // View persistence is best-effort.
+    }
+  }, []);
 
-  // Sync state with Tauri Rust backend
-  const refreshActiveGames = async () => {
+  const openSettings = useCallback((section: SettingsSection = "appearance") => {
+    setSettingsSection(section);
+    setIsSettingsOpen(true);
+  }, []);
+
+  const openPalette = useCallback(() => setIsPaletteOpen(true), []);
+
+  const refreshActiveGames = useCallback(async () => {
     try {
       const records = await invoke<ActiveGameRecord[]>("get_active_emulated_games");
       setActiveGames(records);
-    } catch (err) {
-      console.error("Failed to query active games:", err);
+    } catch (error) {
+      console.error("Failed to query active games:", error);
     }
-  };
+  }, []);
 
-  const refreshIpcStatus = async () => {
+  const refreshIpcStatus = useCallback(async () => {
     try {
       const status = await invoke<DiscordIpcStatus>("get_discord_ipc_status");
       setIpcStatus(status);
-    } catch (err) {
-      console.error("Failed to query IPC status:", err);
+    } catch (error) {
+      console.error("Failed to query IPC status:", error);
     }
-  };
+  }, []);
 
-  const refreshSystemInfo = async () => {
+  const refreshSystemInfo = useCallback(async () => {
     try {
       setIsRefreshingDiagnostics(true);
       const info = await invoke<SystemDiagnosticInfo>("get_system_diagnostic_info");
       setSystemInfo(info);
-    } catch (err) {
-      console.error("Failed to query system info:", err);
+    } catch (error) {
+      console.error("Failed to query system info:", error);
     } finally {
       setIsRefreshingDiagnostics(false);
     }
-  };
+  }, []);
 
-  // Helper to parse detectable game list JSON into GameEntry items
   const parseDetectableList = (rawJson: string): GameEntry[] => {
-    const list: any[] = JSON.parse(rawJson);
+    const list: unknown[] = JSON.parse(rawJson);
     if (!Array.isArray(list)) return [];
 
-    return list.map((item) => {
+    return list.map((entry) => {
+      const item = (entry ?? {}) as Record<string, unknown>;
       const appId = String(item.id || item.application_id || "");
-      const iconHash = item.icon_hash;
+      const iconHash = typeof item.icon_hash === "string" ? item.icon_hash : undefined;
       const iconUrl = iconHash
         ? `https://cdn.discordapp.com/app-icons/${appId}/${iconHash}.png`
         : undefined;
-
-      const themes = Array.isArray(item.themes) ? item.themes : [];
+      const themes = Array.isArray(item.themes) ? item.themes.map(String) : [];
       const category = themes.length > 0 ? themes.join(" / ") : "Discord Detectable";
+      const executableRows = Array.isArray(item.executables) ? item.executables : [];
 
-      const executables = (item.executables || []).map((ex: any) => ({
-        name: ex.name,
-        os: ex.os || "win32",
-        is_launcher: !!ex.is_launcher,
-      }));
+      const executables = executableRows.map((executable) => {
+        const value = (executable ?? {}) as Record<string, unknown>;
+        return {
+          name: String(value.name ?? ""),
+          os: String(value.os ?? "win32"),
+          is_launcher: Boolean(value.is_launcher),
+        };
+      });
 
       return {
         id: appId,
-        name: item.name || "Unknown Game",
+        name: String(item.name || "Unknown Game"),
         category,
         questDurationMinutes: 15,
         isPopular: false,
         iconUrl,
         icon_hash: iconHash,
-        cover_image_hash: item.cover_image_hash,
-        aliases: item.aliases,
+        cover_image_hash: typeof item.cover_image_hash === "string" ? item.cover_image_hash : undefined,
+        aliases: Array.isArray(item.aliases) ? item.aliases.map(String) : undefined,
         themes,
         executables,
       };
     });
   };
 
-  // Fetch dynamic cloud active quests feed
   const fetchActiveQuestsFeed = useCallback(async () => {
     try {
       const jsonStr = await invoke<string>("fetch_active_quests_feed");
       const liveQuests: GameEntry[] = JSON.parse(jsonStr);
       if (Array.isArray(liveQuests) && liveQuests.length > 0) {
-        setGames((prev) => {
-          const liveIds = new Set(liveQuests.map((q) => q.id));
-          const liveNames = new Set(liveQuests.map((q) => q.name.toLowerCase().trim()));
-          const liveWithFlags = liveQuests.map((q) => ({
-            ...q,
+        setGames((previous) => {
+          const liveIds = new Set(liveQuests.map((quest) => quest.id));
+          const liveNames = new Set(liveQuests.map((quest) => quest.name.toLowerCase().trim()));
+          const liveWithFlags = liveQuests.map((quest) => ({
+            ...quest,
             isLiveQuest: true,
             isPopular: true,
           }));
-          const remaining = prev.filter((g) => !liveIds.has(g.id) && !liveNames.has(g.name.toLowerCase().trim()));
+          const remaining = previous.filter(
+            (game) => !liveIds.has(game.id) && !liveNames.has(game.name.toLowerCase().trim())
+          );
           return [...liveWithFlags, ...remaining];
         });
       }
-    } catch (e) {
-      console.debug("Active quests feed fallback to local seed:", e);
+    } catch (error) {
+      console.debug("Active quests feed fallback to local seed:", error);
     }
   }, []);
 
   useEffect(() => {
-    refreshActiveGames();
-    refreshIpcStatus();
-    refreshSystemInfo();
-    fetchActiveQuestsFeed();
+    void refreshActiveGames();
+    void refreshIpcStatus();
+    void refreshSystemInfo();
+    void fetchActiveQuestsFeed();
 
-    // Permanent one-time onboarding check: Checks disk file ~/.lunarquest/ and localStorage
     invoke<boolean>("check_onboarding_accepted")
       .then((accepted) => {
         if (accepted) {
           localStorage.setItem("lunarquest_eula_accepted_v1", "true");
           setIsOnboardingModalOpen(false);
         } else {
-          const eulaLocal = localStorage.getItem("lunarquest_eula_accepted_v1");
-          if (eulaLocal === "true") {
-            invoke("save_onboarding_accepted", { accepted: true }).catch(() => {});
+          const localAccepted = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
+          if (localAccepted) {
+            invoke("save_onboarding_accepted", { accepted: true }).catch(() => undefined);
             setIsOnboardingModalOpen(false);
           } else {
             setIsOnboardingModalOpen(true);
@@ -160,58 +217,50 @@ export const App: React.FC = () => {
         }
       })
       .catch(() => {
-        const eulaLocal = localStorage.getItem("lunarquest_eula_accepted_v1");
-        if (eulaLocal === "true") {
-          setIsOnboardingModalOpen(false);
-        } else {
-          setIsOnboardingModalOpen(true);
-        }
+        setIsOnboardingModalOpen(localStorage.getItem("lunarquest_eula_accepted_v1") !== "true");
       });
 
-    // Silently load cached games from disk if available
     invoke<string>("fetch_discord_detectable_games", { forceRefresh: false })
       .then((jsonStr) => {
         try {
           const parsed = parseDetectableList(jsonStr);
           if (parsed.length > 50) {
-            setGames((prev) => {
-              const existingIds = new Set(prev.map((g) => g.id));
-              const existingNames = new Set(prev.map((g) => g.name.toLowerCase().trim()));
+            setGames((previous) => {
+              const existingIds = new Set(previous.map((game) => game.id));
+              const existingNames = new Set(previous.map((game) => game.name.toLowerCase().trim()));
               const newlyAdded = parsed.filter(
-                (p) => !existingIds.has(p.id) && !existingNames.has(p.name.toLowerCase().trim()) && p.executables.length > 0
+                (game) =>
+                  !existingIds.has(game.id) &&
+                  !existingNames.has(game.name.toLowerCase().trim()) &&
+                  game.executables.length > 0
               );
-              return [...prev, ...newlyAdded];
+              return [...previous, ...newlyAdded];
             });
           }
-        } catch (e) {
-          console.debug("Silent cache parse skipped:", e);
+        } catch (error) {
+          console.debug("Silent cache parse skipped:", error);
         }
       })
-      .catch(() => {
-        // Cache not available yet; that's fine
-      });
+      .catch(() => undefined);
 
-    const interval = setInterval(() => {
-      refreshActiveGames();
-      refreshIpcStatus();
+    const interval = window.setInterval(() => {
+      void refreshActiveGames();
+      void refreshIpcStatus();
     }, 3000);
 
-    return () => clearInterval(interval);
-  }, []);
+    return () => window.clearInterval(interval);
+  }, [fetchActiveQuestsFeed, refreshActiveGames, refreshIpcStatus, refreshSystemInfo]);
 
-  // Launch Game Emulation
   const handleLaunchGame = async (game: GameEntry, execName: string) => {
     try {
-      const appIdNum = parseInt(game.id, 10) || 0;
+      const appIdNum = Number.parseInt(game.id, 10) || 0;
       const result = await invoke<ActiveGameRecord>("launch_emulated_game", {
         appId: appIdNum,
         gameName: game.name,
-        execName: execName,
+        execName,
       });
-      showToast(`Emulation launched for "${game.name}". Process active in OS table!`, "success");
+      showToast(`Emulation launched for "${game.name}".`, "success");
 
-      // Automatically set Discord Rich Presence using the runner's real PID so Discord
-      // Quest detection picks up the correct process.
       try {
         await invoke<string>("connect_discord_ipc", {
           clientId: game.id,
@@ -220,48 +269,44 @@ export const App: React.FC = () => {
           startTimestamp: result.launched_at,
           runnerPid: result.runner_pid,
         });
-      } catch (ipcErr) {
-        // IPC failure is non-fatal — user can connect manually from the IPC tab
-        console.warn("Auto IPC connect failed (Discord desktop may not be open):", ipcErr);
+      } catch (error) {
+        console.warn("Auto IPC connect failed (Discord desktop may not be open):", error);
       }
 
       await refreshActiveGames();
-    } catch (err: any) {
-      showToast(`Launch failed: ${err}`, "error");
+    } catch (error) {
+      showToast(`Launch failed: ${toErrorMessage(error)}`, "error");
     }
   };
 
-  // Stop Game Emulation
   const handleStopGame = async (execName: string) => {
     setIsStopping(true);
     try {
       await invoke("terminate_emulated_game", { execName });
       showToast(`Terminated emulation session for "${execName}".`, "success");
       await refreshActiveGames();
-    } catch (err: any) {
-      showToast(`Stop failed: ${err}`, "error");
+    } catch (error) {
+      showToast(`Stop failed: ${toErrorMessage(error)}`, "error");
     } finally {
       setIsStopping(false);
     }
   };
 
-  // Stop All Active Sessions
   const handleStopAll = async () => {
     setIsStopping(true);
     try {
-      for (const g of activeGames) {
-        await invoke("terminate_emulated_game", { execName: g.exec_name });
+      for (const game of activeGames) {
+        await invoke("terminate_emulated_game", { execName: game.exec_name });
       }
       showToast(`Terminated all ${activeGames.length} active sessions.`, "success");
       await refreshActiveGames();
-    } catch (err: any) {
-      showToast(`Stop all failed: ${err}`, "error");
+    } catch (error) {
+      showToast(`Stop all failed: ${toErrorMessage(error)}`, "error");
     } finally {
       setIsStopping(false);
     }
   };
 
-  // Connect Discord IPC
   const handleConnectIpc = async (
     clientId: string,
     details?: string,
@@ -272,7 +317,7 @@ export const App: React.FC = () => {
   ) => {
     setIsConnectingIpc(true);
     try {
-      const res = await invoke<string>("connect_discord_ipc", {
+      const response = await invoke<string>("connect_discord_ipc", {
         clientId,
         details,
         state,
@@ -280,33 +325,30 @@ export const App: React.FC = () => {
         largeImageText,
         startTimestamp,
       });
-      showToast(res, "success");
+      showToast(response, "success");
       await refreshIpcStatus();
-    } catch (err: any) {
-      showToast(`IPC Connection Error: ${err}`, "error");
+    } catch (error) {
+      showToast(`IPC connection error: ${toErrorMessage(error)}`, "error");
     } finally {
       setIsConnectingIpc(false);
     }
   };
 
-  // Disconnect Discord IPC
   const handleDisconnectIpc = async () => {
     try {
-      const res = await invoke<string>("disconnect_discord_ipc");
-      showToast(res, "success");
+      const response = await invoke<string>("disconnect_discord_ipc");
+      showToast(response, "success");
       await refreshIpcStatus();
-    } catch (err: any) {
-      showToast(`Disconnect Error: ${err}`, "error");
+    } catch (error) {
+      showToast(`Disconnect error: ${toErrorMessage(error)}`, "error");
     }
   };
 
-  // Select for IPC tab
   const handleSelectForIpc = (game: GameEntry) => {
     setSelectedIpcGame(game);
-    setActiveTab("ipc");
+    navigate("ipc");
   };
 
-  // Fetch Remote Discord Catalog & dynamic cloud active quests feed
   const handleFetchRemoteList = async () => {
     setIsFetchingRemote(true);
     try {
@@ -314,99 +356,229 @@ export const App: React.FC = () => {
       const jsonStr = await invoke<string>("fetch_discord_detectable_games", { forceRefresh: true });
       const parsed = parseDetectableList(jsonStr);
 
-      // Merge avoiding duplicates while preserving popular and live quests at top
-      setGames((prev) => {
-        const existingIds = new Set(prev.map((g) => g.id));
-        const newlyAdded = parsed.filter((p) => !existingIds.has(p.id) && p.executables.length > 0);
-        return [...prev, ...newlyAdded];
+      setGames((previous) => {
+        const existingIds = new Set(previous.map((game) => game.id));
+        const newlyAdded = parsed.filter(
+          (game) => !existingIds.has(game.id) && game.executables.length > 0
+        );
+        return [...previous, ...newlyAdded];
       });
 
-      showToast(
-        `Successfully synced live active quests & Discord directory!`,
-        "success"
-      );
-    } catch (err: any) {
-      showToast(`Directory sync failed: ${err}`, "error");
+      showToast("Successfully synced live active quests and the Discord directory.", "success");
+    } catch (error) {
+      showToast(`Directory sync failed: ${toErrorMessage(error)}`, "error");
     } finally {
       setIsFetchingRemote(false);
     }
   };
 
   const handleAddCustomGame = (newGame: GameEntry) => {
-    setGames([newGame, ...games]);
-    showToast(`Added custom game "${newGame.name}" to catalog!`, "success");
+    setGames((previous) => [newGame, ...previous]);
+    showToast(`Added custom game "${newGame.name}" to the catalog.`, "success");
   };
 
-  const activeExecNames = new Set(activeGames.map((g) => g.exec_name));
+  const toggleAudio = () => {
+    const next = questAudio.toggle();
+    showToast(next ? "Quest chime enabled." : "Quest chime muted.", "info");
+  };
 
-  return (
-    <div className="min-h-screen bg-[#080a0f] text-zinc-100 flex flex-col selection:bg-sky-500/30 selection:text-white font-sans antialiased">
-      {/* Toast Notification */}
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-5 duration-200">
-          <div
-            className={`px-4 py-2.5 rounded-xl shadow-2xl flex items-center space-x-2 text-xs font-medium border backdrop-blur-md ${
-              toast.type === "success"
-                ? "bg-[#0c1a17]/95 border-emerald-500/30 text-emerald-200"
-                : "bg-[#1c0f14]/95 border-rose-500/30 text-rose-200"
-            }`}
-          >
-            {toast.type === "success" ? (
-              <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-            )}
-            <span>{toast.message}</span>
-          </div>
-        </div>
-      )}
+  const commands: AppCommand[] = [
+    ...VIEWS.map((view) => ({
+      id: `view-${view.id}`,
+      title: `Go to ${view.label}`,
+      detail: view.description,
+      group: "Navigate" as const,
+      icon: view.icon,
+      shortcut: view.shortcut,
+      keywords: ["navigate", view.shortLabel],
+      run: () => navigate(view.id),
+    })),
+    {
+      id: "command-palette",
+      title: "Open command palette",
+      group: "Navigate",
+      icon: Search,
+      shortcut: "commandPalette",
+      keywords: ["search", "commands"],
+      run: openPalette,
+    },
+    {
+      id: "sync-library",
+      title: "Sync game library",
+      detail: "Fetch the latest Discord detectable games and live quests.",
+      group: "Actions",
+      icon: RefreshCw,
+      keywords: ["refresh", "catalog", "games"],
+      run: () => void handleFetchRemoteList(),
+    },
+    {
+      id: "add-custom-game",
+      title: "Add custom game",
+      detail: "Create a local game entry with a custom application ID.",
+      group: "Actions",
+      icon: Plus,
+      keywords: ["custom", "catalog", "game"],
+      run: () => {
+        navigate("catalog");
+        setAddGameOpen(true);
+      },
+    },
+    {
+      id: "refresh-diagnostics",
+      title: "Refresh diagnostics",
+      group: "Actions",
+      icon: RefreshCw,
+      keywords: ["system", "host", "discord", "ipc"],
+      run: () => {
+        navigate("diagnostics");
+        void refreshSystemInfo();
+      },
+    },
+    {
+      id: "toggle-sound",
+      title: audioEnabled ? "Mute quest chime" : "Enable quest chime",
+      group: "Actions",
+      icon: audioEnabled ? VolumeX : Volume2,
+      keywords: ["audio", "sound", "chime"],
+      run: toggleAudio,
+    },
+    ...(activeGames.length > 0
+      ? [
+          {
+            id: "stop-all-sessions",
+            title: "Stop all active sessions",
+            group: "Actions" as const,
+            icon: Square,
+            keywords: ["terminate", "quests", "running"],
+            run: () => void handleStopAll(),
+          },
+        ]
+      : []),
+    {
+      id: "theme-system",
+      title: "Use system theme",
+      group: "Appearance",
+      icon: Monitor,
+      keywords: ["appearance", "auto", "theme"],
+      run: () => platform.setTheme("system"),
+    },
+    {
+      id: "theme-light",
+      title: "Use light theme",
+      group: "Appearance",
+      icon: Sun,
+      keywords: ["appearance", "theme"],
+      run: () => platform.setTheme("light"),
+    },
+    {
+      id: "theme-dark",
+      title: "Use dark theme",
+      group: "Appearance",
+      icon: Moon,
+      keywords: ["appearance", "theme"],
+      run: () => platform.setTheme("dark"),
+    },
+    {
+      id: "settings",
+      title: "Open settings",
+      detail: "Appearance, general, privacy, and about.",
+      group: "Appearance",
+      icon: Settings2,
+      shortcut: "settings",
+      keywords: ["preferences", "appearance", "theme"],
+      run: () => openSettings("appearance"),
+    },
+    {
+      id: "update",
+      title: "Check for updates",
+      group: "Help",
+      icon: DownloadCloud,
+      keywords: ["release", "upgrade"],
+      run: () => setIsUpdateModalOpen(true),
+    },
+    {
+      id: "changelog",
+      title: "Open changelog",
+      group: "Help",
+      icon: History,
+      keywords: ["version", "release", "history"],
+      run: () => setIsChangelogModalOpen(true),
+    },
+    {
+      id: "onboarding",
+      title: "Open setup guide",
+      group: "Help",
+      icon: LifeBuoy,
+      keywords: ["onboarding", "guide", "help"],
+      run: () => setIsOnboardingModalOpen(true),
+    },
+    {
+      id: "support",
+      title: "Open support desk",
+      group: "Help",
+      icon: LifeBuoy,
+      keywords: ["report", "request", "discord", "bug"],
+      run: () => setIsDiscordModalOpen(true),
+    },
+    {
+      id: "legal",
+      title: "Open legal documentation",
+      group: "Help",
+      icon: Scale,
+      keywords: ["eula", "terms", "privacy", "license"],
+      run: () => setIsLegalModalOpen(true),
+    },
+  ];
 
-      {/* Navigation Header */}
-      <Navbar
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        openLegalModal={() => setIsLegalModalOpen(true)}
-        openUpdateModal={() => setIsUpdateModalOpen(true)}
-        openDiscordModal={() => setIsDiscordModalOpen(true)}
-        openOnboardingModal={() => setIsOnboardingModalOpen(true)}
-        openChangelogModal={() => setIsChangelogModalOpen(true)}
-        systemInfo={systemInfo}
-        ipcStatus={ipcStatus}
-        activeCount={activeGames.length}
-      />
+  const commandsRef = useRef(commands);
+  commandsRef.current = commands;
 
-      {/* Live Active Quest Timer Bar (Supports Multiple Simultaneous Sessions) */}
-      {activeGames.length > 0 && (
-        <ActiveQuestBar
-          activeGames={activeGames}
-          onStop={handleStopGame}
-          onStopAll={handleStopAll}
-          isStopping={isStopping}
-        />
-      )}
+  useEffect(() => {
+    return subscribeToMenuCommands((commandId) => {
+      const command = commandsRef.current.find((entry) => entry.id === commandId);
+      command?.run();
+    });
+  }, []);
 
-      {/* Main Content Body */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {activeTab === "catalog" && (
+  useHotkeys({
+    os: platform.actualOs,
+    onCommandPalette: openPalette,
+    onSettings: () => openSettings("appearance"),
+    onNavigate: (index) => {
+      const view = VIEWS[index];
+      if (view) navigate(view.id);
+    },
+    onEscape: () => setIsPaletteOpen(false),
+  });
+
+  const currentOs =
+    platform.actualOs === "macos" ? "darwin" : platform.actualOs === "windows" ? "win32" : "linux";
+
+  const renderView = () => {
+    switch (activeView) {
+      case "catalog":
+        return (
           <QuestCatalog
             games={games}
             onLaunchGame={handleLaunchGame}
             onStopGame={handleStopGame}
             onSelectForIpc={handleSelectForIpc}
-            activeExecNames={activeExecNames}
+            activeExecNames={new Set(activeGames.map((game) => game.exec_name))}
             onFetchRemoteList={handleFetchRemoteList}
             isFetchingRemote={isFetchingRemote}
             onAddCustomGame={handleAddCustomGame}
             openDiscordModal={() => setIsDiscordModalOpen(true)}
-            currentOs={systemInfo?.os}
+            currentOs={currentOs}
+            addGameOpen={addGameOpen}
+            onAddGameOpenChange={setAddGameOpen}
           />
-        )}
-
-        {activeTab === "video" && <VideoQuestHub />}
-
-        {activeTab === "leaderboard" && <LeaderboardHub />}
-
-        {activeTab === "ipc" && (
+        );
+      case "video":
+        return <VideoQuestHub />;
+      case "leaderboard":
+        return <LeaderboardHub />;
+      case "ipc":
+        return (
           <DirectIpcController
             ipcStatus={ipcStatus}
             onConnectIpc={handleConnectIpc}
@@ -415,86 +587,86 @@ export const App: React.FC = () => {
             prefillClientId={selectedIpcGame?.id}
             prefillGameName={selectedIpcGame?.name}
           />
-        )}
-
-        {activeTab === "runners" && <RunnersHub />}
-
-        {activeTab === "diagnostics" && (
+        );
+      case "runners":
+        return <RunnersHub />;
+      case "diagnostics":
+        return (
           <SystemDiagnostics
             systemInfo={systemInfo}
             ipcStatus={ipcStatus}
             onRefresh={refreshSystemInfo}
             isRefreshing={isRefreshingDiagnostics}
           />
-        )}
-      </main>
+        );
+      default:
+        return null;
+    }
+  };
 
-      {/* Minimalist Monochrome Footer */}
-      <footer className="border-t border-white/10 py-3.5 bg-black text-center text-[11px] text-zinc-500">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>LunarQuest &copy; 2026 Project Lunar. Minimalist Discord Companion.</span>
-          <div className="flex items-center space-x-3 text-zinc-400">
-            <a
-              href="https://ko-fi.com/1tslunar"
-              target="_blank"
-              rel="noreferrer"
-              className="text-zinc-300 hover:text-white transition-colors"
-            >
-              Support on Ko-fi
-            </a>
-            <span>&bull;</span>
-            <button
-              onClick={() => setIsChangelogModalOpen(true)}
-              className="hover:text-zinc-200 transition-colors"
-            >
-              Changelog (v{CURRENT_VERSION})
-            </button>
-            <span>&bull;</span>
-            <button
-              onClick={() => setIsLegalModalOpen(true)}
-              className="hover:text-zinc-200 transition-colors"
-            >
-              Legal Terms
-            </button>
-            <span>&bull;</span>
-            <span>Zero Telemetry</span>
-          </div>
-        </div>
-      </footer>
+  return (
+    <>
+      <AppShell
+        activeView={activeView}
+        onNavigate={navigate}
+        onOpenPalette={openPalette}
+        onOpenSettings={() => openSettings("appearance")}
+        onOpenHelp={() => setIsOnboardingModalOpen(true)}
+        onOpenChangelog={() => setIsChangelogModalOpen(true)}
+        activeCount={activeGames.length}
+        ipcConnected={ipcStatus?.is_connected ?? false}
+        discordRunning={systemInfo?.discord_running ?? false}
+        sessionRail={
+          activeGames.length > 0 ? (
+            <div className="shrink-0 border-b border-[var(--border-subtle)] px-3 py-2">
+              <ActiveQuestBar
+                activeGames={activeGames}
+                onStop={handleStopGame}
+                onStopAll={handleStopAll}
+                isStopping={isStopping}
+              />
+            </div>
+          ) : null
+        }
+      >
+        {renderView()}
+      </AppShell>
 
-      {/* Version History & Changelog Modal */}
-      <ChangelogModal
-        isOpen={isChangelogModalOpen}
-        onClose={() => setIsChangelogModalOpen(false)}
+      <CommandPalette
+        open={isPaletteOpen}
+        onClose={() => setIsPaletteOpen(false)}
+        commands={commands}
       />
 
-      {/* Legal & Regulatory Modal */}
-      <LegalDocsModal
-        isOpen={isLegalModalOpen}
-        onClose={() => setIsLegalModalOpen(false)}
+      <SettingsDialog
+        open={isSettingsOpen}
+        onOpenChange={setIsSettingsOpen}
+        initialSection={settingsSection}
+        onOpenLeaderboard={() => navigate("leaderboard")}
+        onOpenChangelog={() => setIsChangelogModalOpen(true)}
+        onOpenUpdate={() => setIsUpdateModalOpen(true)}
+        onOpenSupport={() => setIsDiscordModalOpen(true)}
+        onOpenLegal={() => setIsLegalModalOpen(true)}
+        onOpenOnboarding={() => setIsOnboardingModalOpen(true)}
       />
 
-      {/* Auto-Updater Modal */}
+      <ChangelogModal isOpen={isChangelogModalOpen} onClose={() => setIsChangelogModalOpen(false)} />
+      <LegalDocsModal isOpen={isLegalModalOpen} onClose={() => setIsLegalModalOpen(false)} />
       <UpdateModal
         isOpen={isUpdateModalOpen}
         onClose={() => setIsUpdateModalOpen(false)}
         currentVersion={CURRENT_VERSION}
         openChangelog={() => setIsChangelogModalOpen(true)}
       />
-
-      {/* The Lunar Org Discord Bot Support Modal */}
-      <DiscordSupportModal
-        isOpen={isDiscordModalOpen}
-        onClose={() => setIsDiscordModalOpen(false)}
-      />
-
-      {/* Onboarding / Setup Guide & EULA Modal */}
+      <DiscordSupportModal isOpen={isDiscordModalOpen} onClose={() => setIsDiscordModalOpen(false)} />
       <OnboardingModal
         isOpen={isOnboardingModalOpen}
         onClose={() => setIsOnboardingModalOpen(false)}
         detectedOs={systemInfo?.os}
         onOpenLegal={() => setIsLegalModalOpen(true)}
       />
-    </div>
+
+      <ToastViewport toasts={toasts} onDismiss={dismissToast} />
+    </>
   );
 };

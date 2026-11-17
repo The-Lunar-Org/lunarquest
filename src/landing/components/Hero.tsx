@@ -171,7 +171,7 @@ export const Hero: React.FC = () => {
                 title="LunarQuest / Catalog"
                 status="Local"
                 className="group/frame transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.003]"
-                bodyClassName="h-[292px] sm:h-auto sm:aspect-[16/9]"
+                bodyClassName="h-[292px] sm:h-[580px]"
               >
                 <CatalogScene />
               </ProductFrame>

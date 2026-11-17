@@ -61,7 +61,7 @@ export const ClosingCTA: React.FC = () => (
               <MagneticLink
                 href={RELEASE.macos}
                 external
-                ariaLabel="Download LunarQuest 1.2.1 for macOS"
+                ariaLabel="Download LunarQuest 1.3.0 for macOS"
                 className="w-full"
               >
                 <Download className="h-3.5 w-3.5" strokeWidth={1.5} />

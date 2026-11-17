@@ -31,7 +31,7 @@ export const CatalogScene: React.FC = () => (
         <span className="hidden font-sans text-[8px] font-semibold tracking-[0.16em] text-white sm:inline">
           LUNARQUEST
         </span>
-        <span className="border border-white/10 px-1 py-0.5 font-mono text-[6px] text-zinc-500">v1.2.1</span>
+        <span className="border border-white/10 px-1 py-0.5 font-mono text-[6px] text-zinc-500">v1.3.0</span>
       </div>
       <div className="flex items-center gap-0.5 border border-white/[0.08] bg-white/[0.025] p-0.5">
         {NAV.map((item, index) => {

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="robots" content="index,follow" />
+    <meta
+      name="description"
+      content="LunarQuest community ledger. Live Cloudflare edge totals, privacy-first telemetry, and verified runner standings. Leaderboard ingestion is currently in build."
+    />
+    <title>LunarQuest — Community Ledger</title>
+    <link rel="icon" href="/lunar-mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="page-grid" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <a class="brand" href="https://lunarquest.pages.dev" aria-label="LunarQuest home">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect x="0.5" y="0.5" width="31" height="31" rx="6.5" stroke="currentColor" stroke-opacity="0.16" />
+          <path d="M16 5.25 25.6 10.75v10.5L16 26.75 6.4 21.25v-10.5L16 5.25Z" stroke="currentColor" stroke-opacity="0.32" stroke-width="1.1" />
+          <path d="M20.34 10.12a7.45 7.45 0 1 0 0 11.76 8.3 8.3 0 0 1 0-11.76Z" fill="currentColor" />
+          <path d="M22.7 7.25v3.6M20.9 9.05h3.6" stroke="currentColor" stroke-opacity="0.72" stroke-width="1.1" />
+        </svg>
+        <span class="brand-word">LUNARQUEST</span>
+        <span class="brand-meta">COMMUNITY LEDGER</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="https://lunarquest.pages.dev">Main site</a>
+        <a href="#ledger">Ledger</a>
+        <a href="#privacy">Privacy</a>
+        <a class="nav-download" href="https://github.com/The-Lunar-Org/lunarquest/releases/latest" target="_blank" rel="noreferrer">Download</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="page-title">
+        <div class="hero-label">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>Cloudflare edge / D1 ledger</span>
+        </div>
+        <div class="hero-grid">
+          <h1 id="page-title">Community.<br /><span>In build.</span></h1>
+          <div class="hero-side">
+            <p>
+              The leaderboard is being verified. This page reads only from the live edge database and never displays
+              seeded or synthetic records.
+            </p>
+            <div class="hero-status" id="hero-status" aria-live="polite">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>Connecting to edge</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="metrics" aria-label="Community totals">
+        <article class="metric-cell">
+          <div class="metric-label"><span>Total runners</span><span>01</span></div>
+          <div class="metric-value" id="stat-users">—</div>
+          <div class="metric-foot" id="stat-active">Edge ledger</div>
+        </article>
+        <article class="metric-cell">
+          <div class="metric-label"><span>Orbs earned</span><span>02</span></div>
+          <div class="metric-value" id="stat-orbs">—</div>
+          <div class="metric-foot">Verified rewards</div>
+        </article>
+        <article class="metric-cell">
+          <div class="metric-label"><span>Quests logged</span><span>03</span></div>
+          <div class="metric-value" id="stat-quests">—</div>
+          <div class="metric-foot">Opt-in completions</div>
+        </article>
+        <article class="metric-cell">
+          <div class="metric-label"><span>Hours simulated</span><span>04</span></div>
+          <div class="metric-value" id="stat-hours">—</div>
+          <div class="metric-foot">Community total</div>
+        </article>
+      </section>
+
+      <section class="ledger" id="ledger" aria-labelledby="ledger-title">
+        <div class="section-head">
+          <div class="section-label"><span>02</span><span>Verified standings</span></div>
+          <div class="section-state" id="ledger-state" aria-live="polite">In build</div>
+        </div>
+        <div class="section-title-row">
+          <h2 id="ledger-title">No synthetic runners.</h2>
+          <div class="ledger-tools" id="ledger-tools" hidden>
+            <label class="search">
+              <span class="sr-only">Search community ledger</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+              <input id="search" type="search" placeholder="Filter handle or game" autocomplete="off" />
+            </label>
+            <label class="select-wrap">
+              <span class="sr-only">Sort standings</span>
+              <select id="sort">
+                <option value="quests">Most quests</option>
+                <option value="orbs">Most orbs</option>
+                <option value="minutes">Most time</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="empty-ledger" id="empty-ledger">
+          <div class="orbit" aria-hidden="true">
+            <span class="orbit-ring orbit-ring-a"></span>
+            <span class="orbit-ring orbit-ring-b"></span>
+            <span class="orbit-core"></span>
+            <span class="orbit-satellite"></span>
+          </div>
+          <div class="empty-copy">
+            <div class="empty-kicker">Edge ingestion / in build</div>
+            <h3>Real records only.</h3>
+            <p>
+              The public table will appear when verification completes and a real opt-in completion reaches the D1
+              ledger. Nothing is cached or substituted.
+            </p>
+          </div>
+        </div>
+
+        <div class="table-wrap" id="table-wrap" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Rank</th>
+                <th scope="col">Runner</th>
+                <th scope="col">Platform</th>
+                <th scope="col">Quests</th>
+                <th scope="col">Time</th>
+                <th scope="col">Orbs</th>
+                <th scope="col">Featured game</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-body"></tbody>
+          </table>
+        </div>
+
+        <div class="ledger-foot">
+          <span id="ledger-count">0 verified records</span>
+          <span id="ledger-updated">Awaiting edge response</span>
+        </div>
+      </section>
+
+      <section class="privacy" id="privacy" aria-labelledby="privacy-title">
+        <div class="section-head">
+          <div class="section-label"><span>03</span><span>Data boundary</span></div>
+          <div class="section-state">Opt-in</div>
+        </div>
+        <div class="privacy-grid">
+          <div class="privacy-title">
+            <h2 id="privacy-title">Less data.<br />Less risk.</h2>
+          </div>
+          <div class="privacy-ledger">
+            <div class="privacy-row"><span>Discord tokens</span><span>Not requested</span></div>
+            <div class="privacy-row"><span>Raw IP addresses</span><span>Not stored</span></div>
+            <div class="privacy-row"><span>Discord snowflake IDs</span><span>Never collected</span></div>
+            <div class="privacy-row"><span>Public fields</span><span>Handle / platform / totals</span></div>
+            <div class="privacy-row"><span>Erasure</span><span>Device-bound delete endpoint</span></div>
+            <div class="privacy-row"><span>Leaderboard state</span><span id="privacy-state">In build</span></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-top">
+        <div>
+          <div class="brand-word">LUNARQUEST</div>
+          <div class="footer-note">Local-first Discord quest companion. Cloudflare edge ledger.</div>
+        </div>
+        <div class="footer-links">
+          <a href="https://lunarquest.pages.dev">Main site</a>
+          <a href="https://github.com/The-Lunar-Org/lunarquest/releases/latest" target="_blank" rel="noreferrer">Releases</a>
+          <a href="https://github.com/The-Lunar-Org/lunarquest/blob/main/PRIVACY_POLICY.md" target="_blank" rel="noreferrer">Privacy</a>
+          <a href="https://github.com/The-Lunar-Org/lunarquest/blob/main/EULA.md" target="_blank" rel="noreferrer">License</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>Independent tool. Not affiliated with Discord Inc.</span>
+        <span>Cloudflare Pages / D1</span>
+      </div>
+    </footer>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

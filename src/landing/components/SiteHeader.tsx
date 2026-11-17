@@ -3,7 +3,7 @@ import { motion, useScroll, useSpring } from "framer-motion";
 import { ArrowUpRight, GitBranch } from "lucide-react";
 import { LunarMark, Wordmark } from "./LunarMark";
 import { MagneticLink } from "./MagneticLink";
-import { NAV_ITEMS, RELEASE } from "../content";
+import { LEADERBOARD_URL, NAV_ITEMS, RELEASE } from "../content";
 
 export const SiteHeader: React.FC = () => {
   const { scrollYProgress } = useScroll();
@@ -42,7 +42,7 @@ export const SiteHeader: React.FC = () => {
 
         <div className="flex shrink-0 items-center gap-2">
           <a
-            href="/leaderboard/"
+            href={LEADERBOARD_URL}
             className="hidden h-11 items-center border border-white/10 px-3 font-mono text-[9px] uppercase tracking-[0.12em] text-zinc-400 transition-colors hover:border-white/30 hover:text-white lg:flex"
           >
             Leaderboard

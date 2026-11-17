@@ -182,7 +182,7 @@ export const ProductShowcase: React.FC = () => {
                   status={activePanel.status}
                   variant={activePanel.browser ? "browser" : "app"}
                   url={activePanel.url}
-                  bodyClassName="h-[340px] sm:h-auto sm:aspect-[16/9]"
+                  bodyClassName="h-[340px] sm:h-[580px]"
                 >
                   {SCENES[activeFeature.id]}
                 </ProductFrame>

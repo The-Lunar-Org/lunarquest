@@ -1,3 +1,11 @@
+export type ViewId =
+  | "catalog"
+  | "video"
+  | "leaderboard"
+  | "ipc"
+  | "runners"
+  | "diagnostics";
+
 export interface GameExecutable {
   name: string; // e.g. "Warhammer 40000 Space Marine 2.exe" or "Lethal Company.app"
   os: "win32" | "darwin" | "linux" | string;

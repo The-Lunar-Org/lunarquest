@@ -1,0 +1,273 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { fallbackEnvironment,getPlatformEnvironment, isTauriRuntime } from "./detect";
+import {
+  applyNativeChrome,
+  applyNativeEffects,
+  applyNativeTheme,
+  resolveChromeMode,
+  subscribeToNativeTheme,
+} from "./nativeWindow";
+import {
+  DEFAULT_APPEARANCE,
+  loadAppearance,
+  saveAppearance,
+} from "./preferences";
+import type {
+  AppearancePreferences,
+  Density,
+  OSProfile,
+  PlatformContextValue,
+  PlatformEnvironment,
+  ResolvedTheme,
+  ThemePreference,
+  WindowFramePreference,
+} from "./types";
+
+const FALLBACK_ACCENT = "#8e8e93";
+
+const PlatformContext = createContext<PlatformContextValue | null>(null);
+
+function useMediaQuery(query: string, initial = false): boolean {
+  const [matches, setMatches] = useState(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return initial;
+    return window.matchMedia(query).matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const media = window.matchMedia(query);
+    setMatches(media.matches);
+    const handleChange = (event: MediaQueryListEvent) => setMatches(event.matches);
+    media.addEventListener("change", handleChange);
+    return () => media.removeEventListener("change", handleChange);
+  }, [query]);
+
+  return matches;
+}
+
+function readSystemAccent(enabled: boolean): string {
+  if (!enabled || typeof document === "undefined") return FALLBACK_ACCENT;
+  if (typeof CSS === "undefined" || !CSS.supports("color", "AccentColor")) return FALLBACK_ACCENT;
+  try {
+    const probe = document.createElement("span");
+    probe.style.color = "AccentColor";
+    probe.style.display = "none";
+    document.body.appendChild(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    if (value && value !== "AccentColor" && value !== "rgba(0, 0, 0, 0)") return value;
+  } catch {
+    // AccentColor is not supported by this webview.
+  }
+  return FALLBACK_ACCENT;
+}
+
+export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const tauri = isTauriRuntime();
+  const [environment, setEnvironment] = useState<PlatformEnvironment>(() => fallbackEnvironment());
+  const [preferences, setPreferences] = useState<AppearancePreferences>(() => loadAppearance());
+  const systemDark = useMediaQuery("(prefers-color-scheme: dark)", true);
+  const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const prefersHighContrast = useMediaQuery("(prefers-contrast: more)");
+  const [nativeTheme, setNativeTheme] = useState<ResolvedTheme | null>(null);
+  const [accentColor, setAccentColor] = useState(FALLBACK_ACCENT);
+  const [materialActive, setMaterialActive] = useState(false);
+  const appliedChromeMode = useRef<string | null>(null);
+
+  useEffect(() => {
+    let disposed = false;
+    getPlatformEnvironment().then((next) => {
+      if (!disposed) setEnvironment(next);
+    });
+    return () => {
+      disposed = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    return subscribeToNativeTheme((theme) => setNativeTheme(theme));
+  }, []);
+
+  const actualOs = environment.os;
+  const os = preferences.osProfile === "auto" ? actualOs : preferences.osProfile;
+  const theme: ResolvedTheme =
+    preferences.theme === "system"
+      ? nativeTheme ?? (systemDark ? "dark" : "light")
+      : preferences.theme;
+  const isPreviewProfile = preferences.osProfile !== "auto" && preferences.osProfile !== actualOs;
+  const chromeMode = useMemo(
+    () =>
+      resolveChromeMode({
+        actualOs,
+        profile: os,
+        framePreference: preferences.windowFrame,
+        isTilingWm: environment.isTilingWm,
+      }),
+    [actualOs, environment.isTilingWm, os, preferences.windowFrame]
+  );
+
+  useEffect(() => {
+    setAccentColor(readSystemAccent(preferences.useSystemAccent));
+  }, [preferences.useSystemAccent, theme, os]);
+
+  useEffect(() => {
+    saveAppearance(preferences);
+  }, [preferences]);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.os = os;
+    root.dataset.actualOs = actualOs;
+    root.dataset.theme = theme;
+    root.dataset.density = preferences.density;
+    root.dataset.chrome = chromeMode;
+    root.dataset.contrast = prefersHighContrast ? "more" : "normal";
+    root.dataset.reducedMotion = prefersReducedMotion ? "reduce" : "no-preference";
+    root.dataset.runtime = tauri ? "tauri" : "web";
+    root.dataset.systemAccent = String(preferences.useSystemAccent);
+    root.dataset.material = materialActive ? "native" : "fallback";
+    root.style.colorScheme = theme;
+  }, [
+    actualOs,
+    chromeMode,
+    materialActive,
+    os,
+    preferences.density,
+    preferences.useSystemAccent,
+    prefersHighContrast,
+    prefersReducedMotion,
+    tauri,
+    theme,
+  ]);
+
+  useLayoutEffect(() => {
+    let disposed = false;
+    void applyNativeTheme(preferences.theme, theme);
+    if (appliedChromeMode.current !== chromeMode) {
+      appliedChromeMode.current = chromeMode;
+      void applyNativeChrome(actualOs, chromeMode);
+    }
+    const forceOpaque =
+      prefersHighContrast || (actualOs === "windows" && preferences.theme !== "system");
+    applyNativeEffects(actualOs, os, forceOpaque)
+      .then((active) => {
+        if (!disposed) setMaterialActive(active);
+      })
+      .catch(() => {
+        if (!disposed) setMaterialActive(false);
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [actualOs, chromeMode, os, preferences.theme, prefersHighContrast, theme]);
+
+  useEffect(() => {
+    const suppressContextMenu = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest("input, textarea, select, [contenteditable='true'], .allow-native-context-menu")) {
+        return;
+      }
+      event.preventDefault();
+    };
+
+    document.addEventListener("contextmenu", suppressContextMenu);
+    return () => document.removeEventListener("contextmenu", suppressContextMenu);
+  }, []);
+
+  const setTheme = useCallback((nextTheme: ThemePreference) => {
+    setPreferences((current) => ({ ...current, theme: nextTheme }));
+  }, []);
+
+  const setDensity = useCallback((nextDensity: Density) => {
+    setPreferences((current) => ({ ...current, density: nextDensity }));
+  }, []);
+
+  const setOsProfile = useCallback((nextProfile: OSProfile) => {
+    setPreferences((current) => ({ ...current, osProfile: nextProfile }));
+  }, []);
+
+  const setWindowFrame = useCallback((nextFrame: WindowFramePreference) => {
+    setPreferences((current) => ({ ...current, windowFrame: nextFrame }));
+  }, []);
+
+  const setUseSystemAccent = useCallback((enabled: boolean) => {
+    setPreferences((current) => ({ ...current, useSystemAccent: enabled }));
+  }, []);
+
+  const resetAppearance = useCallback(() => {
+    setPreferences(DEFAULT_APPEARANCE);
+  }, []);
+
+  const value = useMemo<PlatformContextValue>(
+    () => ({
+      isTauri: tauri,
+      runtime: tauri ? "tauri" : "web",
+      actualOs,
+      os,
+      arch: environment.arch,
+      desktopEnvironment: environment.desktopEnvironment,
+      sessionType: environment.sessionType,
+      isTilingWm: environment.isTilingWm,
+      tilingWm: environment.tilingWm,
+      themePreference: preferences.theme,
+      theme,
+      density: preferences.density,
+      osProfile: preferences.osProfile,
+      windowFrame: preferences.windowFrame,
+      useSystemAccent: preferences.useSystemAccent,
+      prefersReducedMotion,
+      prefersHighContrast,
+      accentColor,
+      chromeMode,
+      isPreviewProfile,
+      setTheme,
+      setDensity,
+      setOsProfile,
+      setWindowFrame,
+      setUseSystemAccent,
+      resetAppearance,
+    }),
+    [
+      accentColor,
+      actualOs,
+      chromeMode,
+      environment,
+      isPreviewProfile,
+      os,
+      preferences.density,
+      preferences.osProfile,
+      preferences.theme,
+      preferences.useSystemAccent,
+      preferences.windowFrame,
+      prefersHighContrast,
+      prefersReducedMotion,
+      resetAppearance,
+      setDensity,
+      setOsProfile,
+      setTheme,
+      setUseSystemAccent,
+      setWindowFrame,
+      tauri,
+      theme,
+    ]
+  );
+
+  return <PlatformContext.Provider value={value}>{children}</PlatformContext.Provider>;
+};
+
+export function usePlatform(): PlatformContextValue {
+  const value = useContext(PlatformContext);
+  if (!value) throw new Error("usePlatform must be used inside PlatformProvider");
+  return value;
+}

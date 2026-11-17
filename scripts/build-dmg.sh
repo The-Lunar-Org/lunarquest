@@ -31,7 +31,8 @@ fi
 
 echo "💿 [3/5] Creating DMG with hdiutil..."
 mkdir -p dist-release
-DMG_PATH="dist-release/LunarQuest_1.2.0_aarch64.dmg"
+VERSION="$(node -p "require('./package.json').version")"
+DMG_PATH="dist-release/LunarQuest_${VERSION}_aarch64.dmg"
 rm -f "$DMG_PATH"
 
 hdiutil create -volname "LunarQuest" -srcfolder "$STAGING_DIR" -ov -format UDZO "$DMG_PATH"

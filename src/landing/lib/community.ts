@@ -20,7 +20,7 @@ const INITIAL_STATS: CommunityStats = {
   status: "loading",
 };
 
-const STAT_ENDPOINTS = ["/api/stats", "https://lunar.pages.dev/api/stats"];
+const STAT_ENDPOINTS = ["/api/stats", "https://lunarquest-leaderboard.pages.dev/api/stats"];
 
 export function useCommunityStats(): CommunityStats {
   const [stats, setStats] = useState<CommunityStats>(INITIAL_STATS);

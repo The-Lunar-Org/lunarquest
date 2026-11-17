@@ -1,11 +1,19 @@
 const ALLOWED_ORIGINS = [
-  "https://lunar.pages.dev",
+  "https://lunarquest.pages.dev",
   "https://lunarquest-leaderboard.pages.dev",
+  "https://lunarquest-admin.pages.dev",
   "http://localhost:1420",
   "http://localhost:8787",
   "http://localhost:8788",
   "tauri://localhost",
   "https://tauri.localhost",
+];
+
+const ADMIN_SESSION_COOKIE = "lunar_admin";
+const ALLOWED_ORIGIN_SUFFIXES = [
+  ".lunarquest.pages.dev",
+  ".lunarquest-leaderboard.pages.dev",
+  ".lunarquest-admin.pages.dev",
 ];
 
 const ACTIVE_QUESTS = [
@@ -109,7 +117,27 @@ const ACTIVE_QUESTS = [
 
 function getAllowedOrigin(origin) {
   if (!origin) return null;
-  return ALLOWED_ORIGINS.includes(origin) ? origin : null;
+  if (ALLOWED_ORIGINS.includes(origin)) return origin;
+  try {
+    const url = new URL(origin);
+    if (url.protocol !== "https:") return null;
+    return ALLOWED_ORIGIN_SUFFIXES.some((suffix) => url.hostname.endsWith(suffix)) ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
+function isAdminHost(hostname, env) {
+  const adminHost = env.ADMIN_HOST || "lunarquest-admin.pages.dev";
+  return hostname === adminHost || hostname.endsWith(`.${adminHost}`);
+}
+
+function isSameOriginRequest(request, url) {
+  const origin = request.headers.get("Origin");
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+  if (origin && origin !== url.origin) return false;
+  if (fetchSite && fetchSite !== "same-origin") return false;
+  return true;
 }
 
 function corsHeaders(origin) {
@@ -184,6 +212,117 @@ function getClientIp(request) {
   );
 }
 
+function bytesToHex(bytes) {
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function hexToBytes(hex) {
+  const pairs = hex.match(/.{1,2}/g);
+  return new Uint8Array(pairs ? pairs.map((byte) => parseInt(byte, 16)) : []);
+}
+
+function timingSafeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let index = 0; index < a.length; index += 1) {
+    difference |= a.charCodeAt(index) ^ b.charCodeAt(index);
+  }
+  return difference === 0;
+}
+
+function bytesToBase64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function getCookie(request, name) {
+  const cookieHeader = request.headers.get("Cookie") || "";
+  for (const part of cookieHeader.split(";")) {
+    const [key, ...value] = part.trim().split("=");
+    if (key === name) return value.join("=");
+  }
+  return "";
+}
+
+async function verifyAdminPassword(password, encodedHash, sessionSecret) {
+  const [algorithm, saltHex, expectedHash] = String(encodedHash || "").split("$");
+  if (algorithm !== "hmac_sha256" || !saltHex || !expectedHash || !sessionSecret) {
+    return false;
+  }
+
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(sessionSecret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(`${saltHex}:${password}`)
+  );
+
+  return timingSafeEqual(bytesToHex(new Uint8Array(signature)), expectedHash.toLowerCase());
+}
+
+async function createAdminSession(secret) {
+  const payload = bytesToBase64Url(
+    new TextEncoder().encode(
+      JSON.stringify({
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        nonce: crypto.randomUUID(),
+      })
+    )
+  );
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+  return `${payload}.${bytesToBase64Url(new Uint8Array(signature))}`;
+}
+
+async function verifyAdminSession(token, secret) {
+  if (!token || !secret) return false;
+  const [payload, providedSignature] = token.split(".");
+  if (!payload || !providedSignature) return false;
+
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["verify"]
+  );
+
+  const signatureBytes = Uint8Array.from(
+    atob(providedSignature.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (providedSignature.length % 4)) % 4)),
+    (character) => character.charCodeAt(0)
+  );
+
+  const valid = await crypto.subtle.verify(
+    "HMAC",
+    key,
+    signatureBytes,
+    new TextEncoder().encode(payload)
+  );
+  if (!valid) return false;
+
+  try {
+    const parsed = JSON.parse(
+      atob(payload.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (payload.length % 4)) % 4))
+    );
+    return Number(parsed.exp) > Math.floor(Date.now() / 1000);
+  } catch {
+    return false;
+  }
+}
+
 async function forwardReport(env, payload) {
   const webhook = env.DISCORD_REPORTS_WEBHOOK;
   if (!webhook) return false;
@@ -239,6 +378,187 @@ export async function onRequest(context) {
   const needsDatabase = ["stats", "leaderboard", "telemetry/quest-complete", "user/delete"].includes(path);
   if (needsDatabase && !db) {
     return jsonResponse({ success: false, error: "Leaderboard database is not configured." }, 503, origin);
+  }
+
+  if (isAdminHost(url.hostname, env) && !path.startsWith("admin/")) {
+    return jsonResponse({ success: false, error: "Endpoint not found." }, 404, origin);
+  }
+
+  if (path.startsWith("admin/")) {
+    if (!isAdminHost(url.hostname, env)) {
+      return jsonResponse({ success: false, error: "Endpoint not found." }, 404, origin);
+    }
+    if (!db) {
+      return jsonResponse({ success: false, error: "Admin database is unavailable." }, 503, origin);
+    }
+    if (!env.ADMIN_PASSWORD_HASH || !env.ADMIN_SESSION_SECRET) {
+      return jsonResponse({ success: false, error: "Admin access is not configured." }, 503, origin);
+    }
+
+    const sessionValue = getCookie(request, ADMIN_SESSION_COOKIE);
+    const authenticated = await verifyAdminSession(sessionValue, env.ADMIN_SESSION_SECRET);
+    const secureCookie = `Path=/api/admin; HttpOnly; Secure; SameSite=Strict`;
+
+    if (path === "admin/session" && request.method === "GET") {
+      return jsonResponse({ success: authenticated }, authenticated ? 200 : 401, origin);
+    }
+
+    if (path === "admin/login" && request.method === "POST") {
+      if (!isSameOriginRequest(request, url)) {
+        return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
+      }
+
+      const contentType = request.headers.get("content-type") || "";
+      const contentLength = Number(request.headers.get("content-length") || 0);
+      if (!contentType.includes("application/json") || contentLength > 2048) {
+        return jsonResponse({ success: false, error: "Invalid request." }, 400, origin);
+      }
+
+      const ipHash = await sha256Hex(`${getClientIp(request)}:${env.HASH_PEPPER || "lunar-edge"}`);
+      if (!(await checkRateLimit(db, ipHash, "admin_login", 5, 900))) {
+        return jsonResponse({ success: false, error: "Too many attempts. Try again later." }, 429, origin);
+      }
+
+      const body = await request.json();
+      const password = String(body?.password || "");
+      if (!password || password.length > 200) {
+        return jsonResponse({ success: false, error: "Invalid credentials." }, 401, origin);
+      }
+
+      const valid = await verifyAdminPassword(password, env.ADMIN_PASSWORD_HASH, env.ADMIN_SESSION_SECRET);
+      if (!valid) {
+        return jsonResponse({ success: false, error: "Invalid credentials." }, 401, origin);
+      }
+
+      const token = await createAdminSession(env.ADMIN_SESSION_SECRET);
+      return jsonResponse(
+        { success: true },
+        200,
+        origin,
+        { "Set-Cookie": `${ADMIN_SESSION_COOKIE}=${token}; ${secureCookie}; Max-Age=3600` }
+      );
+    }
+
+    if (path === "admin/logout" && request.method === "POST") {
+      if (!isSameOriginRequest(request, url)) {
+        return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
+      }
+      return jsonResponse(
+        { success: true },
+        200,
+        origin,
+        { "Set-Cookie": `${ADMIN_SESSION_COOKIE}=; ${secureCookie}; Max-Age=0` }
+      );
+    }
+
+    if (!authenticated) {
+      return jsonResponse({ success: false, error: "Authentication required." }, 401, origin);
+    }
+
+    if (path === "admin/data" && request.method === "GET") {
+      const leaderboardStatus = await getLeaderboardStatus(db);
+      const totals = await db
+        .prepare(
+          `SELECT
+            COUNT(*) AS totalUsers,
+            COALESCE(SUM(total_quests), 0) AS totalQuests,
+            COALESCE(SUM(total_minutes), 0) AS totalMinutes,
+            COALESCE(SUM(total_orbs), 0) AS totalOrbs,
+            COALESCE(SUM(CASE WHEN LOWER(platform) LIKE '%extension%' THEN 1 ELSE 0 END), 0) AS extensionUsers
+          FROM community_users`
+        )
+        .first();
+
+      const active = await db
+        .prepare("SELECT COUNT(*) AS activeNow FROM community_users WHERE last_active_at >= ?")
+        .bind(new Date(Date.now() - 5 * 60 * 1000).toISOString())
+        .first();
+
+      const users = await db
+        .prepare(
+          `SELECT id, display_name, platform, client_version, total_quests, total_minutes, total_orbs, favorite_game, opt_in_at, last_active_at
+           FROM community_users
+           ORDER BY total_quests DESC, total_orbs DESC, last_active_at DESC
+           LIMIT 250`
+        )
+        .all();
+
+      const totalUsers = Number(totals?.totalUsers) || 0;
+      const extensionUsers = Math.min(totalUsers, Number(totals?.extensionUsers) || 0);
+      const totalMinutes = Number(totals?.totalMinutes) || 0;
+
+      return jsonResponse(
+        {
+          success: true,
+          leaderboardStatus,
+          stats: {
+            totalUsers,
+            desktopRunners: totalUsers - extensionUsers,
+            extensionUsers,
+            totalQuests: Number(totals?.totalQuests) || 0,
+            totalHours: Math.round(totalMinutes / 60),
+            totalMinutes,
+            totalOrbs: Number(totals?.totalOrbs) || 0,
+            activeNow: Number(active?.activeNow) || 0,
+          },
+          users: users.results || [],
+        },
+        200,
+        origin
+      );
+    }
+
+    if (path === "admin/status" && request.method === "POST") {
+      if (!isSameOriginRequest(request, url)) {
+        return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
+      }
+
+      const contentType = request.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        return jsonResponse({ success: false, error: "Invalid request." }, 415, origin);
+      }
+
+      const body = await request.json();
+      const nextStatus = body?.status === "live" ? "live" : body?.status === "in_build" ? "in_build" : "";
+      if (!nextStatus) {
+        return jsonResponse({ success: false, error: "Invalid status." }, 400, origin);
+      }
+
+      await db
+        .prepare(
+          "INSERT INTO system_state (key, value) VALUES ('leaderboard_status', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+        )
+        .bind(nextStatus)
+        .run();
+
+      return jsonResponse({ success: true, leaderboardStatus: nextStatus }, 200, origin);
+    }
+
+    if (path === "admin/erase" && request.method === "POST") {
+      if (!isSameOriginRequest(request, url)) {
+        return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
+      }
+
+      const contentType = request.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        return jsonResponse({ success: false, error: "Invalid request." }, 415, origin);
+      }
+
+      const body = await request.json();
+      const userId = cleanText(body?.userId, 64);
+      if (!/^usr_[a-f0-9]{24}$/.test(userId)) {
+        return jsonResponse({ success: false, error: "Invalid record." }, 400, origin);
+      }
+
+      await db.batch([
+        db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM community_users WHERE id = ?").bind(userId),
+      ]);
+
+      return jsonResponse({ success: true }, 200, origin);
+    }
+
+    return jsonResponse({ success: false, error: "Endpoint not found." }, 404, origin);
   }
 
   try {
@@ -351,23 +671,6 @@ export async function onRequest(context) {
         await db.batch([
           db
             .prepare(
-              `INSERT INTO quest_events
-                (id, user_id, game_id, game_name, quest_title, duration_minutes, orbs_earned, completed_at, dedup_key)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-            )
-            .bind(
-              `evt_${crypto.randomUUID()}`,
-              userId,
-              gameId || "0",
-              gameName,
-              questTitle,
-              durationMinutes,
-              orbsEarned,
-              now,
-              dedupKey
-            ),
-          db
-            .prepare(
               `INSERT INTO community_users
                 (id, device_hash, display_name, platform, client_version, total_quests, total_minutes, total_orbs, favorite_game, opt_in_at, last_active_at)
                VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
@@ -392,6 +695,23 @@ export async function onRequest(context) {
               gameName,
               now,
               now
+            ),
+          db
+            .prepare(
+              `INSERT INTO quest_events
+                (id, user_id, game_id, game_name, quest_title, duration_minutes, orbs_earned, completed_at, dedup_key)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .bind(
+              `evt_${crypto.randomUUID()}`,
+              userId,
+              gameId || "0",
+              gameName,
+              questTitle,
+              durationMinutes,
+              orbsEarned,
+              now,
+              dedupKey
             ),
         ]);
       } catch {

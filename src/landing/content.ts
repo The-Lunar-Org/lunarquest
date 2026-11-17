@@ -1,17 +1,20 @@
 export const RELEASE = {
-  version: "1.2.1",
+  version: "1.3.0",
   macos:
-    "https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.2.1/LunarQuest_1.2.1_aarch64.dmg",
+    "https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.0/LunarQuest_1.3.0_aarch64.dmg",
   windows:
-    "https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.2.1/lunarquest-runner.exe",
+    "https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.0/lunarquest-runner.exe",
   linux:
-    "https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.2.1/lunarquest-runner-linux",
+    "https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.0/lunarquest-runner-linux",
   darwinRunner:
-    "https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.2.1/lunarquest-runner-darwin",
-  releasePage: "https://github.com/The-Lunar-Org/lunarquest/releases/tag/v1.2.1",
+    "https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.0/lunarquest-runner-darwin",
+  releasePage: "https://github.com/The-Lunar-Org/lunarquest/releases/tag/v1.3.0",
   support: "https://ko-fi.com/1tslunar",
   email: "mailto:contact.theraj01@gmail.com",
 } as const;
+
+export const LEADERBOARD_URL = "https://lunarquest-leaderboard.pages.dev";
+export const MAIN_SITE_URL = "https://lunarquest.pages.dev";
 
 export const NAV_ITEMS = [
   { label: "Community", index: "01", href: "#community" },
@@ -78,7 +81,7 @@ export const TICKER_ITEMS = [
   "ZERO TOKEN ACCESS",
   "MACOS · WINDOWS · LINUX",
   "15:00 THRESHOLD",
-  "v1.2.1",
+  "v1.3.0",
 ];
 
 export const CAMPAIGNS = [
