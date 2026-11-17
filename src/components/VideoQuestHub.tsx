@@ -26,7 +26,7 @@ import { Button } from "./ui/Button";
 import { Kbd } from "./ui/Kbd";
 
 const SAFE_BOOKMARKLET =
-  `javascript:(function(){if(location.protocol!=='https:'||!/^([a-z0-9-]+\\.)?discord\\.com$/i.test(location.hostname))return;try{var K='__lq_shield_v2__';var P=HTMLMediaElement.prototype;if(!P.pause[K]){var orig=P.pause;var wrapped=function pause(){try{var q=/quest/i.test(location.pathname)||!!document.querySelector('[class*="quest" i],[aria-label*="quest" i]');var inside=this&&this.closest&&this.closest('[role="dialog"],[class*="quest" i],[class*="modal" i]');if(q&&inside){return Promise.resolve();}return orig.apply(this,arguments);}catch(e){return orig.apply(this,arguments);}};Object.defineProperty(wrapped,K,{value:true});P.pause=wrapped;}else if(P.pause[K+'t']){clearInterval(P.pause[K+'t']);}try{var D=Document.prototype;Object.defineProperty(D,'hidden',{get:function(){return false;},configurable:true,enumerable:true});Object.defineProperty(D,'visibilityState',{get:function(){return 'visible';},configurable:true,enumerable:true});D.hasFocus=function(){return true;};}catch(e){}function m(){document.querySelectorAll('video').forEach(function(v){if(!(/quest/i.test(location.pathname)||(v.closest&&v.closest('[role="dialog"],[class*="quest" i],[class*="modal" i]'))))return;v.muted=true;v.playbackRate=1.0;if(v.paused){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}});document.querySelectorAll('div,p,span').forEach(function(el){if(el.textContent&&el.textContent.indexOf('We paused the video while you are away')!==-1){el.style.display='none';}});}m();var t=setInterval(m,500);P.pause[K+'t']=t;alert('LunarQuest Away-Shield active. Away-pause blocked on quests only, audio muted, focus spoofed.');}catch(e){}})();`;
+  `javascript:(function(){if(location.protocol!=='https:'||!/^([a-z0-9-]+\\.)?discord\\.com$/i.test(location.hostname))return;try{var K='__lq_shield_v3__';var P=HTMLMediaElement.prototype;function inQuest(v){try{return /quest/i.test(location.pathname)||!!(v&&v.closest&&v.closest('[role="dialog"]'));}catch(e){return false;}}if(!P.pause[K]){var orig=P.pause;var wrapped=function pause(){try{if(inQuest(this)){return Promise.resolve();}return orig.apply(this,arguments);}catch(e){return orig.apply(this,arguments);}};Object.defineProperty(wrapped,K,{value:true});P.pause=wrapped;}try{var D=Document.prototype;Object.defineProperty(D,'hidden',{get:function(){return false;},configurable:true,enumerable:true});Object.defineProperty(D,'visibilityState',{get:function(){return 'visible';},configurable:true,enumerable:true});D.hasFocus=function(){return true;};}catch(e){}function m(){document.querySelectorAll('video').forEach(function(v){if(!inQuest(v))return;v.muted=true;v.playbackRate=1.0;if(v.paused){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}});document.querySelectorAll('div,p,span').forEach(function(el){if(el.textContent&&el.textContent.indexOf('We paused the video while you are away')!==-1){el.style.display='none';}});}m();var t=setInterval(m,500);P.pause[K+'t']=t;alert('LunarQuest Away-Shield active. Semantic selectors only: away-pause blocked on quests, audio muted, focus spoofed.');}catch(e){}})();`;
 
 const DURATION = 135;
 
@@ -351,9 +351,10 @@ export const VideoQuestHub: React.FC = () => {
               <Globe className="h-4 w-4 text-[var(--text-secondary)]" />
             </div>
             <div>
-              <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">Persistent extension</h2>
+              <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">Browser extension (bundled)</h2>
               <p className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">
-                Runs on discord.com/quest-home. Auto-advances through video quests and stops when none remain.
+                The full MV3 extension is embedded in this installer and exported locally — it keeps working if the
+                website disappears.
               </p>
             </div>
           </div>
@@ -372,8 +373,8 @@ export const VideoQuestHub: React.FC = () => {
             {exportState === "working"
               ? "Preparing"
               : exportState === "done"
-                ? "Download again"
-                : "Download extension"}
+                ? "Export again"
+                : "Export extension folder"}
           </Button>
         </div>
 

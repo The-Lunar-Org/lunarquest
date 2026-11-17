@@ -95,7 +95,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenChangelog }) => (
       </div>
 
       <div className="lq-footer-bottom">
-        <span>© 2026 Project Lunar Contributors</span>
+        <span>© {new Date().getFullYear()} Project Lunar Contributors</span>
         <span>Independent tool. Not affiliated with Discord Inc. or any game publisher.</span>
         <a href={RELEASE.email}>Contact</a>
       </div>

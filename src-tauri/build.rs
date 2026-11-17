@@ -1,5 +1,8 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use flate2::write::GzEncoder;
+use flate2::Compression;
 use sha2::{Digest, Sha256};
 
 fn hash_file(path: &Path) -> Option<String> {
@@ -38,6 +41,19 @@ fn main() {
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR is set"));
     std::fs::write(out_dir.join("runner_hashes.rs"), generated)
         .expect("failed to write runner hash constants");
+
+    // Bundle a compressed registry snapshot so a brand-new install can discover games even when
+    // every network endpoint and every cache file is gone.
+    let baseline_path = manifest_dir.join("../data/detectable_baseline.json");
+    println!("cargo:rerun-if-changed={}", baseline_path.display());
+    let baseline = std::fs::read(&baseline_path).expect("bundled detectable baseline exists");
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::best());
+    encoder
+        .write_all(&baseline)
+        .expect("compress bundled registry baseline");
+    let compressed = encoder.finish().expect("finish bundled registry baseline");
+    std::fs::write(out_dir.join("detectable_baseline.json.gz"), compressed)
+        .expect("write bundled registry baseline");
 
     tauri_build::build();
 }

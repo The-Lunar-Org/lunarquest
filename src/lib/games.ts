@@ -1,0 +1,29 @@
+import type { GameEntry } from "../types";
+
+/** Stable key for a catalog entry, including custom games without a Discord application ID. */
+export function gameKey(game: Pick<GameEntry, "id" | "name">): string {
+  const id = game.id?.trim();
+  return id ? id : `custom:${game.name.trim().toLowerCase()}`;
+}
+
+/** Per-game duration wins over the app-wide setting; 0 means continuous. */
+export function durationFor(game: Pick<GameEntry, "questDurationSeconds"> | null | undefined, fallback: number): number {
+  const value = game?.questDurationSeconds;
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+export function formatDuration(seconds: number): string {
+  if (seconds <= 0) return "Continuous";
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (hours > 0) return `${hours}h ${minutes.toString().padStart(2, "0")}m`;
+  return `${minutes}:00`;
+}
+
+export function orbsFromReward(reward?: string | null): number {
+  if (!reward) return 0;
+  const match = reward.match(/([\d,]+)\s*orbs?/i);
+  if (!match) return 0;
+  const value = Number(match[1].replace(/,/g, ""));
+  return Number.isFinite(value) ? value : 0;
+}

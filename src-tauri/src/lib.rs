@@ -2,6 +2,7 @@ mod catalog_index;
 mod detectable_games;
 mod discord_ipc;
 mod extension;
+mod local_store;
 mod process_manager;
 
 use detectable_games::{DetectableGame, GameConflict};
@@ -88,6 +89,15 @@ fn sanitize_arg(value: &str, max_len: usize) -> String {
         .filter(|c| !c.is_control() && *c != '\0')
         .take(max_len)
         .collect()
+}
+
+/// Session length: 0 means continuous, everything else is clamped to 1 minute – 24 hours.
+fn normalize_duration(value: Option<u32>) -> u32 {
+    match value {
+        None => 15 * 60,
+        Some(0) => 0,
+        Some(seconds) => seconds.clamp(60, 86_400),
+    }
 }
 
 /// Sanitize a user-supplied report field: drop control and bidi-override characters, cap length,
@@ -179,6 +189,9 @@ pub struct IpcFallbackRecord {
     pub app_id: String,
     pub game_name: String,
     pub started_at: i64,
+    /// 0 means continuous until stopped.
+    #[serde(default)]
+    pub duration_seconds: u32,
 }
 
 static IPC_FALLBACK: once_cell::sync::Lazy<std::sync::Mutex<Option<IpcFallbackRecord>>> =
@@ -438,6 +451,7 @@ async fn launch_emulated_game(
     app_id: u64,
     game_name: String,
     exec_name: String,
+    duration_seconds: Option<u32>,
 ) -> Result<ActiveGameRecord, String> {
     let app_id_str = app_id.to_string();
     // app_id 0 is reserved for the built-in "Runner Sandbox" self-test; every real launch must
@@ -457,6 +471,7 @@ async fn launch_emulated_game(
         app_id,
         game_name,
         exec_name,
+        duration_seconds: normalize_duration(duration_seconds),
     };
     process_manager::spawn_game_emulation(&handle, config)
 }
@@ -549,7 +564,13 @@ async fn get_detectable_games(
         });
     }
 
-    detectable_games::fetch_detectable_games(&app_data_dir, force_refresh.unwrap_or(false)).await
+    let settings = local_store::load_settings(&app_data_dir);
+    detectable_games::fetch_detectable_games(
+        &app_data_dir,
+        force_refresh.unwrap_or(false),
+        settings.custom_registry_url.as_deref(),
+    )
+    .await
 }
 
 /// Fast paginated search over the locally cached detectable-games registry.
@@ -661,49 +682,25 @@ async fn fetch_discord_detectable_games(handle: AppHandle, force_refresh: Option
         .app_data_dir()
         .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
     let _ = std::fs::create_dir_all(&app_data_dir);
-    let cache_file = app_data_dir.join("detectable_games_cache.json");
 
-    let force = force_refresh.unwrap_or(false);
+    let settings = local_store::load_settings(&app_data_dir);
+    let games = detectable_games::fetch_detectable_games(
+        &app_data_dir,
+        force_refresh.unwrap_or(false),
+        settings.custom_registry_url.as_deref(),
+    )
+    .await?;
 
-    // If cache exists and force is false, return cached file if valid
-    if !force && cache_file.exists() {
-        if let Ok(text) = std::fs::read_to_string(&cache_file) {
-            if text.len() > 1000 {
-                return Ok(text);
-            }
-        }
-    }
-
-    let client = reqwest::Client::builder()
-        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-        .timeout(Duration::from_secs(15))
-        .build()
-        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
-
-    // Both sources are pinned HTTPS constants — no caller-supplied URL is ever fetched.
-    let urls = [
-        "https://markterence.github.io/discord-quest-completer/detectable.json",
-        "https://discord.com/api/applications/detectable",
-    ];
-
-    for url in urls {
-        if let Ok(text) = fetch_text_limited(&client, url, 25 * 1024 * 1024).await {
-            if text.len() > 1000 {
-                let _ = detectable_games::write_cache_atomic(&cache_file, text.as_bytes());
-                catalog_index::invalidate();
-                return Ok(text);
-            }
-        }
-    }
-
-    Err("Failed to fetch the detectable games registry.".to_string())
+    serde_json::to_string(&games)
+        .map_err(|error| format!("Failed to serialize the detectable registry: {}", error))
 }
 
 #[tauri::command]
 async fn fetch_latest_github_release() -> Result<String, String> {
     let client = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.4.0 (macOS/Darwin)")
-        .timeout(Duration::from_secs(10))
+        .user_agent("LunarQuest-Desktop-App/1.5.0 (macOS/Darwin)")
+        // A sunset release channel must never stall the UI: fail fast and stay local.
+        .timeout(Duration::from_secs(4))
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
@@ -745,7 +742,7 @@ async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
     let cache_file = app_data_dir.join("active_quests_cache.json");
 
     let client = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.4.0")
+        .user_agent("LunarQuest-Desktop-App/1.5.0")
         .timeout(std::time::Duration::from_secs(10))
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
@@ -907,19 +904,30 @@ async fn submit_in_app_report(
     }
     let _ = std::fs::write(&log_file, serde_json::to_string_pretty(&reports).unwrap_or_default());
 
+    let mut dispatched = false;
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.4.0")
-        .timeout(std::time::Duration::from_secs(6))
+        .user_agent("LunarQuest-Desktop-App/1.5.0")
+        .timeout(std::time::Duration::from_secs(4))
         .build()
     {
-        let _ = client
+        if let Ok(response) = client
             .post("https://lunarquest.pages.dev/api/reports")
             .json(&report_payload)
             .send()
-            .await;
+            .await
+        {
+            dispatched = response.status().is_success();
+        }
     }
 
-    Ok(ticket_id)
+    if dispatched {
+        Ok(ticket_id)
+    } else {
+        Err(format!(
+            "Support desk unreachable. Report {} was saved locally.",
+            ticket_id
+        ))
+    }
 }
 
 #[tauri::command]
@@ -944,12 +952,17 @@ fn check_discord_desktop(state: tauri::State<'_, RuntimeState>) -> Result<bool, 
 }
 
 #[tauri::command]
-async fn start_ipc_fallback(app_id: String, game_name: String) -> Result<IpcFallbackRecord, String> {
+async fn start_ipc_fallback(
+    app_id: String,
+    game_name: String,
+    duration_seconds: Option<u32>,
+) -> Result<IpcFallbackRecord, String> {
     let app_id = discord_ipc::sanitize_client_id(&app_id)?;
     let game_name = sanitize_arg(&game_name, MAX_TEXT_FIELD);
     if game_name.trim().is_empty() {
         return Err("Security Policy Violation: game_name must not be empty.".to_string());
     }
+    let duration_seconds = normalize_duration(duration_seconds);
 
     let started_at = timestamp_now();
     let payload = ActivityPayload {
@@ -971,6 +984,7 @@ async fn start_ipc_fallback(app_id: String, game_name: String) -> Result<IpcFall
         app_id,
         game_name,
         started_at,
+        duration_seconds,
     };
     *IPC_FALLBACK
         .lock()
@@ -1136,7 +1150,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.4.0"
+        "version": "v1.5.0"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());
@@ -1147,6 +1161,498 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
         let _ = std::fs::write(&alt, payload.to_string());
     }
     Ok(())
+}
+
+fn resolve_app_data_dir(handle: &AppHandle) -> Result<std::path::PathBuf, String> {
+    let dir = handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+    let _ = std::fs::create_dir_all(&dir);
+    Ok(dir)
+}
+
+#[tauri::command]
+fn get_app_settings(handle: AppHandle) -> Result<local_store::AppSettings, String> {
+    Ok(local_store::load_settings(&resolve_app_data_dir(&handle)?))
+}
+
+#[tauri::command]
+fn save_app_settings(
+    handle: AppHandle,
+    settings: local_store::AppSettings,
+) -> Result<local_store::AppSettings, String> {
+    local_store::save_settings(&resolve_app_data_dir(&handle)?, settings)
+}
+
+#[tauri::command]
+fn get_user_state(handle: AppHandle) -> Result<local_store::UserState, String> {
+    Ok(local_store::load_user_state(&resolve_app_data_dir(&handle)?))
+}
+
+#[tauri::command]
+fn save_user_state(
+    handle: AppHandle,
+    state: local_store::UserState,
+) -> Result<local_store::UserState, String> {
+    local_store::save_user_state(&resolve_app_data_dir(&handle)?, state)
+}
+
+#[tauri::command]
+fn record_quest_completion(
+    handle: AppHandle,
+    completion_key: String,
+    app_id: String,
+    game_name: String,
+    duration_minutes: u32,
+    orbs: u32,
+) -> Result<local_store::LedgerSummary, String> {
+    local_store::record_completion(
+        &resolve_app_data_dir(&handle)?,
+        &completion_key,
+        &app_id,
+        &game_name,
+        duration_minutes,
+        orbs,
+    )
+}
+
+#[tauri::command]
+fn get_local_ledger(handle: AppHandle) -> Result<local_store::LedgerSummary, String> {
+    Ok(local_store::ledger_summary(&resolve_app_data_dir(&handle)?))
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogImportReport {
+    pub imported: usize,
+    pub custom: usize,
+    pub total_catalog: usize,
+    pub path: String,
+}
+
+/// Parse a hand-authored catalog file. Unlike the live registry parser this accepts entries with
+/// no Discord application ID, so personal `custom_games.json` exports round-trip cleanly.
+fn parse_import_catalog(text: &str) -> Result<Vec<DetectableGame>, String> {
+    let root: serde_json::Value = serde_json::from_str(text)
+        .map_err(|error| format!("Catalog file is not valid JSON: {}", error))?;
+
+    let items = match root {
+        serde_json::Value::Array(items) => items,
+        serde_json::Value::Object(mut map) => map
+            .remove("games")
+            .or_else(|| map.remove("customGames"))
+            .or_else(|| map.remove("detectable"))
+            .or_else(|| map.remove("applications"))
+            .and_then(|value| match value {
+                serde_json::Value::Array(items) => Some(items),
+                _ => None,
+            })
+            .ok_or_else(|| "Catalog file does not contain a games array.".to_string())?,
+        _ => return Err("Catalog file must be a JSON array or an object with a games array.".to_string()),
+    };
+
+    let mut games = Vec::new();
+    for mut item in items {
+        if let Some(object) = item.as_object_mut() {
+            if let Some(id) = object.get("id").cloned() {
+                if !id.is_string() {
+                    let normalized = match id {
+                        serde_json::Value::Number(number) => number.to_string(),
+                        _ => String::new(),
+                    };
+                    object.insert(
+                        "id".to_string(),
+                        serde_json::Value::String(normalized),
+                    );
+                }
+            }
+        }
+        let Ok(game) = serde_json::from_value::<DetectableGame>(item) else {
+            continue;
+        };
+        if game.name.trim().is_empty() && game.id.trim().is_empty() {
+            continue;
+        }
+        games.push(game);
+    }
+
+    if games.is_empty() {
+        return Err("No usable game entries were found in that file.".to_string());
+    }
+    Ok(games)
+}
+
+#[tauri::command]
+async fn import_catalog_file(handle: AppHandle, path: String) -> Result<CatalogImportReport, String> {
+    let app_data_dir = resolve_app_data_dir(&handle)?;
+    let raw_path = path.trim().to_string();
+    if raw_path.is_empty() {
+        return Err("Choose or paste a JSON catalog file path first.".to_string());
+    }
+
+    tokio::task::spawn_blocking(move || {
+        let candidate = std::path::PathBuf::from(&raw_path);
+        if !candidate.is_absolute() {
+            return Err("Catalog path must be absolute.".to_string());
+        }
+        let metadata = std::fs::symlink_metadata(&candidate)
+            .map_err(|error| format!("Cannot read that catalog file: {}", error))?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err("Catalog path must be a regular file.".to_string());
+        }
+        if metadata.len() > 25 * 1024 * 1024 {
+            return Err("Catalog file exceeds the 25 MB import limit.".to_string());
+        }
+        let text = std::fs::read_to_string(&candidate)
+            .map_err(|error| format!("Cannot read that catalog file: {}", error))?;
+        let imported = parse_import_catalog(&text)?;
+        let imported_count = imported.len();
+
+        let mut merged = detectable_games::read_cached_games(&app_data_dir)
+            .filter(|games| !games.is_empty())
+            .unwrap_or_else(detectable_games::bundled_baseline);
+        let mut custom_count = 0usize;
+        let mut state = local_store::load_user_state(&app_data_dir);
+        let mut by_id: HashMap<String, usize> = merged
+            .iter()
+            .enumerate()
+            .map(|(index, game)| (game.id.clone(), index))
+            .collect();
+
+        for game in imported {
+            if game.id.trim().is_empty() {
+                custom_count += 1;
+                state.custom_games.push(local_store::CustomGame {
+                    id: String::new(),
+                    name: game.name,
+                    executables: game.executables,
+                    quest_duration_seconds: game.quest_duration_seconds,
+                    category: game.category.or_else(|| Some("Imported".to_string())),
+                });
+                continue;
+            }
+            match by_id.get(&game.id).copied() {
+                Some(index) => merged[index] = game,
+                None => {
+                    by_id.insert(game.id.clone(), merged.len());
+                    merged.push(game);
+                }
+            }
+        }
+
+        let serialized = serde_json::to_string_pretty(&merged)
+            .map_err(|error| format!("Failed to serialize the merged catalog: {}", error))?;
+        detectable_games::write_cache_atomic(
+            &detectable_games::cache_file_path(&app_data_dir),
+            serialized.as_bytes(),
+        )
+        .map_err(|error| format!("Failed to save the merged catalog: {}", error))?;
+        catalog_index::invalidate();
+
+        if custom_count > 0 {
+            local_store::save_user_state(&app_data_dir, state)?;
+        }
+
+        Ok(CatalogImportReport {
+            imported: imported_count,
+            custom: custom_count,
+            total_catalog: merged.len(),
+            path: raw_path,
+        })
+    })
+    .await
+    .map_err(|error| format!("Catalog import task failed: {}", error))?
+}
+
+fn export_json_to_downloads<T: Serialize>(
+    handle: &AppHandle,
+    filename: &str,
+    value: &T,
+) -> Result<String, String> {
+    let downloads = handle
+        .path()
+        .download_dir()
+        .map_err(|error| format!("Failed to resolve the Downloads folder: {}", error))?;
+    std::fs::create_dir_all(&downloads)
+        .map_err(|error| format!("Failed to create the Downloads folder: {}", error))?;
+    let target = downloads.join(filename);
+    if let Ok(metadata) = std::fs::symlink_metadata(&target) {
+        if metadata.file_type().is_symlink() {
+            return Err("Refusing to overwrite a symlink in Downloads.".to_string());
+        }
+    }
+    let text = serde_json::to_string_pretty(value)
+        .map_err(|error| format!("Failed to serialize {}: {}", filename, error))?;
+    detectable_games::write_cache_atomic(&target, text.as_bytes())
+        .map_err(|error| format!("Failed to write {}: {}", filename, error))?;
+    Ok(target.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn export_custom_games(handle: AppHandle) -> Result<String, String> {
+    let app_data_dir = resolve_app_data_dir(&handle)?;
+    let state = local_store::load_user_state(&app_data_dir);
+    let payload = serde_json::json!({
+        "schemaVersion": 1,
+        "exportedAt": timestamp_now(),
+        "games": state.custom_games,
+    });
+    export_json_to_downloads(&handle, "LunarQuest-custom-games.json", &payload)
+}
+
+#[tauri::command]
+fn export_catalog_snapshot(handle: AppHandle) -> Result<String, String> {
+    let app_data_dir = resolve_app_data_dir(&handle)?;
+    let games = detectable_games::read_cached_games(&app_data_dir)
+        .filter(|games| !games.is_empty())
+        .unwrap_or_else(detectable_games::bundled_baseline);
+    export_json_to_downloads(&handle, "LunarQuest-detectable.json", &games)
+}
+
+fn redact_home(value: &str) -> String {
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .unwrap_or_default();
+    if home.is_empty() {
+        value.to_string()
+    } else {
+        value.replace(&home, "~")
+    }
+}
+
+#[tauri::command]
+async fn export_diagnostics_bundle(handle: AppHandle) -> Result<String, String> {
+    let app_data_dir = resolve_app_data_dir(&handle)?;
+    let settings = local_store::load_settings(&app_data_dir);
+    let state = local_store::load_user_state(&app_data_dir);
+    let ledger = local_store::ledger_summary(&app_data_dir);
+    let active = process_manager::get_active_games_list();
+    let ipc = {
+        let session = DISCORD_SESSION.lock().await;
+        session.get_status()
+    };
+
+    let sessions: Vec<serde_json::Value> = active
+        .iter()
+        .map(|record| {
+            serde_json::json!({
+                "appId": record.app_id,
+                "gameName": record.game_name,
+                "execName": record.exec_name,
+                "launchedAt": record.launched_at,
+                "durationSeconds": record.duration_seconds,
+                "runnerPid": record.runner_pid,
+            })
+        })
+        .collect();
+
+    let payload = serde_json::json!({
+        "schemaVersion": 1,
+        "generatedAt": timestamp_now(),
+        "mode": "standalone-local",
+        "build": {
+            "version": env!("CARGO_PKG_VERSION"),
+            "os": std::env::consts::OS,
+            "arch": std::env::consts::ARCH,
+        },
+        "settings": {
+            "questDurationSeconds": settings.quest_duration_seconds,
+            "customRegistryConfigured": settings.custom_registry_url.is_some(),
+            "autoSyncRegistry": settings.auto_sync_registry,
+        },
+        "library": {
+            "pinnedGames": state.pinned_game_ids.len(),
+            "customGames": state.custom_games.len(),
+        },
+        "ledger": {
+            "totalQuests": ledger.total_quests,
+            "totalMinutes": ledger.total_minutes,
+            "totalOrbs": ledger.total_orbs,
+        },
+        "discord": {
+            "ipcConnected": ipc.is_connected,
+            "socket": ipc.socket_path.as_deref().map(redact_home),
+        },
+        "activeSessions": sessions,
+    });
+
+    let filename = format!("LunarQuest-Diagnostics-{}.json", timestamp_now());
+    export_json_to_downloads(&handle, &filename, &payload)
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledGameCandidate {
+    pub name: String,
+    pub path: String,
+    pub os: String,
+}
+
+fn host_os_tag() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "darwin"
+    } else if cfg!(target_os = "windows") {
+        "win32"
+    } else {
+        "linux"
+    }
+}
+
+fn push_candidate(
+    candidates: &mut Vec<InstalledGameCandidate>,
+    seen: &mut std::collections::HashSet<String>,
+    name: String,
+    path: std::path::PathBuf,
+) {
+    if candidates.len() >= 150 {
+        return;
+    }
+    let name = name.trim().to_string();
+    if name.is_empty() {
+        return;
+    }
+    let key = path.to_string_lossy().to_lowercase();
+    if !seen.insert(key) {
+        return;
+    }
+    candidates.push(InstalledGameCandidate {
+        name,
+        path: path.to_string_lossy().to_string(),
+        os: host_os_tag().to_string(),
+    });
+}
+
+fn walk_for_candidates(
+    dir: &std::path::Path,
+    depth: u8,
+    extension: &str,
+    candidates: &mut Vec<InstalledGameCandidate>,
+    seen: &mut std::collections::HashSet<String>,
+) {
+    if depth == 0 || candidates.len() >= 150 {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if candidates.len() >= 150 {
+            return;
+        }
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_symlink() {
+            continue;
+        }
+        let path = entry.path();
+        let file_name = entry.file_name().to_string_lossy().to_string();
+        if file_type.is_dir() {
+            if extension == "app" && file_name.to_ascii_lowercase().ends_with(".app") {
+                let name = file_name.trim_end_matches(".app").to_string();
+                push_candidate(candidates, seen, name, path);
+                continue;
+            }
+            walk_for_candidates(&path, depth - 1, extension, candidates, seen);
+        } else if file_type.is_file()
+            && file_name.to_ascii_lowercase().ends_with(&format!(".{}", extension))
+            && !file_name.to_ascii_lowercase().contains("uninstall")
+            && !file_name.to_ascii_lowercase().contains("update")
+        {
+            let name = file_name
+                .trim_end_matches(&format!(".{}", extension))
+                .to_string();
+            push_candidate(candidates, seen, name, path);
+        }
+    }
+}
+
+fn scan_installed_candidates() -> Vec<InstalledGameCandidate> {
+    let mut candidates = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+
+    #[cfg(target_os = "macos")]
+    {
+        let mut roots = vec![std::path::PathBuf::from("/Applications")];
+        if let Ok(home) = std::env::var("HOME") {
+            roots.push(std::path::PathBuf::from(home).join("Applications"));
+        }
+        for root in roots {
+            walk_for_candidates(&root, 2, "app", &mut candidates, &mut seen);
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        for variable in ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"] {
+            if let Ok(root) = std::env::var(variable) {
+                walk_for_candidates(
+                    std::path::Path::new(&root),
+                    3,
+                    "exe",
+                    &mut candidates,
+                    &mut seen,
+                );
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        for root in ["/opt", "/usr/local/bin", "/usr/bin", "/usr/share/applications"] {
+            walk_for_candidates(
+                std::path::Path::new(root),
+                2,
+                if root.ends_with("applications") {
+                    "desktop"
+                } else {
+                    "bin"
+                },
+                &mut candidates,
+                &mut seen,
+            );
+        }
+    }
+
+    // Running processes catch games installed anywhere else (Steam libraries, Epic, custom paths).
+    let mut system = System::new();
+    system.refresh_processes(ProcessesToUpdate::All, true);
+    for process in system.processes().values() {
+        if candidates.len() >= 150 {
+            break;
+        }
+        let Some(exe) = process.exe() else {
+            continue;
+        };
+        let path = exe.to_path_buf();
+        let lower = path.to_string_lossy().to_lowercase();
+        if lower.contains("/usr/bin/")
+            || lower.contains("/usr/sbin/")
+            || lower.contains("/system/")
+            || lower.contains("/library/apple/")
+            || lower.contains("/windows/system32/")
+            || lower.contains("/lunarquest")
+        {
+            continue;
+        }
+        let name = path
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().to_string())
+            .unwrap_or_else(|| process.name().to_string_lossy().to_string());
+        push_candidate(&mut candidates, &mut seen, name, path);
+    }
+
+    candidates.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    candidates.truncate(150);
+    candidates
+}
+
+#[tauri::command]
+async fn scan_installed_games() -> Result<Vec<InstalledGameCandidate>, String> {
+    tokio::task::spawn_blocking(scan_installed_candidates)
+        .await
+        .map_err(|error| format!("Installed game scan failed: {}", error))
 }
 
 /// Blocks WebView navigation away from the local bundle. Only the Tauri/asset/ipc protocols and
@@ -1235,7 +1741,18 @@ pub fn run() {
             fetch_game_icon_from_discord,
             submit_in_app_report,
             check_onboarding_accepted,
-            save_onboarding_accepted
+            save_onboarding_accepted,
+            get_app_settings,
+            save_app_settings,
+            get_user_state,
+            save_user_state,
+            record_quest_completion,
+            get_local_ledger,
+            import_catalog_file,
+            export_custom_games,
+            export_catalog_snapshot,
+            export_diagnostics_bundle,
+            scan_installed_games
         ])
         .build(tauri::generate_context!());
 

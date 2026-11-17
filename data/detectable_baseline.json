@@ -1,0 +1,131 @@
+[
+  {
+    "id": "1314682894106497096",
+    "name": "Delta Force",
+    "aliases": ["DeltaForce"],
+    "icon_hash": "4bdf24b519467ca45422f7337d093ea1",
+    "themes": ["Tactical Shooter", "Team Jade"],
+    "executables": [
+      { "name": "Delta Force.app", "os": "darwin", "is_launcher": false },
+      { "name": "deltaforceclient.exe", "os": "win32", "is_launcher": false },
+      { "name": "win64/deltaforceclient-win64-shipping.exe", "os": "win32", "is_launcher": false },
+      { "name": "deltaforceclient", "os": "linux", "is_launcher": false }
+    ]
+  },
+  {
+    "id": "1124351901702570034",
+    "name": "Asphalt Legends Unite",
+    "aliases": ["Asphalt 9"],
+    "icon_hash": "5ef6801f10b038424d2541b89463df2f",
+    "themes": ["Racing", "Gameloft"],
+    "executables": [
+      { "name": "Asphalt Legends Unite.app", "os": "darwin", "is_launcher": false },
+      { "name": "asphalt9_steam_x64_rtl.exe", "os": "win32", "is_launcher": false },
+      { "name": "asphalt9_steam_x64_rtl", "os": "linux", "is_launcher": false }
+    ]
+  },
+  {
+    "id": "363445589247131668",
+    "name": "Roblox",
+    "aliases": ["Roblox Player"],
+    "icon_hash": "f2b60e350a2097289b3b0b877495e55f",
+    "themes": ["Metaverse", "Roblox Corp"],
+    "executables": [
+      { "name": "roblox.app", "os": "darwin", "is_launcher": false },
+      { "name": "robloxplayerbeta.exe", "os": "win32", "is_launcher": false },
+      { "name": "roblox.exe", "os": "win32", "is_launcher": false },
+      { "name": "robloxplayerbeta", "os": "linux", "is_launcher": false }
+    ]
+  },
+  {
+    "id": "1461154307171811401",
+    "name": "ARKNIGHTS: ENDFIELD",
+    "aliases": ["Endfield"],
+    "icon_hash": "a1c43f46f274856e6fb9edc8afda149d",
+    "themes": ["3D RPG", "Gryphline"],
+    "executables": [
+      { "name": "Arknights Endfield.app", "os": "darwin", "is_launcher": false },
+      { "name": "endfield.exe", "os": "win32", "is_launcher": false }
+    ]
+  },
+  {
+    "id": "1565580212664795249",
+    "name": "MapleStory Classic World",
+    "aliases": ["MapleStory"],
+    "icon_hash": "fe17ff11b4cb337c3d03185ac8cdd997",
+    "themes": ["MMORPG", "Nexon"],
+    "executables": [
+      { "name": "maplestory classic world.app", "os": "darwin", "is_launcher": false },
+      { "name": "mscw/maplestory.exe", "os": "win32", "is_launcher": false }
+    ]
+  },
+  {
+    "id": "1437509662303059998",
+    "name": "Where Winds Meet",
+    "aliases": ["WWM"],
+    "icon_hash": "54b48542501564ce5e9837f7fa3171a5",
+    "themes": ["Open World", "NetEase"],
+    "executables": [
+      { "name": "Where Winds Meet.app", "os": "darwin", "is_launcher": false },
+      { "name": "where winds meet.exe", "os": "win32", "is_launcher": false },
+      { "name": "wherewindsmeet", "os": "linux", "is_launcher": false }
+    ]
+  },
+  {
+    "id": "700136079562375258",
+    "name": "VALORANT",
+    "aliases": ["Valorant"],
+    "icon_hash": "11f81959f4fdd76ca6c39c59eac256c1",
+    "themes": ["Tactical Shooter", "Riot Games"],
+    "executables": [
+      { "name": "VALORANT-Win64-Shipping.exe", "os": "win32", "is_launcher": false }
+    ]
+  },
+  {
+    "id": "212681528730943488",
+    "name": "Fortnite",
+    "aliases": ["Fortnite Battle Royale"],
+    "themes": ["Battle Royale", "Epic Games"],
+    "executables": [
+      { "name": "FortniteClient-Win64-Shipping.exe", "os": "win32", "is_launcher": false }
+    ]
+  },
+  {
+    "id": "356869127241072640",
+    "name": "Apex Legends",
+    "aliases": ["Apex"],
+    "themes": ["Battle Royale", "Respawn"],
+    "executables": [
+      { "name": "r5apex.exe", "os": "win32", "is_launcher": false }
+    ]
+  },
+  {
+    "id": "356875570916753438",
+    "name": "Overwatch 2",
+    "aliases": ["Overwatch"],
+    "themes": ["Hero Shooter", "Blizzard"],
+    "executables": [
+      { "name": "Overwatch.exe", "os": "win32", "is_launcher": false }
+    ]
+  },
+  {
+    "id": "401518684763586560",
+    "name": "League of Legends",
+    "aliases": ["LoL"],
+    "themes": ["MOBA", "Riot Games"],
+    "executables": [
+      { "name": "League of Legends.exe", "os": "win32", "is_launcher": false },
+      { "name": "LeagueofLegends.app", "os": "darwin", "is_launcher": false }
+    ]
+  },
+  {
+    "id": "730184252025274449",
+    "name": "Counter-Strike 2",
+    "aliases": ["CS2", "CSGO"],
+    "themes": ["FPS", "Valve"],
+    "executables": [
+      { "name": "game/bin/win64/cs2.exe", "os": "win32", "is_launcher": false },
+      { "name": "cs2", "os": "linux", "is_launcher": false }
+    ]
+  }
+]

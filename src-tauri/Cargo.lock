@@ -2205,8 +2205,9 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lunarquest"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
+ "flate2",
  "libc",
  "once_cell",
  "reqwest 0.12.28",

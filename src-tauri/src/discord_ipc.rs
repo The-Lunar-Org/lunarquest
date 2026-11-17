@@ -122,25 +122,45 @@ impl DiscordIpcSession {
     #[cfg(unix)]
     fn socket_candidates() -> Vec<PathBuf> {
         let mut candidates: Vec<PathBuf> = Vec::new();
+        let mut push = |path: PathBuf| {
+            if !candidates.contains(&path) {
+                candidates.push(path);
+            }
+        };
+
+        // Native packages, Flatpak, and Snap each place discord-ipc-* in a different runtime dir.
         if let Ok(tmpdir) = env::var("TMPDIR") {
-            candidates.push(PathBuf::from(tmpdir));
+            let base = PathBuf::from(tmpdir);
+            push(base.join("app/com.discordapp.Discord"));
+            push(base.join("snap.discord"));
+            push(base);
         }
         if let Ok(xdg) = env::var("XDG_RUNTIME_DIR") {
-            candidates.push(PathBuf::from(xdg));
+            let base = PathBuf::from(xdg);
+            push(base.join("app/com.discordapp.Discord"));
+            push(base.join("snap.discord"));
+            push(base);
         }
-        // Standard Linux /run/user/<uid> detection
         #[cfg(target_os = "linux")]
         {
             let uid = unsafe { libc::getuid() };
-            candidates.push(PathBuf::from(format!("/run/user/{}", uid)));
+            let user_runtime = PathBuf::from(format!("/run/user/{}", uid));
+            push(user_runtime.join("app/com.discordapp.Discord"));
+            push(user_runtime.join("snap.discord"));
+            push(user_runtime);
+        }
+        if let Ok(home) = env::var("HOME") {
+            // Flatpak's persistent per-app directory, used by some Discord builds.
+            push(PathBuf::from(home).join(".var/app/com.discordapp.Discord"));
         }
         if let Ok(tmp) = env::var("TMP") {
-            candidates.push(PathBuf::from(tmp));
+            push(PathBuf::from(tmp));
         }
         if let Ok(temp) = env::var("TEMP") {
-            candidates.push(PathBuf::from(temp));
+            push(PathBuf::from(temp));
         }
-        candidates.push(PathBuf::from("/tmp"));
+        push(PathBuf::from("/tmp"));
+        push(PathBuf::from("/var/tmp"));
         candidates
     }
 
@@ -161,8 +181,20 @@ impl DiscordIpcSession {
 
         #[cfg(windows)]
         {
-            // Windows Named Pipe: \\.\pipe\discord-ipc-0
-            Ok(PathBuf::from(r"\\.\pipe\discord-ipc-0"))
+            // Windows Named Pipes: \\.\pipe\discord-ipc-0 through 9
+            for index in 0..10 {
+                let path = format!(r"\\.\pipe\discord-ipc-{}", index);
+                if std::fs::OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .open(&path)
+                    .is_ok()
+                {
+                    return Ok(PathBuf::from(path));
+                }
+            }
+            Err("No active Discord named pipe found. Please verify Discord desktop is running."
+                .to_string())
         }
     }
 
@@ -423,16 +455,28 @@ pub fn ipc_socket_available() -> bool {
     !ipc_socket_slots().is_empty()
 }
 
-/// Windows uses a named pipe that always resolves to a path, so a socket probe is not proof of a
-/// running client. Process detection handles Windows.
+/// Windows Named Pipe discovery: probe every `discord-ipc-0..9` pipe, so a future Discord
+/// packaging change that moves the pipe index never breaks presence.
 #[cfg(windows)]
 pub fn ipc_socket_slots() -> Vec<u32> {
-    Vec::new()
+    let mut slots = Vec::new();
+    for index in 0..10 {
+        let path = format!(r"\\.\pipe\discord-ipc-{}", index);
+        if std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(path)
+            .is_ok()
+        {
+            slots.push(index);
+        }
+    }
+    slots
 }
 
 #[cfg(windows)]
 pub fn ipc_socket_available() -> bool {
-    false
+    !ipc_socket_slots().is_empty()
 }
 
 pub static DISCORD_SESSION: once_cell::sync::Lazy<Arc<Mutex<DiscordIpcSession>>> =

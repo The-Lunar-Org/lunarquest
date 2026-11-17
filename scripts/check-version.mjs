@@ -56,6 +56,25 @@ assertVersion("lunarquest-extension/manifest.json", `"version": "${version}"`);
 assertVersion("lunarquest-extension/popup.html", `v${version}`);
 assertVersion("src-tauri/src/lib.rs", `LunarQuest-Desktop-App/${version}`);
 assertVersion("src-tauri/src/lib.rs", `"version": "v${version}"`);
+assertVersion("cloudflare-web/public/install.sh", version);
+assertVersion("cloudflare-web/public/install.ps1", version);
+
+assert(
+  read("src-tauri/tauri.conf.json").includes(`"signingIdentity": "-"`),
+  'src-tauri/tauri.conf.json must set macOS "signingIdentity": "-" (ad-hoc)'
+);
+assert(
+  read("src-tauri/tauri.conf.json").includes(`"publisher": "Project Lunar"`),
+  "src-tauri/tauri.conf.json must set bundle.publisher for Windows VERSIONINFO"
+);
+assert(
+  read("src-tauri/Cargo.toml").includes("opt-level = 3"),
+  "src-tauri release profile must use opt-level = 3 (avoid section-merging AV heuristics)"
+);
+assert(
+  fs.existsSync(path.join(root, "scripts/bump-version.mjs")),
+  "missing scripts/bump-version.mjs version governor"
+);
 
 const mainLockVersion = cargoLockVersion("src-tauri/Cargo.lock", "lunarquest");
 assert(mainLockVersion === version, `src-tauri/Cargo.lock is ${mainLockVersion}, expected ${version}`);

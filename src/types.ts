@@ -18,6 +18,9 @@ export interface GameEntry {
   executables: GameExecutable[];
   category?: string; // e.g. "RPG", "Shooter", "Action", "Indie"
   questDurationMinutes?: number; // default 15
+  /** Per-entry override in seconds; 0 means continuous until stopped. */
+  questDurationSeconds?: number;
+  isCustom?: boolean;
   iconUrl?: string | null;
   coverUrl?: string | null;
   icon_hash?: string | null;
@@ -37,6 +40,8 @@ export interface ActiveGameRecord {
   launched_at: number;
   /** PID of the spawned runner process — used as the Discord IPC activity PID */
   runner_pid: number;
+  /** 0 means continuous until stopped. */
+  duration_seconds?: number;
 }
 
 export interface DiscordIpcStatus {
@@ -66,6 +71,58 @@ export interface IpcFallbackRecord {
   app_id: string;
   game_name: string;
   started_at: number;
+  /** 0 means continuous until stopped. */
+  duration_seconds?: number;
+}
+
+export interface AppSettings {
+  questDurationSeconds: number;
+  customRegistryUrl: string | null;
+  autoSyncRegistry: boolean;
+}
+
+export interface CustomGameRecord {
+  id: string;
+  name: string;
+  executables: GameExecutable[];
+  questDurationSeconds: number | null;
+  category: string | null;
+}
+
+export interface UserState {
+  schemaVersion: number;
+  pinnedGameIds: string[];
+  customGames: CustomGameRecord[];
+  ledger: LedgerEntry[];
+}
+
+export interface LedgerEntry {
+  key: string;
+  appId: string;
+  gameName: string;
+  completedAt: number;
+  durationMinutes: number;
+  orbs: number;
+}
+
+export interface LedgerSummary {
+  totalQuests: number;
+  totalMinutes: number;
+  totalOrbs: number;
+  entries: LedgerEntry[];
+}
+
+export interface InstalledGameCandidate {
+  name: string;
+  path: string;
+  os: string;
+}
+
+export interface CatalogImportReport {
+  imported: number;
+  custom: number;
+  totalCatalog: number;
+  path: string;
 }
 
 export interface DetectableGame {

@@ -705,12 +705,12 @@ elements.loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const password = elements.password.value;
   if (!password) {
-    elements.loginStatus.textContent = "Enter the admin password.";
+    elements.loginStatus.textContent = "Enter the administrator key.";
     return;
   }
   elements.loginBtn.disabled = true;
   elements.loginBtn.textContent = "Verifying";
-  elements.loginStatus.textContent = "Checking rate-limited session";
+  elements.loginStatus.textContent = "Verifying edge session";
   try {
     const { response, payload } = await api("/api/admin/login", {
       method: "POST",
@@ -733,7 +733,7 @@ elements.loginForm.addEventListener("submit", async (event) => {
 });
 
 elements.logout.addEventListener("click", () => {
-  confirmAction("Lock mission control", "End this browser session? The next request will require the admin password again.", "Lock session", () => void logout(), "This clears the HttpOnly session and CSRF cookies.");
+  confirmAction("Lock mission control", "End this browser session? The next request will require the administrator key again.", "Lock session", () => void logout(), "This clears the HttpOnly session and CSRF cookies.");
 });
 
 elements.refresh.addEventListener("click", () => void loadAll());

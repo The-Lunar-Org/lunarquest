@@ -11,22 +11,22 @@
 [![Stack](https://img.shields.io/badge/Stack-Tauri%202%20%2B%20Rust%20%2B%20React%2019-white?style=flat-square&logo=tauri&logoColor=black)](https://tauri.app)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-white?style=flat-square)](#privacy)
 [![License](https://img.shields.io/badge/License-Proprietary-white?style=flat-square)](LICENSE)
-[![Status](https://img.shields.io/badge/Release-v1.4.0-white?style=flat-square)](#)
+[![Status](https://img.shields.io/badge/Release-v1.5.0-white?style=flat-square)](#)
 [![Runners](https://img.shields.io/badge/Runners-Active-white?style=flat-square&logo=cloudflare&logoColor=white)](#)
 
 </div>
 
 ---
 
-## 📥 Downloads (v1.4.0 Release)
+## 📥 Downloads (v1.5.0 Release)
 
 Download verified production binaries from the [LunarQuest downloads page](https://lunarquest.pages.dev/downloads/):
 
 | Platform | Download Link | Description |
 |:---|:---|:---|
-| 🍏 **macOS (Installer)** | [**Download .dmg**](https://lunarquest.pages.dev/downloads/LunarQuest_1.4.0_aarch64.dmg) | Full GUI Desktop App (`Apple Silicon arm64`) |
-| 🪟 **Windows (Installer)** | [**Download .exe**](https://lunarquest.pages.dev/downloads/LunarQuest_1.4.0_x64-setup.exe) | Full desktop installer (`x64`, MSI also available) |
-| 🐧 **Linux (Package)** | [**Download .deb**](https://lunarquest.pages.dev/downloads/LunarQuest_1.4.0_amd64.deb) | Full desktop package (`x64`, RPM also available) |
+| 🍏 **macOS (Installer)** | [**Download .dmg**](https://lunarquest.pages.dev/downloads/LunarQuest_1.5.0_aarch64.dmg) | Full GUI Desktop App (`Apple Silicon arm64`) |
+| 🪟 **Windows (Installer)** | [**Download .exe**](https://lunarquest.pages.dev/downloads/LunarQuest_1.5.0_x64-setup.exe) | Full desktop installer (`x64`, MSI also available) |
+| 🐧 **Linux (Package)** | [**Download .deb**](https://lunarquest.pages.dev/downloads/LunarQuest_1.5.0_amd64.deb) | Full desktop package (`x64`, RPM also available) |
 | 💻 **macOS (CLI Runner)** | [**Download Darwin CLI**](https://lunarquest.pages.dev/downloads/lunarquest-runner-darwin) | Standalone command-line runner binary |
 
 ---
@@ -42,6 +42,7 @@ LunarQuest strictly adheres to **Semantic Versioning (`MAJOR.MINOR.PATCH`) witho
 * **v1.3.1**: Game conflict detection, session lifecycle hardening, per-game executable selector, and premium UI polish.
 * **v1.3.2**: Search-field icon fix, strict macOS conflict detection, live IPC socket detection, IPC-mode Win32 quests, a 2-column Direct IPC layout, and a sequential Start Queue.
 * **v1.4.0**: Zero-trust security hardening, compile-time runner integrity, symlink-safe sandbox, hardened MV3 extension, server-gated Admin, accurate macOS detection, sequential quest queue, and a rebuilt Swiss-monochrome web suite.
+* **v1.4.1**: macOS ad-hoc bundle/runner signing (no "damaged" error), complete Windows VERSIONINFO metadata, clean download headers, and zero-quarantine CLI installers.
 
 View the full timeline from origin to current release in [CHANGELOG.md](CHANGELOG.md) or open the **Changelog** modal directly inside the app.
 
@@ -122,11 +123,11 @@ LunarQuest ships with 46+ verified Quest games out of the box, with instant sear
 
 | Platform | File | Notes |
 |---|---|---|
-| **macOS** (Apple Silicon) | `LunarQuest_1.4.0_aarch64.dmg` | Drag-and-drop installer, macOS 11.0+ |
-| **Windows** (x64) | `LunarQuest_1.4.0_x64-setup.exe` | NSIS desktop installer |
-| **Windows** (x64 MSI) | `LunarQuest_1.4.0_x64_en-US.msi` | Managed deployment package |
-| **Linux** (x64 DEB) | `LunarQuest_1.4.0_amd64.deb` | Debian / Ubuntu desktop package |
-| **Linux** (x64 RPM) | `LunarQuest-1.4.0-1.x86_64.rpm` | Fedora / RPM desktop package |
+| **macOS** (Apple Silicon) | `LunarQuest_1.5.0_aarch64.dmg` | Drag-and-drop installer, macOS 11.0+ |
+| **Windows** (x64) | `LunarQuest_1.5.0_x64-setup.exe` | NSIS desktop installer |
+| **Windows** (x64 MSI) | `LunarQuest_1.5.0_x64_en-US.msi` | Managed deployment package |
+| **Linux** (x64 DEB) | `LunarQuest_1.5.0_amd64.deb` | Debian / Ubuntu desktop package |
+| **Linux** (x64 RPM) | `LunarQuest-1.5.0-1.x86_64.rpm` | Fedora / RPM desktop package |
 | **Runner (macOS)** | `lunarquest-runner-darwin` | Standalone CLI runner binary |
 | **Runner (Windows)** | `lunarquest-runner.exe` | Standalone CLI runner binary |
 | **Runner (Linux)** | `lunarquest-runner-linux` | Static Musl, no deps |

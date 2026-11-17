@@ -80,8 +80,36 @@ jobs:
             exit 1
           fi
 
+      - name: Configure optional code signing
+        if: matrix.platform == 'macos-latest'
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          if [ -n "${APPLE_CERTIFICATE:-}" ]; then
+            echo "APPLE_CERTIFICATE=${APPLE_CERTIFICATE}" >> "$GITHUB_ENV"
+            echo "APPLE_CERTIFICATE_PASSWORD=${APPLE_CERTIFICATE_PASSWORD}" >> "$GITHUB_ENV"
+            if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
+              echo "APPLE_SIGNING_IDENTITY=${APPLE_SIGNING_IDENTITY}" >> "$GITHUB_ENV"
+            fi
+            echo "Apple signing certificate detected; signing with it."
+          else
+            echo "No Apple certificate secret; using ad-hoc signing (signingIdentity: \"-\")."
+          fi
+
       - name: Build desktop app
         run: pnpm tauri build ${{ matrix.args }}
+
+      - name: Verify macOS bundle signature
+        if: matrix.platform == 'macos-latest'
+        shell: bash
+        run: |
+          APP="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/LunarQuest.app"
+          xattr -cr "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          echo "macOS bundle signature verified: $APP"
 
       - name: Upload installers
         uses: actions/upload-artifact@v4

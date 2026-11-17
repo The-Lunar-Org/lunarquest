@@ -179,11 +179,22 @@
   let advanceTicks = 0;
   const doneKeys = new Set();
 
+  function semanticContainer(node) {
+    try {
+      return (
+        node.closest('[role="dialog"]') ||
+        node.closest('section') ||
+        node.parentElement ||
+        document.body
+      );
+    } catch (_) {
+      return document.body;
+    }
+  }
+
   function questKey(video) {
     try {
-      const container =
-        video.closest('[role="dialog"], [class*="quest"], [class*="modal"], [class*="card"]') ||
-        document.body;
+      const container = semanticContainer(video);
       const text = (container && container.textContent ? container.textContent : '')
         .replace(/\s+/g, ' ')
         .trim()
@@ -195,9 +206,7 @@
 
   function buttonKey(button) {
     try {
-      const card =
-        button.closest('[class*="card"], [class*="quest"], [class*="modal"]') ||
-        button.parentElement;
+      const card = semanticContainer(button);
       const text = (card && card.textContent ? card.textContent : '')
         .replace(/\s+/g, ' ')
         .trim()
@@ -366,16 +375,12 @@
   // ---------------------------------------------------------------------------
   // Layer 4 — the heartbeat (single interval, ~0.01% CPU).
   // ---------------------------------------------------------------------------
-  // Only touch media when the page is actually showing Discord Quests. This keeps normal videos
-  // people watch in chat channels/DMs untouched (they keep playing, pausing, and audio).
+  // Only touch media when the page is actually showing Discord Quests. Semantics only: the quest
+  // route, or a video inside a dialog. Never obfuscated React class names, which Discord rewrites.
   function isQuestSurface() {
     try {
       if (/quest/i.test(window.location.pathname)) return true;
-      return Boolean(
-        document.querySelector(
-          '[class*="quest" i], [aria-label*="quest" i], [data-list-item-id*="quest" i]'
-        )
-      );
+      return Boolean(document.querySelector('[role="dialog"] video'));
     } catch (_) {
       return false;
     }

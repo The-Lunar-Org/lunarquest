@@ -5,6 +5,8 @@ import { ActiveGameRecord } from "../types";
 import { GameBadge } from "./GameBadge";
 import { questAudio } from "../utils/audioChime";
 import { isLeaderboardOptedIn, reportQuestCompletionSafely, getSavedHandle } from "../lib/telemetry";
+import { recordLocalCompletion } from "../lib/ledger";
+import { formatDuration } from "../lib/games";
 import { CURRENT_VERSION } from "../data/changelog";
 import { Button } from "./ui/Button";
 
@@ -13,16 +15,21 @@ interface ActiveQuestBarProps {
   onStop: (execName: string) => Promise<void>;
   onStopAll?: () => Promise<void>;
   isStopping: boolean;
+  questDurationSeconds?: number;
+  orbsFor?: (appId: number) => number;
 }
 
 const SingleActiveGameRow: React.FC<{
   game: ActiveGameRecord;
   onStop: (execName: string) => Promise<void>;
   isStopping: boolean;
-}> = ({ game, onStop, isStopping }) => {
+  questDurationSeconds: number;
+  orbs: number;
+}> = ({ game, onStop, isStopping, questDurationSeconds, orbs }) => {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [hasCelebrated, setHasCelebrated] = useState(false);
-  const targetSeconds = 15 * 60;
+  const targetSeconds = game.duration_seconds ?? questDurationSeconds;
+  const continuous = targetSeconds <= 0;
 
   useEffect(() => {
     const updateElapsed = () => {
@@ -30,7 +37,7 @@ const SingleActiveGameRow: React.FC<{
       const elapsed = Math.max(0, now - game.launched_at);
       setElapsedSeconds(elapsed);
 
-      if (elapsed >= targetSeconds && !hasCelebrated) {
+      if (!continuous && elapsed >= targetSeconds && !hasCelebrated) {
         setHasCelebrated(true);
         questAudio.playClaimChime();
         confetti({
@@ -38,6 +45,14 @@ const SingleActiveGameRow: React.FC<{
           spread: 60,
           origin: { y: 0.6 },
           colors: ["#ffffff", "#e4e4e7", "#a1a1aa"],
+        });
+
+        void recordLocalCompletion({
+          key: `native:${game.exec_name}:${game.launched_at}`,
+          appId: String(game.app_id),
+          gameName: game.game_name,
+          durationMinutes: targetSeconds / 60,
+          orbs,
         });
 
         if (isLeaderboardOptedIn()) {
@@ -48,8 +63,8 @@ const SingleActiveGameRow: React.FC<{
             gameId: String(game.app_id),
             gameName: game.game_name,
             questTitle: `${game.game_name} Quest`,
-            durationMinutes: 15,
-            orbsEarned: 700,
+            durationMinutes: targetSeconds / 60,
+            orbsEarned: orbs,
           }).catch((error) => {
             console.warn("[LunarQuest Safe Telemetry]", error);
           });
@@ -60,10 +75,12 @@ const SingleActiveGameRow: React.FC<{
     updateElapsed();
     const interval = window.setInterval(updateElapsed, 1000);
     return () => window.clearInterval(interval);
-  }, [game, hasCelebrated]);
+  }, [continuous, game, hasCelebrated, orbs, targetSeconds]);
 
-  const progress = Math.min(100, Math.round((elapsedSeconds / targetSeconds) * 100));
-  const complete = progress >= 100;
+  const progress = continuous
+    ? 0
+    : Math.min(100, Math.round((elapsedSeconds / targetSeconds) * 100));
+  const complete = !continuous && progress >= 100;
   const minutes = Math.floor(elapsedSeconds / 60).toString().padStart(2, "0");
   const seconds = (elapsedSeconds % 60).toString().padStart(2, "0");
 
@@ -92,7 +109,7 @@ const SingleActiveGameRow: React.FC<{
           </div>
           <span className="flex shrink-0 items-center gap-1 font-mono text-[9px] tabular-nums text-[var(--text-tertiary)]">
             <Timer className="h-3 w-3" />
-            {minutes}:{seconds} / 15:00
+            {minutes}:{seconds} / {continuous ? "continuous" : formatDuration(targetSeconds)}
           </span>
           <span className={`w-8 shrink-0 text-right font-mono text-[9px] ${complete ? "text-[var(--success)]" : "text-[var(--text-secondary)]"}`}>
             {progress}%
@@ -119,6 +136,8 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
   onStop,
   onStopAll,
   isStopping,
+  questDurationSeconds = 15 * 60,
+  orbsFor,
 }) => {
   if (activeGames.length === 0) return null;
 
@@ -143,6 +162,8 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
           game={game}
           onStop={onStop}
           isStopping={isStopping}
+          questDurationSeconds={questDurationSeconds}
+          orbs={orbsFor ? orbsFor(game.app_id) : 0}
         />
       ))}
     </div>

@@ -43,32 +43,21 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   const [release, setRelease] = useState<ReleaseInfo | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [hasUpdate, setHasUpdate] = useState(false);
-  const downloadsUrl = "https://lunarquest.pages.dev/downloads/";
 
   const checkForUpdates = async () => {
     setLoading(true);
     setUnavailable(false);
     try {
-      let rawJson = "";
-      try {
-        rawJson = await invoke<string>("fetch_latest_github_release");
-      } catch {
-        const response = await fetch(
-          "https://api.github.com/repos/The-Lunar-Org/lunarquest/releases/latest",
-          { headers: { Accept: "application/vnd.github.v3+json" } }
-        );
-        if (!response.ok) throw new Error("release-channel-unavailable");
-        rawJson = await response.text();
-      }
-
+      // The Rust command enforces a 4s timeout and never retries in the background.
+      const rawJson = await invoke<string>("fetch_latest_github_release");
       const data = JSON.parse(rawJson) as ReleaseInfo;
       setRelease(data);
       setHasUpdate(
         data.tag_name.replace(/^v/, "").trim() !== currentVersion.replace(/^v/, "").trim()
       );
     } catch {
-      // The source repository is private, so the public release API is intentionally unavailable.
-      // Degrade to a calm notice with a link to the public downloads page instead of a 404 error.
+      // A retired, private, or unreachable release channel is a normal evergreen state, not an
+      // error: fall back to the self-contained local build without any network CTA.
       setUnavailable(true);
       setRelease(null);
       setHasUpdate(false);
@@ -139,22 +128,25 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-tertiary)]" />
           <div>
             <p className="text-[11px] font-medium text-[var(--text-primary)]">
-              Automatic update checks are unavailable
+              Running standalone local build v{currentVersion.replace(/^v/, "")} (Offline / Self-Contained Mode)
             </p>
             <p className="mt-0.5 text-[10px] leading-5 text-[var(--text-secondary)]">
-              This build ships outside the public release channel. Download the latest installer and checksums from the
-              downloads page.
+              The release channel is unreachable or retired. Every quest, catalog sync, and local feature keeps
+              working without it. No further network checks will run automatically.
             </p>
-            <Button
-              compact
-              className="mt-2"
-              trailingIcon={<ExternalLink className="h-3 w-3" />}
-              onClick={() => {
-                void openUrl(downloadsUrl).catch(() => window.open(downloadsUrl, "_blank"));
-              }}
-            >
-              Open downloads
-            </Button>
+            {openChangelog && (
+              <Button
+                compact
+                className="mt-2"
+                icon={<History className="h-3 w-3" />}
+                onClick={() => {
+                  onClose();
+                  openChangelog();
+                }}
+              >
+                Open version history
+              </Button>
+            )}
           </div>
         </div>
       )}
@@ -187,7 +179,8 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               variant="primary"
               trailingIcon={<ExternalLink className="h-3 w-3" />}
               onClick={() => {
-                void openUrl(downloadsUrl).catch(() => window.open(downloadsUrl, "_blank"));
+                if (!release.html_url) return;
+                void openUrl(release.html_url).catch(() => window.open(release.html_url, "_blank"));
               }}
             >
               Release
@@ -213,7 +206,9 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 .map((entry) => (
                   <a
                     key={entry.label}
-                    href={downloadsUrl}
+                    href={entry.asset?.browser_download_url}
+                    target="_blank"
+                    rel="noreferrer"
                     className="flex items-center justify-between gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] px-2.5 py-2 text-[10px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                   >
                     <span className="truncate">{entry.label}</span>

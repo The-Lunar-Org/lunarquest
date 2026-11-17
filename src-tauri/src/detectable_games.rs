@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -14,6 +15,7 @@ pub struct DetectableExecutable {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DetectableGame {
+    #[serde(default)]
     pub id: String,
     #[serde(default)]
     pub name: String,
@@ -27,6 +29,11 @@ pub struct DetectableGame {
     pub cover_image_hash: Option<String>,
     #[serde(default)]
     pub themes: Option<Vec<String>>,
+    /// Present on personal `custom_games.json` exports; ignored for live registry entries.
+    #[serde(default, alias = "questDurationSeconds")]
+    pub quest_duration_seconds: Option<u32>,
+    #[serde(default)]
+    pub category: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -40,9 +47,18 @@ pub struct GameConflict {
     pub is_foreground: bool,
 }
 
-const DISCORD_DETECTABLE_URL: &str = "https://discord.com/api/applications/detectable";
+const DISCORD_DETECTABLE_URLS: &[&str] = &[
+    // Versioned endpoints first: Discord has historically shipped v9 then v10 without notice.
+    "https://discord.com/api/v10/applications/detectable",
+    "https://discord.com/api/v9/applications/detectable",
+    // Unversioned alias, still served today.
+    "https://discord.com/api/applications/detectable",
+];
 const DETECTABLE_MIRROR_URL: &str =
     "https://markterence.github.io/discord-quest-completer/detectable.json";
+/// Compressed registry snapshot embedded at build time. This is the final fallback: it works with
+/// no network, no cache, and no release server, forever.
+const BASELINE_GZ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/detectable_baseline.json.gz"));
 /// Hard cap on any manifest body. Discord's registry is a few MB; 25 MB is a generous ceiling.
 const MAX_MANIFEST_BYTES: usize = 25 * 1024 * 1024;
 const MANIFEST_TIMEOUT_SECS: u64 = 15;
@@ -107,9 +123,24 @@ pub fn write_cache_atomic(path: &Path, contents: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&tmp, path)
 }
 
-fn parse_detectable_json(text: &str) -> Result<Vec<DetectableGame>, String> {
-    let raw: Vec<serde_json::Value> = serde_json::from_str(text)
+pub fn parse_detectable_json(text: &str) -> Result<Vec<DetectableGame>, String> {
+    let root: serde_json::Value = serde_json::from_str(text)
         .map_err(|e| format!("Failed to parse detectable games JSON: {}", e))?;
+
+    // Accept the plain Discord array, plus the common wrapper objects people export by hand.
+    let raw: Vec<serde_json::Value> = match root {
+        serde_json::Value::Array(items) => items,
+        serde_json::Value::Object(mut map) => map
+            .remove("games")
+            .or_else(|| map.remove("detectable"))
+            .or_else(|| map.remove("applications"))
+            .and_then(|value| match value {
+                serde_json::Value::Array(items) => Some(items),
+                _ => None,
+            })
+            .ok_or_else(|| "Registry object does not contain a games array.".to_string())?,
+        _ => return Err("Registry JSON must be an array or an object with a games array.".to_string()),
+    };
 
     let mut games = Vec::with_capacity(raw.len());
     for item in raw {
@@ -204,32 +235,82 @@ fn parse_detectable_json(text: &str) -> Result<Vec<DetectableGame>, String> {
                     .filter_map(|t| t.as_str().map(|s| s.to_string()))
                     .collect::<Vec<String>>()
             }),
+            quest_duration_seconds: obj
+                .get("quest_duration_seconds")
+                .or_else(|| obj.get("questDurationSeconds"))
+                .and_then(|value| value.as_u64())
+                .map(|value| value as u32),
+            category: obj
+                .get("category")
+                .and_then(|value| value.as_str())
+                .map(|value| value.to_string()),
         });
     }
 
     Ok(games)
 }
 
+fn backup_corrupt_cache(path: &Path) {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0);
+    let _ = std::fs::rename(
+        path,
+        path.with_extension(format!("corrupt-{}.bak", stamp)),
+    );
+}
+
+/// Read a previously synced registry, repairing a corrupted document instead of failing startup.
 pub fn read_cached_games(app_data_dir: &Path) -> Option<Vec<DetectableGame>> {
-    let cache_file = cache_file_path(app_data_dir);
-    // Never deserialize an oversized/hostile cache file.
-    let metadata = std::fs::metadata(&cache_file).ok()?;
-    if !metadata.is_file() || metadata.len() as usize > MAX_MANIFEST_BYTES {
-        return None;
+    let candidates = [
+        cache_file_path(app_data_dir),
+        app_data_dir.join("detectable_cache.json"),
+    ];
+
+    for cache_file in candidates {
+        let Ok(metadata) = std::fs::metadata(&cache_file) else {
+            continue;
+        };
+        if !metadata.is_file() {
+            continue;
+        }
+        if metadata.len() as usize > MAX_MANIFEST_BYTES {
+            backup_corrupt_cache(&cache_file);
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&cache_file) else {
+            continue;
+        };
+        if text.trim().len() < 2 {
+            backup_corrupt_cache(&cache_file);
+            continue;
+        }
+        match parse_detectable_json(&text) {
+            Ok(games) if !games.is_empty() => return Some(games),
+            _ => backup_corrupt_cache(&cache_file),
+        }
     }
-    let text = std::fs::read_to_string(&cache_file).ok()?;
-    if text.trim().len() < 2 {
-        return None;
+    None
+}
+
+/// Decompress the registry snapshot embedded in the binary at build time.
+pub fn bundled_baseline() -> Vec<DetectableGame> {
+    let mut decoder = flate2::read::GzDecoder::new(BASELINE_GZ);
+    let mut text = String::new();
+    if decoder.read_to_string(&mut text).is_err() {
+        return Vec::new();
     }
-    parse_detectable_json(&text).ok()
+    parse_detectable_json(&text).unwrap_or_default()
 }
 
 pub async fn fetch_detectable_games(
     app_data_dir: &Path,
     force: bool,
+    custom_registry_url: Option<&str>,
 ) -> Result<Vec<DetectableGame>, String> {
-    if let Some(cached) = read_cached_games(app_data_dir) {
-        if !force && !cached.is_empty() {
+    if !force {
+        if let Some(cached) = read_cached_games(app_data_dir) {
             return Ok(cached);
         }
     }
@@ -243,30 +324,53 @@ pub async fn fetch_detectable_games(
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
-    // Primary source is Discord's official detectable registry. The GitHub Pages mirror is a
-    // reliable secondary source when Discord blocks or rate-limits the request. Both are pinned
-    // HTTPS constants; no caller-supplied URL is ever fetched here.
-    for url in [DISCORD_DETECTABLE_URL, DETECTABLE_MIRROR_URL] {
-        if let Ok(text) = fetch_manifest_text(&client, url).await {
-            if let Ok(games) = parse_detectable_json(&text) {
-                if !games.is_empty() {
-                    if std::fs::create_dir_all(app_data_dir).is_ok() {
-                        let _ = write_cache_atomic(&cache_file_path(app_data_dir), text.as_bytes());
-                        crate::catalog_index::invalidate();
-                    }
-                    return Ok(games);
-                }
-            }
+    // Ordered resilience cascade. The optional user-hosted registry always wins so an operator can
+    // keep discovering games long after every first-party endpoint is gone.
+    let mut endpoints: Vec<String> = Vec::new();
+    if let Some(url) = custom_registry_url {
+        let trimmed = url.trim();
+        if trimmed.starts_with("https://") && !trimmed.chars().any(char::is_whitespace) {
+            endpoints.push(trimmed.to_string());
         }
     }
+    for url in DISCORD_DETECTABLE_URLS {
+        endpoints.push((*url).to_string());
+    }
+    endpoints.push(DETECTABLE_MIRROR_URL.to_string());
 
-    // Offline fallback: the most recent valid snapshot, even when a refresh was requested.
-    read_cached_games(app_data_dir)
-        .filter(|games| !games.is_empty())
-        .ok_or_else(|| {
-            "Could not fetch Discord's detectable games registry and no offline cache is available."
-                .to_string()
-        })
+    let mut seen = HashSet::new();
+    for url in endpoints {
+        if !seen.insert(url.clone()) {
+            continue;
+        }
+        let Ok(text) = fetch_manifest_text(&client, &url).await else {
+            continue;
+        };
+        let Ok(games) = parse_detectable_json(&text) else {
+            continue;
+        };
+        if games.is_empty() {
+            continue;
+        }
+        if std::fs::create_dir_all(app_data_dir).is_ok() {
+            let _ = write_cache_atomic(&cache_file_path(app_data_dir), text.as_bytes());
+            crate::catalog_index::invalidate();
+        }
+        return Ok(games);
+    }
+
+    // Offline fallback 1: the most recent valid snapshot, even when a refresh was requested.
+    if let Some(cached) = read_cached_games(app_data_dir) {
+        return Ok(cached);
+    }
+
+    // Offline fallback 2: the compressed snapshot compiled into the binary forever.
+    let baseline = bundled_baseline();
+    if !baseline.is_empty() {
+        return Ok(baseline);
+    }
+
+    Err("No registry source is reachable and no bundled baseline is available.".to_string())
 }
 
 /// A small, verifiable fallback set used only when no cached registry exists yet. The host-OS
@@ -293,6 +397,8 @@ fn fallback_conflict_games() -> Vec<DetectableGame> {
         icon_hash: None,
         cover_image_hash: None,
         themes: None,
+        quest_duration_seconds: None,
+        category: None,
     })
     .collect()
 }
@@ -679,5 +785,55 @@ mod tests {
         assert!(is_mac_non_game_path(
             "/applications/google chrome.app/contents/frameworks/helper.app/contents/macos/helper"
         ));
+    }
+
+    #[test]
+    fn parser_tolerates_future_schema_changes() {
+        // Unknown fields, a numeric id, a missing name, aliases, and executables must all parse.
+        let json = r#"[
+            {
+                "id": 12345678901234567,
+                "name": "Future Game",
+                "brand_new_field": { "nested": true },
+                "aliases": ["FG"],
+                "executables": [
+                    { "name": "future.exe", "future_os_tag": "neon" },
+                    { "name": 42, "os": "darwin", "launch_args": ["--x"] }
+                ]
+            },
+            { "id": "98765432109876543", "executables": [] },
+            { "no_id": true }
+        ]"#;
+        let games = parse_detectable_json(json).expect("tolerant parse");
+        assert_eq!(games.len(), 2);
+        assert_eq!(games[0].id, "12345678901234567");
+        assert_eq!(games[0].name, "Future Game");
+        assert_eq!(games[0].executables.len(), 1);
+        assert_eq!(games[0].executables[0].os, "win32");
+        assert_eq!(games[1].name, "Unknown Game");
+        assert!(games[1].executables.is_empty());
+    }
+
+    #[test]
+    fn parser_accepts_wrapped_exports() {
+        let json = r#"{ "version": 9, "games": [{ "id": "1", "name": "Wrapped", "executables": [] }] }"#;
+        let games = parse_detectable_json(json).expect("wrapper parse");
+        assert_eq!(games.len(), 1);
+        assert_eq!(games[0].name, "Wrapped");
+    }
+
+    #[test]
+    fn custom_exports_keep_their_timer() {
+        let json = r#"{ "id": "", "name": "Future Game", "questDurationSeconds": 1800, "executables": [] }"#;
+        let game: DetectableGame = serde_json::from_str(json).expect("custom export parse");
+        assert_eq!(game.quest_duration_seconds, Some(1800));
+        assert!(game.id.is_empty());
+    }
+
+    #[test]
+    fn bundled_baseline_is_always_present() {
+        let baseline = bundled_baseline();
+        assert!(!baseline.is_empty());
+        assert!(baseline.iter().any(|game| game.id == "1314682894106497096"));
     }
 }

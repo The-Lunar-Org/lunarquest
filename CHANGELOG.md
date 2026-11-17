@@ -8,10 +8,60 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.2.0` through `1.2.9` (Cyber-Lunar monochrome overhaul, responsive UX, community hub, and sequential release tracking)
 * `1.3.0` through `1.3.9` (Platform-native desktop architecture, adaptive window chrome, and premium motion)
 * `1.4.0` (Zero-trust security hardening, unified web suite, and session reliability)
+* `1.4.1` (macOS signature fix, clean-download hardening, and zero-quarantine installers)
+* `1.5.0` (Evergreen autonomy, self-healing state, and zero-server escape hatches)
 
 ---
 
-## [1.4.0] - 2026-11-18 (Current Release)
+## [1.5.0] - 2026-11-18 (Current Release)
+### Where It Is Now
+An evergreen autonomy release: if LunarQuest is never updated again and every hosted service disappears, installed copies still discover games, run quests, and keep working. The registry has an eight-step fallback cascade that ends in a compressed snapshot compiled into the binary, the hero is a user-pinned queue instead of a dated campaign list, and every remote feature degrades into a local, useful state.
+
+### Added
+- **Pinned Active Quest Queue**: Pin any of the 10,000+ catalog titles or a custom game; the queue persists in `<app_data_dir>/user_state.json` and never expires.
+- **Per-game quest timers**: 10, 15, 30, or 60 minutes, a custom duration, or continuous until stopped — in Settings → General and per custom entry.
+- **Custom game power mode**: Game title, executable path, optional Discord application ID, installed-app/process scanning, and JSON catalog import/export from disk.
+- **Local achievements vault**: Completed quests, lifetime minutes, and Orbs are recorded on-device. When the cloud leaderboard is unreachable, the Leaderboard view becomes a personal ledger with a `Local Ledger Active` badge.
+- **Bundled extension export**: The full MV3 extension is compiled into the installer and written to Downloads with one click, independent of the website.
+- **Local diagnostics export**: A sanitized JSON bundle with build, settings, session, and ledger health, with no tokens, credentials, or sandbox paths.
+
+### Changed
+- **Registry cascade**: Sync now tries a user-configured HTTPS endpoint, Discord v10, v9, the unversioned API, a mirror, the last-known-good cache, and then the bundled runtime-compressed baseline.
+- **Timeless hero**: Replaced the hardcoded 2026 campaign banner with the pinned queue and removed hardcoded expiration copy from quest cards.
+- **IPC discovery**: Added Flatpak and Snap runtime directories plus Windows named pipes 0–9, so future Discord packaging changes cannot break socket lookup.
+- **Update checks**: A four-second timeout now ends in a calm `Running standalone local build (Offline / Self-Contained Mode)` state instead of a network error.
+- **Support desk**: Unreachable submissions are saved locally and offer in-modal self-service instead of inventing a ticket reference.
+
+### Security
+- **Self-healing state**: `user_state.json`, `settings.json`, and the detectable cache are read defensively; corrupted files are moved to timestamped `.bak` backups and re-initialised with clean defaults.
+- **Closed-source hardening**: Production CSP no longer permits localhost dev URLs, sourcemaps stay disabled outside debug builds, and the release binaries keep `strip = true`.
+- **Extension hardening**: Removed every obfuscated React class selector from the MV3 extension and bookmarklet; video quests now rely only on the quest route, semantic dialog roles, and standard media APIs.
+
+---
+
+## [1.4.1] - 2026-11-18
+### Where It Is Now
+A packaging and trust release: the macOS bundle is ad-hoc signed end to end so the "is damaged and can't be opened" error is gone, Windows binaries carry complete publisher metadata, downloads are served with clean binary headers, and a zero-quarantine terminal installer ships beside the app.
+
+### Fixed
+- **macOS "damaged" app**: the app and its embedded runner are ad-hoc signed before bundling; CI now runs `codesign --verify --deep --strict` so a broken seal can never ship.
+- **Runner integrity**: the macOS runner is signed before its SHA-256 is captured, so the runtime integrity check matches the bundled binary exactly.
+
+### Security
+- **Windows VERSIONINFO**: the app and runner embed CompanyName, FileDescription, ProductName, OriginalFilename, and LegalCopyright to avoid unsigned-binary heuristics.
+- **Clean download headers**: every release artifact is served with explicit `Content-Type`, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, and immutable caching, plus a transparent `SHA256SUMS.txt`.
+- **No packers**: release profiles use standard `opt-level = 3` with no UPX or binary packers.
+
+### Added
+- **Zero-quarantine installers**: `install.sh` (macOS/Linux) and `install.ps1` (Windows) verify SHA-256 before installing and never carry the browser quarantine flag.
+- **Quick-install panel**: the website download section shows copyable one-line install commands and an `xattr -cr` helper for browser-downloaded apps.
+
+### Changed
+- **Version governor**: `pnpm release:patch` / `pnpm release:major` keep every version surface in lock-step.
+
+---
+
+## [1.4.0] - 2026-11-18
 ### Where It Is Now
 A security-first release: scoped Tauri capabilities and strict CSP, compile-time runner integrity, a symlink-safe sandbox jail, a hardened MV3 extension, a server-gated Admin console, accurate macOS detection, a sequential quest queue, and a rebuilt Swiss-monochrome web suite.
 
