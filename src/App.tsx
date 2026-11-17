@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Navbar } from "./components/Navbar";
 import { ActiveQuestBar } from "./components/ActiveQuestBar";
@@ -108,10 +108,33 @@ export const App: React.FC = () => {
     });
   };
 
+  // Fetch dynamic cloud active quests feed
+  const fetchActiveQuestsFeed = useCallback(async () => {
+    try {
+      const jsonStr = await invoke<string>("fetch_active_quests_feed");
+      const liveQuests: GameEntry[] = JSON.parse(jsonStr);
+      if (Array.isArray(liveQuests) && liveQuests.length > 0) {
+        setGames((prev) => {
+          const liveIds = new Set(liveQuests.map((q) => q.id));
+          const liveWithFlags = liveQuests.map((q) => ({
+            ...q,
+            isLiveQuest: true,
+            isPopular: true,
+          }));
+          const remaining = prev.filter((g) => !liveIds.has(g.id));
+          return [...liveWithFlags, ...remaining];
+        });
+      }
+    } catch (e) {
+      console.debug("Active quests feed fallback to local seed:", e);
+    }
+  }, []);
+
   useEffect(() => {
     refreshActiveGames();
     refreshIpcStatus();
     refreshSystemInfo();
+    fetchActiveQuestsFeed();
 
     // Silently load cached games from disk if available
     invoke<string>("fetch_discord_detectable_games", { forceRefresh: false })
@@ -119,9 +142,11 @@ export const App: React.FC = () => {
         try {
           const parsed = parseDetectableList(jsonStr);
           if (parsed.length > 50) {
-            const existingIds = new Set(POPULAR_QUEST_GAMES.map((g) => g.id));
-            const newlyAdded = parsed.filter((p) => !existingIds.has(p.id) && p.executables.length > 0);
-            setGames([...POPULAR_QUEST_GAMES, ...newlyAdded]);
+            setGames((prev) => {
+              const existingIds = new Set(prev.map((g) => g.id));
+              const newlyAdded = parsed.filter((p) => !existingIds.has(p.id) && p.executables.length > 0);
+              return [...prev, ...newlyAdded];
+            });
           }
         } catch (e) {
           console.debug("Silent cache parse skipped:", e);
@@ -246,21 +271,23 @@ export const App: React.FC = () => {
     setActiveTab("ipc");
   };
 
-  // Fetch Remote Discord Catalog from markterence/discord-quest-completer mirror
+  // Fetch Remote Discord Catalog & dynamic cloud active quests feed
   const handleFetchRemoteList = async () => {
     setIsFetchingRemote(true);
     try {
+      await fetchActiveQuestsFeed();
       const jsonStr = await invoke<string>("fetch_discord_detectable_games", { forceRefresh: true });
       const parsed = parseDetectableList(jsonStr);
 
-      // Merge avoiding duplicates while preserving popular quests at top
-      const existingIds = new Set(POPULAR_QUEST_GAMES.map((g) => g.id));
-      const newlyAdded = parsed.filter((p) => !existingIds.has(p.id) && p.executables.length > 0);
+      // Merge avoiding duplicates while preserving popular and live quests at top
+      setGames((prev) => {
+        const existingIds = new Set(prev.map((g) => g.id));
+        const newlyAdded = parsed.filter((p) => !existingIds.has(p.id) && p.executables.length > 0);
+        return [...prev, ...newlyAdded];
+      });
 
-      const allGames = [...POPULAR_QUEST_GAMES, ...newlyAdded];
-      setGames(allGames);
       showToast(
-        `Successfully synced ${newlyAdded.length.toLocaleString()} games from markterence/discord-quest-completer library!`,
+        `Successfully synced live active quests & Discord directory!`,
         "success"
       );
     } catch (err: any) {
