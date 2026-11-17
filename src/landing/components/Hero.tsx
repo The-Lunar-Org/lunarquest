@@ -14,11 +14,15 @@ import { MagneticLink } from "./MagneticLink";
 import { Reveal } from "./Reveal";
 import { Crosshair } from "./Crosshair";
 import { AnimatedNumber } from "./AnimatedNumber";
-import { RELEASE } from "../content";
+import { PLATFORMS, RELEASE } from "../content";
+import { useDetectedPlatform } from "../lib/platform";
 
 export const Hero: React.FC = () => {
   const frameRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
+  const platform = useDetectedPlatform();
+  const platformInfo = platform === "unknown" ? null : PLATFORMS[platform];
+  const downloadHref = platformInfo?.href ?? RELEASE.releasePage;
   const rawTiltX = useMotionValue(0);
   const rawTiltY = useMotionValue(0);
   const tiltX = useSpring(rawTiltX, { stiffness: 90, damping: 20, mass: 0.45 });
@@ -89,9 +93,13 @@ export const Hero: React.FC = () => {
             </p>
 
             <div className="mt-7 flex flex-wrap gap-2.5">
-              <MagneticLink href={RELEASE.macos} external ariaLabel="Download LunarQuest for macOS">
+              <MagneticLink
+                href={downloadHref}
+                external
+                ariaLabel={platformInfo ? `Download LunarQuest for ${platformInfo.label}` : "Open LunarQuest releases"}
+              >
                 <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
-                Download for macOS
+                {platformInfo ? `Download for ${platformInfo.label}` : "Download latest release"}
               </MagneticLink>
               <MagneticLink href="#community" variant="secondary">
                 See the signal

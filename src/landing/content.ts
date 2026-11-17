@@ -15,11 +15,39 @@ export const RELEASE = {
 
 export const LEADERBOARD_URL = "https://lunarquest-leaderboard.pages.dev";
 export const MAIN_SITE_URL = "https://lunarquest.pages.dev";
+export const LEGAL_URL = "/legal/";
+
+export const PLATFORMS = {
+  macos: {
+    label: "macOS",
+    detail: "Apple Silicon",
+    format: "DMG installer",
+    href: RELEASE.macos,
+    fileName: `LunarQuest_${RELEASE.version}_aarch64.dmg`,
+  },
+  windows: {
+    label: "Windows",
+    detail: "x86-64",
+    format: "PE32+ runner",
+    href: RELEASE.windows,
+    fileName: "lunarquest-runner.exe",
+  },
+  linux: {
+    label: "Linux",
+    detail: "x86-64",
+    format: "Static ELF",
+    href: RELEASE.linux,
+    fileName: "lunarquest-runner-linux",
+  },
+} as const;
+
+export type PlatformKey = keyof typeof PLATFORMS;
 
 export const NAV_ITEMS = [
   { label: "Community", index: "01", href: "#community" },
   { label: "Interface", index: "02", href: "#interface" },
   { label: "System", index: "03", href: "#system" },
+  { label: "FAQ", index: "04", href: "#faq" },
 ] as const;
 
 export type SceneId = "catalog" | "ipc" | "video" | "runners";
@@ -97,8 +125,10 @@ export const FOOTER_GROUPS = [
     links: [
       { label: "Interface", href: "#interface" },
       { label: "System", href: "#system" },
+      { label: "FAQ", href: "#faq" },
       { label: "Specification", href: "#specs" },
       { label: "Download", href: "#download" },
+      { label: "Leaderboard", href: LEADERBOARD_URL },
     ],
   },
   {
@@ -113,22 +143,12 @@ export const FOOTER_GROUPS = [
   {
     title: "Legal",
     links: [
-      {
-        label: "Terms of service",
-        href: "https://github.com/The-Lunar-Org/lunarquest/blob/main/TERMS_OF_SERVICE.md",
-      },
-      {
-        label: "Privacy policy",
-        href: "https://github.com/The-Lunar-Org/lunarquest/blob/main/PRIVACY_POLICY.md",
-      },
-      {
-        label: "End-user license",
-        href: "https://github.com/The-Lunar-Org/lunarquest/blob/main/EULA.md",
-      },
-      {
-        label: "Disclaimer",
-        href: "https://github.com/The-Lunar-Org/lunarquest/blob/main/DISCLAIMER.md",
-      },
+      { label: "Legal center", href: LEGAL_URL },
+      { label: "Terms of service", href: "/legal/terms/" },
+      { label: "Privacy policy", href: "/legal/privacy/" },
+      { label: "End-user license", href: "/legal/eula/" },
+      { label: "Disclaimer", href: "/legal/disclaimer/" },
+      { label: "Data charter", href: "/legal/data/" },
     ],
   },
 ] as const;

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="The exact public fields used by the optional leaderboard and the data that is never collected.">
+<title>Data Collection Charter — LunarQuest</title>
+<link rel="icon" href="/lunar-mark.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/legal/legal.css">
+</head>
+<body>
+<div class="legal-grid" aria-hidden="true"></div>
+<header class="legal-header">
+  <a class="legal-brand" href="/" aria-label="LunarQuest home">
+    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="31" height="31" rx="6.5" stroke="currentColor" stroke-opacity="0.16"/><path d="M16 5.25 25.6 10.75v10.5L16 26.75 6.4 21.25v-10.5L16 5.25Z" stroke="currentColor" stroke-opacity="0.32" stroke-width="1.1"/><path d="M20.34 10.12a7.45 7.45 0 1 0 0 11.76 8.3 8.3 0 0 1 0-11.76Z" fill="currentColor"/><path d="M22.7 7.25v3.6M20.9 9.05h3.6" stroke="currentColor" stroke-opacity="0.72" stroke-width="1.1"/></svg>
+    <span>LUNARQUEST</span><span class="legal-badge">LEGAL</span>
+  </a>
+  <nav aria-label="Legal navigation">
+    <a href="/">Main site</a>
+    <a href="/legal/">All documents</a>
+    <a href="/#faq">FAQ</a>
+    <a href="https://lunarquest-leaderboard.pages.dev">Leaderboard</a>
+  </nav>
+</header>
+<main class="legal-shell">
+  <aside class="legal-sidebar">
+    <div class="legal-kicker">Legal / 05</div>
+    <h1>Data Collection Charter</h1>
+    <p>The exact public fields used by the optional leaderboard and the data that is never collected.</p>
+    <div class="legal-meta"><span>Source updated</span><span>November 17, 2026</span></div>
+    <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/legal/data/" aria-current="page"><span>05</span>Data</a><a href="/legal/license/"><span>06</span>License</a></nav>
+  </aside>
+  <article class="legal-content">
+<p><strong>Published by Project Lunar</strong><br><strong>Effective Date:</strong> November 16, 2026<br><strong>Infrastructure Host:</strong> Cloudflare Global Edge Network  </p>
+<hr>
+<h2>1. PURPOSE OF THIS CHARTER</h2>
+<p>This Charter establishes the strict legal, architectural, and data privacy boundaries governing the <strong>LunarQuest Public Community Leaderboard &amp; Quest Analytics Platform</strong>. It serves as an unambiguous guarantee to our users regarding what data is safe to collect, why it is safe, and how user privacy is safeguarded against surveillance and credential theft.</p>
+<hr>
+<h2>2. THE FUNDAMENTAL ARCHITECTURAL RULE: ZERO CREDENTIALS</h2>
+<blockquote>
+<p><strong>CRITICAL LEGAL NOTICE:</strong><br>Under NO circumstance does LunarQuest, Project Lunar, or our Cloudflare API ever capture, ask for, store, transmit, or inspect your <strong>Discord authentication token</strong>, passwords, Multi-Factor Authentication (MFA) codes, email addresses, or direct messages.</p>
+<p>Harvesting account tokens is a violation of federal computer crime laws (e.g. the US Computer Fraud and Abuse Act - CFAA), international privacy statutes (GDPR / CCPA), and Discord&#39;s Terms of Service. LunarQuest is strictly engineered to ensure <strong>zero credential extraction</strong>.</p>
+</blockquote>
+<hr>
+<h2>3. DATA TAXONOMY: WHAT IS SAFE TO TAKE VS WHAT IS FORBIDDEN</h2>
+<div class="legal-table"><table>
+<thead>
+<tr>
+<th align="left">Data Category</th>
+<th align="left">Classification</th>
+<th align="center">Safe to Collect?</th>
+<th align="left">Explanation &amp; Safeguard</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>Public Pseudonym</strong> (e.g. <code>AstroRunner#4021</code>)</td>
+<td align="left">Voluntary Identifier</td>
+<td align="center">Yes <strong>SAFE</strong></td>
+<td align="left">User-chosen alias. No real names. Does not reveal real-world identity.</td>
+</tr>
+<tr>
+<td align="left"><strong>Operating System</strong> (e.g. <code>macOS arm64</code>, <code>Windows x64</code>)</td>
+<td align="left">Aggregate Metadata</td>
+<td align="center">Yes <strong>SAFE</strong></td>
+<td align="left">Standard high-level OS identifier to verify cross-platform runner stability.</td>
+</tr>
+<tr>
+<td align="left"><strong>Quest Name &amp; Game Title</strong> (e.g. <code>Delta Force</code>)</td>
+<td align="left">Gameplay Activity</td>
+<td align="center">Yes <strong>SAFE</strong></td>
+<td align="left">Public Discord promotional campaign name. Contains zero private data.</td>
+</tr>
+<tr>
+<td align="left"><strong>Emulated Duration</strong> (e.g. <code>15 min</code>)</td>
+<td align="left">Performance Metric</td>
+<td align="center">Yes <strong>SAFE</strong></td>
+<td align="left">Standard timer elapsed to prove quest milestone completion.</td>
+</tr>
+<tr>
+<td align="left"><strong>Estimated Rewards</strong> (e.g. <code>700 Orbs</code>)</td>
+<td align="left">Public Game Metric</td>
+<td align="center">Yes <strong>SAFE</strong></td>
+<td align="left">Publicly known reward value set by Discord.</td>
+</tr>
+<tr>
+<td align="left"><strong>Discord Auth Token / Session Cookies</strong></td>
+<td align="left">Account Credential</td>
+<td align="center"><strong>STRICTLY FORBIDDEN</strong></td>
+<td align="left"><strong>NEVER COLLECTED.</strong> Immediate violation of privacy laws.</td>
+</tr>
+<tr>
+<td align="left"><strong>Passwords, Emails, Phone Numbers</strong></td>
+<td align="left">Sensitive PII</td>
+<td align="center"><strong>STRICTLY FORBIDDEN</strong></td>
+<td align="left"><strong>NEVER COLLECTED.</strong> Zero personal identification requested.</td>
+</tr>
+<tr>
+<td align="left"><strong>Direct Messages &amp; Chat Histories</strong></td>
+<td align="left">Private Communications</td>
+<td align="center"><strong>STRICTLY FORBIDDEN</strong></td>
+<td align="left"><strong>NEVER COLLECTED.</strong> Intra-device socket never reads messages.</td>
+</tr>
+<tr>
+<td align="left"><strong>Local File Paths &amp; Disk Contents</strong></td>
+<td align="left">Private Filesystem</td>
+<td align="center"><strong>STRICTLY FORBIDDEN</strong></td>
+<td align="left"><strong>NEVER COLLECTED.</strong> LunarQuest stays within sandboxed workspace.</td>
+</tr>
+<tr>
+<td align="left"><strong>Persistent Plaintext IP Addresses</strong></td>
+<td align="left">Network Identifier</td>
+<td align="center"><strong>STRICTLY FORBIDDEN</strong></td>
+<td align="left">Cloudflare Edge strips/anonymizes IP before writing to database.</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2>4. LEGAL BASIS FOR PROCESSING (GDPR ARTICLE 6(1)(a))</h2>
+<p>Participation in the Community Leaderboard is strictly <strong>opt-in</strong>:</p>
+<ul>
+<li><strong>Default State:</strong> 100% Offline &amp; Zero Telemetry. If you do not opt in, nothing is ever transmitted.</li>
+<li><strong>Opt-In Requirement:</strong> The user must explicitly tick the checkbox:<br><em>&quot;I agree to share my public alias, platform, and completed quest statistics on the public LunarQuest leaderboard.&quot;</em></li>
+<li><strong>Revocability:</strong> Consent may be withdrawn at any time simply by unchecking the toggle in LunarQuest settings.</li>
+</ul>
+<hr>
+<h2>5. STATUTORY RIGHTS (GDPR &amp; CCPA/CPRA)</h2>
+<h3>5.1 Right to Erasure (&quot;Right to be Forgotten&quot; - GDPR Article 17)</h3>
+<p>Any user who has submitted data to the leaderboard can permanently erase their profile and all associated quest history at any time without providing a reason:</p>
+<ul>
+<li><strong>Web Interface:</strong> Click &quot;Request Data Erasure&quot; in the footer of the Cloudflare website.</li>
+<li><strong>Automated API:</strong> Dispatch a <code>POST</code> request to <code>https://&lt;your-worker-domain&gt;/api/user/delete</code> with <code>{&quot;username&quot;: &quot;&lt;your-handle&gt;&quot;}</code>.</li>
+<li>All records in Cloudflare D1 / KV are permanently removed within sixty (60) seconds.</li>
+</ul>
+<h3>5.2 Right to Access &amp; Transparency (GDPR Article 15)</h3>
+<p>Anyone can query the full public quest history associated with their pseudonym at <code>https://&lt;your-worker-domain&gt;/api/user/logs?userId=&lt;id&gt;</code>.</p>
+<h3>5.3 CCPA/CPRA &quot;Do Not Sell or Share My Data&quot;</h3>
+<p>Project Lunar does not sell, broker, or monetize user data. All telemetry is used exclusively for community leaderboard gamification.</p>
+<hr>
+<h2>6. CLOUDFLARE EDGE SECURITY ARCHITECTURE</h2>
+<p>Our web platform is hosted on the Cloudflare global network, providing:</p>
+<ol>
+<li><strong>DDoS Protection &amp; Web Application Firewall (WAF):</strong> Mitigates abusive automated queries.</li>
+<li><strong>Payload Sanitization &amp; Security Shield:</strong> The Cloudflare Worker automatically inspects incoming payloads and rejects any requests containing sensitive credential patterns (e.g. <code>token</code>, <code>password</code>, <code>bearer</code>).</li>
+<li><strong>Transport Layer Security (TLS 1.3):</strong> All traffic is encrypted in transit using industry-standard TLS.</li>
+</ol>
+<hr>
+<h2>7. DEVELOPER &amp; AUDIT VERIFICATION</h2>
+<p>All code for the desktop application, the Cloudflare worker API, and the web frontend is open-source and auditable within this repository:</p>
+<ul>
+<li>Worker Endpoint: <code>cloudflare-web/functions/api/[[route]].js</code></li>
+<li>Web Frontend: <code>cloudflare-web/public/index.html</code></li>
+<li>Database Schema: <code>cloudflare-web/schema.sql</code></li>
+<li>Privacy Policy: <code>PRIVACY_POLICY.md</code> (Section 7)</li>
+</ul>
+</article>
+</main>
+<footer class="legal-footer">
+  <span>Project Lunar / independent software</span>
+  <div><a href="/legal/">Legal center</a><a href="mailto:contact.theraj01@gmail.com">Contact</a><a href="/">Back to LunarQuest</a></div>
+</footer>
+</body>
+</html>
