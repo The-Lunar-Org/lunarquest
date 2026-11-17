@@ -648,9 +648,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               : nativeStrategy;
             const support = manualIpc
               ? {
-                  label: "IPC fallback",
+                  label: "IPC only",
                   tone: "fallback" as const,
-                  detail: "Direct Discord IPC · manual mode",
+                  detail: "Direct Discord IPC · no process",
                   strategy,
                 }
               : osSupport(game, userPlatform);
@@ -658,8 +658,6 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             const isIpcFallback = strategy.kind === "ipc-fallback";
             const targetExec = strategy.kind === "native" ? strategy.execName : "";
             const displayExec = strategy.kind === "native" ? displayExecName(strategy.execName) : "Direct Discord IPC";
-            const selectedExecName =
-              nativeStrategy.kind === "native" ? nativeStrategy.execName : nativeOptions[0]?.name;
             const isIpcActive = Boolean(activeIpcFallback && activeIpcFallback.app_id === game.id);
             const isCurrentlyActive = isIpcFallback
               ? isIpcActive
@@ -681,6 +679,11 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               ? activeIpcFallback?.duration_seconds ?? questDurationSeconds
               : activeRecord?.duration_seconds ?? durationFor(game, questDurationSeconds);
             const pickerOpen = execPickerGameId === game.id;
+            const explicitExec = selectedExecs[game.id];
+            const explicitIpc = manualModes[game.id] === "ipc";
+            const autoMode = !explicitExec && !explicitIpc;
+            const autoTargetLabel =
+              nativeStrategy.kind === "native" ? "Process + IPC" : "IPC only";
 
             return (
               <article
@@ -785,13 +788,40 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                       aria-label={`Launch target for ${game.name}`}
                       className="quest-exec-popover absolute left-0 right-0 top-[calc(100%+4px)] z-30 max-h-64 overflow-y-auto rounded-[var(--control-radius)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-1.5 shadow-[0_18px_45px_rgba(0,0,0,0.38)]"
                     >
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={autoMode}
+                        onClick={() => {
+                          setSelectedExecs((previous) => {
+                            const next = { ...previous };
+                            delete next[game.id];
+                            return next;
+                          });
+                          setManualModes((previous) => {
+                            const next = { ...previous };
+                            delete next[game.id];
+                            return next;
+                          });
+                          setExecPickerGameId(null);
+                        }}
+                        className={`flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left font-mono text-[9px] transition-colors hover:bg-[var(--surface-hover)] ${
+                          autoMode ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        <ScanLine className="h-3 w-3 shrink-0" />
+                        <span className="min-w-0 flex-1 truncate">
+                          Auto (smart) <span className="text-[var(--text-tertiary)]">· {autoTargetLabel}</span>
+                        </span>
+                        {autoMode && <Check className="h-3 w-3 shrink-0 text-[var(--success)]" />}
+                      </button>
                       {nativeOptions.length > 0 && (
                         <div className="px-1.5 pb-1 pt-1 font-mono text-[7.5px] uppercase tracking-[0.09em] text-[var(--text-tertiary)]">
-                          Discord manifest
+                          Discord manifest · process + IPC
                         </div>
                       )}
                       {nativeOptions.map((executable) => {
-                        const active = !manualIpc && executable.name === selectedExecName;
+                        const active = !manualIpc && explicitExec === executable.name;
                         return (
                           <button
                             key={executable.name}
@@ -811,7 +841,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                               {executable.name}
                             </span>
                             <span className="shrink-0 font-mono text-[7.5px] uppercase text-[var(--text-tertiary)]">
-                              {executable.is_launcher ? "Launcher" : "Native"}
+                              {executable.is_launcher ? "Launcher" : "Process + IPC"}
                             </span>
                             {active && <Check className="h-3 w-3 shrink-0 text-[var(--success)]" />}
                           </button>
@@ -820,22 +850,25 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                       <button
                         type="button"
                         role="option"
-                        aria-selected={manualIpc || nativeStrategy.kind === "ipc-fallback"}
+                        aria-selected={explicitIpc}
                         onClick={() => {
                           setManualModes((previous) => ({ ...previous, [game.id]: "ipc" }));
+                          setSelectedExecs((previous) => {
+                            const next = { ...previous };
+                            delete next[game.id];
+                            return next;
+                          });
                           setExecPickerGameId(null);
                         }}
                         className={`flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left font-mono text-[9px] transition-colors hover:bg-[var(--surface-hover)] ${
-                          manualIpc || nativeStrategy.kind === "ipc-fallback"
-                            ? "text-[var(--warning)]"
-                            : "text-[var(--text-secondary)]"
+                          explicitIpc ? "text-[var(--warning)]" : "text-[var(--text-secondary)]"
                         }`}
                       >
                         <Radio className="h-3 w-3 shrink-0" />
-                        <span className="min-w-0 flex-1 truncate">Direct Discord IPC</span>
-                        {(manualIpc || nativeStrategy.kind === "ipc-fallback") && (
-                          <Check className="h-3 w-3 shrink-0" />
-                        )}
+                        <span className="min-w-0 flex-1 truncate">
+                          IPC only <span className="text-[var(--text-tertiary)]">· no process</span>
+                        </span>
+                        {explicitIpc && <Check className="h-3 w-3 shrink-0" />}
                       </button>
                       <button
                         type="button"

@@ -107,7 +107,7 @@ const sectionCopy = {
 };
 
 function csrfToken() {
-  const match = document.cookie.match(/(?:^|;\s*)lunar_admin_csrf=([^;]+)/);
+  const match = document.cookie.match(/(?:^|;\s*)__Host-lq_admin_csrf=([^;]+)/);
   return match ? decodeURIComponent(match[1]) : "";
 }
 
@@ -120,7 +120,7 @@ async function api(path, options = {}) {
     headers: {
       Accept: "application/json",
       ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...(method !== "GET" && method !== "HEAD" ? { "X-CSRF-Token": csrfToken() } : {}),
+      ...(method !== "GET" && method !== "HEAD" ? { "X-Admin-CSRF": csrfToken(), "X-CSRF-Token": csrfToken() } : {}),
       ...(options.headers || {}),
     },
   });
@@ -875,9 +875,9 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     if (!elements.paletteDialog.open) openPalette();
   }
-  if (modifier && /^[1-5]$/.test(event.key) && !elements.dashboard.hidden) {
+  if (modifier && /^[1-8]$/.test(event.key) && !elements.dashboard.hidden) {
     event.preventDefault();
-    setSection(["overview", "support", "moderation", "catalog", "release"][Number(event.key) - 1]);
+    setSection(["overview", "members", "abuse", "audit", "support", "moderation", "catalog", "release"][Number(event.key) - 1]);
   }
 });
 elements.confirmAction.addEventListener("click", async () => {
@@ -893,6 +893,620 @@ document.querySelectorAll("[data-spotlight]").forEach((surface) => {
     surface.style.setProperty("--my", `${event.clientY - rect.top}px`);
   });
 });
+
+/* ================= Mission Control suite: members, bans, audit ================= */
+const suiteState = {
+  config: null,
+  members: [],
+  bans: [],
+  flags: [],
+  audit: [],
+  member: null,
+  events: [],
+  selected: new Set(),
+  status: "all",
+  os: "all",
+  sort: "quests",
+  query: "",
+  timer: null,
+};
+
+const byId = (id) => document.getElementById(id);
+
+sectionCopy.members = ["Members & telemetry", "Member directory."];
+sectionCopy.abuse = ["Abuse & bans", "Enforcement engine."];
+sectionCopy.audit = ["Audit log", "Immutable trail."];
+
+function memberStatus(member) {
+  if (member.banMode) {
+    return { label: `${member.banMode.toLowerCase()}-banned`, tone: member.banMode === "SHADOW" ? "muted" : "danger" };
+  }
+  if (member.flagged || Number(member.riskScore) >= 70) return { label: "flagged", tone: "warn" };
+  return { label: "active", tone: "ok" };
+}
+
+function textButton(label, onClick) {
+  const button = el("button", "ad-text-btn", label);
+  button.type = "button";
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    onClick();
+  });
+  return button;
+}
+
+function selectCell(parent, id, checked, label) {
+  const td = el("td", "check");
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = checked;
+  input.setAttribute("aria-label", label);
+  input.addEventListener("change", () => {
+    if (input.checked) suiteState.selected.add(id);
+    else suiteState.selected.delete(id);
+    updateBulkBan();
+  });
+  td.append(input);
+  parent.append(td);
+}
+
+function tableCell(parent, text, className = "") {
+  parent.append(el("td", className, text));
+}
+
+function renderMembers() {
+  const body = byId("members-body");
+  if (!body) return;
+  body.replaceChildren();
+  const members = suiteState.members;
+  if (members.length === 0) {
+    const tr = el("tr");
+    const td = el("td", "ad-empty", "No members match the current filters.");
+    td.colSpan = 10;
+    tr.append(td);
+    body.append(tr);
+  } else {
+    members.forEach((member) => {
+      const tr = el("tr");
+      selectCell(tr, member.id, suiteState.selected.has(member.id), `Select ${member.displayName}`);
+      const status = memberStatus(member);
+      const statusTd = el("td");
+      statusTd.append(el("span", `ad-status-badge ad-status-badge--${status.tone}`, status.label));
+      tr.append(statusTd);
+      const handleTd = el("td");
+      handleTd.append(el("strong", "", member.displayName || "Runner"));
+      handleTd.append(el("span", "ad-mono ad-subtle", member.deviceHash ? `${member.deviceHash.slice(0, 12)}…` : "no hash"));
+      tr.append(handleTd);
+      const osTd = el("td");
+      osTd.append(el("span", "", member.platform || "Desktop"));
+      osTd.append(el("span", "ad-mono ad-subtle", member.clientVersion || "unknown"));
+      tr.append(osTd);
+      tableCell(tr, number(member.totalOrbs), "num");
+      const minutes = Number(member.totalMinutes) || 0;
+      tableCell(tr, `${Math.floor(minutes / 60)}h ${minutes % 60}m`, "num ad-mono");
+      tableCell(tr, number(member.totalQuests), "num");
+      const riskTd = el("td", "num");
+      const risk = Number(member.riskScore) || 0;
+      riskTd.append(el("span", `ad-status-badge ad-status-badge--${risk >= 70 ? "danger" : risk >= 40 ? "warn" : "ok"}`, String(risk)));
+      tr.append(riskTd);
+      tableCell(tr, shortDate(member.lastActiveAt || member.lastEventAt), "ad-mono");
+      const actions = el("td", "ad-actions-cell");
+      actions.append(textButton("Inspect", () => void openMember(member.id)));
+      actions.append(textButton("Flag", () => confirmMemberAction(member.id, "flag", "Flag member", "Mark this member as flagged for manual review.", "Flag")));
+      actions.append(textButton("Ban", () => quickBan(member.id)));
+      actions.append(textButton("Reset", () => confirmMemberAction(member.id, "reset", "Reset stats", "Delete this member's quest events and zero all totals.", "Reset")));
+      actions.append(textButton("Purge", () => confirmMemberAction(member.id, "purge", "Permanent GDPR purge", "Delete the public profile, quest history, telemetry, and moderation rows.", "Purge")));
+      tr.append(actions);
+      tr.addEventListener("click", (event) => {
+        if (event.target.closest("button, input")) return;
+        void openMember(member.id);
+      });
+      body.append(tr);
+    });
+  }
+  byId("members-count").textContent = `${members.length} member${members.length === 1 ? "" : "s"}`;
+  byId("members-sync").textContent = `Synced ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} / D1`;
+  updateBulkBan();
+}
+
+function updateBulkBan() {
+  const button = byId("members-bulk-ban");
+  if (!button) return;
+  button.disabled = suiteState.selected.size === 0;
+  button.textContent = suiteState.selected.size > 0 ? `Bulk Ban & Wipe Scores (${suiteState.selected.size})` : "Bulk Ban & Wipe Scores";
+}
+
+function memberQueryString() {
+  const params = new URLSearchParams({
+    status: suiteState.status,
+    os: suiteState.os,
+    sort: suiteState.sort,
+    limit: "200",
+  });
+  if (suiteState.query) params.set("q", suiteState.query);
+  return params.toString();
+}
+
+async function loadMembers() {
+  const { response, payload } = await api(`/api/admin/members?${memberQueryString()}`);
+  if (response.status === 401) {
+    showLogin("Session expired. Authenticate again.");
+    return;
+  }
+  if (!response.ok || !payload.success) {
+    toast(payload.error || "Unable to load members.");
+    return;
+  }
+  suiteState.members = payload.members || [];
+  renderMembers();
+}
+
+function confirmMemberAction(id, action, title, copy, label) {
+  openConfirm(title, copy, label, async () => {
+    const { response, payload } = await api("/api/admin/members/action", {
+      method: "POST",
+      body: JSON.stringify({
+        userId: id,
+        action,
+        reason: action === "flag" ? "manual flag from member directory" : "admin action",
+      }),
+    });
+    if (!response.ok || !payload.success) {
+      toast(payload.error || "Action failed.");
+      return;
+    }
+    toast("Member updated.");
+    suiteState.selected.delete(id);
+    await loadMembers();
+    if (suiteState.member?.id === id) await openMember(id);
+  });
+}
+
+function quickBan(id) {
+  openConfirm(
+    "Temporary ban (24h)",
+    "Hide this member's profile and block ingestion for 24 hours. The ban lifts automatically at UTC expiry.",
+    "Ban 24h",
+    async () => {
+      const { response, payload } = await api("/api/admin/bans", {
+        method: "POST",
+        body: JSON.stringify({ userId: id, mode: "TEMP", duration: "24h", reason: "quick ban from member directory" }),
+      });
+      if (!response.ok || !payload.success) {
+        toast(payload.error || "Ban failed.");
+        return;
+      }
+      toast("Member banned for 24h.");
+      await loadSuite();
+    }
+  );
+}
+
+async function openMember(id) {
+  const [detail, events] = await Promise.all([
+    api(`/api/admin/members/detail?userId=${encodeURIComponent(id)}`),
+    api(`/api/admin/members/events?userId=${encodeURIComponent(id)}`),
+  ]);
+  if (detail.response.status === 401) {
+    showLogin("Session expired. Authenticate again.");
+    return;
+  }
+  if (!detail.response.ok || !detail.payload.success) {
+    toast(detail.payload.error || "Unable to load member.");
+    return;
+  }
+  suiteState.member = detail.payload.member;
+  suiteState.events = events.payload?.events || [];
+  const member = suiteState.member;
+  byId("member-dialog-title").textContent = member.displayName || "Member";
+  const detailRoot = byId("member-detail");
+  detailRoot.replaceChildren();
+  const add = (label, value) => {
+    const section = el("div", "ad-detail-section");
+    section.append(el("div", "ad-detail-label", label), el("div", "ad-detail-value", value || "—"));
+    detailRoot.append(section);
+  };
+  add("Public handle", member.displayName);
+  add("Device hash (salted)", member.deviceHash);
+  add("Network hash (ephemeral)", member.networkHash || "not recorded");
+  add("OS / client", `${member.platform || "Desktop"} / ${member.clientVersion || "unknown"}`);
+  add("Risk score", `${Number(member.riskScore) || 0} / 100`);
+  add("First opt-in (UTC)", member.optInAt);
+  add("Last sync (UTC)", member.lastActiveAt || member.lastEventAt);
+  add("Total orbs", number(member.totalOrbs));
+  add("Total emulated", `${Math.floor((Number(member.totalMinutes) || 0) / 60)}h ${(Number(member.totalMinutes) || 0) % 60}m`);
+  add("Quests completed", number(member.totalQuests));
+  add("Quests / day", detail.payload.questsPerDay || "0");
+  const bans = detail.payload.bans || [];
+  if (bans.length) {
+    add("Active bans", bans.map((ban) => `${ban.mode}${ban.expires_at ? ` until ${shortDate(ban.expires_at)}` : ""}`).join(", "));
+  }
+
+  const timeline = el("div", "ad-detail-section");
+  timeline.append(el("div", "ad-detail-label", `Quest event timeline (${suiteState.events.length})`));
+  const list = el("div", "ad-timeline");
+  if (suiteState.events.length === 0) {
+    list.append(el("div", "ad-empty", "No quest events recorded."));
+  } else {
+    suiteState.events.forEach((event) => {
+      const row = el("div", "ad-timeline-row");
+      row.append(el("strong", "", event.game_name || "Quest"));
+      row.append(el("span", "ad-mono", `APP ${event.game_id || "0"}`));
+      row.append(el("span", "", `${event.duration_minutes}m / ${event.orbs_earned} orbs`));
+      row.append(el("span", "ad-mono ad-subtle", shortDate(event.completed_at)));
+      row.append(textButton("Revoke", () => void revokeEvent(event.id)));
+      list.append(row);
+    });
+  }
+  timeline.append(list);
+  detailRoot.append(timeline);
+
+  const actions = byId("member-actions");
+  actions.replaceChildren();
+  actions.append(textButton("Sanitize Offensive Handle", () => void memberAction("sanitize")));
+  actions.append(textButton("Reset Stats to 0", () => confirmMemberAction(member.id, "reset", "Reset stats", "Zero totals and delete all quest events for this member.", "Reset")));
+  actions.append(textButton("Recalculate Verified Totals", () => void memberAction("recalculate")));
+  actions.append(textButton("Export Member JSON", () => void memberAction("export")));
+  actions.append(textButton("Permanent GDPR Purge", () => confirmMemberAction(member.id, "purge", "Permanent GDPR purge", "Delete the public profile, quest history, telemetry, and moderation rows. Sanctioned ban hashes are retained only to prevent ban evasion.", "Purge")));
+  showModal(byId("member-dialog"));
+}
+
+async function memberAction(action) {
+  const member = suiteState.member;
+  if (!member) return;
+  if (action === "export") {
+    const { response, payload } = await api("/api/admin/members/action", {
+      method: "POST",
+      body: JSON.stringify({ userId: member.id, action: "export" }),
+    });
+    if (!response.ok || !payload.success) {
+      toast(payload.error || "Export failed.");
+      return;
+    }
+    downloadFile(`lunarquest-member-${member.id}.json`, "application/json", JSON.stringify(payload, null, 2));
+    toast("Member exported.");
+    return;
+  }
+  const { response, payload } = await api("/api/admin/members/action", {
+    method: "POST",
+    body: JSON.stringify({ userId: member.id, action }),
+  });
+  if (!response.ok || !payload.success) {
+    toast(payload.error || "Action failed.");
+    return;
+  }
+  toast("Member updated.");
+  await loadMembers();
+  await openMember(member.id);
+}
+
+async function revokeEvent(eventId) {
+  const member = suiteState.member;
+  if (!member) return;
+  const { response, payload } = await api("/api/admin/members/event/revoke", {
+    method: "POST",
+    body: JSON.stringify({ userId: member.id, eventId }),
+  });
+  if (!response.ok || !payload.success) {
+    toast(payload.error || "Revoke failed.");
+    return;
+  }
+  toast("Fraudulent event revoked and totals recalculated.");
+  await openMember(member.id);
+  await loadMembers();
+  await loadSuite();
+}
+
+function renderAbuse() {
+  const bansBody = byId("bans-body");
+  if (!bansBody) return;
+  bansBody.replaceChildren();
+  if (suiteState.bans.length === 0) {
+    const tr = el("tr");
+    const td = el("td", "ad-empty", "No bans recorded.");
+    td.colSpan = 6;
+    tr.append(td);
+    bansBody.append(tr);
+  } else {
+    suiteState.bans.forEach((ban) => {
+      const tr = el("tr");
+      tableCell(tr, ban.mode, "ad-mono");
+      const target = el("td");
+      if (ban.device_hash) target.append(el("span", "ad-mono", `D:${ban.device_hash.slice(0, 14)}…`));
+      if (ban.network_hash) target.append(el("span", "ad-mono ad-subtle", `N:${ban.network_hash.slice(0, 14)}…`));
+      tr.append(target);
+      tableCell(tr, ban.reason);
+      tableCell(tr, ban.mode === "TEMP" ? shortDate(ban.expires_at) : ban.mode === "PERM" ? "Permanent" : "Silent", "ad-mono");
+      tableCell(tr, shortDate(ban.created_at), "ad-mono");
+      const actions = el("td", "ad-actions-cell");
+      if (Number(ban.active) === 1) actions.append(textButton("Lift ban", () => void liftBan(ban.id)));
+      else actions.append(el("span", "ad-subtle", "lifted"));
+      tr.append(actions);
+      bansBody.append(tr);
+    });
+  }
+  const bansCount = byId("bans-count");
+  if (bansCount) bansCount.textContent = `${suiteState.bans.length} ban${suiteState.bans.length === 1 ? "" : "s"}`;
+
+  const flagsBody = byId("flags-body");
+  if (!flagsBody) return;
+  flagsBody.replaceChildren();
+  if (suiteState.flags.length === 0) {
+    const tr = el("tr");
+    const td = el("td", "ad-empty", "No abuse flags recorded.");
+    td.colSpan = 6;
+    tr.append(td);
+    flagsBody.append(tr);
+  } else {
+    suiteState.flags.forEach((flag) => {
+      const tr = el("tr");
+      tableCell(tr, flag.kind, "ad-mono");
+      tableCell(tr, flag.user_id || "—", "ad-mono");
+      tableCell(tr, flag.detail);
+      tableCell(tr, String(flag.risk_score || 0), "num");
+      tableCell(tr, shortDate(flag.created_at), "ad-mono");
+      const actions = el("td", "ad-actions-cell");
+      if (Number(flag.resolved) === 1) actions.append(el("span", "ad-subtle", "resolved"));
+      else actions.append(textButton("Resolve", () => void resolveFlag(flag.id)));
+      tr.append(actions);
+      flagsBody.append(tr);
+    });
+  }
+}
+
+function renderAudit() {
+  const body = byId("audit-body");
+  if (!body) return;
+  body.replaceChildren();
+  if (suiteState.audit.length === 0) {
+    const tr = el("tr");
+    const td = el("td", "ad-empty", "No audit entries yet.");
+    td.colSpan = 4;
+    tr.append(td);
+    body.append(tr);
+    return;
+  }
+  suiteState.audit.forEach((log) => {
+    const tr = el("tr");
+    tableCell(tr, shortDate(log.created_at), "ad-mono");
+    tableCell(tr, log.action, "ad-mono");
+    tableCell(tr, log.target || "—", "ad-mono");
+    tableCell(tr, log.detail || "—");
+    body.append(tr);
+  });
+}
+
+function updateKillSwitches() {
+  const config = suiteState.config;
+  if (!config) return;
+  const pause = byId("ks-pause-ingestion");
+  const support = byId("ks-pause-support");
+  const strict = byId("ks-strict-shadow");
+  if (pause) pause.checked = Boolean(config.pauseIngestion);
+  if (support) support.checked = Boolean(config.pauseSupport);
+  if (strict) strict.checked = Boolean(config.strictAutoShadowban);
+  const statePill = byId("killswitch-state");
+  if (statePill) statePill.textContent = config.pauseIngestion ? "Ingestion locked" : "Live";
+}
+
+async function loadSuite() {
+  const [config, members, bans, flags, audit] = await Promise.all([
+    api("/api/admin/config"),
+    api(`/api/admin/members?${memberQueryString()}`),
+    api("/api/admin/bans"),
+    api("/api/admin/abuse/flags"),
+    api("/api/admin/audit?limit=200"),
+  ]);
+  if ([config, members, bans, flags, audit].some((result) => result.response.status === 401)) {
+    showLogin("Session expired. Authenticate again.");
+    return;
+  }
+  if (config.response.ok && config.payload.success) {
+    suiteState.config = config.payload.config;
+    state.release = {
+      ...(state.release || {}),
+      appVersion: suiteState.config.appVersion,
+      installerVersion: suiteState.config.installerVersion,
+      channel: suiteState.config.channel,
+    };
+    state.catalog = {
+      ...(state.catalog || {}),
+      verifiedAt: suiteState.config.catalogVerifiedAt,
+      checksum: suiteState.config.catalogChecksum,
+    };
+    renderOverview();
+    renderRelease();
+    updateKillSwitches();
+  }
+  if (members.response.ok && members.payload.success) suiteState.members = members.payload.members || [];
+  if (bans.response.ok && bans.payload.success) suiteState.bans = bans.payload.bans || [];
+  if (flags.response.ok && flags.payload.success) suiteState.flags = flags.payload.flags || [];
+  if (audit.response.ok && audit.payload.success) suiteState.audit = audit.payload.logs || [];
+  renderMembers();
+  renderAbuse();
+  renderAudit();
+}
+
+async function applyConfig(patch, message) {
+  const { response, payload } = await api("/api/admin/config", { method: "POST", body: JSON.stringify(patch) });
+  if (!response.ok || !payload.success) {
+    toast(payload.error || "Config update failed.");
+    return;
+  }
+  suiteState.config = payload.config;
+  updateKillSwitches();
+  toast(message || "Edge config updated.");
+}
+
+async function liftBan(id) {
+  const { response, payload } = await api("/api/admin/bans/lift", { method: "POST", body: JSON.stringify({ id }) });
+  if (!response.ok || !payload.success) {
+    toast(payload.error || "Unable to lift ban.");
+    return;
+  }
+  toast("Ban lifted.");
+  await loadSuite();
+}
+
+async function resolveFlag(id) {
+  const { response, payload } = await api("/api/admin/abuse/flags/resolve", { method: "POST", body: JSON.stringify({ id }) });
+  if (!response.ok || !payload.success) {
+    toast(payload.error || "Unable to resolve flag.");
+    return;
+  }
+  toast("Flag resolved.");
+  await loadSuite();
+}
+
+async function submitBan(event) {
+  event.preventDefault();
+  const target = byId("ban-target").value.trim();
+  const mode = byId("ban-mode").value;
+  const duration = byId("ban-duration").value;
+  const reason = byId("ban-reason").value.trim();
+  const status = byId("ban-status");
+  if (!target || reason.length < 3) {
+    if (status) status.textContent = "Enter a target and a reason of at least 3 characters.";
+    return;
+  }
+  const body = target.startsWith("usr_")
+    ? { userId: target, mode, duration, reason }
+    : { deviceHash: target, mode, duration, reason };
+  const { response, payload } = await api("/api/admin/bans", { method: "POST", body: JSON.stringify(body) });
+  if (!response.ok || !payload.success) {
+    if (status) status.textContent = payload.error || "Ban failed.";
+    return;
+  }
+  if (status) status.textContent = `Ban applied (${mode}).`;
+  byId("ban-target").value = "";
+  byId("ban-reason").value = "";
+  await loadSuite();
+}
+
+function bulkBan() {
+  const ids = [...suiteState.selected];
+  if (ids.length === 0) return;
+  openConfirm(
+    "Bulk ban & wipe scores",
+    `Permanently ban ${ids.length} member${ids.length === 1 ? "" : "s"}, wipe their scores, and hide their profiles.`,
+    "Ban & wipe",
+    async () => {
+      const { response, payload } = await api("/api/admin/bans/bulk", {
+        method: "POST",
+        body: JSON.stringify({ userIds: ids, mode: "PERM", reason: "bulk moderation from member directory" }),
+      });
+      if (!response.ok || !payload.success) {
+        toast(payload.error || "Bulk ban failed.");
+        return;
+      }
+      suiteState.selected.clear();
+      updateBulkBan();
+      toast(`Banned and wiped ${payload.banned || ids.length} members.`);
+      await loadSuite();
+    }
+  );
+}
+
+function panicRevoke() {
+  openConfirm(
+    "Revoke every admin session",
+    "This invalidates all admin cookies, including this one, and increments the D1 session epoch. You must sign in again.",
+    "Revoke all",
+    async () => {
+      const { response } = await api("/api/admin/sessions/revoke-all", { method: "POST" });
+      if (response.ok) showLogin("All admin sessions revoked. Sign in again.");
+      else toast("Panic revoke failed.");
+    }
+  );
+}
+
+async function exportSnapshot() {
+  const { response, payload } = await api("/api/admin/snapshot");
+  if (!response.ok || !payload.success) {
+    toast(payload.error || "Snapshot failed.");
+    return;
+  }
+  downloadFile("lunarquest-d1-snapshot.json", "application/json", JSON.stringify(payload.snapshot, null, 2));
+  toast("D1 snapshot exported.");
+}
+
+async function verifyCatalog() {
+  const { response, payload } = await api("/api/admin/catalog/verify", { method: "POST" });
+  if (!response.ok || !payload.success) {
+    toast(payload.error || "Catalog verification failed.");
+    return;
+  }
+  toast("Catalog verified and timestamped.");
+  await loadSuite();
+}
+
+const baseSetSection = setSection;
+setSection = function (section) {
+  baseSetSection(section);
+  if (section === "members") renderMembers();
+  if (section === "abuse") renderAbuse();
+  if (section === "audit") renderAudit();
+  if (section === "overview") updateKillSwitches();
+};
+
+const baseShowDashboard = showDashboard;
+showDashboard = function () {
+  baseShowDashboard();
+  const panic = byId("panic-revoke-top");
+  if (panic) panic.hidden = false;
+};
+
+const baseLoadAll = loadAll;
+loadAll = async function () {
+  await baseLoadAll();
+  await loadSuite();
+};
+
+byId("members-refresh")?.addEventListener("click", () => void loadMembers());
+byId("abuse-refresh")?.addEventListener("click", () => void loadSuite());
+byId("audit-refresh")?.addEventListener("click", () => void loadSuite());
+byId("members-bulk-ban")?.addEventListener("click", bulkBan);
+byId("member-select-all")?.addEventListener("change", (event) => {
+  if (event.target.checked) suiteState.members.forEach((member) => suiteState.selected.add(member.id));
+  else suiteState.selected.clear();
+  renderMembers();
+});
+byId("member-search")?.addEventListener("input", (event) => {
+  suiteState.query = event.target.value.trim();
+  window.clearTimeout(suiteState.timer);
+  suiteState.timer = window.setTimeout(() => void loadMembers(), 180);
+});
+byId("member-sort")?.addEventListener("change", (event) => {
+  suiteState.sort = event.target.value;
+  void loadMembers();
+});
+document.querySelectorAll("[data-member-status]").forEach((button) => {
+  button.addEventListener("click", () => {
+    suiteState.status = button.dataset.memberStatus;
+    document.querySelectorAll("[data-member-status]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+    void loadMembers();
+  });
+});
+document.querySelectorAll("[data-member-os]").forEach((button) => {
+  button.addEventListener("click", () => {
+    suiteState.os = button.dataset.memberOs;
+    document.querySelectorAll("[data-member-os]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+    void loadMembers();
+  });
+});
+byId("ban-form")?.addEventListener("submit", (event) => void submitBan(event));
+byId("panic-revoke-top")?.addEventListener("click", panicRevoke);
+byId("snapshot-export")?.addEventListener("click", () => void exportSnapshot());
+byId("killswitch-verify")?.addEventListener("click", () => void verifyCatalog());
+byId("ks-pause-ingestion")?.addEventListener("change", (event) =>
+  void applyConfig({ pauseIngestion: event.target.checked }, event.target.checked ? "Leaderboard ingestion paused." : "Leaderboard ingestion resumed.")
+);
+byId("ks-pause-support")?.addEventListener("change", (event) =>
+  void applyConfig({ pauseSupport: event.target.checked }, event.target.checked ? "Support submissions paused." : "Support submissions resumed.")
+);
+byId("ks-strict-shadow")?.addEventListener("change", (event) =>
+  void applyConfig({ strictAutoShadowban: event.target.checked }, event.target.checked ? "Strict auto-shadowban enabled." : "Strict auto-shadowban disabled.")
+);
 
 async function init() {
   const { response } = await api("/api/admin/session");

@@ -14,15 +14,60 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.5.4";
+export const CURRENT_VERSION = "1.5.5";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.5.5",
+    title: "Mission Control Command Suite, Anti-Abuse Engine & Legal Parity",
+    date: "November 18, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Mission Control becomes a full admin command and moderation suite: a searchable member directory with a deep telemetry inspector, a four-mode D1-backed ban engine with automated velocity and integrity scoring, an immutable audit log, emergency kill-switches, panic session revocation, and hardened __Host- sessions. Every new moderation and anti-abuse mechanism is disclosed in the Terms, Privacy Policy, and Data Charter.",
+    highlights: [
+      {
+        type: "security",
+        description:
+          "Hardened the admin gate with PBKDF2-SHA256, __Host- HttpOnly session cookies bound to a User-Agent hash and D1 session epoch, a 30-minute idle timeout, D1-backed 30-minute brute-force lockout, panic revoke-all, and strict CSRF plus exact-origin checks.",
+      },
+      {
+        type: "feat",
+        description:
+          "Added a searchable Members & Telemetry directory with status/OS filters, six sort modes, and a slide-over inspector showing device/network integrity hashes, quest timeline, event revocation, handle sanitization, score reset/recalculation, member JSON export, and permanent GDPR purge.",
+      },
+      {
+        type: "feat",
+        description:
+          "Shipped a server-enforced anti-abuse engine with permanent, timed, and silent shadow bans, editable handle/profanity/impersonation filters, orb-bound and velocity heuristics, duplicate/replay detection, bulk ban-and-wipe actions, and a full ban registry.",
+      },
+      {
+        type: "arch",
+        description:
+          "Added an append-only admin audit log, live D1 kill-switches for ingestion/support/auto-shadowban/visibility, a full D1 snapshot export, dynamic version surfaces that eliminate app/installer drift, and a working catalog-and-artifact verification check.",
+      },
+      {
+        type: "security",
+        description:
+          "Enforced a strict exact-origin CORS allowlist, 100% parameterized D1 statements, escaped text rendering, and a maximal admin Content-Security-Policy with HSTS preload, frame denial, no-store caching, and noindex.",
+      },
+      {
+        type: "legal",
+        description:
+          "Updated the Terms, Privacy Policy, and Data Collection Charter to disclose salted device/network integrity hashes, automated velocity and integrity checks, temporary/permanent/shadow enforcement, handle filtering, event rollbacks, audit logging, and the sealed ban-hash erasure carve-out under GDPR Article 17(3).",
+      },
+      {
+        type: "fix",
+        description:
+          "Unified the desktop app and leaderboard site onto the canonical https://lunarquest.pages.dev API and fixed the overview version drift by rendering every build version from live D1 config.",
+      },
+    ],
+  },
   {
     version: "1.5.4",
     title: "Zero Loose Ends & Verification Sweep",
     date: "November 18, 2026",
     releaseType: "patch",
-    isLatest: true,
     summary:
       "Closed the remaining verification gaps. The downloads page and both CLI installers now resolve only artifacts that actually exist in the published SHA-256 manifest, the current source version shows an honest in-build state, social preview metadata is consistent across all three sites, and the Rust and TypeScript suites pass with zero warnings.",
     highlights: [

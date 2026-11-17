@@ -131,7 +131,7 @@ function loadLastView(): ViewId {
 }
 
 /** A slot runs its configured duration plus a short clean-up margin before the next starts. */
-const QUEUE_GAP_MS = 5_000;
+const QUEUE_GAP_MS = 3_000;
 const FORCE_PARALLEL_KEY = "lunarquest_force_parallel";
 
 function queueDwellMs(durationSeconds: number): number {
@@ -588,6 +588,14 @@ export const App: React.FC = () => {
     try {
       await invoke("terminate_emulated_game", { execName });
       showToast(`Terminated emulation session for "${execName}".`, "success");
+      // Close the IPC presence too once no other session is using it, so a stopped quest never
+      // lingers in Discord and the next game starts from a clean socket.
+      const remaining = await invoke<ActiveGameRecord[]>("get_active_emulated_games").catch(
+        () => [] as ActiveGameRecord[]
+      );
+      if (remaining.length === 0 && !ipcFallback) {
+        await invoke("disconnect_discord_ipc").catch(() => undefined);
+      }
       await refreshActiveGames();
     } catch (error) {
       showToast(`Stop failed: ${toErrorMessage(error)}`, "error");
@@ -606,6 +614,8 @@ export const App: React.FC = () => {
         await invoke("stop_ipc_fallback").catch(() => undefined);
         setIpcFallback(null);
       }
+      // Guarantee no stale presence outlives the sessions we just terminated.
+      await invoke("disconnect_discord_ipc").catch(() => undefined);
       const total = activeGames.length + (ipcFallback ? 1 : 0);
       showToast(`Terminated all ${total} active sessions.`, "success");
       await refreshActiveGames();

@@ -554,7 +554,7 @@ export const DirectIpcController: React.FC<DirectIpcControllerProps> = ({
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
             <span>
               {actualOs === "windows"
-                ? "Direct named-pipe IPC is unavailable on Windows. Use a runner session for presence detection."
+                ? "Frames are written to the local Discord named pipe (\\\\.\\pipe\\discord-ipc-0..9) on this device only."
                 : "Local Unix socket frames are sent only to the Discord desktop client on this device."}
             </span>
           </div>

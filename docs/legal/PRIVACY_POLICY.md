@@ -104,7 +104,8 @@ Pursuant to the principle of **Data Minimization (GDPR Article 5(1)(c))**, only 
 3. **Quest Completion Statistics:** The Discord Application ID, game title (e.g., `Delta Force`), quest campaign name, emulated duration in minutes, and estimated Orbs earned.
 4. **Cumulative Counters:** Total count of completed quests, total minutes emulated, and ISO 8601 timestamps of quest completions.
 5. **Client Version:** Semantic application version string (e.g., `1.5.3`).
-6. **Device Identifier:** A random UUID generated on your device. It is stored only as a server-side one-way hash and exists solely so you can erase your own record without an account. It is never displayed and never used for advertising or cross-site tracking.
+6. **Device Identifier:** A random UUID generated on your device. It is stored only as a server-side one-way salted hash and exists solely so you can erase your own record without an account. It is never displayed and never used for advertising or cross-site tracking.
+7. **Network Integrity Hash:** A non-reversible, daily-salted SHA-256 hash computed at the Cloudflare edge solely for rate-limiting, DDoS/abuse mitigation, and ban enforcement. It cannot be reversed to a plaintext IP address, and no plaintext IP address is ever stored.
 
 **Not collected:** Discord snowflake IDs, avatar glyphs, email addresses, IP addresses in plaintext, chat or direct messages, and any local file paths.
 
@@ -115,19 +116,24 @@ Under NO circumstance does Project Lunar, LunarQuest, or the Cloudflare API requ
 - **Zero Personally Identifiable Information (PII):** No real legal names, physical addresses, telephone numbers, or financial details.
 - **Zero Local Filesystem Probing:** No directory listings, username paths, or hardware serial numbers are collected.
 
-**7.4 Administrative Moderation & Network Abuse Mitigation (IP Blacklisting):**
-To safeguard the community network against DDoS attacks, automated scraping, bot spamming, and fraudulent quest spoofing, Cloudflare edge nodes monitor traffic anomalies. Project Lunar administrators reserve the right to enforce administrative actions against malicious actors, including:
-- Immediate disqualification and removal from the public community leaderboard;
-- Temporary or permanent IP address blacklisting (`IP Ban`);
-- Forwarding abuse incident reports to designated internal security incident logs.
+**7.4 Administrative Moderation, Anti-Abuse & Enforcement Actions:**
+Opted-in leaderboard and support submissions are protected by automated anti-abuse and integrity controls. Project Lunar administrators may take any of the following actions against abusive, fraudulent, or impersonating activity:
+- **Automated anomaly flagging & velocity risk scoring:** submissions are scored for implausible telemetry (per-quest Orb bounds above 2,500, unrealistic quest duration, duplicate or replayed payloads, more than one completion within fourteen minutes, or more than 10,000 Orbs in one hour per device or network integrity hash).
+- **Temporary suspensions and permanent cryptographic hash bans:** a ban may be applied to non-reversible, salted device and/or network integrity hashes, with a mandatory reason, UTC expiry for timed bans, and an audit record. Timed bans lift automatically at expiry.
+- **Silent shadow-restrictions:** abusive automated submissions may be discarded server-side while the client receives a normal success response, so bot scripts cannot detect enforcement or rotate identifiers. Shadow-restricted records are excluded from public standings.
+- **Handle sanitization, profanity, impersonation, and spam filtering:** slurs, hate speech, impersonation of Project Lunar, Discord, or a publisher, and spam strings may be rejected or sanitized at opt-in.
+- **Fraudulent quest-event rollbacks and score recalculation:** individual events may be revoked, and cumulative totals recomputed from the verified event ledger.
+- **Immutable administrative audit log:** every login, failed-login lockout, ban or unban, score reset, ticket triage, and configuration toggle is recorded in an append-only D1 audit log.
+- **Zero plaintext IP logging:** Project Lunar never stores persistent plaintext IP addresses. Network integrity hashes are non-reversible, daily-salted SHA-256 values used only for rate-limiting, DDoS mitigation, and ban enforcement; they are never returned by the public API.
 
 **7.5 Data Retention and Right to be Forgotten (GDPR Article 17 / CCPA):**
 Any user may exercise their **Right to Erasure** at any time:
 - **Desktop app:** Settings → Privacy → **Erase my leaderboard data**. This withdraws consent, deletes the local handle and device identifier, and requests edge deletion in one action.
 - **Leaderboard website:** **Erase my handle** in the header, privacy section, or footer opens the same self-serve form.
-- **Automated API:** `POST https://lunarquest-leaderboard.pages.dev/api/user/delete` with `{"deviceId": "<your-device-identifier>", "erasureToken": "<your-erasure-token>"}`. Both values are shown in the app's Privacy section while telemetry is enabled.
-- **Right of Access (GDPR Article 15 / DPDP §11):** `GET https://lunarquest-leaderboard.pages.dev/api/user/logs?deviceId=<identifier>&token=<erasure-token>` returns your published profile and quest events. The request is authenticated by the erasure token, so only you can read the record bound to your device.
+- **Automated API:** `POST https://lunarquest.pages.dev/api/user/delete` with `{"deviceId": "<your-device-identifier>", "erasureToken": "<your-erasure-token>"}`. Both values are displayed in the app's Settings → Privacy erasure panel (masked until you press Show).
+- **Right of Access (GDPR Article 15 / DPDP §11):** `GET https://lunarquest.pages.dev/api/user/logs?deviceId=<identifier>&token=<erasure-token>` returns your published profile and quest events. The request is authenticated by the erasure token, so only you can read the record bound to your device.
 - Upon receipt of the request, the public profile, handle, cumulative counters, and associated quest events are permanently and irreversibly expunged from the database, normally within sixty (60) seconds. No email, support ticket, or account is required.
+- **Sealed ban-hash carve-out:** If a device or network hash was previously sanctioned for platform abuse, only the non-reversible, anonymous salted ban hash — containing zero PII, no handle, and no raw identifier — may be retained strictly to prevent ban-evasion re-registration, as permitted by GDPR Article 6(1)(f) and Article 17(3). It cannot be used to reconstruct your profile, activity, or network address.
 
 ---
 

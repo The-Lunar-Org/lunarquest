@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
-#[cfg(unix)]
 use serde_json::Value;
 #[cfg(unix)]
 use std::env;
+#[cfg(windows)]
+use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -11,7 +12,6 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 #[cfg(unix)]
 use tokio::net::UnixStream;
 use tokio::sync::Mutex;
-#[cfg(unix)]
 use uuid::Uuid;
 
 #[allow(dead_code)]
@@ -100,12 +100,20 @@ pub struct DiscordIpcStatus {
     pub available_slots: Vec<u32>,
 }
 
+/// Discord expires an inactive presence after a short window, so re-send SET_ACTIVITY on a timer.
+const HEARTBEAT_INTERVAL_SECS: u64 = 30;
+
 pub struct DiscordIpcSession {
     #[cfg(unix)]
     stream: Option<UnixStream>,
+    #[cfg(windows)]
+    stream: Option<std::fs::File>,
     active_client_id: Option<String>,
     socket_path: Option<String>,
     is_connected: Arc<AtomicBool>,
+    /// Last `(pid, activity payload)` we successfully sent, replayed by the keepalive loop so the
+    /// presence never lapses while a quest is running.
+    last_activity: Option<(u32, Value)>,
 }
 
 impl DiscordIpcSession {
@@ -113,9 +121,12 @@ impl DiscordIpcSession {
         Self {
             #[cfg(unix)]
             stream: None,
+            #[cfg(windows)]
+            stream: None,
             active_client_id: None,
             socket_path: None,
             is_connected: Arc::new(AtomicBool::new(false)),
+            last_activity: None,
         }
     }
 
@@ -198,7 +209,6 @@ impl DiscordIpcSession {
         }
     }
 
-    #[cfg_attr(windows, allow(unused_variables))]
     pub async fn connect_and_set_activity(&mut self, payload: ActivityPayload) -> Result<(), String> {
         let client_id = sanitize_client_id(&payload.client_id)?;
         let details = sanitize_presence_text(&payload.details);
@@ -206,81 +216,114 @@ impl DiscordIpcSession {
         let large_image_key = sanitize_presence_text(&payload.large_image_key);
         let large_image_text = sanitize_presence_text(&payload.large_image_text);
 
+        // The activity object is identical across every transport, so build it exactly once.
+        let mut activity_map = serde_json::Map::new();
+        if let Some(details) = details {
+            activity_map.insert("details".to_string(), Value::String(details));
+        }
+        if let Some(state) = state {
+            activity_map.insert("state".to_string(), Value::String(state));
+        }
+        if let Some(ts) = payload.start_timestamp {
+            activity_map.insert("timestamps".to_string(), serde_json::json!({ "start": ts }));
+        }
+        if large_image_key.is_some() || large_image_text.is_some() {
+            let mut assets = serde_json::Map::new();
+            if let Some(key) = large_image_key {
+                assets.insert("large_image".to_string(), Value::String(key));
+            }
+            if let Some(txt) = large_image_text {
+                assets.insert("large_text".to_string(), Value::String(txt));
+            }
+            activity_map.insert("assets".to_string(), Value::Object(assets));
+        }
+        let activity = Value::Object(activity_map);
+
+        // Use the runner process PID when available — Discord validates the PID against running
+        // processes to confirm the game is actually running. Fall back to our own PID for IPC-only.
+        let pid = payload.runner_pid.unwrap_or_else(std::process::id);
+
         let socket_path = Self::find_socket_path()?;
+        let handshake = serde_json::json!({ "v": 1, "client_id": &client_id }).to_string();
+        let frame = build_activity_frame(pid, &activity);
 
         #[cfg(unix)]
         {
-            let mut stream = tokio::time::timeout(
-                IPC_IO_TIMEOUT,
-                UnixStream::connect(&socket_path),
-            )
-            .await
-            .map_err(|_| format!("Timed out connecting to Discord IPC socket at {:?}", socket_path))?
-            .map_err(|e| format!("Failed to connect to Discord IPC socket at {:?}: {}", socket_path, e))?;
+            let mut stream = tokio::time::timeout(IPC_IO_TIMEOUT, UnixStream::connect(&socket_path))
+                .await
+                .map_err(|_| format!("Timed out connecting to Discord IPC socket at {:?}", socket_path))?
+                .map_err(|e| {
+                    format!(
+                        "Failed to connect to Discord IPC socket at {:?}: {}",
+                        socket_path, e
+                    )
+                })?;
 
-            // Step 1: Handshake
-            let handshake_json = serde_json::json!({
-                "v": 1,
-                "client_id": client_id
-            });
-            Self::write_packet(&mut stream, OPCODE_HANDSHAKE, &handshake_json.to_string()).await?;
-
-            // Read Handshake Response
+            // Step 1: Opcode 0 handshake, then read Discord's readiness response.
+            Self::write_packet(&mut stream, OPCODE_HANDSHAKE, &handshake).await?;
             let _response = Self::read_packet(&mut stream).await?;
 
-            // Step 2: Set Activity
-            let mut activity_map = serde_json::Map::new();
-            if let Some(details) = details {
-                activity_map.insert("details".to_string(), Value::String(details));
-            }
-            if let Some(state) = state {
-                activity_map.insert("state".to_string(), Value::String(state));
-            }
-            if let Some(ts) = payload.start_timestamp {
-                activity_map.insert(
-                    "timestamps".to_string(),
-                    serde_json::json!({ "start": ts }),
-                );
-            }
-            if large_image_key.is_some() || large_image_text.is_some() {
-                let mut assets = serde_json::Map::new();
-                if let Some(key) = large_image_key {
-                    assets.insert("large_image".to_string(), Value::String(key));
-                }
-                if let Some(txt) = large_image_text {
-                    assets.insert("large_text".to_string(), Value::String(txt));
-                }
-                activity_map.insert("assets".to_string(), Value::Object(assets));
-            }
-
-            // Use the runner process PID when available — Discord validates the PID against
-            // running processes to confirm the game is actually running.
-            // Fall back to our own PID only when no runner pid is provided (IPC-only mode).
-            let pid = payload.runner_pid.unwrap_or_else(std::process::id);
-
-            let frame_json = serde_json::json!({
-                "cmd": "SET_ACTIVITY",
-                "args": {
-                    "pid": pid,
-                    "activity": activity_map
-                },
-                "nonce": Uuid::new_v4().to_string()
-            });
-
-            Self::write_packet(&mut stream, OPCODE_FRAME, &frame_json.to_string()).await?;
-
+            // Step 2: Opcode 1 SET_ACTIVITY.
+            Self::write_packet(&mut stream, OPCODE_FRAME, &frame).await?;
             self.stream = Some(stream);
-            self.active_client_id = Some(client_id);
-            self.socket_path = Some(socket_path.to_string_lossy().to_string());
-            self.is_connected.store(true, Ordering::SeqCst);
-
-            Ok(())
         }
 
         #[cfg(windows)]
         {
-            Err("Windows named pipe direct IPC is supported via standalone runner.".to_string())
+            let mut pipe = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(&socket_path)
+                .map_err(|e| {
+                    format!(
+                        "Failed to open Discord named pipe at {:?}: {}",
+                        socket_path, e
+                    )
+                })?;
+
+            // Step 1: Opcode 0 handshake, then read Discord's readiness response.
+            Self::write_packet_sync(&mut pipe, OPCODE_HANDSHAKE, &handshake)?;
+            let _response = Self::read_packet_sync(&mut pipe)?;
+
+            // Step 2: Opcode 1 SET_ACTIVITY.
+            Self::write_packet_sync(&mut pipe, OPCODE_FRAME, &frame)?;
+            self.stream = Some(pipe);
         }
+
+        self.active_client_id = Some(client_id);
+        self.socket_path = Some(socket_path.to_string_lossy().to_string());
+        self.last_activity = Some((pid, activity));
+        self.is_connected.store(true, Ordering::SeqCst);
+
+        Ok(())
+    }
+
+    /// Re-send the stored activity with a fresh nonce. Driven by the keepalive loop so a long
+    /// quest never loses its Discord presence mid-session.
+    pub async fn refresh_activity(&mut self) -> Result<(), String> {
+        if !self.is_connected.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        let Some((pid, activity)) = self.last_activity.clone() else {
+            return Ok(());
+        };
+        let frame = build_activity_frame(pid, &activity);
+
+        #[cfg(unix)]
+        {
+            if let Some(stream) = self.stream.as_mut() {
+                Self::write_packet(stream, OPCODE_FRAME, &frame).await?;
+            }
+        }
+
+        #[cfg(windows)]
+        {
+            if let Some(pipe) = self.stream.as_mut() {
+                Self::write_packet_sync(pipe, OPCODE_FRAME, &frame)?;
+            }
+        }
+
+        Ok(())
     }
 
     pub async fn disconnect(&mut self) -> Result<(), String> {
@@ -295,7 +338,19 @@ impl DiscordIpcSession {
             }
         }
 
+        #[cfg(windows)]
+        {
+            if let Some(mut pipe) = self.stream.take() {
+                let close_payload = serde_json::json!({
+                    "v": 1
+                });
+                let _ = Self::write_packet_sync(&mut pipe, OPCODE_CLOSE, &close_payload.to_string());
+                let _ = pipe.flush();
+            }
+        }
+
         self.active_client_id = None;
+        self.last_activity = None;
         self.is_connected.store(false, Ordering::SeqCst);
         Ok(())
     }
@@ -370,6 +425,60 @@ impl DiscordIpcSession {
         .await
         .map_err(|_| "IPC read timed out.".to_string())?
     }
+
+    /// Write a framed packet to a Windows named pipe. Named pipes are synchronous, so the same
+    /// Discord framing is written with blocking IO.
+    #[cfg(windows)]
+    fn write_packet_sync(pipe: &mut std::fs::File, opcode: u32, payload: &str) -> Result<(), String> {
+        if payload.len() as u32 > MAX_IPC_PACKET_LEN {
+            return Err(format!(
+                "IPC payload exceeds {} byte security limit.",
+                MAX_IPC_PACKET_LEN
+            ));
+        }
+        pipe.write_all(&encode_ipc_packet(opcode, payload))
+            .map_err(|e| format!("IPC write packet error: {}", e))?;
+        pipe.flush()
+            .map_err(|e| format!("IPC flush error: {}", e))?;
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    fn read_packet_sync(pipe: &mut std::fs::File) -> Result<(u32, String), String> {
+        let mut header = [0u8; 8];
+        pipe.read_exact(&mut header)
+            .map_err(|e| format!("IPC read header error: {}", e))?;
+        let opcode = u32::from_le_bytes([header[0], header[1], header[2], header[3]]);
+        let len = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
+
+        // DoS Guard: Cap maximum packet size to 64KB to prevent OOM panics.
+        if len > MAX_IPC_PACKET_LEN {
+            return Err(format!(
+                "IPC packet length exceeds {} byte security limit: {} bytes",
+                MAX_IPC_PACKET_LEN, len
+            ));
+        }
+
+        let mut buffer = vec![0u8; len as usize];
+        pipe.read_exact(&mut buffer)
+            .map_err(|e| format!("IPC read body error: {}", e))?;
+        let text = String::from_utf8(buffer)
+            .map_err(|e| format!("IPC payload UTF-8 decode error: {}", e))?;
+        Ok((opcode, text))
+    }
+}
+
+/// Build an Opcode 1 `SET_ACTIVITY` frame with a fresh nonce.
+fn build_activity_frame(pid: u32, activity: &Value) -> String {
+    serde_json::json!({
+        "cmd": "SET_ACTIVITY",
+        "args": {
+            "pid": pid,
+            "activity": activity
+        },
+        "nonce": Uuid::new_v4().to_string()
+    })
+    .to_string()
 }
 
 /// Encodes an IPC packet into Discord's binary framing:
@@ -482,6 +591,34 @@ pub fn ipc_socket_available() -> bool {
 
 pub static DISCORD_SESSION: once_cell::sync::Lazy<Arc<Mutex<DiscordIpcSession>>> =
     once_cell::sync::Lazy::new(|| Arc::new(Mutex::new(DiscordIpcSession::new())));
+
+/// Guards against starting more than one keepalive loop per process.
+static HEARTBEAT_STARTED: AtomicBool = AtomicBool::new(false);
+
+/// Start the process-wide keepalive loop. Idempotent, so every connect path can call it.
+///
+/// Without this, a quest that runs for 15–60 minutes can lose its Discord presence after the
+/// client's inactivity window; re-sending SET_ACTIVITY keeps the activity pinned for the whole
+/// session on every OS.
+pub fn ensure_heartbeat() {
+    if HEARTBEAT_STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    tokio::spawn(async move {
+        let mut ticker =
+            tokio::time::interval(std::time::Duration::from_secs(HEARTBEAT_INTERVAL_SECS));
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            ticker.tick().await;
+            let mut session = DISCORD_SESSION.lock().await;
+            if session.is_connected.load(Ordering::SeqCst) {
+                if let Err(error) = session.refresh_activity().await {
+                    eprintln!("LunarQuest: Discord IPC keepalive failed: {}", error);
+                }
+            }
+        }
+    });
+}
 
 #[cfg(test)]
 mod tests {

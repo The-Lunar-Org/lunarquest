@@ -836,4 +836,19 @@ mod tests {
         assert!(!baseline.is_empty());
         assert!(baseline.iter().any(|game| game.id == "1314682894106497096"));
     }
+
+    #[test]
+    fn bundled_baseline_covers_the_full_registry() {
+        // A curated handful of titles is not enough: the offline fallback must contain the whole
+        // Discord detectable catalogue so any game is searchable on first launch with no network.
+        let baseline = bundled_baseline();
+        assert!(
+            baseline.len() > 10_000,
+            "expected a full registry snapshot, found only {} games",
+            baseline.len()
+        );
+        assert!(baseline
+            .iter()
+            .any(|game| game.name.contains("Asphalt Legends")));
+    }
 }
