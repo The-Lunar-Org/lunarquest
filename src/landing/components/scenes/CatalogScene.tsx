@@ -199,7 +199,7 @@ export const CatalogScene: React.FC = () => {
             LunarQuest
           </span>
           <span className="rounded border border-white/[0.1] px-1.5 py-0.5 font-mono text-[7px] uppercase tracking-[0.08em] text-zinc-500">
-            v1.3.0
+            v1.3.1
           </span>
           <span className="hidden font-mono text-[7px] uppercase tracking-[0.1em] text-zinc-500 md:inline">
             / Quests

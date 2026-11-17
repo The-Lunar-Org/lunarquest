@@ -22,6 +22,10 @@ pub struct ActiveGameRecord {
     /// Discord cross-checks this PID when validating a Quest activity — it must be a real
     /// running process whose executable name matches what Discord's detectable list expects.
     pub runner_pid: u32,
+    /// Absolute path to the per-application sandbox folder. Kept out of the JSON payload sent to
+    /// the frontend; it exists so we can delete the temporary binary copies when the session ends.
+    #[serde(skip)]
+    pub sandbox_dir: std::path::PathBuf,
 }
 
 static ACTIVE_GAMES: once_cell::sync::Lazy<Mutex<Vec<ActiveGameRecord>>> =
@@ -246,6 +250,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
             bundle_path: final_bundle_path.to_string_lossy().to_string(),
             launched_at: chrono_timestamp_now(),
             runner_pid,
+            sandbox_dir: app_folder.clone(),
         };
 
         let mut lock = ACTIVE_GAMES.lock().unwrap();
@@ -281,6 +286,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
             bundle_path: target_exe.to_string_lossy().to_string(),
             launched_at: chrono_timestamp_now(),
             runner_pid,
+            sandbox_dir: app_folder.clone(),
         };
 
         let mut lock = ACTIVE_GAMES.lock().unwrap();
@@ -318,6 +324,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
             bundle_path: target_bin.to_string_lossy().to_string(),
             launched_at: chrono_timestamp_now(),
             runner_pid,
+            sandbox_dir: app_folder.clone(),
         };
 
         let mut lock = ACTIVE_GAMES.lock().unwrap();
@@ -333,6 +340,49 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
     }
 }
 
+fn terminate_pid(pid: u32) {
+    if pid == 0 {
+        return;
+    }
+
+    #[cfg(unix)]
+    {
+        unsafe {
+            let _ = libc::kill(pid as i32, libc::SIGTERM);
+            // Give the process a short graceful window before enforcing termination.
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            let _ = libc::kill(pid as i32, libc::SIGKILL);
+        }
+    }
+
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("taskkill")
+            .args(["/F", "/PID", &pid.to_string()])
+            .output();
+    }
+}
+
+fn is_record_match(record: &ActiveGameRecord, exec_name: &str, clean_filename: &str) -> bool {
+    record.exec_name == exec_name
+        || record.exec_name == clean_filename
+        || record.game_name == exec_name
+        || record.bundle_path.contains(clean_filename)
+}
+
+/// Remove a per-application sandbox folder only when no other live session still relies on it
+/// (a game can technically have several executables running at once under one `app_id`).
+fn remove_unused_sandbox(sandbox_dir: &std::path::Path) {
+    let still_in_use = ACTIVE_GAMES
+        .lock()
+        .map(|lock| lock.iter().any(|g| g.sandbox_dir == sandbox_dir))
+        .unwrap_or(false);
+
+    if !still_in_use && sandbox_dir.exists() {
+        let _ = fs::remove_dir_all(sandbox_dir);
+    }
+}
+
 pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
     let (_, clean_filename) = parse_executable_path(exec_name);
     let binary_name_no_ext = clean_filename
@@ -340,37 +390,19 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
         .or_else(|| clean_filename.strip_suffix(".exe"))
         .unwrap_or(&clean_filename);
 
-    // 1. Terminate all matching active game records by their exact PID
-    {
+    // 1. Terminate matching sessions by exact PID and remember their sandbox folders.
+    let matching_sandboxes: Vec<PathBuf> = {
         let lock = ACTIVE_GAMES.lock().unwrap();
-        for g in lock.iter() {
-            if g.exec_name == exec_name
-                || g.exec_name == clean_filename
-                || g.game_name == exec_name
-                || g.bundle_path.contains(&clean_filename)
-            {
-                if g.runner_pid > 0 {
-                    #[cfg(unix)]
-                    {
-                        unsafe {
-                            let _ = libc::kill(g.runner_pid as i32, libc::SIGTERM);
-                            // Graceful termination window before force kill
-                            std::thread::sleep(std::time::Duration::from_millis(200));
-                            let _ = libc::kill(g.runner_pid as i32, libc::SIGKILL);
-                        }
-                    }
-                    #[cfg(windows)]
-                    {
-                        let _ = std::process::Command::new("taskkill")
-                            .args(["/F", "/PID", &g.runner_pid.to_string()])
-                            .output();
-                    }
-                }
-            }
-        }
-    }
+        lock.iter()
+            .filter(|g| is_record_match(g, exec_name, &clean_filename))
+            .map(|g| {
+                terminate_pid(g.runner_pid);
+                g.sandbox_dir.clone()
+            })
+            .collect()
+    };
 
-    // 2. Fallback process-name cleanup
+    // 2. Best-effort fallback by process name for any runner that escaped the PID table.
     #[cfg(target_os = "macos")]
     {
         let _ = std::process::Command::new("pkill")
@@ -412,13 +444,41 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
             .output();
     }
 
-    let mut lock = ACTIVE_GAMES.lock().unwrap();
-    lock.retain(|g| {
-        g.exec_name != exec_name
-            && g.exec_name != clean_filename
-            && !g.bundle_path.contains(&clean_filename)
-    });
+    // 3. Drop matching records, then clean up the sandbox copies they owned.
+    {
+        let mut lock = ACTIVE_GAMES.lock().unwrap();
+        lock.retain(|g| !is_record_match(g, exec_name, &clean_filename));
+    }
+    for sandbox in matching_sandboxes {
+        remove_unused_sandbox(&sandbox);
+    }
+
     Ok(())
+}
+
+/// Terminate every active session and delete all temporary sandbox copies. Called on app exit so
+/// the process table and `%APPDATA%`/App Support sandbox are left clean.
+pub fn cleanup_all_sessions() {
+    let sandboxes: Vec<PathBuf> = {
+        let lock = ACTIVE_GAMES.lock().unwrap();
+        lock.iter()
+            .map(|g| {
+                terminate_pid(g.runner_pid);
+                g.sandbox_dir.clone()
+            })
+            .collect()
+    };
+
+    {
+        let mut lock = ACTIVE_GAMES.lock().unwrap();
+        lock.clear();
+    }
+
+    for sandbox in sandboxes {
+        if sandbox.exists() {
+            let _ = fs::remove_dir_all(&sandbox);
+        }
+    }
 }
 
 pub fn get_active_games_list() -> Vec<ActiveGameRecord> {

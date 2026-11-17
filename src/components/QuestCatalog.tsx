@@ -1,7 +1,10 @@
 import React, { useMemo, useState } from "react";
 import {
+  Activity,
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
+  Database,
   Info,
   Layers,
   MessageSquarePlus,
@@ -15,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { GameEntry } from "../types";
+import { GameConflict, GameEntry } from "../types";
 import { GameBadge } from "./GameBadge";
 import { Button } from "./ui/Button";
 import { Dialog, DialogActions } from "./ui/Dialog";
@@ -36,6 +39,7 @@ interface QuestCatalogProps {
   currentOs?: string;
   addGameOpen?: boolean;
   onAddGameOpenChange?: (open: boolean) => void;
+  conflicts: GameConflict[];
 }
 
 type CatalogFilter = "active" | "all" | "popular" | "darwin" | "win32" | "linux";
@@ -77,12 +81,14 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   currentOs,
   addGameOpen,
   onAddGameOpenChange,
+  conflicts = [],
 }) => {
   const userPlatform = normalizeUserPlatform(currentOs);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>("active");
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 24;
+  const [selectedExecs, setSelectedExecs] = useState<Record<string, string>>({});
 
   const [internalAddGameOpen, setInternalAddGameOpen] = useState(false);
   const addDialogOpen = addGameOpen ?? internalAddGameOpen;
@@ -166,7 +172,23 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const startIndex = (validPage - 1) * pageSize;
   const pageGames = filteredGames.slice(startIndex, startIndex + pageSize);
 
-  const getGameExecInfo = (game: GameEntry) => {
+  const getNativeExecutables = (game: GameEntry) => {
+    const valid = (game.executables || []).filter(
+      (executable) =>
+        executable.name &&
+        !executable.name.includes(":") &&
+        !executable.name.includes("*") &&
+        !executable.name.includes("?")
+    );
+    const native = valid.filter((executable) => executable.os === userPlatform);
+    // Prefer real game binaries over store launchers; launchers are listed last.
+    return [
+      ...native.filter((executable) => !executable.is_launcher),
+      ...native.filter((executable) => executable.is_launcher),
+    ];
+  };
+
+  const getGameExecInfo = (game: GameEntry, preferred?: string) => {
     const validExecutables = (game.executables || []).filter(
       (executable) =>
         executable.name &&
@@ -175,7 +197,10 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         !executable.name.includes("?")
     );
     const platformMatches = validExecutables.filter((executable) => executable.os === userPlatform);
-    const nativeBest = platformMatches.find((executable) => !executable.is_launcher) || platformMatches[0];
+    const nativeBest =
+      (preferred && platformMatches.find((executable) => executable.name === preferred)) ||
+      platformMatches.find((executable) => !executable.is_launcher) ||
+      platformMatches[0];
 
     if (nativeBest) {
       return {
@@ -251,8 +276,16 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     }
   };
 
+  const coverage = [
+    { label: "macOS", count: games.filter((game) => game.executables.some((executable) => executable.os === "darwin")).length },
+    { label: "Windows", count: games.filter((game) => game.executables.some((executable) => executable.os === "win32")).length },
+    { label: "Linux", count: games.filter((game) => game.executables.some((executable) => executable.os === "linux")).length },
+  ];
+  const coverageMax = Math.max(1, ...coverage.map((entry) => entry.count));
+  const activeExecs = Array.from(activeExecNames);
+
   return (
-    <div className="space-y-4">
+    <div className="flex flex-1 flex-col gap-4">
       <header className="flex flex-col gap-4 border-b border-[var(--border-subtle)] pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -285,6 +318,18 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           Start all active
         </Button>
       </header>
+
+      {conflicts.length > 0 && (
+        <div className="flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[color-mix(in_srgb,var(--warning)_35%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--warning)_6%,var(--surface-raised))] px-3 py-2.5">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
+          <div className="min-w-0 text-[10.5px] leading-5 text-[var(--text-secondary)]">
+            <span className="font-medium text-[var(--text-primary)]">Another game may be taking priority.</span>{" "}
+            {conflicts.map((conflict) => conflict.game_name).filter((name, index, all) => all.indexOf(name) === index).join(", ")}{" "}
+            appears to be running. Discord prioritizes a foreground game over background Quest runners — close or
+            unfocus it if your progress stays at 0%.
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
         <Input
@@ -333,6 +378,28 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         </div>
       </div>
 
+      {conflicts.length > 0 && (
+        <div className="surface-card flex flex-wrap items-start gap-2.5 rounded-[var(--control-radius)] border-[color-mix(in_srgb,var(--warning)_26%,var(--border-subtle))] p-3">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
+          <div className="min-w-0 flex-1">
+            <div className="text-[10.5px] font-medium text-[var(--text-primary)]">
+              {conflicts.length} game process{conflicts.length === 1 ? "" : "es"} already detected
+            </div>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {conflicts.slice(0, 4).map((conflict) => (
+                <span
+                  key={`${conflict.executable}-${conflict.game_name}`}
+                  className="rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8px] text-[var(--text-tertiary)]"
+                >
+                  {conflict.executable}
+                  {conflict.is_foreground ? " / foreground" : ""}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)] pb-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="overflow-x-auto pb-1">
           <SegmentedControl
@@ -364,7 +431,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       {pageGames.length > 0 ? (
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 min-[1500px]:grid-cols-3">
           {pageGames.map((game, index) => {
-            const { targetExec, displayExec, isFallback, osTag, totalCount } = getGameExecInfo(game);
+            const nativeOptions = getNativeExecutables(game);
+            const selectedExec = selectedExecs[game.id];
+            const { targetExec, displayExec, isFallback, osTag, totalCount } = getGameExecInfo(game, selectedExec);
             const isCurrentlyActive = activeExecNames.has(targetExec) || activeExecNames.has(displayExec);
             const isQuest = game.isLiveQuest || ACTIVE_QUEST_IDS.includes(game.id);
 
@@ -372,6 +441,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               <article
                 key={game.id}
                 style={{ animationDelay: `${Math.min(index, 8) * 22}ms` }}
+                data-spotlight
                 className={`catalog-card flex min-w-0 flex-col justify-between rounded-[var(--control-radius)] border p-3 ${
                   isCurrentlyActive
                     ? "border-[color-mix(in_srgb,var(--success)_45%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_6%,var(--surface-raised))]"
@@ -397,6 +467,23 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {nativeOptions.length > 1 && (
+                  <select
+                    value={selectedExec || nativeOptions[0].name}
+                    onChange={(event) =>
+                      setSelectedExecs((previous) => ({ ...previous, [game.id]: event.target.value }))
+                    }
+                    className="mt-2 w-full min-w-0 appearance-none rounded-[calc(var(--control-radius)-1px)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1.5 font-mono text-[9.5px] text-[var(--text-secondary)] focus:border-[var(--border-strong)] focus:outline-none"
+                    aria-label={`Executable for ${game.name}`}
+                  >
+                    {nativeOptions.map((executable) => (
+                      <option key={executable.name} value={executable.name}>
+                        {executable.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
 
                 <div className="my-2.5 flex min-w-0 items-center justify-between gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1.5">
                   <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] text-[var(--text-secondary)]">
@@ -504,6 +591,96 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           </div>
         </div>
       )}
+
+      <section
+        className="surface-card mt-auto flex min-h-[188px] flex-1 flex-col overflow-hidden rounded-[var(--window-radius)]"
+        data-spotlight
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
+          <div>
+            <div className="section-label">Catalog posture</div>
+            <div className="mt-1 text-[11px] text-[var(--text-secondary)]">
+              {filteredGames.length.toLocaleString()} matching titles / {games.length.toLocaleString()} locally indexed
+            </div>
+          </div>
+          <span className="flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+            <span className={`h-1.5 w-1.5 rounded-full ${isFetchingRemote ? "bg-[var(--warning)] animate-pulse" : "live-dot bg-[var(--success)]"}`} />
+            {isFetchingRemote ? "Synchronizing" : "Library ready"}
+          </span>
+        </div>
+
+        <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-[var(--border-subtle)] lg:grid-cols-[0.8fr_1.15fr_1.25fr] lg:divide-x lg:divide-y-0">
+          <div className="flex flex-col justify-between p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="section-label">Indexed library</span>
+              <Database className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
+            </div>
+            <div className="mt-2 font-mono text-[28px] leading-none tracking-[-0.05em] text-[var(--text-primary)]">
+              {games.length.toLocaleString()}
+            </div>
+            <div className="mt-1 text-[9px] text-[var(--text-tertiary)]">
+              Detectable entries available to this host
+            </div>
+            <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+              <span>{activeQuestGames.length} live campaigns</span>
+              <span>{validPage} / {totalPages}</span>
+            </div>
+          </div>
+
+          <div className="min-h-0 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="section-label">Platform coverage</span>
+              <span className="font-mono text-[8px] text-[var(--text-tertiary)]">executables</span>
+            </div>
+            <div className="mt-3 space-y-2.5">
+              {coverage.map((entry) => (
+                <div key={entry.label}>
+                  <div className="flex items-center justify-between gap-2 font-mono text-[8.5px] text-[var(--text-secondary)]">
+                    <span>{entry.label}</span>
+                    <span className="tabular-nums text-[var(--text-tertiary)]">{entry.count.toLocaleString()}</span>
+                  </div>
+                  <div className="mt-1 h-[3px] overflow-hidden rounded-full bg-[var(--surface-sunken)]">
+                    <div
+                      className="h-full rounded-full bg-[var(--text-secondary)] transition-[width] duration-500"
+                      style={{ width: `${Math.max(2, Math.round((entry.count / coverageMax) * 100))}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex min-h-0 flex-col p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="section-label">Active execution</span>
+              <span className="flex items-center gap-1 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+                <Activity className="h-3 w-3" />
+                {activeExecs.length} sessions
+              </span>
+            </div>
+            <div className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">
+              {activeExecs.length === 0 ? (
+                <div className="flex h-full min-h-14 flex-col justify-center rounded border border-dashed border-[var(--border-subtle)] px-3 py-2 text-[9px] leading-5 text-[var(--text-tertiary)]">
+                  No runner sessions are active. Start a quest from the catalog above.
+                </div>
+              ) : (
+                activeExecs.slice(0, 5).map((execName) => (
+                  <div
+                    key={execName}
+                    className="flex items-center justify-between gap-3 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 py-1.5"
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5 font-mono text-[8.5px] text-[var(--text-secondary)]">
+                      <span className="live-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--success)]" />
+                      <span className="truncate">{execName}</span>
+                    </span>
+                    <span className="font-mono text-[7px] uppercase text-[var(--success)]">running</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
 
       <Dialog
         open={Boolean(selectedGameForExecModal)}

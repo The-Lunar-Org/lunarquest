@@ -64,6 +64,75 @@ interface RawStatsResponse {
   };
 }
 
+const LedgerEmptyState: React.FC<{
+  status: LeaderboardStatus;
+  isLoading: boolean;
+  filtered: boolean;
+  onRetry: () => void;
+}> = ({ status, isLoading, filtered, onRetry }) => {
+  const message =
+    status === "offline"
+      ? "Edge ledger offline. No cached or synthetic records are substituted."
+      : status === "building"
+        ? "Leaderboard ingestion is in build. No synthetic records are displayed."
+        : filtered
+          ? "No verified records match the current filter."
+          : "No verified community records are available yet.";
+
+  return (
+    <div className="ledger-empty relative overflow-hidden" role="status" aria-live="polite">
+      <div className="ledger-empty-grid absolute inset-0 opacity-70" aria-hidden="true" />
+      <div className="relative z-10 px-4 py-5 sm:px-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--warning)]" />
+              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
+                {status === "offline" ? "Offline state" : status === "building" ? "In build" : "Empty ledger"}
+              </span>
+            </div>
+            <p className="mt-1.5 max-w-xl text-[11px] leading-5 text-[var(--text-secondary)]">{message}</p>
+          </div>
+          <Button
+            compact
+            icon={<RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />}
+            disabled={isLoading}
+            onClick={onRetry}
+          >
+            {isLoading ? "Retrying" : "Retry edge sync"}
+          </Button>
+        </div>
+
+        <div className="mt-4 overflow-x-auto rounded-[var(--control-radius)] border border-[var(--border-subtle)]">
+          <div className="grid grid-cols-[38px_minmax(140px,1.3fr)_100px_80px_90px] items-center gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-2 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+            <span>Rank</span>
+            <span>Runner</span>
+            <span>Platform</span>
+            <span>Quests</span>
+            <span>Orbs</span>
+          </div>
+          {Array.from({ length: 5 }, (_, index) => (
+            <div
+              key={index}
+              className="grid grid-cols-[38px_minmax(140px,1.3fr)_100px_80px_90px] items-center gap-3 border-b border-[var(--border-subtle)] px-3 py-2.5 last:border-b-0"
+              style={{ opacity: 1 - index * 0.12 }}
+            >
+              <span className="font-mono text-[9px] text-[var(--text-tertiary)]">#{index + 1}</span>
+              <span className="flex items-center gap-2">
+                <span className="h-6 w-6 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)]" />
+                <span className="h-1.5 w-24 rounded-full bg-[var(--border-strong)]" />
+              </span>
+              <span className="h-4 w-14 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)]" />
+              <span className="font-mono text-[9px] text-[var(--text-tertiary)]">—</span>
+              <span className="font-mono text-[9px] text-[var(--text-tertiary)]">—</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const LeaderboardHub: React.FC = () => {
   const [users, setUsers] = useState<LeaderboardUser[]>([]);
   const [stats, setStats] = useState<CommunityLeaderboardStats>(EMPTY_STATS);
@@ -223,7 +292,7 @@ export const LeaderboardHub: React.FC = () => {
       </header>
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_310px]">
-        <div className="flex items-start gap-3 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-3.5">
+        <div className="surface-card flex items-start gap-3 rounded-[var(--control-radius)] p-3.5" data-spotlight>
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success)]" />
           <div>
             <div className="text-[11px] font-medium text-[var(--text-primary)]">Privacy-first records</div>
@@ -234,7 +303,7 @@ export const LeaderboardHub: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-3.5">
+        <div className="surface-card rounded-[var(--control-radius)] p-3.5" data-spotlight>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               {optedIn ? (
@@ -273,7 +342,7 @@ export const LeaderboardHub: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--window-radius)] border border-[var(--border-subtle)] bg-[var(--border-subtle)] md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {[
           { label: "Total quests", value: hasStats ? stats.totalQuests.toLocaleString() : "—", icon: Award, detail: hasStats ? "Verified completions" : metricFallback },
           { label: "Orbs claimed", value: hasStats ? stats.totalOrbs.toLocaleString() : "—", icon: Sparkles, detail: hasStats ? "Community rewards" : metricFallback },
@@ -285,15 +354,17 @@ export const LeaderboardHub: React.FC = () => {
           },
           { label: "Emulated time", value: hasStats ? `${stats.totalHours}h` : "—", icon: Clock, detail: hasStats ? "Cumulative sessions" : metricFallback },
         ].map((metric) => (
-          <div key={metric.label} className="bg-[var(--surface-raised)] p-3.5">
-            <div className="section-label flex items-center justify-between">
-              {metric.label}
-              <metric.icon className="h-3.5 w-3.5" />
+          <div key={metric.label} className="kpi-card surface-card rounded-[var(--control-radius)] p-3.5" data-spotlight>
+            <div className="relative z-10 flex items-start justify-between gap-2">
+              <span className="section-label">{metric.label}</span>
+              <span className="flex h-6 w-6 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-tertiary)]">
+                <metric.icon className="h-3.5 w-3.5" />
+              </span>
             </div>
-            <div className="mt-2 font-mono text-[18px] tabular-nums tracking-tight text-[var(--text-primary)]">
+            <div className="relative z-10 mt-2 font-mono text-[22px] tabular-nums tracking-[-0.04em] text-[var(--text-primary)]">
               {metric.value}
             </div>
-            <div className="mt-0.5 text-[9px] text-[var(--text-tertiary)]">{metric.detail}</div>
+            <div className="relative z-10 mt-1 text-[9px] text-[var(--text-tertiary)]">{metric.detail}</div>
           </div>
         ))}
       </div>
@@ -333,33 +404,30 @@ export const LeaderboardHub: React.FC = () => {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-[var(--window-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)]">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-[10.5px]">
-            <thead>
-              <tr className="border-b border-[var(--border-subtle)] bg-[var(--surface-sunken)] font-mono text-[8.5px] uppercase tracking-[0.09em] text-[var(--text-tertiary)]">
-                <th className="w-12 px-3 py-2.5 text-center">Rank</th>
-                <th className="px-3 py-2.5">Runner</th>
-                <th className="px-3 py-2.5">Platform</th>
-                <th className="px-3 py-2.5 text-center">Quests</th>
-                <th className="px-3 py-2.5">Time</th>
-                <th className="px-3 py-2.5">Orbs</th>
-                <th className="px-3 py-2.5">Featured game</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
-              {filteredUsers.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center font-mono text-[10px] text-[var(--text-tertiary)]">
-                    {leaderboardStatus === "building"
-                      ? "Leaderboard ingestion is in build. No synthetic records are displayed."
-                      : leaderboardStatus === "offline"
-                        ? "Edge ledger unreachable. No cached records are substituted."
-                        : "No verified records match the current filter."}
-                  </td>
+      <div className="surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
+        {filteredUsers.length === 0 ? (
+          <LedgerEmptyState
+            status={leaderboardStatus}
+            isLoading={isLoading}
+            filtered={Boolean(searchQuery) || platformFilter !== "all"}
+            onRetry={() => void fetchEdgeLeaderboard()}
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[10.5px]">
+              <thead>
+                <tr className="border-b border-[var(--border-subtle)] bg-[var(--surface-sunken)] font-mono text-[8.5px] uppercase tracking-[0.09em] text-[var(--text-tertiary)]">
+                  <th className="w-12 px-3 py-2.5 text-center">Rank</th>
+                  <th className="px-3 py-2.5">Runner</th>
+                  <th className="px-3 py-2.5">Platform</th>
+                  <th className="px-3 py-2.5 text-center">Quests</th>
+                  <th className="px-3 py-2.5">Time</th>
+                  <th className="px-3 py-2.5">Orbs</th>
+                  <th className="px-3 py-2.5">Featured game</th>
                 </tr>
-              ) : (
-                filteredUsers.map((user) => (
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {filteredUsers.map((user) => (
                   <tr key={user.id} className="transition-colors hover:bg-[var(--surface-hover)]">
                     <td className="px-3 py-2.5 text-center">
                       <span
@@ -398,16 +466,20 @@ export const LeaderboardHub: React.FC = () => {
                     </td>
                     <td className="max-w-[180px] truncate px-3 py-2.5 text-[var(--text-secondary)]">{user.favoriteGame}</td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         <div className="flex flex-col gap-1 border-t border-[var(--border-subtle)] px-3 py-2 font-mono text-[9px] text-[var(--text-tertiary)] sm:flex-row sm:items-center sm:justify-between">
           <span>
             {filteredUsers.length} of {users.length} verified records
           </span>
-          <span>Synced {lastRefreshed.toLocaleTimeString()}</span>
+          <span className={leaderboardStatus === "offline" ? "text-[var(--warning)]" : ""}>
+            {leaderboardStatus === "offline"
+              ? "Edge sync offline"
+              : `Synced ${lastRefreshed.toLocaleTimeString()}`}
+          </span>
         </div>
       </div>
     </div>

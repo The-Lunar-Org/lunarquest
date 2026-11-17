@@ -5,6 +5,7 @@ import { fileURLToPath } from "url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const failures = [];
+const sourceOnly = process.argv.includes("--source-only");
 
 function read(relativePath) {
   return fs.readFileSync(path.join(root, relativePath), "utf8");
@@ -42,7 +43,7 @@ assertVersion("src-tauri/Cargo.toml", `version = "${version}"`);
 const changelogSource = read("src/data/changelog.ts");
 assertVersion("src/data/changelog.ts", `CURRENT_VERSION = "${version}"`);
 assert(
-  changelogSource.includes(`version: "${version}"`) && changelogSource.includes('releaseType: "current"'),
+  changelogSource.includes(`version: "${version}"`) && changelogSource.includes("isLatest: true"),
   "src/data/changelog.ts must expose the current release entry"
 );
 assertVersion("CHANGELOG.md", `## [${version}]`);
@@ -87,61 +88,56 @@ const buildDmg = read("scripts/build-dmg.sh");
 assert(buildDmg.includes('VERSION="$(node -p "require(\'./package.json\').version")"'), "build-dmg.sh must derive the version");
 assert(!/LunarQuest_\d+\.\d+\.\d+/.test(buildDmg), "build-dmg.sh contains a hardcoded DMG version");
 
-const downloadsDirectory = "cloudflare-web/sites/main/downloads";
-const dmgName = `LunarQuest_${version}_aarch64.dmg`;
-const installerNames = [
-  dmgName,
-  `LunarQuest_${version}_x64-setup.exe`,
-  `LunarQuest_${version}_x64_en-US.msi`,
-  `LunarQuest_${version}_amd64.deb`,
-  `LunarQuest-${version}-1.x86_64.rpm`,
-];
-const dmgPath = `${downloadsDirectory}/${dmgName}`;
-assert(fs.existsSync(path.join(root, dmgPath)), `missing hosted installer ${dmgPath}`);
-assertVersion(`${downloadsDirectory}/index.html`, `v${version}`);
-for (const installerName of installerNames) {
-  assertVersion(`${downloadsDirectory}/index.html`, installerName);
-  assert(
-    fs.existsSync(path.join(root, downloadsDirectory, installerName)),
-    `missing hosted installer ${downloadsDirectory}/${installerName}`
-  );
-}
+if (!sourceOnly) {
+  const downloadsDirectory = "cloudflare-web/sites/main/downloads";
+  const downloadsPage = `${downloadsDirectory}/index.html`;
+  const installerNames = [
+    `LunarQuest_${version}_aarch64.dmg`,
+    `LunarQuest_${version}_x64-setup.exe`,
+    `LunarQuest_${version}_x64_en-US.msi`,
+    `LunarQuest_${version}_amd64.deb`,
+    `LunarQuest-${version}-1.x86_64.rpm`,
+  ];
 
-if (fs.existsSync(path.join(root, dmgPath))) {
-  const dmgHash = sha256(dmgPath);
-  const checksums = read(`${downloadsDirectory}/SHA256SUMS.txt`);
-  assert(checksums.includes(`${dmgHash}  ${dmgName}`), `SHA256SUMS.txt does not match ${dmgName}`);
-  assertVersion(`${downloadsDirectory}/index.html`, dmgHash);
-}
-
-for (const line of read(`${downloadsDirectory}/SHA256SUMS.txt`)
-  .split("\n")
-  .map((entry) => entry.trim())
-  .filter(Boolean)) {
-  const match = line.match(/^([a-f0-9]{64})\s{2}(.+)$/);
-  assert(Boolean(match), `invalid checksum line: ${line}`);
-  if (!match) continue;
-  const artifactPath = `${downloadsDirectory}/${match[2]}`;
-  assert(fs.existsSync(path.join(root, artifactPath)), `missing checksummed artifact ${artifactPath}`);
-  if (fs.existsSync(path.join(root, artifactPath))) {
-    assert(sha256(artifactPath) === match[1], `checksum mismatch for ${artifactPath}`);
+  assertVersion(downloadsPage, `v${version}`);
+  // Versioned installers are produced by the release workflow on native runners and served
+  // from the GitHub Release, so the downloads page must reference those release assets.
+  const releaseAssetPath = `/releases/download/v${version}/`;
+  assertVersion(downloadsPage, releaseAssetPath);
+  for (const installerName of installerNames) {
+    assertVersion(downloadsPage, installerName);
   }
-}
 
-const cloudflareIndex = read("cloudflare-web/sites/main/index.html");
-const assets = [...cloudflareIndex.matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)].map(
-  (match) => match[1]
-);
-assert(assets.length > 0, "Cloudflare landing index does not reference built assets");
-for (const asset of assets) {
-  assert(fs.existsSync(path.join(root, "cloudflare-web/sites/main", asset)), `missing built asset ${asset}`);
-}
-const landingScript = assets.find((asset) => asset.endsWith(".js"));
-if (landingScript) {
-  assert(
-    read(`cloudflare-web/sites/main/${landingScript}`).includes(version),
-    `Cloudflare landing bundle does not contain version ${version}; run pnpm cf:build`
+  // Committed standalone runner binaries are still hosted in-repo and checksummed here.
+  for (const line of read(`${downloadsDirectory}/SHA256SUMS.txt`)
+    .split("\n")
+    .map((entry) => entry.trim())
+    .filter(Boolean)) {
+    const match = line.match(/^([a-f0-9]{64})\s{2}(.+)$/);
+    assert(Boolean(match), `invalid checksum line: ${line}`);
+    if (!match) continue;
+    const artifactPath = `${downloadsDirectory}/${match[2]}`;
+    assert(fs.existsSync(path.join(root, artifactPath)), `missing checksummed artifact ${artifactPath}`);
+    if (fs.existsSync(path.join(root, artifactPath))) {
+      assert(sha256(artifactPath) === match[1], `checksum mismatch for ${artifactPath}`);
+    }
+  }
+
+  const cloudflareIndex = read("cloudflare-web/sites/main/index.html");
+  const assets = [...cloudflareIndex.matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)].map(
+    (match) => match[1]
   );
+  assert(assets.length > 0, "Cloudflare landing index does not reference built assets");
+  for (const asset of assets) {
+    assert(fs.existsSync(path.join(root, "cloudflare-web/sites/main", asset)), `missing built asset ${asset}`);
+  }
+  const landingScript = assets.find((asset) => asset.endsWith(".js"));
+  if (landingScript) {
+    assert(
+      read(`cloudflare-web/sites/main/${landingScript}`).includes(version),
+      `Cloudflare landing bundle does not contain version ${version}; run pnpm cf:build`
+    );
+  }
 }
 
 if (failures.length > 0) {

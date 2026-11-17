@@ -1,5 +1,5 @@
 export interface ChangelogItem {
-  type: "feat" | "fix" | "perf" | "security" | "ui";
+  type: "feat" | "arch" | "ui" | "a11y" | "fix" | "perf" | "security";
   description: string;
 }
 
@@ -7,32 +7,77 @@ export interface ReleaseEntry {
   version: string;
   title: string;
   date: string;
-  releaseType: "current" | "major" | "minor" | "patch";
+  releaseType: "major" | "minor" | "patch";
   summary: string;
   isOrigin?: boolean;
   isLatest?: boolean;
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.3.0";
+export const CURRENT_VERSION = "1.3.1";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
   {
-    version: "1.3.0",
-    title: "Platform-Native Desktop Redesign & Adaptive Motion",
+    version: "1.3.1",
+    title: "Game Conflict Detection & Session Lifecycle Hardening",
     date: "November 17, 2026",
-    releaseType: "current",
+    releaseType: "patch",
     isLatest: true,
     summary:
-      "A platform-native desktop rebuild with adaptive macOS, Windows 11, and Linux window chrome, a unified design-token system, command-first navigation, native dialogs, and a restrained premium motion layer.",
+      "Runtime detection of competing game processes, guaranteed cleanup of emulated sessions on quit, an interactive per-catalog executable selector, and a premium UI pass with sliding indicators and spotlight surfaces.",
     highlights: [
       {
         type: "feat",
         description:
-          "Added reactive OS, desktop environment, theme, accent, contrast, motion, and density detection with a persisted appearance inspector.",
+          "Added active game conflict detection that scans the OS process table and warns when a real game may override a background Quest runner.",
       },
       {
         type: "feat",
+        description:
+          "Added a per-game executable selector that restores each title's exact native binary path and filters out invalid launcher entries.",
+      },
+      {
+        type: "arch",
+        description:
+          "Guaranteed zero orphan emulated processes and empty sandbox folders on quit via a structured exit cleanup pass.",
+      },
+      {
+        type: "arch",
+        description:
+          "Introduced a structured, cache-first detectable-games registry with a conservative offline fallback for conflict scanning.",
+      },
+      {
+        type: "ui",
+        description:
+          "Added sliding active indicators to sidebar navigation and segmented controls, plus cursor-tracking spotlight surfaces across catalog and IPC cards.",
+      },
+      {
+        type: "ui",
+        description:
+          "Rebuilt the Direct IPC surface with a live Discord presence preview, elapsed timer, and vector preset glyphs.",
+      },
+      {
+        type: "fix",
+        description:
+          "Forced the macOS runner window to paint an opaque dark frame on launch so it is never shown as a blank white surface.",
+      },
+    ],
+  },
+  {
+    version: "1.3.0",
+    title: "Platform-Native Desktop Redesign & Adaptive Motion",
+    date: "November 17, 2026",
+    releaseType: "minor",
+    summary:
+      "A platform-native desktop rebuild with adaptive macOS, Windows 11, and Linux window chrome, a unified design-token system, command-first navigation, native dialogs, and a restrained premium motion layer.",
+    highlights: [
+      {
+        type: "arch",
+        description:
+          "Added reactive OS, desktop environment, theme, accent, contrast, motion, and density detection with a persisted appearance inspector.",
+      },
+      {
+        type: "arch",
         description:
           "Implemented macOS overlay traffic lights and vibrancy, Windows 11 caption controls with Mica fallback, and Linux CSD/SSD plus tiling-WM detection.",
       },
@@ -57,9 +102,19 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
           "Replaced static marketing mocks with a live interactive four-scene demo: searchable catalog, IPC fields, video controls, and runner state.",
       },
       {
-        type: "fix",
+        type: "ui",
+        description:
+          "Added a live Discord presence preview, animated IPC topology and socket matrix, runner sandbox spawn controls, a video visibility simulator, and an architectural offline ledger state.",
+      },
+      {
+        type: "a11y",
         description:
           "Corrected macOS platform classification, removed synthetic zero-value leaderboard metrics, and resolved WCAG AA contrast and focus issues.",
+      },
+      {
+        type: "fix",
+        description:
+          "Removed the duplicate current release entry from Version History and normalized release metadata across the timeline.",
       },
     ],
   },

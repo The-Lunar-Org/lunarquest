@@ -54,6 +54,23 @@ export interface SystemDiagnosticInfo {
   discord_running: boolean;
 }
 
+export interface GameConflict {
+  game_id: string | null;
+  game_name: string;
+  executable: string;
+  is_foreground: boolean;
+}
+
+export interface DetectableGame {
+  id: string;
+  name: string;
+  aliases: string[];
+  executables: GameExecutable[];
+  icon_hash?: string | null;
+  cover_image_hash?: string | null;
+  themes?: string[] | null;
+}
+
 export type LegalDocType = "tos" | "privacy" | "charter" | "eula" | "disclaimer" | "license";
 
 export interface LeaderboardUser {

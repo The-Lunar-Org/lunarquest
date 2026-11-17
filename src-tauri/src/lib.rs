@@ -1,6 +1,8 @@
+mod detectable_games;
 mod discord_ipc;
 mod process_manager;
 
+use detectable_games::{DetectableGame, GameConflict};
 use discord_ipc::{ActivityPayload, DiscordIpcStatus, DISCORD_SESSION};
 use process_manager::{ActiveGameRecord, GameLaunchConfig};
 use serde::{Deserialize, Serialize};
@@ -300,6 +302,33 @@ async fn fetch_gamelist_gh_mirror(handle: AppHandle) -> Result<String, String> {
     fetch_discord_detectable_games(handle, Some(true)).await
 }
 
+/// Structured, cache-first registry of Discord's detectable games. Every executable's exact
+/// relative path is preserved so the frontend and process manager can materialize matching
+/// nested sandbox folders and binary names.
+#[tauri::command]
+async fn get_detectable_games(
+    handle: AppHandle,
+    force_refresh: Option<bool>,
+) -> Result<Vec<DetectableGame>, String> {
+    let app_data_dir = handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+    let _ = std::fs::create_dir_all(&app_data_dir);
+    detectable_games::fetch_detectable_games(&app_data_dir, force_refresh.unwrap_or(false)).await
+}
+
+/// Scan the process table for *other* registered games currently running (e.g. VALORANT), so the
+/// UI can warn that Discord prioritizes a foreground/active game over background Quest runners.
+#[tauri::command]
+fn get_active_game_conflicts(handle: AppHandle) -> Result<Vec<GameConflict>, String> {
+    let app_data_dir = handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+    Ok(detectable_games::detect_active_game_conflicts(&app_data_dir))
+}
+
 #[tauri::command]
 async fn fetch_discord_detectable_games(handle: AppHandle, force_refresh: Option<bool>) -> Result<String, String> {
     let app_data_dir = handle
@@ -576,7 +605,7 @@ async fn submit_in_app_report(
     let _ = std::fs::write(&log_file, serde_json::to_string_pretty(&reports).unwrap_or_default());
 
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.3.0")
+        .user_agent("LunarQuest-Desktop-App/1.3.1")
         .timeout(std::time::Duration::from_secs(6))
         .build()
     {
@@ -748,7 +777,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.3.0"
+        "version": "v1.3.1"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());
@@ -787,6 +816,8 @@ pub fn run() {
             get_discord_ipc_status,
             fetch_discord_detectable_games,
             fetch_gamelist_gh_mirror,
+            get_detectable_games,
+            get_active_game_conflicts,
             get_system_diagnostic_info,
             check_discord_devtools,
             enable_discord_devtools,
@@ -797,6 +828,13 @@ pub fn run() {
             check_onboarding_accepted,
             save_onboarding_accepted
         ])
-        .run(tauri::generate_context!())
-        .expect("LunarQuest: runtime failure during Tauri application initialization");
+        .build(tauri::generate_context!())
+        .expect("LunarQuest: runtime failure during Tauri application initialization")
+        .run(|app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                // Guarantee zero orphan emulated processes and empty sandbox folders on quit.
+                process_manager::cleanup_all_sessions();
+            }
+            let _ = app_handle;
+        });
 }

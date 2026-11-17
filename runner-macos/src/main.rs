@@ -129,6 +129,11 @@ fn main() {
     let mut surface =
         softbuffer::Surface::new(&context, window.clone()).expect("Failed to create surface");
 
+    // Guarantee the window paints an opaque dark frame on launch even if the first
+    // `AboutToWait`/redraw timing differs across macOS versions, so the runner is never shown
+    // as a blank white surface.
+    window.request_redraw();
+
     event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(33)));
 
     let window_clone = window.clone();

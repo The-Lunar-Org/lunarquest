@@ -1,5 +1,20 @@
-import React, { useState } from "react";
-import { AlertTriangle, Bookmark, Check, Clock, Copy, Film, Globe, ShieldCheck } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  Bookmark,
+  Check,
+  Clock,
+  Copy,
+  Film,
+  Globe,
+  GripVertical,
+  Link2,
+  Pause,
+  Play,
+  Shield,
+  ShieldCheck,
+  VolumeX,
+} from "lucide-react";
 import { usePlatform } from "../platform/PlatformProvider";
 import { Button } from "./ui/Button";
 import { Kbd } from "./ui/Kbd";
@@ -7,18 +22,42 @@ import { Kbd } from "./ui/Kbd";
 const SAFE_BOOKMARKLET =
   `javascript:(function(){try{Object.defineProperty(document,'hidden',{get:()=>false,configurable:true});Object.defineProperty(document,'visibilityState',{get:()=>'visible',configurable:true});Document.prototype.hasFocus=()=>true;window.addEventListener('visibilitychange',e=>e.stopImmediatePropagation(),true);window.addEventListener('blur',e=>e.stopImmediatePropagation(),true);HTMLMediaElement.prototype.pause=function(){return Promise.resolve();};}catch(e){}function m(){document.querySelectorAll('video').forEach(v=>{v.muted=true;v.playbackRate=1.0;if(v.paused)v.play().catch(()=>{});});document.querySelectorAll('div,p,span').forEach(el=>{if(el.textContent&&el.textContent.includes('We paused the video while you are away')){el.style.display='none';}});}m();setInterval(m,500);alert('LunarQuest Away-Shield active. Away-pause blocked, audio muted, tab focus spoofed.');})();`;
 
+const DURATION = 135;
+
+function formatTime(seconds: number): string {
+  const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
+  const rest = (seconds % 60).toString().padStart(2, "0");
+  return `${minutes}:${rest}`;
+}
+
 export const VideoQuestHub: React.FC = () => {
   const { actualOs } = usePlatform();
   const [copied, setCopied] = useState(false);
+  const [unfocused, setUnfocused] = useState(false);
+  const [shieldEnabled, setShieldEnabled] = useState(true);
+  const [playing, setPlaying] = useState(true);
+  const [elapsed, setElapsed] = useState(108);
+  const [dragOver, setDragOver] = useState(false);
+  const [pinned, setPinned] = useState(false);
 
   const osLabel = actualOs === "macos" ? "macOS" : actualOs === "windows" ? "Windows" : "Linux";
   const bookmarkShortcut = actualOs === "macos" ? ["⌘", "⇧", "B"] : ["Ctrl", "Shift", "B"];
+  const advancing = playing && (!unfocused || shieldEnabled);
+  const progress = Math.min(100, (elapsed / DURATION) * 100);
+
+  useEffect(() => {
+    if (!advancing) return;
+    const interval = window.setInterval(() => {
+      setElapsed((value) => Math.min(DURATION, value + 1));
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [advancing]);
 
   const copyBookmarklet = async () => {
     try {
       await navigator.clipboard.writeText(SAFE_BOOKMARKLET);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2200);
+      window.setTimeout(() => setCopied(false), 1800);
     } catch {
       // Clipboard access can be denied by the webview.
     }
@@ -35,15 +74,15 @@ export const VideoQuestHub: React.FC = () => {
             </span>
             <span className="flex items-center gap-1 rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--success)]">
               <ShieldCheck className="h-3 w-3" />
-              Muted playback
+              Focus-safe playback
             </span>
           </div>
-          <h1 className="mt-2 text-[20px] font-semibold tracking-tight text-[var(--text-primary)]">
+          <h1 className="mt-2 text-[20px] font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
             Background video quests
           </h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">
-            Discord pauses video quests when a tab loses focus. Keep playback honest at 1.0× while muted and use another
-            window.
+            Keep playback at an authentic 1.0× while the tab is unfocused. Visibility events are intercepted; media is
+            never accelerated.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] px-3 py-2">
@@ -55,15 +94,133 @@ export const VideoQuestHub: React.FC = () => {
         </div>
       </header>
 
+      <section className="surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
+          <div>
+            <div className="section-label">Visibility simulator</div>
+            <div className="mt-1 flex items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+              <span className={`h-1.5 w-1.5 rounded-full ${advancing ? "live-dot bg-[var(--success)]" : "bg-[var(--warning)]"}`} />
+              <span aria-live="polite">
+                {unfocused ? "Window unfocused" : "Window focused"} /{" "}
+                {shieldEnabled ? "shield intercepting" : "shield disabled"}
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              compact
+              variant={unfocused ? "primary" : "secondary"}
+              icon={unfocused ? <ShieldCheck className="h-3.5 w-3.5" /> : <Shield className="h-3.5 w-3.5" />}
+              onClick={() => setUnfocused((value) => !value)}
+            >
+              {unfocused ? "Return focus" : "Simulate blur"}
+            </Button>
+            <Button
+              compact
+              variant="ghost"
+              icon={<ShieldCheck className="h-3.5 w-3.5" />}
+              onClick={() => setShieldEnabled((value) => !value)}
+            >
+              {shieldEnabled ? "Disable shield" : "Enable shield"}
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid gap-0 lg:grid-cols-[1.3fr_0.7fr]">
+          <div className="border-b border-[var(--border-subtle)] p-4 lg:border-b-0 lg:border-r">
+            <div
+              className={`relative h-[250px] overflow-hidden rounded-[var(--control-radius)] border transition-all ${
+                unfocused ? "border-[var(--border-strong)]" : "border-[var(--border-subtle)]"
+              } bg-[#09090b]`}
+            >
+              <div className="absolute inset-0 structural-grid-wide opacity-35" />
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_48%,rgba(255,255,255,0.1),transparent_46%)]" />
+              <div className="absolute left-3 top-3">
+                <div className="font-mono text-[8px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+                  Campaign film / 01
+                </div>
+                <div className="mt-1 text-[12px] font-medium text-[var(--text-primary)]">Mission briefing</div>
+              </div>
+              {unfocused && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/35 backdrop-blur-[1px]">
+                  <div className="flex items-center gap-2 rounded-full border border-white/20 bg-black/60 px-3 py-1.5 font-mono text-[8px] uppercase tracking-[0.1em] text-white/80">
+                    <ShieldCheck className="h-3 w-3" />
+                    {shieldEnabled ? "Away pause blocked" : "Playback paused"}
+                  </div>
+                </div>
+              )}
+              <svg viewBox="0 0 240 150" className="absolute inset-0 h-full w-full opacity-55" fill="none" aria-hidden="true">
+                <circle cx="120" cy="78" r="49" stroke="rgba(255,255,255,0.13)" strokeWidth="0.8" />
+                <circle cx="120" cy="78" r="35" stroke="rgba(255,255,255,0.2)" strokeWidth="0.8" />
+                <circle cx="120" cy="78" r="21" stroke="rgba(255,255,255,0.34)" strokeWidth="0.8" />
+                <path d="M10 78h69M161 78h69M120 16v31M120 109v30" stroke="rgba(255,255,255,0.18)" strokeWidth="0.8" />
+                <path d="M145 63 111 78l34 15V63Z" fill="white" fillOpacity="0.95" />
+              </svg>
+              <button
+                type="button"
+                aria-label={playing ? "Pause preview" : "Play preview"}
+                onClick={() => setPlaying((value) => !value)}
+                className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white/85 backdrop-blur-sm transition-transform hover:scale-105 active:scale-95"
+              >
+                {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />}
+              </button>
+              <div className="absolute bottom-2.5 left-3 right-3">
+                <div className="mb-1 flex items-center justify-between font-mono text-[8px] text-[var(--text-tertiary)]">
+                  <span>
+                    {formatTime(elapsed)} / {formatTime(DURATION)}
+                  </span>
+                  <span className="flex items-center gap-1 text-white/70">
+                    <VolumeX className="h-2.5 w-2.5" />
+                    Muted
+                  </span>
+                </div>
+                <div className="h-[3px] overflow-hidden rounded-full bg-white/10">
+                  <div className="h-full rounded-full bg-white transition-[width] duration-500" style={{ width: `${progress}%` }} />
+                </div>
+              </div>
+            </div>
+            <div className="mt-2 flex items-center justify-between rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 py-2 font-mono text-[9px] text-[var(--text-tertiary)]">
+              <span>{advancing ? "Playback advancing at 1.0×" : "Playback held"}</span>
+              <span>{unfocused ? "document.hidden → false" : "document.hidden → native"}</span>
+            </div>
+          </div>
+
+          <div className="space-y-2 p-4">
+            <div className="section-label">Signal chain</div>
+            {[
+              ["visibilitychange", shieldEnabled ? "intercepted" : "native", shieldEnabled],
+              ["Document.hidden", shieldEnabled ? "forced false" : "true when blurred", shieldEnabled],
+              ["HTMLMediaElement.pause", shieldEnabled ? "guarded" : "allowed", shieldEnabled],
+              ["playbackRate", "locked at 1.0×", true],
+              ["audio", "muted", true],
+            ].map(([label, value, ok]) => (
+              <div
+                key={label as string}
+                className="flex items-center justify-between gap-3 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 py-2"
+              >
+                <div className="min-w-0">
+                  <div className="truncate font-mono text-[9px] text-[var(--text-secondary)]">{label}</div>
+                  <div className="mt-0.5 truncate font-mono text-[8px] text-[var(--text-tertiary)]">{value}</div>
+                </div>
+                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${ok ? "bg-[var(--success)]" : "bg-[var(--warning)]"}`} />
+              </div>
+            ))}
+            <div className="rounded-[var(--control-radius)] border border-dashed border-[var(--border-strong)] p-2.5 text-[9px] leading-5 text-[var(--text-tertiary)]">
+              Discord validates wall-clock time. Fast-forwarding can invalidate the quest, so playback stays at 1.0×.
+            </div>
+          </div>
+        </div>
+      </section>
+
       <div className="flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
         <p className="text-[10px] leading-5 text-[var(--text-secondary)]">
-          Discord validates wall-clock playback time. Accelerating video or muting through page mutation can invalidate
-          the quest. This setup keeps playback at normal speed and only spoofs tab visibility.
+          The shield only intercepts visibility events and mutes audio. It does not alter Discord request payloads or
+          timestamps.
         </p>
       </div>
 
-      <section className="overflow-hidden rounded-[var(--window-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)]">
+      <section className="surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
         <div className="flex flex-col gap-3 border-b border-[var(--border-subtle)] p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)]">
@@ -72,7 +229,7 @@ export const VideoQuestHub: React.FC = () => {
             <div>
               <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">Bookmarklet</h2>
               <p className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">
-                One click per video quest. No installation.
+                Drag the chip into your bookmarks bar, or copy the source.
               </p>
             </div>
           </div>
@@ -86,33 +243,69 @@ export const VideoQuestHub: React.FC = () => {
         </div>
 
         <div className="p-4">
-          <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
-            <div className="section-label">Setup on {osLabel}</div>
-            <ol className="mt-2 space-y-2 text-[10.5px] leading-5 text-[var(--text-secondary)]">
-              <li className="flex gap-2">
-                <span className="font-mono text-[var(--text-tertiary)]">01</span>
-                <span>
-                  Press <Kbd keys={bookmarkShortcut} /> in your browser to reveal the bookmarks bar.
+          <div
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragOver(false);
+              setPinned(true);
+            }}
+            className={`rounded-[var(--control-radius)] border border-dashed p-3 transition-colors ${
+              dragOver
+                ? "border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_6%,transparent)]"
+                : "border-[var(--border-strong)] bg-[var(--surface-sunken)]"
+            }`}
+          >
+            <div className="mb-2 flex items-center justify-between font-mono text-[8px] uppercase tracking-[0.09em] text-[var(--text-tertiary)]">
+              <span>Bookmarks bar</span>
+              <span>{pinned ? "Pinned / ready" : "Drop target"}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.setData("text/plain", SAFE_BOOKMARKLET);
+                  event.dataTransfer.effectAllowed = "copy";
+                }}
+                className="flex cursor-grab items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--surface-raised)] py-1 pl-1 pr-3 text-[10px] text-[var(--text-primary)] shadow-[inset_0_1px_0_var(--hairline-highlight)] active:cursor-grabbing"
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--surface-sunken)] text-[var(--text-secondary)]">
+                  <GripVertical className="h-3 w-3" />
                 </span>
-              </li>
-              <li className="flex gap-2">
-                <span className="font-mono text-[var(--text-tertiary)]">02</span>
-                <span>Add a bookmark named LunarQuest Video Shield.</span>
-              </li>
-              <li className="flex gap-2">
-                <span className="font-mono text-[var(--text-tertiary)]">03</span>
-                <span>Paste the copied snippet into the URL field.</span>
-              </li>
-              <li className="flex gap-2">
-                <span className="font-mono text-[var(--text-tertiary)]">04</span>
-                <span>Click the bookmark once on any Discord video quest, then continue working.</span>
-              </li>
-            </ol>
+                <Bookmark className="h-3 w-3 text-[var(--text-tertiary)]" />
+                LunarQuest Video Shield
+              </div>
+              <span className="flex items-center gap-1 font-mono text-[8px] text-[var(--text-tertiary)]">
+                <Link2 className="h-3 w-3" />
+                javascript: bookmarklet / local
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+              <div className="section-label">Setup on {osLabel}</div>
+              <ol className="mt-2 space-y-1.5 text-[10px] leading-5 text-[var(--text-secondary)]">
+                <li>01. Press <Kbd keys={bookmarkShortcut} /> to show the bookmarks bar.</li>
+                <li>02. Drag the chip above into the bar.</li>
+                <li>03. Click it once on the Discord quest video.</li>
+              </ol>
+            </div>
+            <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+              <div className="section-label">Result</div>
+              <p className="mt-2 text-[10px] leading-5 text-[var(--text-secondary)]">
+                Audio stays muted, away-pause is blocked, and the tab continues at 1.0× while you use another window.
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-[var(--window-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)]">
+      <section className="surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
         <div className="flex items-start gap-3 border-b border-[var(--border-subtle)] p-4">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)]">
             <Globe className="h-4 w-4 text-[var(--text-secondary)]" />
@@ -125,18 +318,25 @@ export const VideoQuestHub: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-px bg-[var(--border-subtle)] md:grid-cols-3">
-          {[
-            ["01", "Open extensions", "Navigate to chrome://extensions and enable Developer mode."],
-            ["02", "Load unpacked", "Select the lunarquest-extension folder packaged with the app."],
-            ["03", "Play normally", "Quest videos stay active and muted without opening developer tools."],
-          ].map(([step, title, detail]) => (
-            <div key={step} className="bg-[var(--surface-raised)] p-4">
-              <div className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">{step}</div>
-              <div className="mt-2 text-[11px] font-medium text-[var(--text-primary)]">{title}</div>
-              <p className="mt-1 text-[10px] leading-5 text-[var(--text-secondary)]">{detail}</p>
-            </div>
-          ))}
+        <div className="relative p-4">
+          <div className="extension-grid grid grid-cols-1 gap-2 md:grid-cols-3 md:gap-3">
+            {[
+              ["01", "Open extensions", "Navigate to chrome://extensions and enable Developer mode."],
+              ["02", "Load unpacked", "Select the lunarquest-extension folder packaged with the app."],
+              ["03", "Play normally", "Quest videos stay active and muted without opening developer tools."],
+            ].map(([step, title, detail]) => (
+              <div
+                key={step}
+                className="extension-step relative z-10 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-3.5"
+              >
+                <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-sunken)] font-mono text-[9px] text-[var(--text-primary)]">
+                  {step}
+                </span>
+                <div className="mt-2 text-[11px] font-medium text-[var(--text-primary)]">{title}</div>
+                <p className="mt-1 text-[10px] leading-5 text-[var(--text-secondary)]">{detail}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     </div>

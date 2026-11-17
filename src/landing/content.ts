@@ -1,12 +1,17 @@
 export const RELEASE = {
-  version: "1.3.0",
-  macos: "/downloads/LunarQuest_1.3.0_aarch64.dmg",
-  windows: "/downloads/LunarQuest_1.3.0_x64-setup.exe",
-  windowsMsi: "/downloads/LunarQuest_1.3.0_x64_en-US.msi",
-  linux: "/downloads/LunarQuest_1.3.0_amd64.deb",
-  linuxRpm: "/downloads/LunarQuest-1.3.0-1.x86_64.rpm",
+  version: "1.3.1",
+  macos:
+    "https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.1/LunarQuest_1.3.1_aarch64.dmg",
+  windows:
+    "https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.1/LunarQuest_1.3.1_x64-setup.exe",
+  windowsMsi:
+    "https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.1/LunarQuest_1.3.1_x64_en-US.msi",
+  linux:
+    "https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.1/LunarQuest_1.3.1_amd64.deb",
+  linuxRpm:
+    "https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.1/LunarQuest-1.3.1-1.x86_64.rpm",
   darwinRunner: "/downloads/lunarquest-runner-darwin",
-  releasePage: "/downloads/",
+  releasePage: "https://github.com/The-Lunar-Org/lunarquest/releases",
   support: "https://ko-fi.com/1tslunar",
   email: "mailto:contact.theraj01@gmail.com",
 } as const;
@@ -107,7 +112,7 @@ export const TICKER_ITEMS = [
   "ZERO TOKEN ACCESS",
   "MACOS · WINDOWS · LINUX",
   "15:00 THRESHOLD",
-  "v1.3.0",
+  "v1.3.1",
 ];
 
 export const CAMPAIGNS = [

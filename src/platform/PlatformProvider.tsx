@@ -172,6 +172,37 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, [actualOs, chromeMode, os, preferences.theme, prefersHighContrast, theme]);
 
   useEffect(() => {
+    const trackSpotlight = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const surface = target.closest<HTMLElement>("[data-spotlight]");
+      if (!surface) return;
+      const rect = surface.getBoundingClientRect();
+      surface.style.setProperty("--spot-x", `${event.clientX - rect.left}px`);
+      surface.style.setProperty("--spot-y", `${event.clientY - rect.top}px`);
+      surface.classList.add("is-spotlighting");
+    };
+
+    const clearSpotlight = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const surface = target.closest<HTMLElement>("[data-spotlight]");
+      if (!surface) return;
+      const related = event.relatedTarget;
+      if (!(related instanceof Node) || !surface.contains(related)) {
+        surface.classList.remove("is-spotlighting");
+      }
+    };
+
+    document.addEventListener("pointermove", trackSpotlight, { passive: true });
+    document.addEventListener("pointerout", clearSpotlight, { passive: true });
+    return () => {
+      document.removeEventListener("pointermove", trackSpotlight);
+      document.removeEventListener("pointerout", clearSpotlight);
+    };
+  }, []);
+
+  useEffect(() => {
     const suppressContextMenu = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
