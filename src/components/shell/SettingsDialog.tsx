@@ -22,11 +22,12 @@ import {
   Sun,
   Terminal,
   Timer,
+  Trash2,
   Upload,
   Volume2,
 } from "lucide-react";
 import { CURRENT_VERSION } from "../../data/changelog";
-import { isLeaderboardOptedIn } from "../../lib/telemetry";
+import { eraseLeaderboardData, getDeviceId, isLeaderboardOptedIn } from "../../lib/telemetry";
 import { toErrorMessage } from "../../lib/errors";
 import { formatDuration } from "../../lib/games";
 import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
@@ -274,6 +275,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const [importPath, setImportPath] = useState("");
   const [advancedStatus, setAdvancedStatus] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [eraseArmed, setEraseArmed] = useState(false);
+  const [eraseStatus, setEraseStatus] = useState("");
+  const [deviceId, setDeviceId] = useState("");
+  const [deviceCopied, setDeviceCopied] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -291,7 +296,58 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     );
     setSettingsError("");
     setAdvancedStatus("");
+    setEraseArmed(false);
+    setEraseStatus("");
+    setDeviceId(getDeviceId());
+    setDeviceCopied(false);
   }, [initialSection, open, settings.customRegistryUrl, settings.questDurationSeconds]);
+
+  const copyDeviceId = async () => {
+    try {
+      await navigator.clipboard.writeText(deviceId);
+      setDeviceCopied(true);
+      window.setTimeout(() => setDeviceCopied(false), 1800);
+    } catch {
+      setDeviceCopied(false);
+    }
+  };
+
+  const handleErase = async () => {
+    if (!eraseArmed) {
+      setEraseArmed(true);
+      setEraseStatus("Press erase again to permanently remove your local and edge record.");
+      return;
+    }
+    setBusyAction("erase");
+    setEraseStatus("Erasing leaderboard record…");
+    try {
+      const result = await eraseLeaderboardData();
+      setTelemetryEnabled(false);
+      setEraseArmed(false);
+      setEraseStatus(result.message);
+    } catch (error) {
+      setEraseStatus(toErrorMessage(error));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSettingsTabKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    const order = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"];
+    if (!order.includes(event.key)) return;
+    event.preventDefault();
+    const index = SECTIONS.findIndex((item) => item.id === section);
+    let next = index;
+    if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = (index - 1 + SECTIONS.length) % SECTIONS.length;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") next = (index + 1) % SECTIONS.length;
+    if (event.key === "Home") next = 0;
+    if (event.key === "End") next = SECTIONS.length - 1;
+    const nextId = SECTIONS[next].id;
+    setSection(nextId);
+    window.requestAnimationFrame(() => {
+      navRef.current?.querySelector<HTMLElement>(`[data-tab="${nextId}"]`)?.focus();
+    });
+  };
 
   const persistSettings = async (patch: Partial<AppSettings>) => {
     setSettingsError("");
@@ -380,8 +436,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       <div className="flex min-h-[470px]">
         <nav
           ref={navRef}
-          className="settings-nav w-[176px] shrink-0 border-r border-[var(--border-subtle)] p-2"
+          role="tablist"
+          aria-orientation="vertical"
           aria-label="Settings sections"
+          onKeyDown={handleSettingsTabKeyDown}
+          className="settings-nav w-[176px] shrink-0 border-r border-[var(--border-subtle)] p-2"
         >
           {navIndicator && (
             <span
@@ -399,6 +458,12 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
             <button
               key={item.id}
               type="button"
+              role="tab"
+              id={`settings-tab-${item.id}`}
+              aria-selected={section === item.id}
+              aria-controls={`settings-panel-${item.id}`}
+              tabIndex={section === item.id ? 0 : -1}
+              data-tab={item.id}
               data-active={section === item.id}
               className="sidebar-item"
               onClick={() => setSection(item.id)}
@@ -409,7 +474,13 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           ))}
         </nav>
 
-        <div className="modal-scroll-mask min-w-0 flex-1 overflow-y-auto p-6">
+        <div
+          id={`settings-panel-${section}`}
+          role="tabpanel"
+          aria-labelledby={`settings-tab-${section}`}
+          tabIndex={0}
+          className="modal-scroll-mask min-w-0 flex-1 overflow-y-auto p-6"
+        >
           <div key={section} className="panel-enter">
           {section === "appearance" && (
             <div className="space-y-6">
@@ -532,14 +603,101 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 </div>
               </div>
 
+              <div className="space-y-4 border-t border-[var(--border-subtle)] pt-4">
+                <div>
+                  <div className="text-[11px] font-medium text-[var(--text-primary)]">Accessibility</div>
+                  <div className="mt-0.5 text-[10px] leading-4 text-[var(--text-tertiary)]">
+                    Override the operating-system flags when you need them on—or off—on this device only.
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-[var(--text-secondary)]">Reduced motion</span>
+                    <span className="font-mono text-[9.5px] text-[var(--text-tertiary)]">
+                      {platform.reducedMotionActive ? "Motion reduced" : "Full motion"}
+                    </span>
+                  </div>
+                  <SegmentedControl
+                    ariaLabel="Reduced motion"
+                    value={platform.reducedMotionPreference}
+                    onChange={platform.setReducedMotion}
+                    options={[
+                      { value: "auto", label: "Auto (OS)" },
+                      { value: "on", label: "On" },
+                      { value: "off", label: "Off" },
+                    ]}
+                  />
+                  <p className="text-[9.5px] leading-4 text-[var(--text-tertiary)]">
+                    Disables tilt, radar sweeps, pulsing dots, and sliding transitions for vestibular and
+                    photosensitive users.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-[var(--text-secondary)]">High contrast</span>
+                    <span className="font-mono text-[9.5px] text-[var(--text-tertiary)]">
+                      {platform.highContrastActive ? "Boosted" : "Standard"}
+                    </span>
+                  </div>
+                  <SegmentedControl
+                    ariaLabel="High contrast"
+                    value={platform.highContrastPreference}
+                    onChange={platform.setHighContrast}
+                    options={[
+                      { value: "auto", label: "Auto (OS)" },
+                      { value: "on", label: "On" },
+                      { value: "off", label: "Off" },
+                    ]}
+                  />
+                  <p className="text-[9.5px] leading-4 text-[var(--text-tertiary)]">
+                    Lifts hairlines to a visible weight and raises secondary copy to AAA contrast.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-[var(--text-secondary)]">Text size</span>
+                    <span className="font-mono text-[9.5px] text-[var(--text-tertiary)]">
+                      {platform.textScale === "default"
+                        ? "100%"
+                        : platform.textScale === "large"
+                          ? "115%"
+                          : "130%"}
+                    </span>
+                  </div>
+                  <SegmentedControl
+                    ariaLabel="Text size"
+                    value={platform.textScale}
+                    onChange={platform.setTextScale}
+                    options={[
+                      { value: "default", label: "Default" },
+                      { value: "large", label: "Large" },
+                      { value: "xlarge", label: "Larger" },
+                    ]}
+                  />
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--border-subtle)]">
                 {[
                   ["Detected OS", OS_LABEL[platform.actualOs]],
                   ["Desktop", platform.desktopEnvironment ?? "Native"],
                   ["Session", platform.sessionType ?? "Desktop"],
                   ["Tiling WM", platform.tilingWm ?? "No"],
-                  ["High contrast", platform.prefersHighContrast ? "Enabled" : "Standard"],
-                  ["Reduced motion", platform.prefersReducedMotion ? "Enabled" : "Standard"],
+                  [
+                    "High contrast",
+                    platform.highContrastActive
+                      ? `On (${platform.highContrastPreference === "auto" ? "OS" : "manual"})`
+                      : "Off",
+                  ],
+                  [
+                    "Reduced motion",
+                    platform.reducedMotionActive
+                      ? `On (${platform.reducedMotionPreference === "auto" ? "OS" : "manual"})`
+                      : "Off",
+                  ],
                 ].map(([label, value]) => (
                   <div key={label} className="bg-[var(--surface-canvas)] px-3 py-2.5">
                     <div className="section-label">{label}</div>
@@ -708,6 +866,68 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 <Button compact onClick={() => runAndClose(onOpenLeaderboard)}>
                   Manage
                 </Button>
+              </div>
+
+              {telemetryEnabled && (
+                <div className="space-y-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+                  <div className="section-label">Erasure identifier</div>
+                  <p className="text-[10px] leading-5 text-[var(--text-secondary)]">
+                    Use this with <strong className="font-medium text-[var(--text-primary)]">Erase my handle</strong> on
+                    the leaderboard website if you uninstall this device. It is stored server-side only as a one-way
+                    hash.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <code className="min-w-0 flex-1 truncate font-mono text-[10px] text-[var(--text-secondary)] select-text">
+                      {deviceId}
+                    </code>
+                    <Button compact variant="ghost" onClick={() => void copyDeviceId()}>
+                      {deviceCopied ? "Copied" : "Copy"}
+                    </Button>
+                  </div>
+                  <span className="sr-only" role="status" aria-live="polite">
+                    {deviceCopied ? "Device identifier copied to clipboard." : ""}
+                  </span>
+                </div>
+              )}
+
+              <div className="space-y-2 border-t border-[var(--border-subtle)] pt-4">
+                <div className="flex items-start gap-3">
+                  <Trash2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-tertiary)]" />
+                  <div>
+                    <div className="text-[11px] font-medium text-[var(--text-primary)]">Erase my leaderboard data</div>
+                    <p className="mt-0.5 text-[10.5px] leading-5 text-[var(--text-secondary)]">
+                      Withdraw consent, delete the local handle and device identifier, and remove any public edge
+                      record. No email or support ticket required.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant={eraseArmed ? "primary" : "secondary"}
+                    compact
+                    disabled={busyAction === "erase"}
+                    icon={<Trash2 className="h-3.5 w-3.5" />}
+                    onClick={() => void handleErase()}
+                  >
+                    {busyAction === "erase"
+                      ? "Erasing"
+                      : eraseArmed
+                        ? "Confirm permanent erase"
+                        : "Erase my leaderboard data"}
+                  </Button>
+                  {eraseArmed && (
+                    <Button compact variant="ghost" onClick={() => { setEraseArmed(false); setEraseStatus(""); }}>
+                      Cancel
+                    </Button>
+                  )}
+                </div>
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="min-h-[14px] text-[9.5px] leading-4 text-[var(--text-tertiary)]"
+                >
+                  {eraseStatus}
+                </p>
               </div>
 
               <Button variant="ghost" className="justify-start" icon={<Scale className="h-4 w-4" />} onClick={() => runAndClose(onOpenLegal)}>

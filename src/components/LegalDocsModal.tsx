@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  Accessibility,
   AlertTriangle,
   CheckCircle2,
   FileText,
@@ -23,12 +24,30 @@ const DOC_ICONS: Record<string, LucideIcon> = {
   charter: Shield,
   eula: Scale,
   disclaimer: AlertTriangle,
+  accessibility: Accessibility,
   license: CheckCircle2,
 };
 
 export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose }) => {
   const [activeId, setActiveId] = useState(LEGAL_DOCUMENTS[0]?.id ?? "tos");
   const activeDoc = LEGAL_DOCUMENTS.find((doc) => doc.id === activeId) ?? LEGAL_DOCUMENTS[0];
+
+  const onTabKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    const keys = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const index = LEGAL_DOCUMENTS.findIndex((doc) => doc.id === activeId);
+    let next = index;
+    if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = (index - 1 + LEGAL_DOCUMENTS.length) % LEGAL_DOCUMENTS.length;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") next = (index + 1) % LEGAL_DOCUMENTS.length;
+    if (event.key === "Home") next = 0;
+    if (event.key === "End") next = LEGAL_DOCUMENTS.length - 1;
+    const nextId = LEGAL_DOCUMENTS[next].id;
+    setActiveId(nextId);
+    window.requestAnimationFrame(() => {
+      document.getElementById(`legal-tab-${nextId}`)?.focus();
+    });
+  };
 
   return (
     <Dialog
@@ -55,8 +74,11 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
     >
       <div className="flex h-[min(70vh,620px)]">
         <nav
-          className="w-[210px] shrink-0 overflow-y-auto border-r border-[var(--border-subtle)] p-2"
+          role="tablist"
+          aria-orientation="vertical"
           aria-label="Legal documents"
+          onKeyDown={onTabKeyDown}
+          className="w-[210px] shrink-0 overflow-y-auto border-r border-[var(--border-subtle)] p-2"
         >
           {LEGAL_DOCUMENTS.map((doc) => {
             const Icon = DOC_ICONS[doc.id] ?? FileText;
@@ -64,6 +86,11 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
               <button
                 key={doc.id}
                 type="button"
+                role="tab"
+                id={`legal-tab-${doc.id}`}
+                aria-selected={activeId === doc.id}
+                aria-controls="legal-doc-panel"
+                tabIndex={activeId === doc.id ? 0 : -1}
                 data-active={activeId === doc.id}
                 className="sidebar-item"
                 onClick={() => setActiveId(doc.id)}
@@ -75,7 +102,13 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
           })}
         </nav>
 
-        <div className="modal-scroll-mask min-w-0 flex-1 overflow-y-auto p-6 select-text">
+        <div
+          id="legal-doc-panel"
+          role="tabpanel"
+          aria-labelledby={`legal-tab-${activeDoc?.id ?? "tos"}`}
+          tabIndex={0}
+          className="modal-scroll-mask min-w-0 flex-1 overflow-y-auto p-6 select-text"
+        >
           {activeDoc && (
             <article className="legal-rendered text-[11px] leading-6 text-[var(--text-secondary)]">
               <header className="mb-4 border-b border-[var(--border-subtle)] pb-3">

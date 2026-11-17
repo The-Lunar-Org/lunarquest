@@ -113,7 +113,13 @@ export const VideoShieldView: React.FC = () => {
           <div className="lq-radar-card">
             <div className="lq-summary-label">Focus spoof radar</div>
             <div className="lq-radar-wrap">
-              <svg viewBox="0 0 240 240" className="lq-radar" aria-hidden="true">
+              <svg
+                viewBox="0 0 240 240"
+                className="lq-radar"
+                role="img"
+                aria-label="Focus spoof radar: visibility, document focus, and media session all pinned to a stable 1.0× playback state."
+              >
+                <title>Focus spoof radar — visibility, focus and media state held stable</title>
                 <circle cx="120" cy="120" r="102" />
                 <circle cx="120" cy="120" r="76" />
                 <circle cx="120" cy="120" r="50" />
@@ -156,8 +162,17 @@ export const VideoShieldView: React.FC = () => {
       <div className="lq-bookmarklet">
         <div className="lq-bookmarklet-copy">
           <div className="lq-feature-kicker"><Bookmark className="h-3.5 w-3.5" aria-hidden="true" /> Bookmarklet</div>
-          <h4>Drag it once. Keep the tab alive.</h4>
-          <p>Drag the chip into your bookmarks bar, or copy the source. It only intercepts visibility events and mutes audio.</p>
+          <h4>Add it once. No dragging required.</h4>
+          <p>
+            Copy the bookmarklet URL, then create a bookmark by keyboard. It only intercepts visibility events and
+            mutes audio.
+          </p>
+          <ol className="lq-bookmarklet-steps">
+            <li>Activate <strong>Copy bookmarklet URL</strong> below.</li>
+            <li>Open the bookmark manager with <kbd>⌘⌥B</kbd> (macOS) or <kbd>Ctrl+Shift+O</kbd> (Windows/Linux).</li>
+            <li>Choose <strong>Add new bookmark</strong> and paste the copied <code>javascript:</code> URL into the URL field.</li>
+            <li>Open the Discord quest page and activate the bookmark from the bookmarks bar.</li>
+          </ol>
         </div>
         <div
           className="lq-bookmarklet-drop"
@@ -181,8 +196,11 @@ export const VideoShieldView: React.FC = () => {
           </span>
           <button type="button" className="lq-secondary-btn" onClick={() => void copyBookmarklet()}>
             {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
-            {copied ? "Copied" : "Copy"}
+            {copied ? "Copied" : "Copy bookmarklet URL"}
           </button>
+          <span className="sr-only" role="status" aria-live="polite">
+            {copied ? "Bookmarklet URL copied to clipboard." : ""}
+          </span>
         </div>
         <div className="lq-bookmarklet-foot">
           <span><Link2 className="h-3 w-3" aria-hidden="true" /> javascript: bookmarklet / local</span>

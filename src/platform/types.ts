@@ -8,6 +8,11 @@ export type Density = "comfortable" | "compact";
 export type WindowFramePreference = "auto" | "native" | "integrated";
 export type ChromeMode = "native" | "custom" | "web";
 
+/** "auto" follows the operating system media query; "on" forces it; "off" disables it. */
+export type MotionPreference = "auto" | "on" | "off";
+export type ContrastPreference = "auto" | "on" | "off";
+export type TextScalePreference = "default" | "large" | "xlarge";
+
 export type SessionType = "wayland" | "x11" | null;
 
 export interface PlatformEnvironment {
@@ -25,6 +30,9 @@ export interface AppearancePreferences {
   osProfile: OSProfile;
   windowFrame: WindowFramePreference;
   useSystemAccent: boolean;
+  reducedMotion: MotionPreference;
+  highContrast: ContrastPreference;
+  textScale: TextScalePreference;
 }
 
 export interface PlatformContextValue {
@@ -43,8 +51,16 @@ export interface PlatformContextValue {
   osProfile: OSProfile;
   windowFrame: WindowFramePreference;
   useSystemAccent: boolean;
+  /** Raw OS media-query detection, surfaced as a read-only status. */
   prefersReducedMotion: boolean;
   prefersHighContrast: boolean;
+  /** Preference as chosen in Settings (Auto / On / Off). */
+  reducedMotionPreference: MotionPreference;
+  highContrastPreference: ContrastPreference;
+  textScale: TextScalePreference;
+  /** Effective state after applying the user override, used by CSS and components. */
+  reducedMotionActive: boolean;
+  highContrastActive: boolean;
   accentColor: string;
   chromeMode: ChromeMode;
   isPreviewProfile: boolean;
@@ -53,5 +69,8 @@ export interface PlatformContextValue {
   setOsProfile: (profile: OSProfile) => void;
   setWindowFrame: (frame: WindowFramePreference) => void;
   setUseSystemAccent: (enabled: boolean) => void;
+  setReducedMotion: (preference: MotionPreference) => void;
+  setHighContrast: (preference: ContrastPreference) => void;
+  setTextScale: (preference: TextScalePreference) => void;
   resetAppearance: () => void;
 }

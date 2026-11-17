@@ -24,11 +24,14 @@ import {
 } from "./preferences";
 import type {
   AppearancePreferences,
+  ContrastPreference,
   Density,
+  MotionPreference,
   OSProfile,
   PlatformContextValue,
   PlatformEnvironment,
   ResolvedTheme,
+  TextScalePreference,
   ThemePreference,
   WindowFramePreference,
 } from "./types";
@@ -105,6 +108,12 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
       ? nativeTheme ?? (systemDark ? "dark" : "light")
       : preferences.theme;
   const isPreviewProfile = preferences.osProfile !== "auto" && preferences.osProfile !== actualOs;
+  const reducedMotionActive =
+    preferences.reducedMotion === "on" ||
+    (preferences.reducedMotion === "auto" && prefersReducedMotion);
+  const highContrastActive =
+    preferences.highContrast === "on" ||
+    (preferences.highContrast === "auto" && prefersHighContrast);
   const chromeMode = useMemo(
     () =>
       resolveChromeMode({
@@ -131,8 +140,9 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
     root.dataset.theme = theme;
     root.dataset.density = preferences.density;
     root.dataset.chrome = chromeMode;
-    root.dataset.contrast = prefersHighContrast ? "more" : "normal";
-    root.dataset.reducedMotion = prefersReducedMotion ? "reduce" : "no-preference";
+    root.dataset.contrast = highContrastActive ? "more" : "normal";
+    root.dataset.reducedMotion = reducedMotionActive ? "reduce" : "no-preference";
+    root.dataset.textScale = preferences.textScale;
     root.dataset.runtime = tauri ? "tauri" : "web";
     root.dataset.systemAccent = String(preferences.useSystemAccent);
     root.dataset.material = materialActive ? "native" : "fallback";
@@ -143,9 +153,10 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
     materialActive,
     os,
     preferences.density,
+    preferences.textScale,
     preferences.useSystemAccent,
-    prefersHighContrast,
-    prefersReducedMotion,
+    highContrastActive,
+    reducedMotionActive,
     tauri,
     theme,
   ]);
@@ -158,7 +169,7 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
       void applyNativeChrome(actualOs, chromeMode);
     }
     const forceOpaque =
-      prefersHighContrast || (actualOs === "windows" && preferences.theme !== "system");
+      highContrastActive || (actualOs === "windows" && preferences.theme !== "system");
     applyNativeEffects(actualOs, os, forceOpaque)
       .then((active) => {
         if (!disposed) setMaterialActive(active);
@@ -169,7 +180,7 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
     return () => {
       disposed = true;
     };
-  }, [actualOs, chromeMode, os, preferences.theme, prefersHighContrast, theme]);
+  }, [actualOs, chromeMode, highContrastActive, os, preferences.theme, theme]);
 
   useEffect(() => {
     const trackSpotlight = (event: PointerEvent) => {
@@ -236,6 +247,18 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
     setPreferences((current) => ({ ...current, useSystemAccent: enabled }));
   }, []);
 
+  const setReducedMotion = useCallback((preference: MotionPreference) => {
+    setPreferences((current) => ({ ...current, reducedMotion: preference }));
+  }, []);
+
+  const setHighContrast = useCallback((preference: ContrastPreference) => {
+    setPreferences((current) => ({ ...current, highContrast: preference }));
+  }, []);
+
+  const setTextScale = useCallback((preference: TextScalePreference) => {
+    setPreferences((current) => ({ ...current, textScale: preference }));
+  }, []);
+
   const resetAppearance = useCallback(() => {
     setPreferences(DEFAULT_APPEARANCE);
   }, []);
@@ -259,6 +282,11 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
       useSystemAccent: preferences.useSystemAccent,
       prefersReducedMotion,
       prefersHighContrast,
+      reducedMotionPreference: preferences.reducedMotion,
+      highContrastPreference: preferences.highContrast,
+      textScale: preferences.textScale,
+      reducedMotionActive,
+      highContrastActive,
       accentColor,
       chromeMode,
       isPreviewProfile,
@@ -267,6 +295,9 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
       setOsProfile,
       setWindowFrame,
       setUseSystemAccent,
+      setReducedMotion,
+      setHighContrast,
+      setTextScale,
       resetAppearance,
     }),
     [
@@ -277,17 +308,25 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
       isPreviewProfile,
       os,
       preferences.density,
+      preferences.highContrast,
       preferences.osProfile,
+      preferences.reducedMotion,
+      preferences.textScale,
       preferences.theme,
       preferences.useSystemAccent,
       preferences.windowFrame,
       prefersHighContrast,
       prefersReducedMotion,
+      highContrastActive,
+      reducedMotionActive,
       resetAppearance,
       setDensity,
       setOsProfile,
       setTheme,
       setUseSystemAccent,
+      setReducedMotion,
+      setHighContrast,
+      setTextScale,
       setWindowFrame,
       tauri,
       theme,

@@ -40,6 +40,9 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   return (
     <div className="app-shell">
+      <a href="#main-workspace" className="skip-link">
+        Skip to main content
+      </a>
       <TitleBar activeView={activeView} onOpenPalette={onOpenPalette} />
       <div className="shell-body">
         <Sidebar
@@ -52,7 +55,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         />
         <section className="workspace" aria-label="Workspace">
           {sessionRail}
-          <main className="workspace-scroll">
+          <main id="main-workspace" className="workspace-scroll" tabIndex={-1}>
             <div className="content-pad">
               <div key={activeView} className="view-enter">
                 {children}

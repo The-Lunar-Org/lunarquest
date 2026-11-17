@@ -31,7 +31,7 @@
     <h1>Data Collection Charter</h1>
     <p>The exact public fields used by the optional leaderboard and the data that is never collected.</p>
     <div class="legal-meta"><span>Source updated</span><span>November 17, 2026</span></div>
-    <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/legal/data/" aria-current="page"><span>05</span>Data</a><a href="/legal/license/"><span>06</span>License</a></nav>
+    <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/legal/data/" aria-current="page"><span>05</span>Data</a><a href="/legal/accessibility/"><span>06</span>A11Y</a><a href="/legal/license/"><span>07</span>License</a></nav>
   </aside>
   <article class="legal-content">
 <p><strong>Published by Project Lunar</strong><br><strong>Effective Date:</strong> November 16, 2026<br><strong>Infrastructure Host:</strong> Cloudflare Global Edge Network  </p>
@@ -86,6 +86,18 @@
 <td align="left">Publicly known reward value set by Discord.</td>
 </tr>
 <tr>
+<td align="left"><strong>Client Version</strong> (e.g. <code>1.5.1</code>)</td>
+<td align="left">Build Metadata</td>
+<td align="center">Yes <strong>SAFE</strong></td>
+<td align="left">Used only to verify runner compatibility; contains no personal data.</td>
+</tr>
+<tr>
+<td align="left"><strong>Device Identifier</strong> (random UUID)</td>
+<td align="left">Erasure Key</td>
+<td align="center">Yes <strong>SAFE</strong></td>
+<td align="left">Stored only as a one-way hash so you can erase your own record without an account.</td>
+</tr>
+<tr>
 <td align="left"><strong>Discord Auth Token / Session Cookies</strong></td>
 <td align="left">Account Credential</td>
 <td align="center"><strong>STRICTLY FORBIDDEN</strong></td>
@@ -121,17 +133,18 @@
 <p>Participation in the Community Leaderboard is strictly <strong>opt-in</strong>:</p>
 <ul>
 <li><strong>Default State:</strong> 100% Offline &amp; Zero Telemetry. If you do not opt in, nothing is ever transmitted.</li>
-<li><strong>Opt-In Requirement:</strong> The user must explicitly tick the checkbox:<br><em>&quot;I agree to share my public alias, platform, and completed quest statistics on the public LunarQuest leaderboard.&quot;</em></li>
-<li><strong>Revocability:</strong> Consent may be withdrawn at any time simply by unchecking the toggle in LunarQuest settings.</li>
+<li><strong>Opt-In Requirement:</strong> The user must explicitly enable the <strong>Community leaderboard</strong> toggle in Settings → Privacy, which carries the consent text:<br><em>&quot;I agree to share my public alias, platform, and completed quest statistics on the public LunarQuest leaderboard.&quot;</em></li>
+<li><strong>Revocability:</strong> Consent may be withdrawn at any time by disabling the toggle in LunarQuest settings, or by using <strong>Erase my leaderboard data</strong> in Settings → Privacy.</li>
 </ul>
 <hr>
 <h2>5. STATUTORY RIGHTS (GDPR &amp; CCPA/CPRA)</h2>
 <h3>5.1 Right to Erasure (&quot;Right to be Forgotten&quot; - GDPR Article 17)</h3>
 <p>Any user who has submitted data to the leaderboard can permanently erase their profile and all associated quest history at any time without providing a reason:</p>
 <ul>
-<li><strong>Web Interface:</strong> Click &quot;Request Data Erasure&quot; in the footer of the Cloudflare website.</li>
-<li><strong>Automated API:</strong> Dispatch a <code>POST</code> request to <code>https://&lt;your-worker-domain&gt;/api/user/delete</code> with <code>{&quot;username&quot;: &quot;&lt;your-handle&gt;&quot;}</code>.</li>
-<li>All records in Cloudflare D1 / KV are permanently removed within sixty (60) seconds.</li>
+<li><strong>Desktop App:</strong> Settings → Privacy → <strong>Erase my leaderboard data</strong> (withdraws consent and deletes locally and at the edge).</li>
+<li><strong>Web Interface:</strong> Open <strong>Erase my handle</strong> on the leaderboard website and submit your device identifier.</li>
+<li><strong>Automated API:</strong> Dispatch a <code>POST</code> request to <code>https://&lt;your-worker-domain&gt;/api/user/delete</code> with <code>{&quot;deviceId&quot;: &quot;&lt;your-device-identifier&gt;&quot;}</code>. The identifier is shown in the app&#39;s privacy section while telemetry is enabled.</li>
+<li>All records in Cloudflare D1 are permanently removed. No email or support ticket is required.</li>
 </ul>
 <h3>5.2 Right to Access &amp; Transparency (GDPR Article 15)</h3>
 <p>Anyone can query the full public quest history associated with their pseudonym at <code>https://&lt;your-worker-domain&gt;/api/user/logs?userId=&lt;id&gt;</code>.</p>

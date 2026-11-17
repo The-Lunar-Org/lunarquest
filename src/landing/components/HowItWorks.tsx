@@ -19,7 +19,7 @@ export const HowItWorks: React.FC = () => (
       />
 
       <div className="lq-how-track" aria-hidden="true">
-        <svg viewBox="0 0 1200 18" preserveAspectRatio="none" className="lq-how-svg">
+        <svg viewBox="0 0 1200 18" preserveAspectRatio="none" className="lq-how-svg" aria-hidden="true" focusable="false">
           <path d="M0 9H1200" className="lq-how-line" />
           <path d="M0 9H1200" className="lq-how-beam" />
         </svg>

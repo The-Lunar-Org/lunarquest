@@ -11,7 +11,7 @@
 #
 set -eu
 
-VERSION="1.5.0"
+VERSION="1.5.2"
 BASE_URL="https://lunarquest.pages.dev"
 SUMS_URL="${BASE_URL}/downloads/SHA256SUMS.txt"
 

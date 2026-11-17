@@ -294,6 +294,28 @@ export interface ChangelogPreviewEntry {
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
   {
+    version: "1.5.2",
+    title: "Accessible by Structure, Honest by Policy",
+    date: "November 17, 2026",
+    summary:
+      "Skip links, landmarks, real focus traps and restoration, live announcements, and a keyboard-only bookmarklet path across every surface. Reduced motion, high contrast, and text scaling now genuinely override the OS, and the legal set matches the code.",
+    highlights: [
+      { type: "a11y", description: "Every surface gains a skip link, semantic landmarks, and dialogs that trap focus, dismiss on Escape, and restore focus to the trigger." },
+      { type: "a11y", description: "Settings → Appearance adds Auto/On/Off reduced motion and high contrast plus 100/115/130% text scaling; the website footer mirrors the controls." },
+      { type: "legal", description: "Opt-in telemetry is off with zero packets until consent, erasure is self-serve by device identifier, and an Accessibility Statement is published." },
+    ],
+  },
+  {
+    version: "1.5.1",
+    title: "Edge Authentication Hardening",
+    date: "November 18, 2026",
+    summary:
+      "A security-only edge update hardening administrator authentication and session isolation.",
+    highlights: [
+      { type: "security", description: "Server-side PBKDF2 admin sessions with strict HttpOnly cookie isolation." },
+    ],
+  },
+  {
     version: "1.5.0",
     title: "Evergreen Autonomy & Self-Healing Architecture",
     date: "November 18, 2026",

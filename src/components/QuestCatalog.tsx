@@ -987,7 +987,12 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
           <div>
             <div className="section-label">Catalog posture</div>
-            <div className="mt-1 text-[11px] text-[var(--text-secondary)]">
+            <div
+              className="mt-1 text-[11px] text-[var(--text-secondary)]"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            >
               {filteredGames.length.toLocaleString()} matching titles / {games.length.toLocaleString()} locally indexed
             </div>
           </div>

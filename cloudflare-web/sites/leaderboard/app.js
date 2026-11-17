@@ -452,12 +452,17 @@ document.querySelectorAll("[data-window]").forEach((button) => {
 });
 
 function openDialog(dialog) {
-  if (!dialog.open) dialog.showModal();
+  if (!dialog) return;
+  if (!dialog.open) {
+    dialog._returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialog.showModal();
+  }
 }
 
 document.getElementById("open-schema").addEventListener("click", () => openDialog(elements.schemaDialog));
 document.getElementById("open-erase").addEventListener("click", () => openDialog(elements.eraseDialog));
 document.getElementById("privacy-erase").addEventListener("click", () => openDialog(elements.eraseDialog));
+document.getElementById("footer-erase").addEventListener("click", () => openDialog(elements.eraseDialog));
 document.querySelectorAll("[data-close-dialog]").forEach((button) => {
   button.addEventListener("click", () => {
     const dialog = document.getElementById(button.dataset.closeDialog);
@@ -467,6 +472,12 @@ document.querySelectorAll("[data-close-dialog]").forEach((button) => {
 [elements.schemaDialog, elements.eraseDialog].forEach((dialog) => {
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
+  });
+  // WCAG 2.4.3: return focus to the exact trigger when the dialog closes.
+  dialog.addEventListener("close", () => {
+    const target = dialog._returnFocus;
+    dialog._returnFocus = null;
+    if (target && target.isConnected) target.focus();
   });
 });
 

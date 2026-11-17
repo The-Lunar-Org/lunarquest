@@ -596,3 +596,27 @@ h2 {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* WCAG 2.4.1 — skip link is the first focusable element. */
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  z-index: 300;
+  transform: translateY(-220%);
+  padding: 9px 14px;
+  border: 1px solid #ffffff;
+  background: #ffffff;
+  color: #050507;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: transform 120ms ease;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
