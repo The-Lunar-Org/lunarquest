@@ -23,7 +23,7 @@ function cargoLockVersion(relativePath, packageName) {
   const lock = read(relativePath);
   const escaped = packageName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = lock.match(
-    new RegExp(`\\[\\[package\\]\\]\\nname = "${escaped}"\\nversion = "([^"]+)"`)
+    new RegExp(`\\[\\[package\\]\\]\\r?\\nname = "${escaped}"\\r?\\nversion = "([^"]+)"`)
   );
   return match?.[1] ?? null;
 }
