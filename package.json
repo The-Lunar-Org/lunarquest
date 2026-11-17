@@ -8,8 +8,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:landing": "vite --open /landing.html",
-    "build": "tsc && vite build",
+    "dev:landing": "vite --open /cloudflare-web/landing.html",
+    "generate:legal": "node scripts/generate-legal.mjs",
+    "build": "node scripts/generate-legal.mjs && tsc && vite build",
     "check:version": "node scripts/check-version.mjs",
     "preview": "vite preview",
     "tauri": "tauri",

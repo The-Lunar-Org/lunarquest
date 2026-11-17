@@ -6,8 +6,10 @@ on:
       - main
     paths:
       - ".github/workflows/deploy-sites.yml"
-      - "landing.html"
+      - "cloudflare-web/landing.html"
       - "src/**"
+      - "docs/legal/**"
+      - "LICENSE"
       - "public/**"
       - "cloudflare-web/**"
       - "scripts/**"

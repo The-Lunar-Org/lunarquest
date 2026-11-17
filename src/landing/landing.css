@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @source "./**/*.{ts,tsx}";
-@source "../../landing.html";
+@source "../../cloudflare-web/landing.html";
 
 @font-face {
   font-family: "Inter Variable";

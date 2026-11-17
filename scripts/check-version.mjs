@@ -61,7 +61,7 @@ const mainLockVersion = cargoLockVersion("src-tauri/Cargo.lock", "lunarquest");
 assert(mainLockVersion === version, `src-tauri/Cargo.lock is ${mainLockVersion}, expected ${version}`);
 
 for (const runner of ["macos", "windows", "linux"]) {
-  const directory = `runner-${runner}`;
+  const directory = `runners/${runner}`;
   assertVersion(`${directory}/Cargo.toml`, `version = "${version}"`);
   const locked = cargoLockVersion(`${directory}/Cargo.lock`, `lunarquest-runner-${runner}`);
   assert(locked === version, `${directory}/Cargo.lock is ${locked}, expected ${version}`);

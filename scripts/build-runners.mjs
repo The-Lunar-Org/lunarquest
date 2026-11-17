@@ -25,7 +25,7 @@ const env = {
 };
 
 console.log("🔨 [LunarQuest] 1/3: Building macOS Game Runner (ARM64)...");
-const runnerMacosDir = path.join(rootDir, "runner-macos");
+const runnerMacosDir = path.join(rootDir, "runners", "macos");
 execSync("cargo build --release", {
   cwd: runnerMacosDir,
   env,
@@ -41,7 +41,7 @@ fs.chmodSync(macosDistStandalone, 0o755);
 console.log(`✅ macOS Runner packaged: ${macosDstBin}`);
 
 console.log("🔨 [LunarQuest] 2/3: Cross-compiling Windows Game Runner (x86_64 .exe)...");
-const runnerWinDir = path.join(rootDir, "runner-windows");
+const runnerWinDir = path.join(rootDir, "runners", "windows");
 execSync("cargo build --release --target x86_64-pc-windows-gnu", {
   cwd: runnerWinDir,
   env,
@@ -61,7 +61,7 @@ fs.copyFileSync(winSrcBin, winDistStandalone);
 console.log(`✅ Windows Runner packaged: ${winDstBin}`);
 
 console.log("🔨 [LunarQuest] 3/3: Cross-compiling Linux Game Runner (x86_64 ELF static-pie)...");
-const runnerLinuxDir = path.join(rootDir, "runner-linux");
+const runnerLinuxDir = path.join(rootDir, "runners", "linux");
 execSync("cargo rustc --release --target x86_64-unknown-linux-musl -- -C linker=rust-lld", {
   cwd: runnerLinuxDir,
   env,

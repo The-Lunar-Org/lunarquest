@@ -73,7 +73,7 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 
 **5.2 Zero Remote Telemetry by Default:** Licensor maintains no compulsory centralized tracking infrastructure. The Software operates in a completely offline, zero-telemetry state unless User voluntarily elects to engage the community leaderboard features described in Section 5.4.
 
-**5.3 Full Privacy Terms Incorporated:** The handling, processing, and boundaries of data are governed in comprehensive detail by the [LunarQuest Privacy Policy](file:///Users/raj/Documents/Project/Project%20Lunar/PRIVACY_POLICY.md), which is incorporated herein by reference as an integral component of these Terms.
+**5.3 Full Privacy Terms Incorporated:** The handling, processing, and boundaries of data are governed in comprehensive detail by the [LunarQuest Privacy Policy](PRIVACY_POLICY.md), which is incorporated herein by reference as an integral component of these Terms.
 
 **5.4 Optional Public Community Leaderboard & Telemetry:**
 - (a) **Voluntary Participation:** User may voluntarily elect to publish non-sensitive quest statistics to the LunarQuest Community Leaderboard (hosted on Cloudflare edge infrastructure). Enabling this feature requires affirmative opt-in consent.

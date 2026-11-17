@@ -252,6 +252,7 @@ pub async fn fetch_detectable_games(
                 if !games.is_empty() {
                     if std::fs::create_dir_all(app_data_dir).is_ok() {
                         let _ = write_cache_atomic(&cache_file_path(app_data_dir), text.as_bytes());
+                        crate::catalog_index::invalidate();
                     }
                     return Ok(games);
                 }
@@ -437,8 +438,29 @@ fn executable_matches_process(exe_name: &str, proc_norm: &str, host_is_macos: bo
 /// - only compares executables declared for the host OS;
 /// - requires a full trailing path (or `.app/Contents/MacOS/` bundle) match;
 /// - caps the result at two verified candidates.
-pub fn detect_active_game_conflicts(app_data_dir: &Path) -> Vec<GameConflict> {
-    let games = read_cached_games(app_data_dir).unwrap_or_else(fallback_conflict_games);
+pub fn detect_active_game_conflicts(
+    app_data_dir: &Path,
+    system: &sysinfo::System,
+) -> Vec<GameConflict> {
+    // Reuse the lazily built catalog index instead of re-parsing the multi-megabyte cache file on
+    // every process scan.
+    crate::catalog_index::with_games(app_data_dir, |indexed| {
+        detect_active_game_conflicts_from(indexed, app_data_dir, system)
+    })
+}
+
+fn detect_active_game_conflicts_from(
+    indexed: &[DetectableGame],
+    app_data_dir: &Path,
+    system: &sysinfo::System,
+) -> Vec<GameConflict> {
+    let fallback;
+    let games: &[DetectableGame] = if indexed.is_empty() {
+        fallback = fallback_conflict_games();
+        &fallback
+    } else {
+        indexed
+    };
     let host_manifest = host_manifest_os();
     let host_is_macos = cfg!(target_os = "macos");
 
@@ -456,8 +478,6 @@ pub fn detect_active_game_conflicts(app_data_dir: &Path) -> Vec<GameConflict> {
             .join("simulated_games")
             .to_string_lossy(),
     );
-
-    let system = sysinfo::System::new_all();
 
     // Build a pid -> parent map once so we can exclude descendants of LunarQuest.
     let mut parent_map: HashMap<u32, u32> = HashMap::new();
@@ -519,7 +539,7 @@ pub fn detect_active_game_conflicts(app_data_dir: &Path) -> Vec<GameConflict> {
             continue;
         }
 
-        for game in &games {
+        for game in games {
             let mut matched: Option<String> = None;
             for exe in &game.executables {
                 if exe.os != host_manifest {

@@ -696,7 +696,7 @@ export async function onRequest(context) {
       const userId = cleanText(body?.userId, 64);
       const action = String(body?.action || "");
       const reason = cleanText(body?.reason, 180);
-      if (!/^usr_[a-f0-9]{24}$/.test(userId) || !["ban", "clear", "erase"].includes(action)) {
+      if (!/^usr_[a-f0-9]{24}$/.test(userId) || !["ban", "clear", "erase", "reset"].includes(action)) {
         return jsonResponse({ success: false, error: "Invalid moderation action." }, 400, origin);
       }
       const now = new Date().toISOString();
@@ -705,6 +705,13 @@ export async function onRequest(context) {
           db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(userId),
           db.prepare("DELETE FROM leaderboard_moderation WHERE user_id = ?").bind(userId),
           db.prepare("DELETE FROM community_users WHERE id = ?").bind(userId),
+        ]);
+      } else if (action === "reset") {
+        await db.batch([
+          db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(userId),
+          db.prepare(
+            "UPDATE community_users SET total_quests = 0, total_minutes = 0, total_orbs = 0, favorite_game = 'General Quests', last_active_at = ? WHERE id = ?"
+          ).bind(now, userId),
         ]);
       } else {
         const status = action === "ban" ? "banned" : "clear";

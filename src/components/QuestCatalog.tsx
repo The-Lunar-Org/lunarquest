@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -65,6 +65,8 @@ interface QuestCatalogProps {
   forceParallel: boolean;
   activeIpcFallback: IpcFallbackRecord | null;
   queue: QueueState | null;
+  catalogLoaded?: boolean;
+  onRequestFullCatalog?: () => Promise<void> | void;
 }
 
 type CatalogFilter = "active" | "all" | "popular" | "darwin" | "win32" | "linux";
@@ -124,6 +126,54 @@ const SessionRing: React.FC<{ progress: number }> = ({ progress }) => {
   );
 };
 
+/** Leaf timer: a 1s tick only re-renders this badge, never the catalog grid. */
+const SessionTimer = memo(({ startedAt }: { startedAt: number }) => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const elapsed = Math.max(0, Math.floor(now / 1000) - startedAt);
+  const remaining = Math.max(0, 900 - elapsed);
+  const progress = Math.min(100, Math.round((elapsed / 900) * 100));
+
+  return (
+    <div className="mb-2 flex items-center justify-between gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[color-mix(in_srgb,var(--success)_28%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_5%,var(--surface-sunken))] px-2 py-1.5">
+      <span className="flex items-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.05em] text-[var(--success)]">
+        <SessionRing progress={progress} />
+        {formatSessionTime(remaining)} / 15:00
+      </span>
+      <span className="font-mono text-[8.5px] tabular-nums text-[var(--text-tertiary)]">
+        {progress}%
+      </span>
+    </div>
+  );
+});
+SessionTimer.displayName = "SessionTimer";
+
+/** Bottom hairline progress, isolated so its tick cannot re-render the card. */
+const SessionProgressBar = memo(({ startedAt }: { startedAt: number }) => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const elapsed = Math.max(0, Math.floor(now / 1000) - startedAt);
+  const progress = Math.min(100, Math.round((elapsed / 900) * 100));
+
+  return (
+    <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden rounded-b-[var(--control-radius)] bg-[var(--surface-active)]">
+      <span
+        className="block h-full w-full origin-left bg-[var(--success)] transition-transform duration-700"
+        style={{ transform: `scaleX(${progress / 100})` }}
+      />
+    </span>
+  );
+});
+SessionProgressBar.displayName = "SessionProgressBar";
+
 export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   games,
   onLaunchGame,
@@ -146,6 +196,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   forceParallel,
   activeIpcFallback,
   queue,
+  catalogLoaded = true,
+  onRequestFullCatalog,
 }) => {
   const userPlatform = normalizePlatform(currentOs);
   const [searchQuery, setSearchQuery] = useState("");
@@ -156,16 +208,21 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const [manualModes, setManualModes] = useState<Record<string, "native" | "ipc">>({});
   const [execPickerGameId, setExecPickerGameId] = useState<string | null>(null);
   const [conflictExpanded, setConflictExpanded] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
   const [dismissedConflictKey, setDismissedConflictKey] = useState("");
   const conflictKey = conflicts.map((conflict) => conflict.game_name).join("|");
   const showConflictWarning = conflicts.length > 0 && dismissedConflictKey !== conflictKey;
 
+  // Pull the full registry only when the user leaves the curated/live views or starts searching.
   useEffect(() => {
-    if (activeRecords.length === 0 && !activeIpcFallback) return;
-    const interval = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(interval);
-  }, [activeIpcFallback, activeRecords.length]);
+    if (catalogLoaded || !onRequestFullCatalog) return;
+    const needsFullCatalog =
+      searchQuery.trim().length > 0 ||
+      selectedFilter === "all" ||
+      selectedFilter === "darwin" ||
+      selectedFilter === "win32" ||
+      selectedFilter === "linux";
+    if (needsFullCatalog) void onRequestFullCatalog();
+  }, [catalogLoaded, onRequestFullCatalog, searchQuery, selectedFilter]);
 
   useEffect(() => {
     if (!execPickerGameId) return;
@@ -210,8 +267,11 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     });
   }, [games]);
 
+  // Defer the expensive 10k-entry filter so keystrokes never block the main thread.
+  const deferredQuery = useDeferredValue(searchQuery);
+
   const filteredGames = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
+    const query = deferredQuery.toLowerCase().trim();
     const seen = new Set<string>();
     const result = games.filter((game) => {
       if (seen.has(game.id)) return false;
@@ -263,7 +323,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     }
 
     return result;
-  }, [games, searchQuery, selectedFilter]);
+  }, [games, deferredQuery, selectedFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredGames.length / pageSize));
   const validPage = Math.min(currentPage, totalPages);
@@ -555,11 +615,6 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 ? activeIpcFallback?.started_at
                 : undefined
               : activeRecord?.launched_at;
-            const sessionElapsed = sessionStartedAt
-              ? Math.max(0, Math.floor(now / 1000) - sessionStartedAt)
-              : 0;
-            const sessionProgress = Math.min(100, Math.round((sessionElapsed / 900) * 100));
-            const sessionRemaining = Math.max(0, 900 - sessionElapsed);
             const pickerOpen = execPickerGameId === game.id;
 
             return (
@@ -727,17 +782,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                   )}
                 </div>
 
-                {sessionStartedAt && (
-                  <div className="mb-2 flex items-center justify-between gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[color-mix(in_srgb,var(--success)_28%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_5%,var(--surface-sunken))] px-2 py-1.5">
-                    <span className="flex items-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.05em] text-[var(--success)]">
-                      <SessionRing progress={sessionProgress} />
-                      {formatSessionTime(sessionRemaining)} / 15:00
-                    </span>
-                    <span className="font-mono text-[8.5px] tabular-nums text-[var(--text-tertiary)]">
-                      {sessionProgress}%
-                    </span>
-                  </div>
-                )}
+                {sessionStartedAt && <SessionTimer startedAt={sessionStartedAt} />}
 
                 <div className="flex items-center gap-1.5">
                   {isIpcFallback ? (
@@ -799,14 +844,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                   </IconButton>
                 </div>
 
-                {sessionStartedAt && (
-                  <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden rounded-b-[var(--control-radius)] bg-[var(--surface-active)]">
-                    <span
-                      className="block h-full bg-[var(--success)] transition-[width] duration-700"
-                      style={{ width: `${sessionProgress}%` }}
-                    />
-                  </span>
-                )}
+                {sessionStartedAt && <SessionProgressBar startedAt={sessionStartedAt} />}
               </article>
             );
           })}
