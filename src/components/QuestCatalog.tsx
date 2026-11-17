@@ -252,16 +252,16 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   return (
     <div className="space-y-5">
       {/* Active Quests Auto-Detected Hero Banner */}
-      <div className="bg-gradient-to-r from-purple-950/40 via-sky-950/30 to-blue-950/20 border border-purple-500/25 rounded-2xl p-5 backdrop-blur-md">
+      <div className="bg-[#09090b] border border-white/10 rounded-2xl p-5 shadow-2xl backdrop-blur-md">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                <Sparkles className="w-3 h-3 text-purple-300" />
-                Active Discord Quests (Live)
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-white/10 text-white border border-white/15">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Live Discord Campaigns
               </span>
               <span className="text-[11px] text-zinc-400 font-mono">
-                {activeQuestGames.length} Campaigns Active
+                {activeQuestGames.length} Verified Active
               </span>
             </div>
             <h2 className="text-base font-bold text-white tracking-tight">
@@ -271,15 +271,15 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 : "Active Discord Quests"}
             </h2>
             <p className="text-xs text-zinc-400 mt-0.5 max-w-xl">
-              Synced with the Lunar Cloud Feed. Start all active quest games simultaneously to progress Discord Orbs in parallel!
+              Synced with the Lunar Cloud Feed. Run all active quest games simultaneously to progress Discord Orbs in parallel without touching user tokens.
             </p>
           </div>
 
           <button
             onClick={handleStartAllActive}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/30 transition-all transform active:scale-98 shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-zinc-200 text-black shadow-lg transition-all transform active:scale-98 shrink-0"
           >
-            <Play className="w-3.5 h-3.5 fill-white" />
+            <Play className="w-3.5 h-3.5 fill-black text-black" />
             <span>Start All Active ({activeQuestGames.length})</span>
           </button>
         </div>
@@ -295,7 +295,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
             placeholder="Search 25,000+ games by title, Client ID or executable..."
-            className="w-full pl-9 pr-8 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] text-zinc-100 placeholder-zinc-500 text-xs focus:outline-none focus:border-sky-500/50 focus:bg-white/[0.05] transition-all"
+            className="w-full pl-9 pr-8 py-2 rounded-xl bg-black/60 border border-white/10 text-zinc-100 placeholder-zinc-500 text-xs focus:outline-none focus:border-white/30 transition-all font-mono"
           />
           {searchQuery && (
             <button
@@ -312,11 +312,11 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           <button
             onClick={onFetchRemoteList}
             disabled={isFetchingRemote}
-            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.08] text-zinc-300 hover:text-white transition-all disabled:opacity-50"
-            title="Sync latest detectable games library from markterence/discord-quest-completer & Discord"
+            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.04] hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white transition-all disabled:opacity-50"
+            title="Sync latest detectable games library and cloud active quest feed"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isFetchingRemote ? "animate-spin" : ""}`} />
-            <span>{isFetchingRemote ? "Syncing Library..." : "Sync Full Library"}</span>
+            <RefreshCw className={`w-3.5 h-3.5 text-zinc-400 ${isFetchingRemote ? "animate-spin" : ""}`} />
+            <span>{isFetchingRemote ? "Syncing..." : "Sync Full Library"}</span>
           </button>
 
           <button
@@ -328,16 +328,16 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 openUrl(url).catch(() => window.open(url, "_blank"));
               }
             }}
-            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-400/25 text-indigo-300 hover:text-white transition-all shadow-sm"
-            title="Request a missing game or report an issue via Lunar Core Bot (ID: 1571213717633237003)"
+            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.04] hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white transition-all shadow-sm"
+            title="Request a missing game or report an issue directly in-app"
           >
-            <MessageSquarePlus className="w-3.5 h-3.5 text-indigo-400" />
+            <MessageSquarePlus className="w-3.5 h-3.5 text-zinc-400" />
             <span>Missing Game?</span>
           </button>
 
           <button
             onClick={() => setShowCustomModal(true)}
-            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-sky-500 hover:bg-sky-400 text-black font-semibold transition-all shadow-sm active:scale-98"
+            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white hover:bg-zinc-200 text-black font-semibold transition-all shadow-sm active:scale-98"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Custom Game</span>
@@ -346,10 +346,10 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       </div>
 
       {/* Filter Tabs & Counter */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/[0.06] pb-3 text-xs gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/10 pb-3 text-xs gap-2">
         <div className="flex items-center space-x-1 overflow-x-auto scrollbar-none">
           {[
-            { key: "active", label: `🔥 Active Quests (${activeQuestGames.length})` },
+            { key: "active", label: `Active Quests (${activeQuestGames.length})` },
             { key: "all", label: "All Games" },
             { key: "popular", label: "Popular Quests" },
             { key: "darwin", label: "macOS (.app)" },
@@ -411,12 +411,12 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                         {game.name}
                       </h3>
                       {game.questReward || game.isLiveQuest || activeQuestIds.includes(game.id) ? (
-                        <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/40 shrink-0 shadow-sm shadow-purple-500/20">
-                          <Sparkles className="w-2.5 h-2.5 text-purple-300" /> {game.questReward || "700 Orbs"}
+                        <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-white/10 text-white border border-white/20 shrink-0 font-mono">
+                          {game.questReward || "700 Orbs"}
                         </span>
                       ) : game.isPopular ? (
-                        <span className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-sky-500/10 text-sky-300 border border-sky-500/20 shrink-0">
-                          <Sparkles className="w-2.5 h-2.5" /> 15m
+                        <span className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-white/5 text-zinc-400 border border-white/10 shrink-0 font-mono">
+                          15m
                         </span>
                       ) : null}
                     </div>
@@ -434,9 +434,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 </div>
 
                 {/* Target Executable Display */}
-                <div className="mb-3.5 px-2.5 py-2 rounded-lg bg-black/40 border border-white/[0.04] font-mono text-[11px] text-zinc-400 flex items-center justify-between">
+                <div className="mb-3.5 px-2.5 py-2 rounded-lg bg-black/60 border border-white/5 font-mono text-[11px] text-zinc-400 flex items-center justify-between">
                   <div className="flex items-center space-x-1.5 truncate">
-                    <Terminal className="w-3 h-3 text-sky-400 shrink-0" />
+                    <Terminal className="w-3 h-3 text-zinc-500 shrink-0" />
                     <span className="truncate text-zinc-300" title={targetExec}>
                       {displayExec}
                     </span>

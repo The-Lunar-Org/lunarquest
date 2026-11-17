@@ -46,4 +46,4 @@ export interface SystemDiagnosticInfo {
   discord_running: boolean;
 }
 
-export type LegalDocType = "tos" | "privacy" | "eula" | "disclaimer" | "license";
+export type LegalDocType = "tos" | "privacy" | "charter" | "eula" | "disclaimer" | "license";

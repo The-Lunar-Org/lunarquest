@@ -70,16 +70,48 @@ The compiled executable artifacts are strictly limited to the necessary Tauri / 
 
 ### 6. INTERNATIONAL COMPLIANCE DISCLOSURES (GDPR, CCPA/CPRA)
 **6.1 General Data Protection Regulation (GDPR - EU/EEA):**
-- Under the GDPR (Regulation (EU) 2016/679), Project Lunar acts neither as a "Data Controller" nor as a "Data Processor" regarding end-user operational data, because no personal data is collected, stored, processed, or transmitted to any server controlled by Project Lunar.
-- All data remains in the continuous custody and sovereign control of the user on their personal hardware.
+- Under default operation, Project Lunar acts neither as a "Data Controller" nor as a "Data Processor" regarding end-user operational data, because no personal data is collected, stored, processed, or transmitted to any server controlled by Project Lunar.
+- All operational data remains in the continuous custody and sovereign control of the user on their personal hardware.
+- Where a user voluntarily chooses to participate in the public Community Leaderboard (Section 7), Project Lunar processes strictly non-sensitive telemetry pursuant to explicit opt-in consent under GDPR Article 6(1)(a).
 
 **6.2 California Consumer Privacy Act (CCPA) / California Privacy Rights Act (CPRA):**
 - Project Lunar does NOT "sell", "share", or "monetize" consumer personal information as defined under the CCPA/CPRA.
-- Project Lunar does not maintain user profiles, cross-context behavioral advertising records, or biometric information.
+- Project Lunar does not maintain behavioral advertising profiles or cross-context tracking databases.
 
 ---
 
-### 7. SECURITY ARCHITECTURE & LOCAL INTEGRITY
+### 7. OPT-IN COMMUNITY LEADERBOARD & QUEST TELEMETRY (CLOUDFLARE EDGE SERVICE)
+**7.1 Nature and Absolute Optionality of the Service:**
+Project Lunar operates an optional, publicly visible Community Leaderboard and Quest Statistics Dashboard powered by Cloudflare edge infrastructure. Participation in this service is **100% voluntary and strictly opt-in**. The desktop application defaults to offline, zero-telemetry execution. No data is transmitted to the Cloudflare service unless the user explicitly checks the opt-in consent box in the application settings or web portal.
+
+**7.2 Permitted Telemetry Categories (Safe Data to Take):**
+Pursuant to the principle of **Data Minimization (GDPR Article 5(1)(c))**, only the following non-sensitive attributes are collected when the user voluntarily submits quest activity:
+1. **Public Pseudonym / Handle:** A user-selected display alias (e.g., `AstroRunner#4021`). Users are expressly instructed not to use their legal names or sensitive personal identifiers.
+2. **Avatar Badge:** A non-identifying graphical badge or emoji symbol (e.g., 🌙, 👑, ⚡, 🐧).
+3. **Operating System Platform:** High-level platform architecture classification (e.g., `macOS arm64`, `Windows x64`, `Linux ELF`) for compatibility analytics.
+4. **Quest Completion Statistics:** The Discord Application ID, game title (e.g., `Delta Force`), quest campaign name, emulated duration in minutes, and estimated Orbs earned.
+5. **Cumulative Counters:** Total count of completed quests, total minutes emulated, and ISO 8601 timestamps of quest completions.
+6. **Client Version:** Semantic application version string (e.g., `1.1.0`).
+
+**7.3 Strictly Prohibited & Protected Secrets (NEVER COLLECTED / ZERO SURVEILLANCE):**
+Under NO circumstance does Project Lunar, LunarQuest, or the Cloudflare API request, intercept, inspect, ingest, or store:
+- **Zero Discord Authentication Credentials:** No user tokens, bot tokens, session cookies, OAuth tokens, or passwords. Attempting to harvest Discord tokens is strictly prohibited by our architecture.
+- **Zero Discord Account Messages or Private Graphs:** No direct messages (DMs), guild/server memberships, chat histories, friend lists, or email addresses.
+- **Zero Personally Identifiable Information (PII):** No real legal names, physical addresses, telephone numbers, or financial details.
+- **Zero Persistent IP Address Logging:** IP addresses received by Cloudflare edge nodes are utilized transiently for DDoS mitigation and are immediately discarded or masked; no plaintext IP address is written to the persistent database.
+- **Zero Local Filesystem Probing:** No directory listings, username paths, or hardware serial numbers are collected.
+
+**7.4 Lawful Basis for Processing (GDPR Article 6(1)(a)):**
+The legal basis for processing quest telemetry is the user's **freely given, specific, informed, and unambiguous opt-in consent**. Users can withdraw consent at any time directly within the application settings.
+
+**7.5 Data Retention and Right to be Forgotten (GDPR Article 17 / CCPA):**
+Leaderboard data is retained solely for the duration of the community promotional campaign. Any user may exercise their **Right to Erasure** at any time:
+- Users may submit a self-service purge request via the automated endpoint `POST /api/user/delete` or via the "Request Data Erasure" interface on the Cloudflare website.
+- Upon receipt of the request, all records, handles, cumulative counters, and quest logs associated with the identifier are permanently and irreversibly expunged from the database within sixty (60) seconds.
+
+---
+
+### 8. SECURITY ARCHITECTURE & LOCAL INTEGRITY
 While LunarQuest transmits no data to Project Lunar, the security of the local machine remains of paramount importance:
 - **Zero Privilege Escalation:** LunarQuest executes entirely within standard user-space privileges and does not require administrative (`sudo` / root) elevation for normal operation.
 - **Input Sanitization:** Process arguments and window titles are sanitized prior to dispatching to operating system process management routines to prevent command injection vulnerabilities.

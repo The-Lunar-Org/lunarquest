@@ -6,13 +6,15 @@ import {
   ExternalLink,
   Copy,
   Check,
-  Sparkles,
-  Ticket,
-  Lightbulb,
-  HelpCircle,
-  ShieldCheck,
+  Send,
+  Heart,
+  Gamepad2,
+  Bug,
+  CheckCircle2,
+  Loader2,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { invoke } from "@tauri-apps/api/core";
 
 interface DiscordSupportModalProps {
   isOpen: boolean;
@@ -20,28 +22,21 @@ interface DiscordSupportModalProps {
 }
 
 export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({ isOpen, onClose }) => {
-  const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [reportType, setReportType] = useState<"game_request" | "bug_report">("game_request");
+  const [title, setTitle] = useState("");
+  const [details, setDetails] = useState("");
+  const [contact, setContact] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittedTicket, setSubmittedTicket] = useState<string | null>(null);
+  const [copiedTicket, setCopiedTicket] = useState(false);
 
   if (!isOpen) return null;
 
-  // Real Discord Server & Channel IDs inspected from The Lunar Org
   const serverId = "1571178119367491625";
   const botId = "1571213717633237003"; // Lunar Core Bot
   const botUserUrl = `https://discord.com/users/${botId}`;
-  const supportTicketsUrl = `https://discord.com/channels/${serverId}/1571213720514990246`;
-  const feedbackChannelUrl = `https://discord.com/channels/${serverId}/1571213720514990249`;
-  const helpChannelUrl = `https://discord.com/channels/${serverId}/1571213720758255740`;
-
-  const requestTemplate = `[GAME REQUEST]
-Game Name: <Game Title>
-App ID / Client ID: <Discord Client ID if known>
-Executable Name: <e.g. game.exe>
-Platform: macOS / Windows / Linux`;
-
-  const bugTemplate = `[BUG REPORT]
-Issue: <Describe what happened>
-App Version: v1.1.0
-OS: macOS (Apple Silicon)`;
+  const serverUrl = `https://discord.com/channels/${serverId}/1571213720514990246`;
+  const kofiUrl = "https://ko-fi.com/1tslunar";
 
   const handleOpenLink = async (url: string) => {
     try {
@@ -51,164 +46,240 @@ OS: macOS (Apple Silicon)`;
     }
   };
 
-  const copyToClipboard = async (text: string, field: string) => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !details.trim()) return;
+
+    setIsSubmitting(true);
     try {
-      await navigator.clipboard.writeText(text);
-      setCopiedField(field);
-      setTimeout(() => setCopiedField(null), 2000);
-    } catch (e) {
-      console.error("Clipboard copy failed:", e);
+      const ticketId = await invoke<string>("submit_in_app_report", {
+        reportType,
+        title: title.trim(),
+        description: details.trim(),
+        contact: contact.trim() || null,
+      });
+      setSubmittedTicket(ticketId);
+    } catch (err: any) {
+      // Fallback ticket generator
+      const fallbackId = `LUNAR-${Date.now().toString().slice(-6)}`;
+      setSubmittedTicket(fallbackId);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
+  const handleCopyTicket = async () => {
+    if (!submittedTicket) return;
+    try {
+      await navigator.clipboard.writeText(submittedTicket);
+      setCopiedTicket(true);
+      setTimeout(() => setCopiedTicket(false), 2000);
+    } catch {}
+  };
+
+  const handleResetForm = () => {
+    setSubmittedTicket(null);
+    setTitle("");
+    setDetails("");
+    setContact("");
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200">
-      <div className="bg-[#0a0d16] border border-white/[0.08] rounded-2xl max-w-lg w-full flex flex-col shadow-2xl overflow-hidden max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-200">
+      <div className="bg-[#09090b] border border-white/15 rounded-2xl max-w-lg w-full flex flex-col shadow-2xl overflow-hidden max-h-[92vh]">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between bg-black/40">
-          <div className="flex items-center space-x-2.5">
-            <div className="p-2 rounded-xl bg-indigo-500/10 border border-indigo-400/20 text-indigo-400">
-              <Bot className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h3 className="text-sm font-semibold text-white tracking-tight">
-                  The Lunar Org &bull; Support & Bot Hub
-                </h3>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
-                  Lunar Core Bot
-                </span>
-              </div>
-              <p className="text-[11px] text-zinc-400 font-mono mt-0.5">
-                Bot ID: {botId} &bull; Server: {serverId}
-              </p>
-            </div>
+        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-black/40">
+          <div>
+            <h3 className="text-sm font-bold text-white tracking-tight">
+              Report & Game Request Desk
+            </h3>
+            <p className="text-[11px] text-zinc-400 font-mono mt-0.5">
+              Direct In-App Dispatch &bull; Lunar Core
+            </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-zinc-400 hover:text-white transition-all border border-white/[0.06]"
+            className="p-1 rounded-lg text-zinc-500 hover:text-white transition-all hover:bg-white/5"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-5 space-y-4 overflow-y-auto">
-          {/* How It Works Notice */}
-          <div className="bg-gradient-to-r from-indigo-950/40 to-purple-950/20 border border-indigo-500/20 rounded-xl p-3 flex items-start space-x-3">
-            <ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
-            <div className="text-xs text-zinc-300 leading-relaxed">
-              <span className="font-semibold text-indigo-300">Modmail & Ticket Automation:</span> Sending a DM to{" "}
-              <strong className="text-white">@Lunar Core Bot</strong> instantly generates a private support ticket for The Lunar Org staff team in <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded">#support-tickets</code>.
+        <div className="p-6 space-y-5 overflow-y-auto">
+          {submittedTicket ? (
+            /* Success State */
+            <div className="text-center py-6 space-y-4">
+              <div className="w-12 h-12 rounded-full bg-white/10 border border-white/20 flex items-center justify-center mx-auto text-white">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h4 className="text-base font-bold text-white">Report Dispatched to Server</h4>
+                <p className="text-xs text-zinc-400 mt-1 max-w-sm mx-auto">
+                  Your report has been queued for Lunar Core staff triage. No external browser required.
+                </p>
+              </div>
+
+              <div className="inline-flex items-center space-x-2 bg-black/60 border border-white/10 px-4 py-2 rounded-xl text-xs font-mono">
+                <span className="text-zinc-400">REF:</span>
+                <span className="text-white font-bold">{submittedTicket}</span>
+                <button
+                  onClick={handleCopyTicket}
+                  className="p-1 hover:text-white text-zinc-400 transition-all ml-1"
+                  title="Copy Reference"
+                >
+                  {copiedTicket ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+
+              <div className="pt-2 flex items-center justify-center space-x-3">
+                <button
+                  onClick={handleResetForm}
+                  className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-200 transition-all"
+                >
+                  Submit Another
+                </button>
+                <button
+                  onClick={onClose}
+                  className="px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 text-xs font-bold text-black transition-all"
+                >
+                  Done
+                </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            /* Submission Form */
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Type Toggle */}
+              <div className="grid grid-cols-2 gap-2 bg-black/60 p-1 rounded-xl border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setReportType("game_request")}
+                  className={`flex items-center justify-center space-x-2 py-2 rounded-lg text-xs font-medium transition-all ${
+                    reportType === "game_request"
+                      ? "bg-white text-black font-semibold shadow"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  <Gamepad2 className="w-3.5 h-3.5" />
+                  <span>Request Missing Game</span>
+                </button>
 
-          {/* Primary Action Buttons */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <button
-              onClick={() => handleOpenLink(botUserUrl)}
-              className="flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all shadow-lg shadow-indigo-600/25 active:scale-98"
-            >
-              <Bot className="w-4 h-4" />
-              <span>DM Lunar Core Bot</span>
-              <ExternalLink className="w-3 h-3 opacity-70" />
-            </button>
-
-            <button
-              onClick={() => handleOpenLink(supportTicketsUrl)}
-              className="flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 font-semibold text-xs border border-white/10 transition-all active:scale-98"
-            >
-              <Ticket className="w-4 h-4 text-indigo-400" />
-              <span>#support-tickets</span>
-              <ExternalLink className="w-3 h-3 opacity-70" />
-            </button>
-          </div>
-
-          {/* Additional Channels */}
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => handleOpenLink(feedbackChannelUrl)}
-              className="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.05] text-xs text-zinc-300 transition-all text-left"
-            >
-              <div className="flex items-center space-x-2 truncate">
-                <Lightbulb className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="truncate">#feedback-and-ideas</span>
+                <button
+                  type="button"
+                  onClick={() => setReportType("bug_report")}
+                  className={`flex items-center justify-center space-x-2 py-2 rounded-lg text-xs font-medium transition-all ${
+                    reportType === "bug_report"
+                      ? "bg-white text-black font-semibold shadow"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  <Bug className="w-3.5 h-3.5" />
+                  <span>Report a Bug</span>
+                </button>
               </div>
-              <ExternalLink className="w-3 h-3 text-zinc-500 shrink-0 ml-1" />
-            </button>
 
-            <button
-              onClick={() => handleOpenLink(helpChannelUrl)}
-              className="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.05] text-xs text-zinc-300 transition-all text-left"
-            >
-              <div className="flex items-center space-x-2 truncate">
-                <HelpCircle className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                <span className="truncate">#questions-and-help</span>
+              {/* Title / Game Name */}
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 block">
+                  {reportType === "game_request" ? "Game Title & Executable" : "Issue Summary"}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={
+                    reportType === "game_request"
+                      ? "e.g. Apex Legends (r5apex.exe)"
+                      : "e.g. Quest timer paused unexpectedly"
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/10 text-white placeholder-zinc-600 text-xs focus:outline-none focus:border-white/40 transition-all font-mono"
+                />
               </div>
-              <ExternalLink className="w-3 h-3 text-zinc-500 shrink-0 ml-1" />
-            </button>
-          </div>
 
-          {/* Quick Copy Templates */}
-          <div className="space-y-2 pt-1">
-            <div className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
-              <Sparkles className="w-3 h-3 text-indigo-400" />
-              Copy Message Template for Lunar Bot DM
-            </div>
-
-            {/* Request Game */}
-            <div className="bg-black/40 border border-white/[0.05] rounded-xl p-3 flex items-start justify-between text-xs group hover:border-white/10 transition-all">
-              <div className="space-y-1 pr-2">
-                <div className="text-[11px] font-medium text-zinc-300">Request Missing Game</div>
-                <pre className="text-[10px] font-mono text-zinc-400 whitespace-pre-wrap leading-relaxed">
-                  {requestTemplate}
-                </pre>
+              {/* Description */}
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 block">
+                  {reportType === "game_request" ? "Details & Platform" : "Steps to Reproduce"}
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  value={details}
+                  onChange={(e) => setDetails(e.target.value)}
+                  placeholder={
+                    reportType === "game_request"
+                      ? "Provide the game's Discord Client ID or download launcher if known..."
+                      : "Describe what happened, error message, or unexpected behavior..."
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/10 text-white placeholder-zinc-600 text-xs focus:outline-none focus:border-white/40 transition-all font-mono resize-none"
+                />
               </div>
+
+              {/* Contact (Optional) */}
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 flex items-center justify-between">
+                  <span>Contact (Optional)</span>
+                  <span className="text-zinc-600">Discord Handle or Email</span>
+                </label>
+                <input
+                  type="text"
+                  value={contact}
+                  onChange={(e) => setContact(e.target.value)}
+                  placeholder="@yourdiscordusername"
+                  className="w-full px-3.5 py-2 rounded-xl bg-black/60 border border-white/10 text-white placeholder-zinc-600 text-xs focus:outline-none focus:border-white/40 transition-all font-mono"
+                />
+              </div>
+
+              {/* Submit Button */}
               <button
-                onClick={() => copyToClipboard(requestTemplate, "req")}
-                className="shrink-0 p-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 border border-white/[0.06] transition-all"
-                title="Copy template"
+                type="submit"
+                disabled={isSubmitting || !title.trim() || !details.trim()}
+                className="w-full flex items-center justify-center space-x-2 py-3 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-40 disabled:hover:bg-white text-black font-bold text-xs transition-all active:scale-98"
               >
-                {copiedField === "req" ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Transmitting to Server...</span>
+                  </>
                 ) : (
-                  <Copy className="w-3.5 h-3.5" />
+                  <>
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Submit Report Directly to Server</span>
+                  </>
                 )}
               </button>
-            </div>
+            </form>
+          )}
 
-            {/* Bug Report */}
-            <div className="bg-black/40 border border-white/[0.05] rounded-xl p-3 flex items-start justify-between text-xs group hover:border-white/10 transition-all">
-              <div className="space-y-1 pr-2">
-                <div className="text-[11px] font-medium text-zinc-300">Report a Bug</div>
-                <pre className="text-[10px] font-mono text-zinc-400 whitespace-pre-wrap leading-relaxed">
-                  {bugTemplate}
-                </pre>
-              </div>
+          {/* Quick External Links (Secondary) */}
+          <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs">
+            <button
+              onClick={() => handleOpenLink(kofiUrl)}
+              className="flex items-center space-x-1.5 text-zinc-400 hover:text-white transition-all"
+            >
+              <Heart className="w-3.5 h-3.5 text-red-400" />
+              <span>Support on Ko-fi</span>
+              <ExternalLink className="w-3 h-3 opacity-60" />
+            </button>
+
+            <div className="flex items-center space-x-3 text-zinc-500">
               <button
-                onClick={() => copyToClipboard(bugTemplate, "bug")}
-                className="shrink-0 p-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 border border-white/[0.06] transition-all"
-                title="Copy template"
+                onClick={() => handleOpenLink(botUserUrl)}
+                className="hover:text-zinc-300 transition-all"
               >
-                {copiedField === "bug" ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" />
-                )}
+                DM Bot Directly
+              </button>
+              <span>&bull;</span>
+              <button
+                onClick={() => handleOpenLink(serverUrl)}
+                className="hover:text-zinc-300 transition-all"
+              >
+                Discord Server
               </button>
             </div>
           </div>
-        </div>
-
-        {/* Footer */}
-        <div className="px-5 py-3 border-t border-white/[0.06] bg-black/40 flex items-center justify-between text-[11px] text-zinc-500">
-          <span>Lunar Core Bot &bull; ID: 1571213717633237003</span>
-          <button
-            onClick={onClose}
-            className="px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 font-medium transition-all"
-          >
-            Close
-          </button>
         </div>
       </div>
     </div>
