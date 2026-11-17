@@ -663,7 +663,9 @@ async function logout() {
 }
 
 function csvEscape(value) {
-  return `"${String(value ?? "").replace(/"/g, '""')}"`;
+  const text = String(value ?? "").replace(/"/g, '""');
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe}"`;
 }
 
 function downloadFile(name, type, content) {
