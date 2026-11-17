@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="WCAG 2.2 AA conformance target, keyboard shortcuts, motion and contrast controls, and feedback channels.">
+<meta name="description" content="WCAG 2.2 AA conformance target, keyboard operation, motion and contrast controls, and feedback channels.">
 <title>Accessibility Statement — LunarQuest</title>
 <link rel="icon" href="/lunar-mark.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -27,23 +27,24 @@
 </header>
 <main class="legal-shell">
   <aside class="legal-sidebar">
-    <div class="legal-kicker">Legal / 06</div>
+    <div class="legal-kicker">Legal / 07</div>
     <h1>Accessibility Statement</h1>
-    <p>WCAG 2.2 AA conformance target, keyboard shortcuts, motion and contrast controls, and feedback channels.</p>
-    <div class="legal-meta"><span>Source updated</span><span>November 17, 2026</span></div>
-    <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/legal/data/"><span>05</span>Data</a><a href="/legal/accessibility/" aria-current="page"><span>06</span>A11Y</a><a href="/legal/license/"><span>07</span>License</a></nav>
+    <p>WCAG 2.2 AA conformance target, keyboard operation, motion and contrast controls, and feedback channels.</p>
+    <div class="legal-meta"><span>Source updated</span><span>November 18, 2026</span></div>
+    <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/legal/data/"><span>05</span>Data</a><a href="/legal/license/"><span>06</span>License</a><a href="/legal/accessibility/" aria-current="page"><span>07</span>A11Y</a></nav>
   </aside>
   <article class="legal-content">
 <p><strong>Published by Project Lunar</strong>
-<strong>Last Reviewed:</strong> November 17, 2026
-<strong>Applies to:</strong> LunarQuest desktop application, website, community leaderboard, admin console, and browser extension.</p>
+<strong>Last Revised:</strong> November 18, 2026
+<strong>Effective Date:</strong> November 18, 2026
+<strong>Applies to:</strong> LunarQuest desktop application, website, community leaderboard, admin console, and the LunarQuest Video Shield browser extension and bookmarklet.</p>
 <hr>
 <h2>1. OUR COMMITMENT</h2>
 <p>LunarQuest is committed to being usable by people with visual, motor, vestibular, auditory, and cognitive disabilities. We build accessibility into the product structure itself rather than layering a third-party overlay on top of it.</p>
 <p>This statement describes our conformance target, the controls we provide, and how to tell us where we fall short. It is published in line with the transparency expectations of the <strong>European Accessibility Act (Directive (EU) 2019/882)</strong>, the <strong>Web Accessibility Directive</strong>, and the <strong>Rights of Persons with Disabilities Act (RPwD)</strong>.</p>
 <hr>
 <h2>2. CONFORMANCE TARGET</h2>
-<p>We design and test against <strong>WCAG 2.2 Level AA</strong> and the <strong>WAI-ARIA 1.2</strong> authoring practices.</p>
+<p>We design and test against <strong>WCAG 2.2 Level AA</strong> and the <strong>WAI-ARIA 1.2</strong> authoring practices. This target is aligned with international accessibility standards, including <strong>EN 301 549</strong> (European Union), the <strong>Americans with Disabilities Act (ADA)</strong> and Section 508 (United States), and <strong>India&#39;s Rights of Persons with Disabilities Act, 2016 (RPwD Act)</strong> together with <strong>IS 17802</strong> (India).</p>
 <div class="legal-table"><table>
 <thead>
 <tr>
@@ -53,11 +54,11 @@
 </thead>
 <tbody><tr>
 <td align="left">Perceivable</td>
-<td align="left">Text alternatives for icon-only controls and diagrams, live regions for status changes, no information carried by colour alone, support for 200% text scaling.</td>
+<td align="left">Text alternatives for icon-only controls and diagrams, live regions for status changes, no information carried by colour alone, <strong>200% text zoom reflow</strong>, native <strong>High Contrast</strong> mode with ≥ 7:1 AAA text contrast plus explicit text status badges.</td>
 </tr>
 <tr>
 <td align="left">Operable</td>
-<td align="left">Full keyboard operation, visible focus rings, skip links on every surface, no drag-only interactions, 24×24 px minimum targets.</td>
+<td align="left">Full keyboard operation (<code>Tab</code>, <code>Enter</code>, <code>Escape</code>, roving focus, skip links), visible focus rings, no drag-only interactions, 24×24 px minimum targets.</td>
 </tr>
 <tr>
 <td align="left">Understandable</td>
@@ -65,7 +66,7 @@
 </tr>
 <tr>
 <td align="left">Robust</td>
-<td align="left">Semantic HTML, native <code>&lt;dialog&gt;</code> modals, explicit ARIA roles, tested with VoiceOver, NVDA, and JAWS.</td>
+<td align="left">Semantic HTML, native <code>&lt;dialog&gt;</code> modals, explicit ARIA landmarks and live regions, tested with <strong>VoiceOver</strong>, <strong>NVDA</strong>, and <strong>JAWS</strong>.</td>
 </tr>
 </tbody></table></div>
 <p>Formal conformance is a continuing effort. Where a section below lists a known limitation, we say so rather than claiming completeness.</p>
@@ -113,11 +114,13 @@
 <h2>4. ACCESSIBILITY SETTINGS</h2>
 <h3>Desktop application — Settings → Appearance → Accessibility</h3>
 <ul>
-<li><strong>Reduced motion:</strong> <code>Auto (OS)</code> / <code>On</code> / <code>Off</code>. When enabled, tilt, radar sweeps, pulsing dots, and sliding transitions are replaced with near-instant opacity states.</li>
-<li><strong>High contrast:</strong> <code>Auto (OS)</code> / <code>On</code> / <code>Off</code>. Hairlines are lifted to a visible weight and secondary text is raised to AAA contrast.</li>
-<li><strong>Text size:</strong> <code>Default (100%)</code> / <code>Large (115%)</code> / <code>Larger (130%)</code>. Layout reflows rather than clipping.</li>
+<li><strong>Reduced motion:</strong> <code>Auto (OS)</code> / <code>On</code> / <code>Off</code>. When enabled, 3D scroll tilt, radar sweeps, pulsing dots, and sliding transforms are replaced with near-instant opacity states — a vestibular and photosensitive-epilepsy safeguard.</li>
+<li><strong>High contrast:</strong> <code>Auto (OS)</code> / <code>On</code> / <code>Off</code>. Hairlines are lifted to a visible weight, secondary text reaches <strong>≥ 7:1 AAA contrast</strong>, and status dots always carry an explicit <code>[ACTIVE]</code> / <code>[OFFLINE]</code>-style text label.</li>
+<li><strong>Text size:</strong> <code>Default (100%)</code> / <code>Large (115%)</code> / <code>Larger (130%)</code>. Layout reflows rather than clipping; the app remains usable at <strong>200%</strong> browser or OS zoom.</li>
 </ul>
 <p>These settings override the operating-system flags and are stored locally on your device.</p>
+<h3>Video Shield — keyboard-only setup</h3>
+<p>The bookmarklet never requires dragging. Use <strong>Copy bookmarklet URL</strong>, then add a bookmark by keyboard (⌘⌥B / Ctrl+Shift+O → Add bookmark) and paste the <code>javascript:</code> URL. Dragging the chip is an optional shortcut only.</p>
 <h3>Website — footer → Accessibility preferences</h3>
 <p>The same three controls are available on the public site without an account, and persist locally.</p>
 <h3>Audio-optional feedback</h3>
@@ -133,11 +136,11 @@
 <hr>
 <h2>6. FEEDBACK AND SELF-SERVICE</h2>
 <ul>
-<li><strong>Report an accessibility barrier:</strong> email <code>contact.theraj01@gmail.com</code> with the page or screen, the assistive technology you use, and what you expected.</li>
-<li><strong>Request a change:</strong> open an issue on the official repository issue tracker.</li>
+<li><strong>Report an accessibility barrier or request an accommodation:</strong> email <code>contact.theraj01@gmail.com</code> with the page or screen, the assistive technology you use, and what you expected.</li>
+<li><strong>In-app:</strong> <strong>Settings → Support and report desk</strong> delivers the report directly to our triage queue.</li>
+<li><strong>Response commitment:</strong> we acknowledge accessibility feedback and accommodation requests within <strong>forty-eight (48) hours</strong>, and prioritise verified barriers in the next patch release.</li>
 <li><strong>Data controls:</strong> opt in or out of the community leaderboard at any time in Settings → Privacy, and erase your public record self-serve from Settings → Privacy or the leaderboard website. No email is required.</li>
 </ul>
-<p>We aim to acknowledge accessibility reports and prioritise fixes in the next patch release.</p>
 </article>
 </main>
 <footer class="legal-footer">

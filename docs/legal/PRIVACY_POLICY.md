@@ -1,14 +1,16 @@
 # LUNARQUEST COMPREHENSIVE PRIVACY POLICY
 
-**Last Revised: November 16, 2026**  
-**Effective Date: November 16, 2026**
+**Last Revised: November 18, 2026**  
+**Effective Date: November 18, 2026**
 
 ---
 
 ### PREAMBLE: ZERO-SURVEILLANCE ARCHITECTURAL COMMITMENT
 Project Lunar and its contributors ("Project Lunar", "we", "us", or "our") hold the fundamental privacy rights and digital autonomy of software users in the highest regard. LunarQuest ("LunarQuest", the "Application", or the "Software") is fundamentally conceived, engineered, and maintained pursuant to an uncompromising **Privacy-by-Design** and **Local-Execution-First** paradigm.
 
-This Privacy Policy ("Policy") provides exhaustive legal disclosure detailing how information is handled, processed, safeguarded, and isolated during the operation of LunarQuest across host operating systems including Apple macOS and Microsoft Windows.
+This Privacy Policy ("Policy") provides exhaustive legal disclosure detailing how information is handled, processed, safeguarded, and isolated during the operation of LunarQuest across host operating systems including **Apple macOS, Microsoft Windows, and GNU/Linux**, together with the bundled **LunarQuest Video Shield** browser extension and bookmarklet.
+
+**Scope of the Video Shield.** The Video Shield runs only inside `discord.com` pages that you open. It performs local DOM visibility observation and audio muting so a quest video keeps playing at 1.0× while its tab is unfocused. It makes **zero network requests**, performs **no remote logging**, reads **no Discord storage, cookies, or account data**, and never touches authentication tokens or credentials. Its full source is visible in the unpacked extension folder for local inspection.
 
 ---
 
@@ -78,13 +80,22 @@ The compiled executable artifacts are strictly limited to the necessary Tauri / 
 - Project Lunar does NOT "sell", "share", or "monetize" consumer personal information as defined under the CCPA/CPRA.
 - Project Lunar does not maintain behavioral advertising profiles or cross-context tracking databases.
 
+**6.3 India Digital Personal Data Protection Act, 2023 (DPDP Act) & Global Statutory Rights:**
+- Where the DPDP Act 2023 applies, Project Lunar acts as a Data Fiduciary only for the optional leaderboard data you explicitly consent to publish, and processes it solely for the purpose described in Section 7. Consent is free, specific, informed, unconditional, and revocable at any time under Section 6 of the DPDP Act 2023.
+- You may exercise rights of access, correction, erasure, grievance redressal, and nomination through the self-serve controls in Section 7.5 or by contacting `contact.theraj01@gmail.com`.
+- **Consumer Statutory Rights Savings Clause:** Nothing in this Policy limits any non-waivable right you hold under applicable consumer-protection, accessibility, or data-protection law in your country of residence, including the DPDP Act 2023 (India), GDPR (EU/EEA), UK GDPR, CCPA/CPRA (California), and the Australian Privacy Principles.
+
 ---
 
 ### 7. PUBLIC GAMEPLAY TELEMETRY & COMMUNITY LEADERBOARD (CLOUDFLARE EDGE SERVICE)
-**7.1 Nature and Default Activation of Public Gameplay Telemetry:**
-Public gameplay telemetry is **off by default**. LunarQuest transmits **zero network packets** to the leaderboard service until you explicitly opt in from Settings → Privacy (or the Leaderboard screen) by enabling "Community leaderboard". Consent is affirmative and revocable: unchecking the toggle in LunarQuest settings stops all future transmission, and the self-serve erasure controls in Section 7.5 remove any record already published. **No sensitive credentials, passwords, or personal communications are ever transmitted.**
+**7.1 Default State — Strictly Disabled (100% Offline):**
+Community Leaderboard telemetry is **STRICTLY DISABLED BY DEFAULT**. On a fresh installation LunarQuest operates in a **100% offline, zero-telemetry state** and transmits **ZERO data** — no request is ever sent to the leaderboard endpoint — unless and until you explicitly opt in from **Settings → Privacy** (or the Leaderboard screen).
 
-If you never opt in, the application operates entirely locally and no leaderboard record is ever created.
+Opt-in requires an affirmative, informed act: enabling the **Community leaderboard** control after confirming the consent statement *"I agree to share my public alias, platform, and completed quest statistics on the public LunarQuest leaderboard."* This matches the lawful basis in the Terms of Service (§5.2 and §5.4(a)) and the Data Collection Charter (§4) under **GDPR Article 6(1)(a)**.
+
+Consent is revocable at any time: disabling the toggle stops all future transmission immediately, and the self-serve erasure controls in Section 7.5 remove any record already published. **No sensitive credentials, passwords, tokens, or personal communications are ever transmitted.**
+
+If you never opt in, no leaderboard record is ever created and the Software never contacts the community ledger.
 
 **7.2 Permitted Telemetry Categories (Strictly Public & Non-Sensitive):**
 Pursuant to the principle of **Data Minimization (GDPR Article 5(1)(c))**, only the following non-sensitive attributes are collected:
@@ -92,7 +103,7 @@ Pursuant to the principle of **Data Minimization (GDPR Article 5(1)(c))**, only 
 2. **Operating System Platform:** High-level platform classification (`macOS`, `Windows`, `Linux`).
 3. **Quest Completion Statistics:** The Discord Application ID, game title (e.g., `Delta Force`), quest campaign name, emulated duration in minutes, and estimated Orbs earned.
 4. **Cumulative Counters:** Total count of completed quests, total minutes emulated, and ISO 8601 timestamps of quest completions.
-5. **Client Version:** Semantic application version string (e.g., `1.5.1`).
+5. **Client Version:** Semantic application version string (e.g., `1.5.3`).
 6. **Device Identifier:** A random UUID generated on your device. It is stored only as a server-side one-way hash and exists solely so you can erase your own record without an account. It is never displayed and never used for advertising or cross-site tracking.
 
 **Not collected:** Discord snowflake IDs, avatar glyphs, email addresses, IP addresses in plaintext, chat or direct messages, and any local file paths.
@@ -108,14 +119,15 @@ Under NO circumstance does Project Lunar, LunarQuest, or the Cloudflare API requ
 To safeguard the community network against DDoS attacks, automated scraping, bot spamming, and fraudulent quest spoofing, Cloudflare edge nodes monitor traffic anomalies. Project Lunar administrators reserve the right to enforce administrative actions against malicious actors, including:
 - Immediate disqualification and removal from the public community leaderboard;
 - Temporary or permanent IP address blacklisting (`IP Ban`);
-- Forwarding abuse incident reports to designated security channels (`1572149879281688636`).
+- Forwarding abuse incident reports to designated internal security incident logs.
 
 **7.5 Data Retention and Right to be Forgotten (GDPR Article 17 / CCPA):**
 Any user may exercise their **Right to Erasure** at any time:
 - **Desktop app:** Settings → Privacy → **Erase my leaderboard data**. This withdraws consent, deletes the local handle and device identifier, and requests edge deletion in one action.
-- **Leaderboard website:** **Erase my handle** in the header or privacy section opens the same self-serve form.
-- **Automated API:** `POST /api/user/delete` with `{"deviceId": "<your-device-identifier>"}`. The identifier is shown in the app's privacy section when telemetry is enabled.
-- Upon receipt of the request, the public profile, handle, cumulative counters, and associated quest events are permanently and irreversibly expunged from the database. No email, support ticket, or account is required.
+- **Leaderboard website:** **Erase my handle** in the header, privacy section, or footer opens the same self-serve form.
+- **Automated API:** `POST https://lunarquest-leaderboard.pages.dev/api/user/delete` with `{"deviceId": "<your-device-identifier>", "erasureToken": "<your-erasure-token>"}`. Both values are shown in the app's Privacy section while telemetry is enabled.
+- **Right of Access (GDPR Article 15 / DPDP §11):** `GET https://lunarquest-leaderboard.pages.dev/api/user/logs?deviceId=<identifier>&token=<erasure-token>` returns your published profile and quest events. The request is authenticated by the erasure token, so only you can read the record bound to your device.
+- Upon receipt of the request, the public profile, handle, cumulative counters, and associated quest events are permanently and irreversibly expunged from the database, normally within sixty (60) seconds. No email, support ticket, or account is required.
 
 ---
 
@@ -128,11 +140,14 @@ While LunarQuest transmits no data to Project Lunar, the security of the local m
 ---
 
 ### 9. AMENDMENTS AND MODIFICATIONS TO THIS POLICY
-Project Lunar reserves the prerogative to amend, revise, or refine this Privacy Policy at intervals to reflect architectural updates, regulatory requirements, or platform modifications. When changes are made, the revised Policy will be published within the repository and packaged with subsequent releases of the Software, bearing an updated "Last Revised" date. Users are encouraged to inspect this document periodically.
+Project Lunar reserves the prerogative to amend, revise, or refine this Privacy Policy at intervals to reflect architectural updates, regulatory requirements, or platform modifications. When changes are made, the revised Policy will be published at **https://lunarquest.pages.dev/legal/privacy/** and packaged with subsequent releases of the Software, bearing an updated "Last Revised" date. Users are encouraged to inspect this document periodically.
 
 ---
 
 ### 10. CONTACT INFORMATION
-For formal legal, security, privacy, or data-handling inquiries regarding this Policy or the architectural safeguards of LunarQuest, you may contact the development and compliance team directly:
+For formal legal, security, privacy, or data-handling inquiries regarding this Policy or the architectural safeguards of LunarQuest, contact the compliance team through any of these channels:
 - **Email:** `contact.theraj01@gmail.com`
-- **Issue Tracker:** Official Project Lunar repository issue tracker.
+- **In-app:** **Settings → Support and report desk** (routes through the in-app Support & Report Desk).
+- **Website:** **https://lunarquest.pages.dev** (Legal Center and self-serve erasure controls).
+
+We acknowledge privacy and data-subject requests within forty-eight (48) hours.

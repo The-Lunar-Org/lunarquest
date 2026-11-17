@@ -80,7 +80,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
           onKeyDown={onTabKeyDown}
           className="w-[210px] shrink-0 overflow-y-auto border-r border-[var(--border-subtle)] p-2"
         >
-          {LEGAL_DOCUMENTS.map((doc) => {
+          {LEGAL_DOCUMENTS.map((doc, index) => {
             const Icon = DOC_ICONS[doc.id] ?? FileText;
             return (
               <button
@@ -95,6 +95,9 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
                 className="sidebar-item"
                 onClick={() => setActiveId(doc.id)}
               >
+                <span className="w-[18px] shrink-0 font-mono text-[9px] text-[var(--text-tertiary)]">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
                 <Icon className="h-4 w-4" />
                 <span className="min-w-0 flex-1 truncate">{doc.label}</span>
               </button>

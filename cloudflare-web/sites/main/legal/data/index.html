@@ -30,11 +30,11 @@
     <div class="legal-kicker">Legal / 05</div>
     <h1>Data Collection Charter</h1>
     <p>The exact public fields used by the optional leaderboard and the data that is never collected.</p>
-    <div class="legal-meta"><span>Source updated</span><span>November 17, 2026</span></div>
-    <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/legal/data/" aria-current="page"><span>05</span>Data</a><a href="/legal/accessibility/"><span>06</span>A11Y</a><a href="/legal/license/"><span>07</span>License</a></nav>
+    <div class="legal-meta"><span>Source updated</span><span>November 18, 2026</span></div>
+    <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/legal/data/" aria-current="page"><span>05</span>Data</a><a href="/legal/license/"><span>06</span>License</a><a href="/legal/accessibility/"><span>07</span>A11Y</a></nav>
   </aside>
   <article class="legal-content">
-<p><strong>Published by Project Lunar</strong><br><strong>Effective Date:</strong> November 16, 2026<br><strong>Infrastructure Host:</strong> Cloudflare Global Edge Network  </p>
+<p><strong>Published by Project Lunar</strong><br><strong>Last Revised:</strong> November 18, 2026<br><strong>Effective Date:</strong> November 18, 2026<br><strong>Infrastructure Host:</strong> Cloudflare Global Edge Network  </p>
 <hr>
 <h2>1. PURPOSE OF THIS CHARTER</h2>
 <p>This Charter establishes the strict legal, architectural, and data privacy boundaries governing the <strong>LunarQuest Public Community Leaderboard &amp; Quest Analytics Platform</strong>. It serves as an unambiguous guarantee to our users regarding what data is safe to collect, why it is safe, and how user privacy is safeguarded against surveillance and credential theft.</p>
@@ -86,7 +86,7 @@
 <td align="left">Publicly known reward value set by Discord.</td>
 </tr>
 <tr>
-<td align="left"><strong>Client Version</strong> (e.g. <code>1.5.1</code>)</td>
+<td align="left"><strong>Client Version</strong> (e.g. <code>1.5.3</code>)</td>
 <td align="left">Build Metadata</td>
 <td align="center">Yes <strong>SAFE</strong></td>
 <td align="left">Used only to verify runner compatibility; contains no personal data.</td>
@@ -95,7 +95,13 @@
 <td align="left"><strong>Device Identifier</strong> (random UUID)</td>
 <td align="left">Erasure Key</td>
 <td align="center">Yes <strong>SAFE</strong></td>
-<td align="left">Stored only as a one-way hash so you can erase your own record without an account.</td>
+<td align="left">Stored only as a one-way salted hash so you can erase your own record without an account.</td>
+</tr>
+<tr>
+<td align="left"><strong>Erasure Token</strong> (random UUID)</td>
+<td align="left">Erasure Proof</td>
+<td align="center">Yes <strong>SAFE</strong></td>
+<td align="left">Client-generated. Stored only as a one-way salted hash and never displayed publicly; proves ownership for erasure and access requests.</td>
 </tr>
 <tr>
 <td align="left"><strong>Discord Auth Token / Session Cookies</strong></td>
@@ -125,7 +131,13 @@
 <td align="left"><strong>Persistent Plaintext IP Addresses</strong></td>
 <td align="left">Network Identifier</td>
 <td align="center"><strong>STRICTLY FORBIDDEN</strong></td>
-<td align="left">Cloudflare Edge strips/anonymizes IP before writing to database.</td>
+<td align="left">Never written to D1. Rate-limit keys use a salted SHA-256 hash that rotates daily.</td>
+</tr>
+<tr>
+<td align="left"><strong>Discord Snowflake IDs</strong></td>
+<td align="left">Account Identifier</td>
+<td align="center"><strong>STRICTLY FORBIDDEN</strong></td>
+<td align="left"><strong>NEVER COLLECTED.</strong> Not accepted in any leaderboard payload and not stored.</td>
 </tr>
 </tbody></table></div>
 <hr>
@@ -133,7 +145,7 @@
 <p>Participation in the Community Leaderboard is strictly <strong>opt-in</strong>:</p>
 <ul>
 <li><strong>Default State:</strong> 100% Offline &amp; Zero Telemetry. If you do not opt in, nothing is ever transmitted.</li>
-<li><strong>Opt-In Requirement:</strong> The user must explicitly enable the <strong>Community leaderboard</strong> toggle in Settings → Privacy, which carries the consent text:<br><em>&quot;I agree to share my public alias, platform, and completed quest statistics on the public LunarQuest leaderboard.&quot;</em></li>
+<li><strong>Opt-In Requirement:</strong> The user must explicitly tick the consent checkbox and then enable the <strong>Community leaderboard</strong> control in Settings → Privacy. The checkbox carries the exact consent text:<br><em>&quot;I agree to share my public alias, platform, and completed quest statistics on the public LunarQuest leaderboard.&quot;</em></li>
 <li><strong>Revocability:</strong> Consent may be withdrawn at any time by disabling the toggle in LunarQuest settings, or by using <strong>Erase my leaderboard data</strong> in Settings → Privacy.</li>
 </ul>
 <hr>
@@ -142,12 +154,14 @@
 <p>Any user who has submitted data to the leaderboard can permanently erase their profile and all associated quest history at any time without providing a reason:</p>
 <ul>
 <li><strong>Desktop App:</strong> Settings → Privacy → <strong>Erase my leaderboard data</strong> (withdraws consent and deletes locally and at the edge).</li>
-<li><strong>Web Interface:</strong> Open <strong>Erase my handle</strong> on the leaderboard website and submit your device identifier.</li>
-<li><strong>Automated API:</strong> Dispatch a <code>POST</code> request to <code>https://&lt;your-worker-domain&gt;/api/user/delete</code> with <code>{&quot;deviceId&quot;: &quot;&lt;your-device-identifier&gt;&quot;}</code>. The identifier is shown in the app&#39;s privacy section while telemetry is enabled.</li>
-<li>All records in Cloudflare D1 are permanently removed. No email or support ticket is required.</li>
+<li><strong>Web Interface:</strong> Open <strong>Erase my handle</strong> on the leaderboard website (header, privacy section, or footer) and submit your device identifier together with the erasure token shown in the app&#39;s Privacy section.</li>
+<li><strong>Automated API:</strong> Dispatch a <code>POST</code> request to <code>https://lunarquest-leaderboard.pages.dev/api/user/delete</code> with <code>{&quot;deviceId&quot;: &quot;&lt;your-device-identifier&gt;&quot;, &quot;erasureToken&quot;: &quot;&lt;your-erasure-token&gt;&quot;}</code>. Only the salted hash of each value is stored, so possessing the token is what authorises deletion — third parties cannot grief-erase your record.</li>
+<li>All records in Cloudflare D1 (profile, quest events, moderation state) are permanently removed, normally within sixty (60) seconds. No email or support ticket is required.</li>
 </ul>
-<h3>5.2 Right to Access &amp; Transparency (GDPR Article 15)</h3>
-<p>Anyone can query the full public quest history associated with their pseudonym at <code>https://&lt;your-worker-domain&gt;/api/user/logs?userId=&lt;id&gt;</code>.</p>
+<h3>5.2 Right to Access &amp; Transparency (GDPR Article 15 / DPDP §11)</h3>
+<p>You can retrieve the full published history bound to your device at:
+<code>GET https://lunarquest-leaderboard.pages.dev/api/user/logs?deviceId=&lt;your-device-identifier&gt;&amp;token=&lt;your-erasure-token&gt;</code></p>
+<p>The request is authenticated by the erasure token and returns only your own profile and quest events. Public pseudonym lookups are intentionally not offered, because they would let third parties enumerate another person&#39;s activity history.</p>
 <h3>5.3 CCPA/CPRA &quot;Do Not Sell or Share My Data&quot;</h3>
 <p>Project Lunar does not sell, broker, or monetize user data. All telemetry is used exclusively for community leaderboard gamification.</p>
 <hr>
@@ -155,18 +169,37 @@
 <p>Our web platform is hosted on the Cloudflare global network, providing:</p>
 <ol>
 <li><strong>DDoS Protection &amp; Web Application Firewall (WAF):</strong> Mitigates abusive automated queries.</li>
-<li><strong>Payload Sanitization &amp; Security Shield:</strong> The Cloudflare Worker automatically inspects incoming payloads and rejects any requests containing sensitive credential patterns (e.g. <code>token</code>, <code>password</code>, <code>bearer</code>).</li>
+<li><strong>Payload Sanitization &amp; Security Shield:</strong> The Cloudflare Worker inspects every telemetry, erasure, and support-report payload before it reaches the database. Requests matching Discord user-token shapes, <code>Bearer</code> credentials, <code>password</code>, or <code>authorization</code> patterns are rejected with <strong>400 Bad Request</strong> and are never written to D1 or KV.</li>
+<li><strong>No Plaintext Network Addresses:</strong> Rate-limit keys use a salted SHA-256 hash of the client address that rotates every UTC day. Plaintext IP addresses are never written to any table, and no IP address is ever returned by the public API.</li>
 <li><strong>Transport Layer Security (TLS 1.3):</strong> All traffic is encrypted in transit using industry-standard TLS.</li>
 </ol>
 <hr>
-<h2>7. DEVELOPER &amp; AUDIT VERIFICATION</h2>
-<p>All code for the desktop application, the Cloudflare worker API, and the web frontend is open-source and auditable within this repository:</p>
+<h2>7. CLIENT-SIDE TRANSPARENCY &amp; INTEGRITY VERIFICATION</h2>
+<p>LunarQuest is proprietary, closed-source software distributed through <strong><a href="https://lunarquest.pages.dev">https://lunarquest.pages.dev</a></strong>. You do not need source-code access to verify the claims in this Charter; every guarantee below can be confirmed locally.</p>
+<h3>7.1 Verify the offline default (zero packets)</h3>
+<ol>
+<li>Install the app and <strong>do not</strong> opt in.</li>
+<li>Open your operating system&#39;s network monitor (Activity Monitor → Network, Windows Resource Monitor, or <code>nethogs</code>/<code>ss</code> on GNU/Linux) or a local proxy such as mitmproxy.</li>
+<li>Launch quest sessions and observe the process. With <strong>Community leaderboard</strong> disabled in Settings → Privacy, no connection is opened to <code>lunarquest-leaderboard.pages.dev</code> and no telemetry payload is produced. Only user-initiated, public catalog/download requests appear.</li>
+</ol>
+<h3>7.2 Verify binary integrity</h3>
 <ul>
-<li>Worker Endpoint: <code>cloudflare-web/functions/api/[[route]].js</code></li>
-<li>Web Frontend: <code>cloudflare-web/public/index.html</code></li>
-<li>Database Schema: <code>cloudflare-web/schema.sql</code></li>
-<li>Privacy Policy: <code>PRIVACY_POLICY.md</code> (Section 7)</li>
+<li>Every release publishes a <code>SHA256SUMS.txt</code> manifest alongside the installers at <strong><a href="https://lunarquest.pages.dev/downloads/">https://lunarquest.pages.dev/downloads/</a></strong>.</li>
+<li>Compute the hash of your downloaded artifact (<code>shasum -a 256</code> on macOS/Linux, <code>Get-FileHash</code> on Windows) and compare it with the published manifest before installing.</li>
 </ul>
+<h3>7.3 Inspect the browser extension locally</h3>
+<ul>
+<li>The Video Shield is exported as an unpacked MV3 folder from the app (<code>Video Quests → Export extension folder</code>).</li>
+<li>Open the folder and read <code>manifest.json</code>, <code>content.js</code>, <code>bridge.js</code>, and <code>popup.js</code> in any text editor.</li>
+<li>The extension declares only the <code>storage</code> permission and runs only on <code>https://discord.com/*</code>. It contains no network calls; you can confirm this by searching the scripts for <code>fetch</code>, <code>XMLHttpRequest</code>, and <code>sendBeacon</code>, and by watching the extension&#39;s network activity in <code>chrome://extensions</code>.</li>
+</ul>
+<h3>7.4 Inspect live API behaviour</h3>
+<ul>
+<li><code>GET https://lunarquest-leaderboard.pages.dev/api/legal</code> returns the machine-readable data boundary: lawful basis, default state, stored fields, rejected fields, and erasure/access endpoints.</li>
+<li>Public leaderboard responses contain only the fields documented in Section 3 of this Charter.</li>
+</ul>
+<h3>7.5 Report a discrepancy</h3>
+<p>If any verification above contradicts this Charter, contact <code>contact.theraj01@gmail.com</code> or open the in-app <strong>Support &amp; Report Desk</strong>. Verified discrepancies are treated as security defects and prioritised.</p>
 </article>
 </main>
 <footer class="legal-footer">

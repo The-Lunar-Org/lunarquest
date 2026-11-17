@@ -294,6 +294,18 @@ export interface ChangelogPreviewEntry {
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
   {
+    version: "1.5.3",
+    title: "Legal Suite Correction & Enforced Data Boundaries",
+    date: "November 18, 2026",
+    summary:
+      "All seven legal documents now match the shipped code and closed-source distribution model. Consent is an explicit checkbox, erasure and access are authenticated by a client-generated token, credential-shaped payloads are rejected at the edge, and the Accessibility Statement is published as LEGAL / 07.",
+    highlights: [
+      { type: "legal", description: "Telemetry is strictly off by default with zero packets until opt-in; the Privacy Policy now matches the Terms and Data Charter." },
+      { type: "security", description: "The edge rejects Discord-token, Bearer, password, and authorization patterns, stores only daily-salted IP hashes, and requires an erasure token for Art. 15/17 requests." },
+      { type: "legal", description: "Published LEGAL / 07 Accessibility Statement and unified every document on the November 18, 2026 revision date." },
+    ],
+  },
+  {
     version: "1.5.2",
     title: "Accessible by Structure, Honest by Policy",
     date: "November 17, 2026",

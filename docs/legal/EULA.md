@@ -1,12 +1,12 @@
 # LUNARQUEST END-USER LICENSE AGREEMENT ("EULA")
 
-**Last Revised: November 17, 2026**  
-**Effective Date: November 17, 2026**
+**Last Revised: November 18, 2026**  
+**Effective Date: November 18, 2026**
 
 ---
 
 ### IMPORTANT NOTICE TO ALL USERS: BINDING LEGAL AGREEMENT
-PLEASE CAREFULLY REVIEW THIS END-USER LICENSE AGREEMENT ("EULA" OR "AGREEMENT") BEFORE DOWNLOADING, INSTALLING, COPYING, RUNNING, OR USING THE LUNARQUEST APPLICATION, ITS DESKTOP BINARIES, PLATFORM RUNNERS, USER INTERFACE, ACCOMPANYING DOCUMENTATION, AND ASSOCIATED SOFTWARE ARTIFACTS (COLLECTIVELY, THE "SOFTWARE"), DEVELOPED BY PROJECT LUNAR ("LICENSOR", "WE", "US", OR "PROJECT LUNAR").
+PLEASE CAREFULLY REVIEW THIS END-USER LICENSE AGREEMENT ("EULA" OR "AGREEMENT") BEFORE DOWNLOADING, INSTALLING, COPYING, RUNNING, OR USING THE LUNARQUEST APPLICATION, ITS DESKTOP BINARIES, PLATFORM RUNNERS, USER INTERFACE, THE LUNARQUEST VIDEO SHIELD BROWSER EXTENSION AND BOOKMARKLET, ACCOMPANYING DOCUMENTATION, AND ASSOCIATED SOFTWARE ARTIFACTS (COLLECTIVELY, THE "SOFTWARE"), DEVELOPED BY PROJECT LUNAR ("LICENSOR", "WE", "US", OR "PROJECT LUNAR").
 
 BY CLICKING "I AGREE", DOWNLOADING, INSTALLING, EXECUTING, OR OTHERWISE USING THE SOFTWARE, YOU ("USER", "LICENSEE", OR "YOU") CONFIRM THAT YOU HAVE READ, UNDERSTOOD, AND AGREE TO BE UNCONDITIONALLY BOUND BY ALL PROVISIONS OF THIS EULA. 
 
@@ -15,7 +15,7 @@ BY CLICKING "I AGREE", DOWNLOADING, INSTALLING, EXECUTING, OR OTHERWISE USING TH
 ---
 
 ### 1. GRANT OF LIMITED, REVOCABLE LICENSE
-**1.1 License Scope:** Subject to your ongoing, strict compliance with all provisions of this EULA and the Proprietary Software License (`LICENSE`), Licensor hereby grants you a personal, revocable, non-exclusive, non-transferable, non-sublicensable, royalty-free, limited license to install and execute the compiled binary distributions of the Software solely on hardware that you personally own or legitimately control, running compatible versions of Apple macOS, Microsoft Windows, or GNU/Linux.
+**1.1 License Scope:** Subject to your ongoing, strict compliance with all provisions of this EULA and the Proprietary Software License (`LICENSE`), Licensor hereby grants you a personal, revocable, non-exclusive, non-transferable, non-sublicensable, royalty-free, limited license to install and execute the compiled binary distributions of the Software — including the bundled **LunarQuest Video Shield** browser extension and bookmarklet — solely on hardware that you personally own or legitimately control, running compatible versions of Apple macOS, Microsoft Windows, or GNU/Linux.
 
 **1.2 Non-Commercial Evaluation & Personal Companion Use:** This license is granted strictly for personal, non-commercial, developer interoperability, and simulation testing purposes. You may not sell, resell, rent, lease, sublicense, distribute on a commercial basis, host as a commercial cloud service, or monetize the Software or its compiled binaries in any manner.
 
@@ -97,7 +97,7 @@ You represent and warrant that: (a) You are not located in, under the control of
 ### 10. DISPUTE RESOLUTION: MANDATORY BINDING ARBITRATION & CLASS ACTION WAIVER
 **10.1 Good-Faith Informal Consultation:** Before initiating any formal legal proceeding, you and Project Lunar agree to engage in informal, good-faith consultations for a minimum of thirty (30) days following receipt of written notice specifying the details of the dispute.
 
-**10.2 Mandatory Individual Arbitration:** Any controversy, dispute, claim, or difference arising out of or relating to this EULA, the breach thereof, or the Software shall be resolved exclusively through final and binding individual arbitration administered by an established international arbitration forum, rather than in a court of law.
+**10.2 Mandatory Individual Arbitration:** Any controversy, dispute, claim, or difference arising out of or relating to this EULA, the breach thereof, or the Software shall be resolved exclusively through final and binding individual arbitration administered by **JAMS** under its **Streamlined Arbitration Rules & Procedures** (or, where JAMS is unavailable, the American Arbitration Association under its **Consumer Arbitration Rules**). If neither administrator can hear the dispute, the parties shall agree on a comparable arbitral seat; absent agreement, arbitration shall be seated in the State of California, United States. Either party may instead bring an individual claim in **small-claims court** if the claim qualifies. This clause does not prevent you from exercising any non-waivable statutory right.
 
 **10.3 CLASS ACTION & JURY TRIAL WAIVER:** YOU AND PROJECT LUNAR EXPRESSLY AND IRREVOCABLY WAIVE ANY RIGHT TO COMMENCE, JOIN, OR PARTICIPATE IN ANY CLASS ACTION, COLLECTIVE ACTION, PRIVATE ATTORNEY GENERAL ACTION, OR REPRESENTATIVE PROCEEDING AGAINST THE OTHER PARTY. ALL DISPUTES MUST BE ADJUDICATED ON AN INDIVIDUAL BASIS. YOU EXPLICITLY WAIVE ANY RIGHT TO A TRIAL BY JURY.
 
@@ -112,8 +112,12 @@ You represent and warrant that: (a) You are not located in, under the control of
 
 ---
 
-### 12. GOVERNING LAW & SEVERABILITY
+### 12. GOVERNING LAW, CONSUMER RIGHTS & SEVERABILITY
 This EULA shall be governed by and construed in accordance with the substantive laws of the State of California, United States of America, without regard to conflict of laws principles. The United Nations Convention on Contracts for the International Sale of Goods (CISG) is expressly disclaimed. If any provision of this EULA is held to be invalid, void, or unenforceable, that provision shall be enforced to the maximum extent permissible and all other provisions shall remain in full force and effect.
+
+**12.1 Consumer Statutory Rights Savings Clause:** Nothing in this EULA excludes, restricts, or waives any right or remedy you hold under mandatory consumer-protection, accessibility, or data-protection law in your country of residence, including the **India Digital Personal Data Protection Act, 2023 (DPDP Act)**, the **GDPR (EU/EEA)**, **UK GDPR**, and the **CCPA/CPRA (California)**. Where any provision conflicts with such mandatory law, that law prevails to the minimum extent necessary.
+
+**12.2 Data-Protection Rights:** Rights of access, correction, erasure, grievance redressal, and nomination under the DPDP Act 2023 and GDPR Articles 15–21 are exercised through the self-serve controls documented in the Privacy Policy and Data Collection Charter, or by emailing `contact.theraj01@gmail.com`. We acknowledge such requests within forty-eight (48) hours.
 
 ---
 

@@ -234,6 +234,79 @@ function getClientIp(request) {
   );
 }
 
+/**
+ * Rate limiting must never persist a plaintext IP (Charter §3).
+ * The identifier is a salted SHA-256 hash that rotates every UTC day, so the
+ * rate-limit keys cannot be linked back to a network address or across days.
+ */
+async function hashClientIp(request, env) {
+  const day = new Date().toISOString().slice(0, 10);
+  return sha256Hex(`${getClientIp(request)}:${day}:${env.HASH_PEPPER}`);
+}
+
+/**
+ * Charter §6.2 credential shield. Reject payloads that carry Discord tokens,
+ * bearer credentials, passwords, or authorization headers before they reach D1.
+ */
+const CREDENTIAL_PATTERNS = [
+  /[\w-]{24}\.[\w-]{6}\.[\w-]{27,}/,
+  /mfa\.[\w-]{84}/,
+  /\bBearer\s+[A-Za-z0-9._~+/-]+=*/i,
+  /\bpassword\b/i,
+  /\bauthorization\b/i,
+];
+
+const CREDENTIAL_KEYS = new Set([
+  "token",
+  "accesstoken",
+  "access_token",
+  "authtoken",
+  "discordtoken",
+  "sessiontoken",
+  "bearer",
+  "password",
+  "authorization",
+  "cookie",
+  "cookies",
+]);
+
+function findCredentialKey(value, depth = 0) {
+  if (!value || typeof value !== "object" || depth > 4) return null;
+  for (const [key, nested] of Object.entries(value)) {
+    const normalized = String(key).toLowerCase().replace(/[^a-z_]/g, "");
+    if (CREDENTIAL_KEYS.has(normalized)) return key;
+    const nestedHit = findCredentialKey(nested, depth + 1);
+    if (nestedHit) return nestedHit;
+  }
+  return null;
+}
+
+/** Returns { payload } or { status, error }. */
+async function readShieldedJson(request, maxLength) {
+  const contentType = request.headers.get("content-type") || "";
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (!contentType.includes("application/json") || contentLength > maxLength) {
+    return { status: 413, error: "Invalid request body." };
+  }
+  const text = await request.text();
+  if (text.length > maxLength) {
+    return { status: 413, error: "Invalid request body." };
+  }
+  let payload;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    return { status: 400, error: "Invalid JSON body." };
+  }
+  if (CREDENTIAL_PATTERNS.some((pattern) => pattern.test(text)) || findCredentialKey(payload)) {
+    return {
+      status: 400,
+      error: "Payload rejected: credential patterns are never accepted.",
+    };
+  }
+  return { payload };
+}
+
 function bytesToHex(bytes) {
   return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -477,11 +550,12 @@ export async function onRequest(context) {
     path === "admin/login" ||
     path === "telemetry/quest-complete" ||
     path === "user/delete" ||
+    path === "user/logs" ||
     path === "reports";
   if (needsPepper && !env.HASH_PEPPER) {
     return jsonResponse({ success: false, error: "Service unavailable." }, 503, origin);
   }
-  const needsDatabase = ["stats", "leaderboard", "telemetry/quest-complete", "user/delete", "reports"].includes(path);
+  const needsDatabase = ["stats", "leaderboard", "telemetry/quest-complete", "user/delete", "user/logs", "reports"].includes(path);
   if (needsDatabase && !db) {
     return jsonResponse({ success: false, error: "Leaderboard database is not configured." }, 503, origin);
   }
@@ -524,7 +598,7 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Invalid request." }, 400, origin);
       }
 
-      const ipHash = await sha256Hex(`${getClientIp(request)}:${env.HASH_PEPPER}`);
+      const ipHash = await hashClientIp(request, env);
       if ((await countAdminLoginFailures(db, ipHash)) >= ADMIN_LOGIN_MAX_FAILURES) {
         return jsonResponse({ success: false, error: "Too many attempts. Try again later." }, 429, origin);
       }
@@ -1037,23 +1111,22 @@ export async function onRequest(context) {
     }
 
     if (path === "telemetry/quest-complete" && request.method === "POST") {
-      const contentType = request.headers.get("content-type") || "";
-      const contentLength = Number(request.headers.get("content-length") || 0);
-      if (!contentType.includes("application/json") || contentLength > 8192) {
-        return jsonResponse({ success: false, error: "Invalid request body." }, 413, origin);
-      }
-
-      const ipHash = await sha256Hex(`${getClientIp(request)}:${env.HASH_PEPPER}`);
+      const ipHash = await hashClientIp(request, env);
       if (!(await checkRateLimit(db, ipHash, "telemetry", 8, 600))) {
         return jsonResponse({ success: false, error: "Rate limit exceeded." }, 429, origin);
       }
 
-      const payload = await request.json();
+      const shielded = await readShieldedJson(request, 8192);
+      if (shielded.error) {
+        return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
+      }
+      const payload = shielded.payload;
       if (payload?.hasOptedIn !== true) {
         return jsonResponse({ success: false, error: "Explicit consent is required." }, 400, origin);
       }
 
       const deviceId = cleanText(payload?.deviceId, 128);
+      const erasureToken = cleanText(payload?.erasureToken, 128);
       const handle = cleanHandle(payload?.username);
       const gameName = cleanText(payload?.gameName, 64);
       const gameId = cleanText(payload?.gameId, 24).replace(/[^0-9]/g, "");
@@ -1064,11 +1137,12 @@ export async function onRequest(context) {
       // Cap per-quest orbs at a realistic ceiling so a crafted payload cannot inflate standings.
       const orbsEarned = toInteger(payload?.orbsEarned, 0, 2000, 700);
 
-      if (deviceId.length < 16 || handle.length < 2 || !gameName) {
+      if (deviceId.length < 16 || erasureToken.length < 16 || handle.length < 2 || !gameName) {
         return jsonResponse({ success: false, error: "Required public fields are missing." }, 400, origin);
       }
 
       const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
+      const erasureHash = await sha256Hex(`${erasureToken}:${env.HASH_PEPPER}`);
       const day = new Date().toISOString().slice(0, 10);
       const dedupKey = await sha256Hex(`${deviceHash}:${gameId}:${day}`);
       const userId = `usr_${deviceHash.slice(0, 24)}`;
@@ -1086,9 +1160,10 @@ export async function onRequest(context) {
           db
             .prepare(
               `INSERT INTO community_users
-                (id, device_hash, display_name, platform, client_version, total_quests, total_minutes, total_orbs, favorite_game, opt_in_at, last_active_at)
-               VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
+                (id, device_hash, erasure_hash, display_name, platform, client_version, total_quests, total_minutes, total_orbs, favorite_game, opt_in_at, last_active_at)
+               VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
                ON CONFLICT(device_hash) DO UPDATE SET
+                 erasure_hash = CASE WHEN community_users.erasure_hash = '' THEN excluded.erasure_hash ELSE community_users.erasure_hash END,
                  display_name = excluded.display_name,
                  platform = excluded.platform,
                  client_version = excluded.client_version,
@@ -1101,6 +1176,7 @@ export async function onRequest(context) {
             .bind(
               userId,
               deviceHash,
+              erasureHash,
               handle,
               platform,
               clientVersion,
@@ -1136,31 +1212,40 @@ export async function onRequest(context) {
     }
 
     if (path === "user/delete" && request.method === "POST") {
-      const contentType = request.headers.get("content-type") || "";
-      const contentLength = Number(request.headers.get("content-length") || 0);
-      if (!contentType.includes("application/json") || contentLength > 2048) {
-        return jsonResponse({ success: false, error: "Invalid request body." }, 413, origin);
-      }
-
-      const ipHash = await sha256Hex(`${getClientIp(request)}:${env.HASH_PEPPER}`);
+      const ipHash = await hashClientIp(request, env);
       if (!(await checkRateLimit(db, ipHash, "user_delete", 5, 3600))) {
         return jsonResponse({ success: false, error: "Too many erasure attempts. Try again later." }, 429, origin);
       }
 
-      const payload = await request.json();
+      const shielded = await readShieldedJson(request, 2048);
+      if (shielded.error) {
+        return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
+      }
+      const payload = shielded.payload;
       const deviceId = cleanText(payload?.deviceId, 128);
+      const erasureToken = cleanText(payload?.erasureToken, 128);
       if (deviceId.length < 16) {
         return jsonResponse({ success: false, error: "Device identifier required." }, 400, origin);
       }
 
       const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
       const user = await db
-        .prepare("SELECT id FROM community_users WHERE device_hash = ?")
+        .prepare("SELECT id, erasure_hash FROM community_users WHERE device_hash = ?")
         .bind(deviceHash)
         .first();
 
       if (!user?.id) {
         return jsonResponse({ success: false, error: "Record not found." }, 404, origin);
+      }
+
+      // Grief shield: a record that stored an erasure hash can only be purged by
+      // presenting the matching token. Legacy rows without a hash fall back to the
+      // device identifier so pre-1.5.3 installs can still erase their data.
+      if (user.erasure_hash) {
+        const provided = erasureToken ? await sha256Hex(`${erasureToken}:${env.HASH_PEPPER}`) : "";
+        if (!provided || !timingSafeEqual(provided, String(user.erasure_hash))) {
+          return jsonResponse({ success: false, error: "Erasure token invalid." }, 403, origin);
+        }
       }
 
       await db.batch([
@@ -1170,6 +1255,65 @@ export async function onRequest(context) {
       ]);
 
       return jsonResponse({ success: true, message: "All records erased." }, 200, origin);
+    }
+
+    if (path === "user/logs" && request.method === "GET") {
+      const ipHash = await hashClientIp(request, env);
+      if (!(await checkRateLimit(db, ipHash, "user_logs", 20, 3600))) {
+        return jsonResponse({ success: false, error: "Too many access requests. Try again later." }, 429, origin);
+      }
+
+      const deviceId = cleanText(url.searchParams.get("deviceId"), 128);
+      const erasureToken = cleanText(url.searchParams.get("token"), 128);
+      if (deviceId.length < 16 || erasureToken.length < 16) {
+        return jsonResponse({ success: false, error: "Device identifier and erasure token required." }, 400, origin);
+      }
+
+      const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
+      const provided = await sha256Hex(`${erasureToken}:${env.HASH_PEPPER}`);
+      const user = await db
+        .prepare(
+          `SELECT id, erasure_hash, display_name, platform, client_version, total_quests, total_minutes, total_orbs, favorite_game, opt_in_at, last_active_at
+             FROM community_users WHERE device_hash = ?`
+        )
+        .bind(deviceHash)
+        .first();
+
+      if (!user?.id) {
+        return jsonResponse({ success: false, error: "Record not found." }, 404, origin);
+      }
+      if (!user.erasure_hash || !timingSafeEqual(provided, String(user.erasure_hash))) {
+        return jsonResponse({ success: false, error: "Erasure token invalid." }, 403, origin);
+      }
+
+      const events = await db
+        .prepare(
+          `SELECT game_id, game_name, quest_title, duration_minutes, orbs_earned, completed_at
+             FROM quest_events WHERE user_id = ? ORDER BY completed_at DESC LIMIT 500`
+        )
+        .bind(user.id)
+        .all();
+
+      return jsonResponse(
+        {
+          success: true,
+          profile: {
+            displayName: user.display_name,
+            platform: user.platform,
+            clientVersion: user.client_version,
+            totalQuests: user.total_quests,
+            totalMinutes: user.total_minutes,
+            totalOrbs: user.total_orbs,
+            favoriteGame: user.favorite_game,
+            optInAt: user.opt_in_at,
+            lastActiveAt: user.last_active_at,
+          },
+          events: events.results || [],
+        },
+        200,
+        origin,
+        { "Cache-Control": "no-store" }
+      );
     }
 
     if (path === "active-quests" && request.method === "GET") {
@@ -1185,7 +1329,9 @@ export async function onRequest(context) {
           defaultState: "Offline unless the user opts in",
           dataStored: ["public handle", "platform category", "quest name", "duration", "orbs", "timestamps"],
           dataRejected: ["Discord tokens", "passwords", "email addresses", "raw IP addresses", "Discord snowflake IDs"],
-          erasure: "POST /api/user/delete with the original device identifier",
+          erasure: "POST /api/user/delete with the original device identifier and erasure token",
+          access: "GET /api/user/logs?deviceId=<id>&token=<erasure-token>",
+          transparency: "Client-side verification: no outbound telemetry until explicit opt-in",
         },
         200,
         origin
@@ -1193,18 +1339,16 @@ export async function onRequest(context) {
     }
 
     if (path === "reports" && request.method === "POST") {
-      const contentType = request.headers.get("content-type") || "";
-      const contentLength = Number(request.headers.get("content-length") || 0);
-      if (!contentType.includes("application/json") || contentLength > 8192) {
-        return jsonResponse({ success: false, error: "Invalid request body." }, 413, origin);
-      }
-
-      const ipHash = await sha256Hex(`${getClientIp(request)}:${env.HASH_PEPPER}`);
+      const ipHash = await hashClientIp(request, env);
       if (!(await checkRateLimit(db, ipHash, "reports", 5, 3600))) {
         return jsonResponse({ success: false, error: "Rate limit exceeded." }, 429, origin);
       }
 
-      const payload = await request.json();
+      const shielded = await readShieldedJson(request, 8192);
+      if (shielded.error) {
+        return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
+      }
+      const payload = shielded.payload;
       const now = new Date().toISOString();
       const id = `sup_${crypto.randomUUID()}`;
       const ticketId = `LQ-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;

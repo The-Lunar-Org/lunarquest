@@ -1,8 +1,9 @@
 # ACCESSIBILITY STATEMENT
 
 **Published by Project Lunar**
-**Last Reviewed:** November 17, 2026
-**Applies to:** LunarQuest desktop application, website, community leaderboard, admin console, and browser extension.
+**Last Revised:** November 18, 2026
+**Effective Date:** November 18, 2026
+**Applies to:** LunarQuest desktop application, website, community leaderboard, admin console, and the LunarQuest Video Shield browser extension and bookmarklet.
 
 ---
 
@@ -16,14 +17,14 @@ This statement describes our conformance target, the controls we provide, and ho
 
 ## 2. CONFORMANCE TARGET
 
-We design and test against **WCAG 2.2 Level AA** and the **WAI-ARIA 1.2** authoring practices.
+We design and test against **WCAG 2.2 Level AA** and the **WAI-ARIA 1.2** authoring practices. This target is aligned with international accessibility standards, including **EN 301 549** (European Union), the **Americans with Disabilities Act (ADA)** and Section 508 (United States), and **India's Rights of Persons with Disabilities Act, 2016 (RPwD Act)** together with **IS 17802** (India).
 
 | Principle | What we implement |
 |:---|:---|
-| Perceivable | Text alternatives for icon-only controls and diagrams, live regions for status changes, no information carried by colour alone, support for 200% text scaling. |
-| Operable | Full keyboard operation, visible focus rings, skip links on every surface, no drag-only interactions, 24×24 px minimum targets. |
+| Perceivable | Text alternatives for icon-only controls and diagrams, live regions for status changes, no information carried by colour alone, **200% text zoom reflow**, native **High Contrast** mode with ≥ 7:1 AAA text contrast plus explicit text status badges. |
+| Operable | Full keyboard operation (`Tab`, `Enter`, `Escape`, roving focus, skip links), visible focus rings, no drag-only interactions, 24×24 px minimum targets. |
 | Understandable | Consistent landmarks and headings, explicit `Auto / On / Off` accessibility settings, plain-language legal documents. |
-| Robust | Semantic HTML, native `<dialog>` modals, explicit ARIA roles, tested with VoiceOver, NVDA, and JAWS. |
+| Robust | Semantic HTML, native `<dialog>` modals, explicit ARIA landmarks and live regions, tested with **VoiceOver**, **NVDA**, and **JAWS**. |
 
 Formal conformance is a continuing effort. Where a section below lists a known limitation, we say so rather than claiming completeness.
 
@@ -51,11 +52,15 @@ A **Skip to main content** link is the first focusable element on the website, t
 
 ### Desktop application — Settings → Appearance → Accessibility
 
-- **Reduced motion:** `Auto (OS)` / `On` / `Off`. When enabled, tilt, radar sweeps, pulsing dots, and sliding transitions are replaced with near-instant opacity states.
-- **High contrast:** `Auto (OS)` / `On` / `Off`. Hairlines are lifted to a visible weight and secondary text is raised to AAA contrast.
-- **Text size:** `Default (100%)` / `Large (115%)` / `Larger (130%)`. Layout reflows rather than clipping.
+- **Reduced motion:** `Auto (OS)` / `On` / `Off`. When enabled, 3D scroll tilt, radar sweeps, pulsing dots, and sliding transforms are replaced with near-instant opacity states — a vestibular and photosensitive-epilepsy safeguard.
+- **High contrast:** `Auto (OS)` / `On` / `Off`. Hairlines are lifted to a visible weight, secondary text reaches **≥ 7:1 AAA contrast**, and status dots always carry an explicit `[ACTIVE]` / `[OFFLINE]`-style text label.
+- **Text size:** `Default (100%)` / `Large (115%)` / `Larger (130%)`. Layout reflows rather than clipping; the app remains usable at **200%** browser or OS zoom.
 
 These settings override the operating-system flags and are stored locally on your device.
+
+### Video Shield — keyboard-only setup
+
+The bookmarklet never requires dragging. Use **Copy bookmarklet URL**, then add a bookmark by keyboard (⌘⌥B / Ctrl+Shift+O → Add bookmark) and paste the `javascript:` URL. Dragging the chip is an optional shortcut only.
 
 ### Website — footer → Accessibility preferences
 
@@ -79,8 +84,7 @@ We are auditing and remediating these items in subsequent patch releases.
 
 ## 6. FEEDBACK AND SELF-SERVICE
 
-- **Report an accessibility barrier:** email `contact.theraj01@gmail.com` with the page or screen, the assistive technology you use, and what you expected.
-- **Request a change:** open an issue on the official repository issue tracker.
+- **Report an accessibility barrier or request an accommodation:** email `contact.theraj01@gmail.com` with the page or screen, the assistive technology you use, and what you expected.
+- **In-app:** **Settings → Support and report desk** delivers the report directly to our triage queue.
+- **Response commitment:** we acknowledge accessibility feedback and accommodation requests within **forty-eight (48) hours**, and prioritise verified barriers in the next patch release.
 - **Data controls:** opt in or out of the community leaderboard at any time in Settings → Privacy, and erase your public record self-serve from Settings → Privacy or the leaderboard website. No email is required.
-
-We aim to acknowledge accessibility reports and prioritise fixes in the next patch release.

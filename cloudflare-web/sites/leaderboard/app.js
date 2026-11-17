@@ -29,6 +29,7 @@ const elements = {
   eraseDialog: document.getElementById("erase-dialog"),
   eraseForm: document.getElementById("erase-form"),
   deviceId: document.getElementById("device-id"),
+  erasureToken: document.getElementById("erasure-token"),
   eraseSubmit: document.getElementById("erase-submit"),
   eraseStatus: document.getElementById("erase-status"),
 };
@@ -484,8 +485,9 @@ document.querySelectorAll("[data-close-dialog]").forEach((button) => {
 elements.eraseForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const deviceId = elements.deviceId.value.trim();
-  if (deviceId.length < 16) {
-    elements.eraseStatus.textContent = "Enter the full device identifier from the app.";
+  const erasureToken = elements.erasureToken.value.trim();
+  if (deviceId.length < 16 || erasureToken.length < 16) {
+    elements.eraseStatus.textContent = "Enter both the device identifier and erasure token from the app.";
     return;
   }
   elements.eraseSubmit.disabled = true;
@@ -494,11 +496,12 @@ elements.eraseForm.addEventListener("submit", async (event) => {
   try {
     const payload = await fetchJson("/api/user/delete", {
       method: "POST",
-      body: JSON.stringify({ deviceId }),
+      body: JSON.stringify({ deviceId, erasureToken }),
     });
     if (!payload?.success) throw new Error(payload?.error || "Erasure failed.");
-    elements.eraseStatus.textContent = "Public record erased. The device identifier was not stored on this page.";
+    elements.eraseStatus.textContent = "Public record erased. Neither credential was stored on this page.";
     elements.deviceId.value = "";
+    elements.erasureToken.value = "";
     await load();
   } catch (error) {
     elements.eraseStatus.textContent = error.message || "No public record matched that identifier.";

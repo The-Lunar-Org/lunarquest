@@ -12,10 +12,30 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.5.0` (Evergreen autonomy, self-healing state, and zero-server escape hatches)
 * `1.5.1` (Security-only edge authentication and session hardening)
 * `1.5.2` (Structural accessibility pass and legal-to-code parity)
+* `1.5.3` (Legal suite correction and enforced data boundaries)
 
 ---
 
-## [1.5.2] - 2026-11-17 (Current Release)
+## [1.5.3] - 2026-11-18 (Current Release)
+### Legal
+- **Telemetry default corrected**: Privacy Policy §7.1 now states Community Leaderboard telemetry is strictly disabled by default, 100% offline, and transmits zero data until explicit opt-in — consistent with the Terms of Service and Data Collection Charter. [LEGAL]
+- **Closed-source alignment**: Removed the "open-source and auditable within this repository" claim and internal file-tree references from the Data Charter, replaced the "publicly visible repository" line in the Software License, and removed dead repository and issue-tracker references from the Privacy Policy and Terms. [LEGAL]
+- **Placeholders and leaks removed**: Replaced every `<your-worker-domain>` placeholder with the live `lunarquest-leaderboard.pages.dev` endpoints and removed the internal Discord channel snowflake from Privacy Policy §7.4. [LEGAL]
+- **Scope and jurisdiction**: Documented GNU/Linux and the LunarQuest Video Shield extension/bookmarklet, extended IPC references to `discord-ipc-0` through `discord-ipc-9`, named JAMS/AAA streamlined arbitration with a small-claims carve-out, and added consumer statutory-rights savings clauses covering India's DPDP Act 2023, GDPR, UK GDPR, and CCPA/CPRA. [LEGAL]
+- **LEGAL / 07 Accessibility Statement**: Published `docs/legal/ACCESSIBILITY.md` as the seventh document across the website Legal Center, footer, and desktop legal modal (WCAG 2.2 AA, EN 301 549, ADA, RPwD / IS 17802, 48-hour response commitment). [LEGAL]
+- **Uniform revision date**: All seven documents now carry the November 18, 2026 revision date. [LEGAL]
+
+### Security
+- **Credential shield**: The Cloudflare worker rejects Discord-token shapes, `Bearer` credentials, `password`, and `authorization` patterns with HTTP 400 before any D1/KV write. [SEC]
+- **No plaintext IP storage**: Rate-limit keys now use a salted SHA-256 hash that rotates every UTC day; no table stores a plaintext address. [SEC]
+- **Grief-safe erasure and access**: `POST /api/user/delete` and the new `GET /api/user/logs` require a client-generated erasure token whose salted hash is stored in D1; the website erase drawer and Settings → Privacy expose both credentials. [SEC]
+
+### Accessibility
+- **Explicit consent**: Opting in now requires ticking the exact Charter §4 consent statement before the Opt in control enables. [A11Y]
+
+---
+
+## [1.5.2] - 2026-11-17
 ### Accessibility
 - **Landmarks and skip links**: Every surface (website, leaderboard, admin console, desktop app) now opens with a keyboard-focusable "Skip to main content" link, and each surface is structured with `header` / `nav` / `main` / `section` / `footer` landmarks. [A11Y]
 - **Modal semantics**: All dialogs — Settings, Version history, Setup guide, Report & game request, Legal documentation, Add custom game, and the web drawers — declare `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, trap Tab/Shift+Tab, dismiss on Escape, and restore focus to the exact trigger on close. [A11Y]
