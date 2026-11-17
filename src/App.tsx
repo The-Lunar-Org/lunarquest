@@ -25,7 +25,7 @@ import { DiscordSupportModal } from "./components/DiscordSupportModal";
 import { LeaderboardHub } from "./components/LeaderboardHub";
 import { LegalDocsModal } from "./components/LegalDocsModal";
 import { OnboardingModal } from "./components/OnboardingModal";
-import { QuestCatalog } from "./components/QuestCatalog";
+import { QuestCatalog, type QueueState } from "./components/QuestCatalog";
 import { RunnersHub } from "./components/RunnersHub";
 import { SystemDiagnostics } from "./components/SystemDiagnostics";
 import { UpdateModal } from "./components/UpdateModal";
@@ -34,9 +34,11 @@ import { AppShell } from "./components/shell/AppShell";
 import { CommandPalette } from "./components/shell/CommandPalette";
 import { SettingsDialog, type SettingsSection } from "./components/shell/SettingsDialog";
 import { ToastViewport, useToasts } from "./components/ui/Toast";
+import { Button } from "./components/ui/Button";
 import { CURRENT_VERSION } from "./data/changelog";
 import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
 import { toErrorMessage } from "./lib/errors";
+import { normalizePlatform, resolveLaunch } from "./lib/executables";
 import { subscribeToMenuCommands } from "./platform/nativeWindow";
 import { usePlatform } from "./platform/PlatformProvider";
 import { LAST_VIEW_STORAGE_KEY } from "./platform/preferences";
@@ -47,6 +49,7 @@ import {
   DiscordIpcStatus,
   GameConflict,
   GameEntry,
+  IpcFallbackRecord,
   SystemDiagnosticInfo,
   ViewId,
 } from "./types";
@@ -60,6 +63,27 @@ function loadLastView(): ViewId {
     return "catalog";
   }
 }
+
+/** Each sequential slot runs 15:30, then the next starts after a short clean-up gap. */
+const QUEUE_DWELL_MS = (15 * 60 + 30) * 1000;
+const QUEUE_GAP_MS = 5_000;
+const FORCE_PARALLEL_KEY = "lunarquest_force_parallel";
+
+function loadForceParallel(): boolean {
+  try {
+    return localStorage.getItem(FORCE_PARALLEL_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+interface QueueControl {
+  cancelled: boolean;
+  timer: number | null;
+  wake: (() => void) | null;
+}
+
+type QueueSession = { kind: "native"; execName: string } | { kind: "ipc" };
 
 export const App: React.FC = () => {
   const platform = usePlatform();
@@ -84,6 +108,11 @@ export const App: React.FC = () => {
   const [isRefreshingDiagnostics, setIsRefreshingDiagnostics] = useState(false);
   const [selectedIpcGame, setSelectedIpcGame] = useState<GameEntry | null>(null);
   const [conflicts, setConflicts] = useState<GameConflict[]>([]);
+  const [ipcFallback, setIpcFallback] = useState<IpcFallbackRecord | null>(null);
+  const [discordOnline, setDiscordOnline] = useState(false);
+  const [queue, setQueue] = useState<QueueState | null>(null);
+  const [forceParallel, setForceParallelState] = useState<boolean>(loadForceParallel);
+  const queueControl = useRef<QueueControl | null>(null);
   const audioEnabled = questAudio.isEnabled();
 
   const { toasts, push: showToast, dismiss: dismissToast } = useToasts();
@@ -143,6 +172,26 @@ export const App: React.FC = () => {
     }
   }, []);
 
+  const refreshIpcFallback = useCallback(async () => {
+    try {
+      const session = await invoke<IpcFallbackRecord | null>("get_ipc_fallback");
+      setIpcFallback(session ?? null);
+    } catch (error) {
+      console.error("Failed to query IPC fallback session:", error);
+    }
+  }, []);
+
+  const refreshDiscordStatus = useCallback(async () => {
+    try {
+      const online = await invoke<boolean>("check_discord_desktop");
+      setDiscordOnline(Boolean(online));
+    } catch (error) {
+      console.error("Failed to probe Discord desktop:", error);
+    }
+  }, []);
+
+  const hostPlatform = normalizePlatform(platform.actualOs);
+
   const mapDetectableGames = (list: DetectableGame[]): GameEntry[] => {
     if (!Array.isArray(list)) return [];
 
@@ -177,19 +226,53 @@ export const App: React.FC = () => {
       });
   };
 
+  // The live Discord registry is authoritative for executables. Seeded/curated entries keep their
+  // display metadata, but a stale fabricated `darwin` binary must be replaced by the real list so
+  // a Win32-only title correctly falls back to IPC instead of spawning a dummy macOS app.
+  const mergeLiveGames = (previous: GameEntry[], incoming: GameEntry[]): GameEntry[] => {
+    const liveById = new Map(incoming.map((game) => [game.id, game]));
+    const updated = previous.map((game) => {
+      const live = liveById.get(game.id);
+      if (!live || live.executables.length === 0) return game;
+      return {
+        ...game,
+        executables: live.executables,
+        aliases: live.aliases && live.aliases.length > 0 ? live.aliases : game.aliases,
+      };
+    });
+    const existingIds = new Set(previous.map((game) => game.id));
+    const newlyAdded = incoming.filter(
+      (game) => !existingIds.has(game.id) && game.executables.length > 0
+    );
+    return [...updated, ...newlyAdded];
+  };
+
   const fetchActiveQuestsFeed = useCallback(async () => {
     try {
       const jsonStr = await invoke<string>("fetch_active_quests_feed");
       const liveQuests: GameEntry[] = JSON.parse(jsonStr);
       if (Array.isArray(liveQuests) && liveQuests.length > 0) {
         setGames((previous) => {
+          const prevById = new Map(previous.map((game) => [game.id, game]));
+          const prevByName = new Map(previous.map((game) => [game.name.toLowerCase().trim(), game]));
           const liveIds = new Set(liveQuests.map((quest) => quest.id));
           const liveNames = new Set(liveQuests.map((quest) => quest.name.toLowerCase().trim()));
-          const liveWithFlags = liveQuests.map((quest) => ({
-            ...quest,
-            isLiveQuest: true,
-            isPopular: true,
-          }));
+          const liveWithFlags = liveQuests.map((quest) => {
+            const existing = prevById.get(quest.id) || prevByName.get(quest.name.toLowerCase().trim());
+            // Keep registry-corrected executables when we already know them; only fall back to the
+            // feed's list for brand-new quests.
+            const executables =
+              existing && existing.executables.length > 0
+                ? existing.executables
+                : quest.executables ?? [];
+            return {
+              ...(existing ?? {}),
+              ...quest,
+              executables,
+              isLiveQuest: true,
+              isPopular: true,
+            } as GameEntry;
+          });
           const remaining = previous.filter(
             (game) => !liveIds.has(game.id) && !liveNames.has(game.name.toLowerCase().trim())
           );
@@ -206,6 +289,8 @@ export const App: React.FC = () => {
     void refreshIpcStatus();
     void refreshSystemInfo();
     void refreshConflicts();
+    void refreshIpcFallback();
+    void refreshDiscordStatus();
     void fetchActiveQuestsFeed();
 
     invoke<boolean>("check_onboarding_accepted")
@@ -232,17 +317,7 @@ export const App: React.FC = () => {
         try {
           const mapped = mapDetectableGames(parsed);
           if (mapped.length > 50) {
-            setGames((previous) => {
-              const existingIds = new Set(previous.map((game) => game.id));
-              const existingNames = new Set(previous.map((game) => game.name.toLowerCase().trim()));
-              const newlyAdded = mapped.filter(
-                (game) =>
-                  !existingIds.has(game.id) &&
-                  !existingNames.has(game.name.toLowerCase().trim()) &&
-                  game.executables.length > 0
-              );
-              return [...previous, ...newlyAdded];
-            });
+            setGames((previous) => mergeLiveGames(previous, mapped));
           }
         } catch (error) {
           console.debug("Silent cache parse skipped:", error);
@@ -254,10 +329,20 @@ export const App: React.FC = () => {
       void refreshActiveGames();
       void refreshIpcStatus();
       void refreshConflicts();
+      void refreshIpcFallback();
+      void refreshDiscordStatus();
     }, 3000);
 
     return () => window.clearInterval(interval);
-  }, [fetchActiveQuestsFeed, refreshActiveGames, refreshIpcStatus, refreshConflicts, refreshSystemInfo]);
+  }, [
+    fetchActiveQuestsFeed,
+    refreshActiveGames,
+    refreshIpcStatus,
+    refreshConflicts,
+    refreshIpcFallback,
+    refreshDiscordStatus,
+    refreshSystemInfo,
+  ]);
 
   const handleLaunchGame = async (game: GameEntry, execName: string) => {
     try {
@@ -306,12 +391,219 @@ export const App: React.FC = () => {
       for (const game of activeGames) {
         await invoke("terminate_emulated_game", { execName: game.exec_name });
       }
-      showToast(`Terminated all ${activeGames.length} active sessions.`, "success");
+      if (ipcFallback) {
+        await invoke("stop_ipc_fallback").catch(() => undefined);
+        setIpcFallback(null);
+      }
+      const total = activeGames.length + (ipcFallback ? 1 : 0);
+      showToast(`Terminated all ${total} active sessions.`, "success");
       await refreshActiveGames();
+      await refreshIpcFallback();
+      await refreshIpcStatus();
     } catch (error) {
       showToast(`Stop all failed: ${toErrorMessage(error)}`, "error");
     } finally {
       setIsStopping(false);
+    }
+  };
+
+  const setForceParallel = (value: boolean) => {
+    setForceParallelState(value);
+    try {
+      localStorage.setItem(FORCE_PARALLEL_KEY, String(value));
+    } catch {
+      // Persistence is best-effort.
+    }
+  };
+
+  const handleStartIpcFallback = async (game: GameEntry) => {
+    try {
+      const record = await invoke<IpcFallbackRecord>("start_ipc_fallback", {
+        appId: game.id,
+        gameName: game.name,
+      });
+      setIpcFallback(record);
+      showToast(`IPC fallback active for "${game.name}" (Win32-only title).`, "info");
+      await refreshIpcStatus();
+      await refreshIpcFallback();
+    } catch (error) {
+      showToast(`IPC fallback failed: ${toErrorMessage(error)}`, "error");
+    }
+  };
+
+  const handleStopIpcFallback = async () => {
+    try {
+      await invoke("stop_ipc_fallback");
+      setIpcFallback(null);
+      await refreshIpcStatus();
+      await refreshIpcFallback();
+    } catch (error) {
+      showToast(`IPC fallback stop failed: ${toErrorMessage(error)}`, "error");
+    }
+  };
+
+  const launchNativeSlot = async (game: GameEntry, execName: string): Promise<QueueSession> => {
+    const result = await invoke<ActiveGameRecord>("launch_emulated_game", {
+      appId: Number.parseInt(game.id, 10) || 0,
+      gameName: game.name,
+      execName,
+    });
+    try {
+      await invoke<string>("connect_discord_ipc", {
+        clientId: game.id,
+        details: "Playing",
+        state: game.name,
+        startTimestamp: result.launched_at,
+        runnerPid: result.runner_pid,
+      });
+    } catch {
+      // Presence is best-effort; the runner still satisfies process detection.
+    }
+    return { kind: "native", execName };
+  };
+
+  const launchQueueSlot = async (game: GameEntry): Promise<QueueSession> => {
+    const strategy = resolveLaunch(game, hostPlatform);
+    if (strategy.kind === "native") {
+      return launchNativeSlot(game, strategy.execName);
+    }
+    const record = await invoke<IpcFallbackRecord>("start_ipc_fallback", {
+      appId: game.id,
+      gameName: game.name,
+    });
+    setIpcFallback(record);
+    return { kind: "ipc" };
+  };
+
+  const stopQueueSlot = async (session: QueueSession) => {
+    if (session.kind === "native") {
+      await invoke("terminate_emulated_game", { execName: session.execName }).catch(() => undefined);
+      await invoke("disconnect_discord_ipc").catch(() => undefined);
+    } else {
+      await invoke("stop_ipc_fallback").catch(() => undefined);
+      setIpcFallback(null);
+    }
+  };
+
+  const waitQueue = (ms: number, control: QueueControl) =>
+    new Promise<void>((resolve) => {
+      control.timer = window.setTimeout(() => {
+        control.timer = null;
+        resolve();
+      }, ms);
+      control.wake = () => {
+        if (control.timer !== null) {
+          window.clearTimeout(control.timer);
+          control.timer = null;
+        }
+        resolve();
+      };
+    });
+
+  const cancelQueueInternal = async (stopSessions: boolean) => {
+    const control = queueControl.current;
+    if (control) {
+      control.cancelled = true;
+      control.wake?.();
+    }
+    queueControl.current = null;
+    setQueue(null);
+    if (stopSessions) {
+      await handleStopAll();
+    }
+  };
+
+  const handleStopQueue = async () => {
+    await cancelQueueInternal(true);
+  };
+
+  const handleStartQueue = async (gamesToRun: GameEntry[]) => {
+    if (gamesToRun.length === 0 || queueControl.current) return;
+
+    // The queue owns the process table: clear anything already running first.
+    for (const game of activeGames) {
+      await invoke("terminate_emulated_game", { execName: game.exec_name }).catch(() => undefined);
+    }
+    if (ipcFallback) {
+      await invoke("stop_ipc_fallback").catch(() => undefined);
+      setIpcFallback(null);
+    }
+
+    const control: QueueControl = { cancelled: false, timer: null, wake: null };
+    queueControl.current = control;
+
+    if (forceParallel) {
+      // Advanced testing: launch native runners concurrently. Only one IPC fallback can exist.
+      let ipcStarted = false;
+      for (let index = 0; index < gamesToRun.length; index += 1) {
+        if (control.cancelled || queueControl.current !== control) break;
+        const game = gamesToRun[index];
+        setQueue({ total: gamesToRun.length, index, currentName: game.name, phase: "running" });
+        try {
+          const strategy = resolveLaunch(game, hostPlatform);
+          if (strategy.kind === "native") {
+            await launchNativeSlot(game, strategy.execName);
+          } else if (!ipcStarted) {
+            await launchQueueSlot(game);
+            ipcStarted = true;
+          } else {
+            showToast(`Skipped "${game.name}" — only one IPC fallback can run at a time.`, "info");
+          }
+        } catch (error) {
+          showToast(`Launch failed for "${game.name}": ${toErrorMessage(error)}`, "error");
+        }
+      }
+      await refreshActiveGames();
+      await refreshIpcFallback();
+      if (queueControl.current === control) {
+        queueControl.current = null;
+        setQueue(null);
+      }
+      return;
+    }
+
+    for (let index = 0; index < gamesToRun.length; index += 1) {
+      if (control.cancelled || queueControl.current !== control) break;
+      const game = gamesToRun[index];
+      setQueue({ total: gamesToRun.length, index, currentName: game.name, phase: "running" });
+
+      let session: QueueSession | null = null;
+      try {
+        session = await launchQueueSlot(game);
+        showToast(`Queue ${index + 1}/${gamesToRun.length}: ${game.name}`, "success");
+      } catch (error) {
+        showToast(`Launch failed for "${game.name}": ${toErrorMessage(error)}`, "error");
+      }
+
+      await refreshActiveGames();
+      await refreshIpcFallback();
+
+      if (control.cancelled || queueControl.current !== control) {
+        if (session) await stopQueueSlot(session);
+        break;
+      }
+
+      await waitQueue(QUEUE_DWELL_MS, control);
+
+      if (control.cancelled || queueControl.current !== control) {
+        if (session) await stopQueueSlot(session);
+        break;
+      }
+
+      if (session) await stopQueueSlot(session);
+      await refreshActiveGames();
+      await refreshIpcFallback();
+
+      if (index < gamesToRun.length - 1 && !control.cancelled) {
+        setQueue({ total: gamesToRun.length, index, currentName: game.name, phase: "resting" });
+        await waitQueue(QUEUE_GAP_MS, control);
+      }
+    }
+
+    if (queueControl.current === control) {
+      queueControl.current = null;
+      setQueue(null);
+      showToast("Sequential queue complete.", "success");
     }
   };
 
@@ -380,13 +672,7 @@ export const App: React.FC = () => {
         await invoke<DetectableGame[]>("get_detectable_games", { forceRefresh: true })
       );
 
-      setGames((previous) => {
-        const existingIds = new Set(previous.map((game) => game.id));
-        const newlyAdded = parsed.filter(
-          (game) => !existingIds.has(game.id) && game.executables.length > 0
-        );
-        return [...previous, ...newlyAdded];
-      });
+      setGames((previous) => mergeLiveGames(previous, parsed));
 
       showToast("Successfully synced live active quests and the Discord directory.", "success");
     } catch (error) {
@@ -596,6 +882,18 @@ export const App: React.FC = () => {
             addGameOpen={addGameOpen}
             onAddGameOpenChange={setAddGameOpen}
             conflicts={conflicts}
+            activeRecords={activeGames}
+            onStartQueue={(queueGames) => {
+              void handleStartQueue(queueGames);
+            }}
+            onStopQueue={() => {
+              void handleStopQueue();
+            }}
+            onStartIpcFallback={handleStartIpcFallback}
+            onStopIpcFallback={handleStopIpcFallback}
+            forceParallel={forceParallel}
+            activeIpcFallback={ipcFallback}
+            queue={queue}
           />
         );
       case "video":
@@ -620,7 +918,9 @@ export const App: React.FC = () => {
           <SystemDiagnostics
             systemInfo={systemInfo}
             ipcStatus={ipcStatus}
-            onRefresh={refreshSystemInfo}
+            onRefresh={async () => {
+              await Promise.all([refreshSystemInfo(), refreshIpcStatus(), refreshDiscordStatus()]);
+            }}
             isRefreshing={isRefreshingDiagnostics}
           />
         );
@@ -638,18 +938,49 @@ export const App: React.FC = () => {
         onOpenSettings={() => openSettings("appearance")}
         onOpenHelp={() => setIsOnboardingModalOpen(true)}
         onOpenChangelog={() => setIsChangelogModalOpen(true)}
-        activeCount={activeGames.length}
+        activeCount={activeGames.length + (ipcFallback ? 1 : 0)}
         ipcConnected={ipcStatus?.is_connected ?? false}
-        discordRunning={systemInfo?.discord_running ?? false}
+        discordRunning={discordOnline || (ipcStatus?.is_connected ?? false)}
         sessionRail={
-          activeGames.length > 0 ? (
-            <div className="shrink-0 border-b border-[var(--border-subtle)] px-3 py-2">
-              <ActiveQuestBar
-                activeGames={activeGames}
-                onStop={handleStopGame}
-                onStopAll={handleStopAll}
-                isStopping={isStopping}
-              />
+          activeGames.length > 0 || ipcFallback ? (
+            <div className="shrink-0 space-y-2 border-b border-[var(--border-subtle)] px-3 py-2">
+              {activeGames.length > 0 && (
+                <ActiveQuestBar
+                  activeGames={activeGames}
+                  onStop={handleStopGame}
+                  onStopAll={handleStopAll}
+                  isStopping={isStopping}
+                />
+              )}
+              {ipcFallback && (
+                <div
+                  className="surface-card flex items-center justify-between gap-3 rounded-[var(--window-radius)] px-3 py-2"
+                  data-spotlight
+                >
+                  <div className="min-w-0">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="live-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--success)]" />
+                      <span className="truncate text-[11.5px] font-medium text-[var(--text-primary)]">
+                        {ipcFallback.game_name}
+                      </span>
+                      <span className="shrink-0 rounded-full border border-[color-mix(in_srgb,var(--warning)_45%,var(--border-subtle))] px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.06em] text-[var(--warning)]">
+                        IPC Fallback
+                      </span>
+                    </div>
+                    <div className="mt-1 truncate font-mono text-[9px] text-[var(--text-tertiary)]">
+                      Direct SET_ACTIVITY · app {ipcFallback.app_id}
+                    </div>
+                  </div>
+                  <Button
+                    compact
+                    variant="ghost"
+                    icon={<Square className="h-3 w-3 fill-current" />}
+                    onClick={() => void handleStopIpcFallback()}
+                  >
+                    Stop
+                  </Button>
+                </div>
+              )}
             </div>
           ) : null
         }
@@ -673,6 +1004,8 @@ export const App: React.FC = () => {
         onOpenSupport={() => setIsDiscordModalOpen(true)}
         onOpenLegal={() => setIsLegalModalOpen(true)}
         onOpenOnboarding={() => setIsOnboardingModalOpen(true)}
+        forceParallel={forceParallel}
+        onForceParallelChange={setForceParallel}
       />
 
       <ChangelogModal isOpen={isChangelogModalOpen} onClose={() => setIsChangelogModalOpen(false)} />

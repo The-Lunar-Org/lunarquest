@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from "react";
-import { Calendar, ExternalLink, Flag, History, Search } from "lucide-react";
+import { Calendar, ExternalLink, Flag, History } from "lucide-react";
 import { CHANGELOG_HISTORY, CURRENT_VERSION, type ChangelogItem } from "../data/changelog";
 import { Button } from "./ui/Button";
 import { Dialog, DialogActions } from "./ui/Dialog";
-import { Input } from "./ui/Input";
+import { SearchInput } from "./ui/SearchInput";
 import { SegmentedControl } from "./ui/SegmentedControl";
 
 interface ChangelogModalProps {
@@ -35,6 +35,14 @@ const TAG_STYLES: Record<ChangelogItem["type"], { label: string; className: stri
   security: {
     label: "SEC",
     className: "border-rose-300/20 bg-rose-300/[0.05] text-rose-200",
+  },
+  web: {
+    label: "WEB",
+    className: "border-cyan-300/20 bg-cyan-300/[0.05] text-cyan-200",
+  },
+  ext: {
+    label: "EXT",
+    className: "border-indigo-300/20 bg-indigo-300/[0.05] text-indigo-200",
   },
   feat: {
     label: "NEW",
@@ -82,17 +90,18 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose 
       description={`Sequential releases from v${CHANGELOG_HISTORY[CHANGELOG_HISTORY.length - 1].version} through v${CURRENT_VERSION}.`}
       icon={<History className="h-4 w-4" />}
       size="lg"
-      bodyClassName="p-0"
+      bodyClassName="p-0 overflow-hidden"
+      bodyMask={false}
       footer={
         <DialogActions
           leading={
             <a
-              href="https://github.com/The-Lunar-Org/lunarquest/releases"
+              href="https://lunarquest.pages.dev/downloads/"
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="flex items-center gap-1.5 text-[10px] text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)]"
             >
-              GitHub releases
+              Downloads &amp; checksums
               <ExternalLink className="h-3 w-3" />
             </a>
           }
@@ -100,14 +109,14 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose 
         />
       }
     >
-      <div className="sticky top-0 z-20 flex flex-col gap-2 border-b border-[var(--border-subtle)] bg-[color-mix(in_srgb,var(--surface-raised)_93%,transparent)] px-5 py-3 backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
-        <Input
+      <div className="flex h-[min(70vh,620px)] max-h-full min-h-0 flex-col">
+      <div className="flex shrink-0 flex-col gap-2 border-b border-[var(--border-subtle)] bg-[color-mix(in_srgb,var(--surface-raised)_93%,transparent)] px-6 py-3 backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
+        <SearchInput
           value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
+          onChange={setSearchQuery}
           placeholder="Search releases, fixes, and features"
-          leadingIcon={<Search className="h-3.5 w-3.5" />}
           wrapperClassName="w-full sm:max-w-sm"
-          aria-label="Search changelog"
+          ariaLabel="Search changelog"
         />
         <SegmentedControl
           ariaLabel="Release type"
@@ -121,8 +130,9 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose 
         />
       </div>
 
-      <div className="relative px-5 py-5">
-        <div className="changelog-spine absolute bottom-8 left-[30px] top-8 w-px" aria-hidden="true" />
+      <div className="modal-scroll-mask min-h-0 flex-1 overflow-y-auto">
+      <div className="relative px-6 py-5">
+        <div className="changelog-spine absolute bottom-8 left-[31px] top-8 w-px" aria-hidden="true" />
         <div className="space-y-4">
           {filteredReleases.map((release) => {
             const isCurrent = release.version === CURRENT_VERSION;
@@ -197,6 +207,8 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose 
             <p className="mt-2 text-[10.5px] text-[var(--text-secondary)]">Adjust the filter or search query.</p>
           </div>
         )}
+      </div>
+      </div>
       </div>
     </Dialog>
   );

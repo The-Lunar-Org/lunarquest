@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "../../lib/cn";
@@ -18,6 +18,7 @@ interface DialogProps {
   dismissible?: boolean;
   className?: string;
   bodyClassName?: string;
+  bodyMask?: boolean;
 }
 
 const WIDTHS: Record<DialogSize, string> = {
@@ -39,45 +40,65 @@ export const Dialog: React.FC<DialogProps> = ({
   dismissible = true,
   className,
   bodyClassName,
+  bodyMask = true,
 }) => {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
+  const [closing, setClosing] = useState(false);
+  const wasOpenRef = useRef(false);
+  if (open) wasOpenRef.current = true;
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) {
-      dialog.showModal();
-      const preferred = dialog.querySelector<HTMLElement>("[data-autofocus]");
-      if (preferred) {
-        preferred.focus({ preventScroll: true });
-      } else {
-        const active = document.activeElement;
-        const keepFieldFocus =
-          active instanceof HTMLElement &&
-          dialog.contains(active) &&
-          active.matches("input, textarea, select, [contenteditable='true']");
-        if (!keepFieldFocus) {
-          dialog.focus({ preventScroll: true });
+
+    if (open) {
+      setClosing(false);
+      if (!dialog.open) {
+        dialog.showModal();
+        const preferred = dialog.querySelector<HTMLElement>("[data-autofocus]");
+        if (preferred) {
+          preferred.focus({ preventScroll: true });
+        } else {
+          const active = document.activeElement;
+          const keepFieldFocus =
+            active instanceof HTMLElement &&
+            dialog.contains(active) &&
+            active.matches("input, textarea, select, [contenteditable='true']");
+          if (!keepFieldFocus) {
+            dialog.focus({ preventScroll: true });
+          }
         }
       }
+      return;
     }
-    if (!open && dialog.open) {
-      dialog.close();
+
+    if (dialog.open) {
+      setClosing(true);
+      const timer = window.setTimeout(() => {
+        if (dialog.open) dialog.close();
+        wasOpenRef.current = false;
+        setClosing(false);
+      }, 150);
+      return () => window.clearTimeout(timer);
     }
-    return () => {
-      if (dialog.open) dialog.close();
-    };
   }, [open]);
 
-  if (!open) return null;
+  useEffect(
+    () => () => {
+      if (ref.current?.open) ref.current.close();
+    },
+    []
+  );
+
+  if (!open && !closing && !wasOpenRef.current) return null;
 
   return createPortal(
     <dialog
       ref={ref}
       tabIndex={-1}
-      className={cn("ui-dialog", className)}
+      className={cn("ui-dialog", closing && "is-closing", className)}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       style={{ width: WIDTHS[size], maxWidth: "calc(100vw - 32px)" }}
@@ -90,7 +111,7 @@ export const Dialog: React.FC<DialogProps> = ({
       }}
     >
       <div className="flex max-h-[inherit] min-h-0 flex-col">
-        <header className="flex items-start justify-between gap-5 border-b border-[var(--border-subtle)] px-5 py-4">
+        <header className="flex items-start justify-between gap-5 border-b border-[var(--border-subtle)] px-6 py-4">
           <div className="flex min-w-0 items-start gap-3">
             {icon && (
               <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]">
@@ -115,10 +136,18 @@ export const Dialog: React.FC<DialogProps> = ({
           )}
         </header>
 
-        <div className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-4", bodyClassName)}>{children}</div>
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto px-6 py-5",
+            bodyMask && "modal-scroll-mask",
+            bodyClassName
+          )}
+        >
+          {children}
+        </div>
 
         {footer && (
-          <footer className="border-t border-[var(--border-subtle)] bg-[color-mix(in_srgb,var(--surface-canvas)_70%,var(--surface-raised))] px-5 py-3">
+          <footer className="border-t border-[var(--border-subtle)] bg-[color-mix(in_srgb,var(--surface-canvas)_70%,var(--surface-raised))] px-6 py-3">
             {footer}
           </footer>
         )}

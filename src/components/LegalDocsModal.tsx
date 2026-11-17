@@ -23,6 +23,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
       icon={<Shield className="h-4 w-4" />}
       size="xl"
       bodyClassName="p-0 overflow-hidden"
+      bodyMask={false}
       footer={
         <DialogActions
           leading={
@@ -57,7 +58,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
           ))}
         </nav>
 
-        <div className="min-w-0 flex-1 space-y-4 overflow-y-auto p-5 text-[11px] leading-6 text-[var(--text-secondary)] select-text">
+        <div className="modal-scroll-mask min-w-0 flex-1 space-y-4 overflow-y-auto p-6 text-[11px] leading-6 text-[var(--text-secondary)] select-text">
           {activeDoc === "tos" && (
             <div className="space-y-4">
               <h2 className="text-lg font-bold text-[var(--text-primary)] border-b border-[var(--border-subtle)] pb-2">

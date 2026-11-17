@@ -225,7 +225,7 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
               key={runner.id}
               data-spotlight
               className={`runner-card surface-card flex min-w-0 flex-col rounded-[var(--window-radius)] p-4 ${
-                isHost ? "ring-1 ring-inset ring-white/[0.06]" : ""
+                isHost ? "runner-card-host" : "runner-card-reference"
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -266,19 +266,30 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
                   <span>{copiedId === runner.id ? "Copied" : "sh"}</span>
                 </div>
                 <div className="flex items-center gap-2 p-2">
-                  <code className="min-w-0 flex-1 truncate font-mono text-[9.5px] select-text">
-                    <span className="text-white/80">{runner.binary}</span>
-                    <span className="text-white/35"> --title </span>
-                    <span className="text-white/60">"{runner.platform === "windows" ? "Warhammer 40,000: Space Marine 2" : "Space Marine 2"}"</span>
-                  </code>
+                  <div className="command-strip min-w-0 flex-1" title={runner.command}>
+                    <code className="whitespace-nowrap font-mono text-[9.5px] select-text">
+                      <span className="text-white/80">{runner.binary}</span>
+                      <span className="text-white/35"> --title </span>
+                      <span className="text-white/60">
+                        "{runner.platform === "windows" ? "Warhammer 40,000: Space Marine 2" : "Space Marine 2"}"
+                      </span>
+                    </code>
+                  </div>
                   <button
                     type="button"
                     aria-label={`Copy command for ${runner.label}`}
                     onClick={() => void copyText(runner.id, runner.command)}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-white/[0.1] bg-white/[0.03] text-white/45 transition-all hover:border-white/25 hover:text-white active:scale-95"
+                    className={`flex h-6 shrink-0 items-center justify-center gap-1 rounded border px-1.5 transition-all active:scale-95 ${
+                      copiedId === runner.id
+                        ? "border-[color-mix(in_srgb,var(--success)_32%,transparent)] bg-[color-mix(in_srgb,var(--success)_7%,transparent)] text-[var(--success)]"
+                        : "border-white/[0.1] bg-white/[0.03] text-white/45 hover:border-white/25 hover:text-white"
+                    }`}
                   >
                     {copiedId === runner.id ? (
-                      <Check className="copy-check h-3 w-3 text-[var(--success)]" />
+                      <>
+                        <Check className="copy-check h-3 w-3" />
+                        <span className="copy-label">Copied</span>
+                      </>
                     ) : (
                       <Copy className="h-3 w-3" />
                     )}
@@ -303,7 +314,7 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
 
               <button
                 type="button"
-                disabled={runtime !== "tauri" || test?.state === "starting"}
+                disabled={runtime !== "tauri" || !isHost || test?.state === "starting"}
                 onClick={() =>
                   running ? void stopTest(runner, test) : void spawnTest(runner)
                 }
@@ -318,9 +329,11 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
                   ? "Starting sandbox…"
                   : running
                     ? "Stop sandbox window"
-                    : runtime === "tauri"
-                      ? "Test spawn sandbox window"
-                      : "Sandbox test requires desktop"}
+                    : !isHost
+                      ? `Host: ${runner.label} only`
+                      : runtime === "tauri"
+                        ? "Test spawn sandbox window"
+                        : "Sandbox test requires desktop"}
               </button>
               {test?.state === "error" && (
                 <p className="mt-1.5 truncate font-mono text-[8px] text-[var(--danger)]">{test.error}</p>

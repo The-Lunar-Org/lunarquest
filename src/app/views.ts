@@ -37,19 +37,19 @@ export const VIEWS: ViewDefinition[] = [
     shortcut: "view2",
   },
   {
-    id: "leaderboard",
-    label: "Leaderboard",
-    shortLabel: "Board",
-    description: "Verified community quest totals.",
-    icon: Trophy,
-    shortcut: "view3",
-  },
-  {
     id: "ipc",
     label: "Direct IPC",
     shortLabel: "IPC",
     description: "Write Rich Presence activity to the local Discord client.",
     icon: Radio,
+    shortcut: "view3",
+  },
+  {
+    id: "leaderboard",
+    label: "Leaderboard",
+    shortLabel: "Board",
+    description: "Verified community quest totals.",
+    icon: Trophy,
     shortcut: "view4",
   },
   {

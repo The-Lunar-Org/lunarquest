@@ -114,6 +114,18 @@ fn main() {
     let pid = std::process::id();
     let start_time = Instant::now();
 
+    // Parent watchdog: never leave an orphaned emulated-game process running if LunarQuest dies.
+    {
+        let parent = unsafe { libc::getppid() };
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_secs(2));
+            let current = unsafe { libc::getppid() };
+            if current != parent || current <= 1 {
+                std::process::exit(0);
+            }
+        });
+    }
+
     let event_loop = EventLoop::new().expect("LunarQuest: failed to initialize event loop");
     let window = Rc::new(
         WindowBuilder::new()

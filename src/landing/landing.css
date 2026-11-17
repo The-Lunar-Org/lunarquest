@@ -41,12 +41,13 @@
   --lq-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --lq-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --lq-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --lq-header-offset: 69px;
 }
 
 html {
   background: var(--lq-void);
   scroll-behavior: smooth;
-  scroll-padding-top: 96px;
+  scroll-padding-top: calc(var(--lq-header-offset) + 24px);
   text-size-adjust: 100%;
 }
 
@@ -107,6 +108,7 @@ img {
 .lq-page {
   min-height: 100vh;
   overflow-x: clip;
+  padding-top: var(--lq-header-offset);
   background: var(--lq-void);
 }
 
@@ -120,7 +122,7 @@ img {
   padding: clamp(72px, 9vw, 132px) 0;
   border-top: 1px solid var(--lq-line);
   background: var(--lq-section);
-  scroll-margin-top: 96px;
+  scroll-margin-top: calc(var(--lq-header-offset) + 20px);
 }
 
 .lq-section:nth-of-type(odd) {
@@ -470,16 +472,17 @@ img {
 /* ---------- header ---------- */
 
 .lq-header {
-  position: sticky;
+  position: fixed;
   top: 0;
   left: 0;
   right: 0;
+  margin: 0;
   z-index: 100;
   isolation: isolate;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(5, 5, 7, 0.92);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(5, 5, 7, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 
 .lq-header-inner {
@@ -746,7 +749,7 @@ img {
   border-top: 0;
   background: var(--lq-void);
   padding: clamp(54px, 8vw, 98px) 0 clamp(46px, 7vw, 84px);
-  scroll-margin-top: 96px;
+  scroll-margin-top: calc(var(--lq-header-offset) + 20px);
 }
 
 .lq-hero-glow {
@@ -4011,7 +4014,7 @@ img {
   margin-top: 54px;
   border-top: 1px solid var(--lq-line);
   padding-top: 34px;
-  scroll-margin-top: 96px;
+  scroll-margin-top: calc(var(--lq-header-offset) + 20px);
 }
 
 .lq-security-head h2 {
@@ -4732,6 +4735,10 @@ img {
 }
 
 @media (max-width: 960px) {
+  :root {
+    --lq-header-offset: 104px;
+  }
+
   .lq-header-inner {
     flex-wrap: wrap;
     padding: 10px 0;
@@ -5207,6 +5214,10 @@ img {
 }
 
 @media (max-width: 520px) {
+  :root {
+    --lq-header-offset: 111px;
+  }
+
   .lq-container {
     width: min(100% - 24px, 1320px);
   }

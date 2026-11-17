@@ -82,8 +82,8 @@ export const DiagnosticsView: React.FC = () => {
           <circle cx="450" cy="130" r="96" fill="url(#lq-diag-glow)" opacity=".65" />
           <circle cx="770" cy="130" r="100" fill="url(#lq-diag-glow)" opacity=".45" />
 
-          <path d="M244 130h120M520 122c56 0 82-30 108-46M520 138c56 0 82 30 108 46" className="lq-diag-track" />
-          <path d="M244 130h120M520 122c56 0 82-30 108-46" className="lq-diag-beam" />
+          <path d="M244 130H364M520 130C590 130 620 87 690 87M520 130C590 130 620 175 690 175" className="lq-diag-track" />
+          <path d="M244 130H364M520 130C590 130 620 87 690 87M520 130C590 130 620 175 690 175" className="lq-diag-beam" />
 
           <g>
             <rect x="48" y="94" width="196" height="72" rx="6" className="lq-diag-node" />

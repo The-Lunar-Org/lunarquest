@@ -1,6 +1,6 @@
 [package]
 name = "lunarquest"
-version = "1.3.1"
+version = "1.4.0"
 description = "LunarQuest - Game Bridge & Activity Simulator"
 authors = ["Project Lunar Contributors <contact.theraj01@gmail.com>"]
 edition = "2021"
@@ -11,6 +11,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+sha2 = "0.10"
 
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset"] }
@@ -23,3 +24,20 @@ uuid = { version = "1", features = ["v4"] }
 sysinfo = "0.33"
 once_cell = "1.21"
 libc = "0.2"
+sha2 = "0.10"
+
+# Windows parent-death enforcement: assign each runner to a kill-on-close job object.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.52", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
+[profile.release]
+strip = "symbols"
+lto = true
+codegen-units = 1
+panic = "abort"
+overflow-checks = true

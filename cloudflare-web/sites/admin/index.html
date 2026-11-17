@@ -3,130 +3,312 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#050507" />
     <meta name="robots" content="noindex,nofollow,noarchive" />
-    <title>LunarQuest — Admin</title>
+    <title>Mission Control — LunarQuest</title>
     <link rel="icon" href="/lunar-mark.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <div class="page-grid" aria-hidden="true"></div>
+    <svg class="icon-sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+      <symbol id="i-support" viewBox="0 0 24 24"><path d="M4 5h16v12H7l-3 3V5Z"/><path d="M8 9h8M8 13h5"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-4.8"/></symbol>
+      <symbol id="i-catalog" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
+      <symbol id="i-release" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></symbol>
+      <symbol id="i-command" viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6Z"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.8-4M4 4v5h5M4 13a8 8 0 0 0 14.8 4M20 20v-5h-5"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-8 0 1 14h8l1-14M10 11v6m4-6v6"/></symbol>
+      <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></symbol>
+      <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    </svg>
 
-    <header class="site-header">
-      <a class="brand" href="/" aria-label="LunarQuest admin">
-        <img class="brand-mark" src="/lunar-mark.svg" alt="" width="24" height="24" />
-        <span class="brand-word">LUNARQUEST</span>
-        <span class="brand-meta">ADMIN</span>
-      </a>
-      <div class="header-state" id="header-state">RESTRICTED</div>
+    <header class="ad-header">
+      <div class="ad-brand">
+        <img src="/lunar-mark.svg" alt="" width="23" height="23" />
+        <span>LUNARQUEST</span>
+        <span class="ad-badge">MISSION CONTROL</span>
+      </div>
+      <div class="ad-header-right">
+        <span class="ad-state" id="header-state" aria-live="polite"><span class="status-dot" aria-hidden="true"></span><span>RESTRICTED</span></span>
+        <button type="button" class="ad-icon-btn" id="palette-open" aria-label="Open quick actions" title="Quick actions (⌘K)">
+          <svg class="icon"><use href="#i-command"></use></svg>
+        </button>
+        <button type="button" class="ad-icon-btn" id="logout-btn" aria-label="Lock admin session" title="Lock session">
+          <svg class="icon"><use href="#i-lock"></use></svg>
+        </button>
+      </div>
     </header>
 
-    <main>
-      <section class="login-view" id="login-view" aria-labelledby="login-title">
-        <div class="login-grid">
-          <div>
-            <div class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Edge control / authentication required</div>
-            <h1 id="login-title">Restricted<br /><span>surface.</span></h1>
+    <main class="ad-main">
+      <section class="ad-gate" id="login-view" aria-labelledby="gate-title">
+        <div class="ad-gate-copy">
+          <div class="ad-eyebrow"><span class="status-dot" aria-hidden="true"></span> Isolated admin host / authentication required</div>
+          <h1 id="gate-title">Mission<br /><span>control.</span></h1>
+          <p>
+            This surface exposes community moderation, support triage, and release configuration. The dashboard does not
+            load until the server verifies an HttpOnly session.
+          </p>
+          <div class="ad-gate-meta">
+            <span><svg class="icon"><use href="#i-shield"></use></svg> Host-isolated API</span>
+            <span><svg class="icon"><use href="#i-lock"></use></svg> HttpOnly session</span>
+            <span><svg class="icon"><use href="#i-activity"></use></svg> Rate-limited login</span>
           </div>
-          <div class="login-panel">
-            <div class="panel-label"><span>Admin access</span><span>01</span></div>
-            <form id="login-form" autocomplete="on">
-              <label for="password">Password</label>
-              <input id="password" name="password" type="password" autocomplete="current-password" required minlength="1" maxlength="200" />
-              <button type="submit" id="login-btn">Authenticate</button>
-              <p class="form-status" id="login-status" role="status" aria-live="polite"></p>
-            </form>
-            <div class="login-meta">
-              <span>HMAC verification</span>
-              <span>HttpOnly session</span>
-            </div>
-          </div>
+        </div>
+        <div class="ad-gate-panel">
+          <div class="ad-panel-label"><span>Operator sign-in</span><span>01</span></div>
+          <form id="login-form" class="ad-login-form" autocomplete="on">
+            <label for="password">Admin password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required minlength="1" maxlength="200" />
+            <button type="submit" id="login-btn" class="ad-btn ad-btn--primary">Authenticate</button>
+            <p class="ad-form-status" id="login-status" role="status" aria-live="polite"></p>
+          </form>
+          <div class="ad-gate-foot"><span>HMAC verification</span><span>CSRF required for writes</span></div>
         </div>
       </section>
 
-      <section class="admin-view" id="admin-view" hidden>
-        <div class="section-head">
-          <div class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Admin control</div>
-          <div class="head-actions">
-            <button type="button" class="text-btn" id="refresh-btn">Refresh</button>
-            <button type="button" class="text-btn" id="logout-btn">Lock session</button>
+      <div class="ad-shell" id="dashboard" hidden>
+        <aside class="ad-rail" aria-label="Admin navigation">
+          <div class="ad-rail-head">
+            <div class="ad-rail-label">Command rail</div>
+            <span class="ad-rail-state"><span class="status-dot" aria-hidden="true"></span> Authenticated</span>
           </div>
-        </div>
-
-        <div class="admin-title">
-          <h1>Community<br /><span>control.</span></h1>
-          <div class="state-panel">
-            <div class="panel-label"><span>Leaderboard state</span><span>02</span></div>
-            <div class="state-toggle" role="group" aria-label="Leaderboard state">
-              <button type="button" data-state="in_build">In build</button>
-              <button type="button" data-state="live">Live</button>
-            </div>
-            <p class="state-note" id="state-note" aria-live="polite"></p>
+          <nav class="ad-nav" aria-label="Mission control sections">
+            <button type="button" class="ad-nav-item" data-section="overview" aria-current="page">
+              <svg class="icon"><use href="#i-overview"></use></svg><span>Overview</span><kbd>⌘1</kbd>
+            </button>
+            <button type="button" class="ad-nav-item" data-section="support">
+              <svg class="icon"><use href="#i-support"></use></svg><span>Support &amp; Requests</span><kbd>⌘2</kbd>
+            </button>
+            <button type="button" class="ad-nav-item" data-section="moderation">
+              <svg class="icon"><use href="#i-shield"></use></svg><span>Leaderboard Moderation</span><kbd>⌘3</kbd>
+            </button>
+            <button type="button" class="ad-nav-item" data-section="catalog">
+              <svg class="icon"><use href="#i-catalog"></use></svg><span>Detectable Catalog</span><kbd>⌘4</kbd>
+            </button>
+            <button type="button" class="ad-nav-item" data-section="release">
+              <svg class="icon"><use href="#i-release"></use></svg><span>Release Config</span><kbd>⌘5</kbd>
+            </button>
+          </nav>
+          <div class="ad-rail-foot">
+            <span class="ad-rail-label">Edge</span>
+            <span id="rail-status">Connecting to D1</span>
+            <span class="ad-rail-sub" id="rail-latency">— ms</span>
           </div>
-        </div>
+        </aside>
 
-        <div class="metrics" aria-label="Community totals">
-          <div class="metric-cell"><div class="metric-label"><span>Runners</span><span>01</span></div><div class="metric-value" id="stat-users">—</div></div>
-          <div class="metric-cell"><div class="metric-label"><span>Orbs</span><span>02</span></div><div class="metric-value" id="stat-orbs">—</div></div>
-          <div class="metric-cell"><div class="metric-label"><span>Quests</span><span>03</span></div><div class="metric-value" id="stat-quests">—</div></div>
-          <div class="metric-cell"><div class="metric-label"><span>Hours</span><span>04</span></div><div class="metric-value" id="stat-hours">—</div></div>
-        </div>
-
-        <section class="records" aria-labelledby="records-title">
-          <div class="section-label"><span>03</span><span>Verified records</span></div>
-          <div class="records-head">
-            <h2 id="records-title">Community records.</h2>
-            <div class="record-tools">
-              <label class="search">
-                <span class="sr-only">Search records</span>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-                <input id="record-search" type="search" placeholder="Filter handle or game" autocomplete="off" />
-              </label>
-              <span class="record-count" id="record-count">0 records</span>
-            </div>
-          </div>
-          <div class="empty-state" id="empty-state">
-            <div class="empty-orbit" aria-hidden="true"></div>
+        <div class="ad-workspace">
+          <header class="ad-topbar">
             <div>
-              <div class="empty-kicker">D1 ledger / zero rows</div>
-              <h3>No records yet.</h3>
-              <p>Only verified opt-in records from the edge ingestion endpoint appear here.</p>
+              <div class="ad-topbar-kicker" id="section-kicker">Overview</div>
+              <h2 id="section-title">Mission overview.</h2>
             </div>
+            <div class="ad-topbar-actions">
+              <button type="button" class="ad-command-btn" id="palette-trigger">
+                <svg class="icon"><use href="#i-search"></use></svg>
+                <span>Quick actions</span>
+                <kbd>⌘K</kbd>
+              </button>
+              <button type="button" class="ad-icon-btn" id="refresh-btn" aria-label="Refresh mission control">
+                <svg class="icon"><use href="#i-refresh"></use></svg>
+              </button>
+            </div>
+          </header>
+
+          <div class="ad-content">
+            <section class="ad-panel" data-panel="overview" aria-labelledby="overview-heading">
+              <div class="ad-kpis">
+                <article class="ad-kpi" data-spotlight><div class="ad-kpi-head"><span>Verified runners</span><span>01</span></div><div class="ad-kpi-value" id="stat-users">—</div><div class="ad-kpi-foot">Opt-in public records</div></article>
+                <article class="ad-kpi" data-spotlight><div class="ad-kpi-head"><span>Quests completed</span><span>02</span></div><div class="ad-kpi-value" id="stat-quests">—</div><div class="ad-kpi-foot">Verified completions</div></article>
+                <article class="ad-kpi" data-spotlight><div class="ad-kpi-head"><span>Total orbs</span><span>03</span></div><div class="ad-kpi-value" id="stat-orbs">—</div><div class="ad-kpi-foot">Community rewards</div></article>
+                <article class="ad-kpi" data-spotlight><div class="ad-kpi-head"><span>Emulated hours</span><span>04</span></div><div class="ad-kpi-value" id="stat-hours">—</div><div class="ad-kpi-foot">Recorded session time</div></article>
+              </div>
+
+              <div class="ad-overview-grid">
+                <section class="ad-card ad-health-card" aria-labelledby="health-title">
+                  <div class="ad-card-head"><div><div class="ad-eyebrow">System health</div><h3 id="health-title">Edge pulse.</h3></div><span class="ad-status-pill" id="health-status">Connecting</span></div>
+                  <div class="ad-health-grid">
+                    <div><span>Endpoint latency</span><strong id="health-latency">—</strong></div>
+                    <div><span>D1 users / events</span><strong id="health-rows">—</strong></div>
+                    <div><span>Open support</span><strong id="health-support">—</strong></div>
+                    <div><span>Banned records</span><strong id="health-banned">—</strong></div>
+                  </div>
+                  <div class="ad-health-foot"><span id="health-sync">Awaiting edge response</span><span>Cloudflare D1 / no cache</span></div>
+                </section>
+
+                <section class="ad-card" aria-labelledby="release-summary-title">
+                  <div class="ad-card-head"><div><div class="ad-eyebrow">Release state</div><h3 id="release-summary-title">Current edge config.</h3></div><span class="ad-status-pill" id="release-channel-pill">stable</span></div>
+                  <div class="ad-release-summary">
+                    <div><span>App version</span><strong id="release-app-summary">—</strong></div>
+                    <div><span>Installer build</span><strong id="release-installer-summary">—</strong></div>
+                    <div><span>Leaderboard</span><strong id="release-ledger-summary">—</strong></div>
+                    <div><span>Catalog verified</span><strong id="release-catalog-summary">—</strong></div>
+                  </div>
+                  <button type="button" class="ad-btn" data-go-section="release">Edit release config <svg class="icon"><use href="#i-arrow"></use></svg></button>
+                </section>
+              </div>
+
+              <div class="ad-overview-grid ad-overview-grid--ops">
+                <section class="ad-card" aria-labelledby="support-preview-title">
+                  <div class="ad-card-head"><div><div class="ad-eyebrow">Support queue</div><h3 id="support-preview-title">Latest requests.</h3></div><button type="button" class="ad-text-btn" data-go-section="support">Open queue <svg class="icon"><use href="#i-arrow"></use></svg></button></div>
+                  <div class="ad-mini-list" id="support-preview"></div>
+                </section>
+                <section class="ad-card" aria-labelledby="moderation-preview-title">
+                  <div class="ad-card-head"><div><div class="ad-eyebrow">Moderation</div><h3 id="moderation-preview-title">Integrity watch.</h3></div><button type="button" class="ad-text-btn" data-go-section="moderation">Inspect records <svg class="icon"><use href="#i-arrow"></use></svg></button></div>
+                  <div class="ad-mini-list" id="moderation-preview"></div>
+                </section>
+              </div>
+
+              <section class="ad-card ad-ledger-state" aria-labelledby="ledger-control-title">
+                <div class="ad-card-head"><div><div class="ad-eyebrow">Public state</div><h3 id="ledger-control-title">Leaderboard visibility.</h3></div><span class="ad-status-pill" id="ledger-control-state">In build</span></div>
+                <div class="ad-state-actions" role="group" aria-label="Leaderboard state">
+                  <button type="button" data-state="in_build" class="ad-state-btn">In build</button>
+                  <button type="button" data-state="live" class="ad-state-btn">Live</button>
+                </div>
+                <p class="ad-note" id="state-note" aria-live="polite">The public table stays empty until verification and an opt-in record are both present.</p>
+              </section>
+            </section>
+
+            <section class="ad-panel" data-panel="support" aria-labelledby="support-heading" hidden>
+              <div class="ad-panel-head">
+                <div><div class="ad-eyebrow">Support desk</div><h2 id="support-heading">Triage queue.</h2><p>Bug reports and missing-game requests submitted by the desktop app. No public record contains these details.</p></div>
+                <div class="ad-panel-actions">
+                  <button type="button" class="ad-btn" id="support-resolve-selected" disabled>Resolve selected</button>
+                  <button type="button" class="ad-btn ad-btn--danger" id="support-delete-selected" disabled>Delete selected</button>
+                </div>
+              </div>
+              <div class="ad-filter-bar">
+                <div class="ad-filter-group" role="group" aria-label="Filter support status">
+                  <button type="button" class="ad-pill" data-support-filter="open" aria-pressed="true">Open</button>
+                  <button type="button" class="ad-pill" data-support-filter="triaged" aria-pressed="false">Triaged</button>
+                  <button type="button" class="ad-pill" data-support-filter="resolved" aria-pressed="false">Resolved</button>
+                  <button type="button" class="ad-pill" data-support-filter="spam" aria-pressed="false">Spam</button>
+                  <button type="button" class="ad-pill" data-support-filter="all" aria-pressed="false">All</button>
+                </div>
+                <label class="ad-search">
+                  <svg class="icon"><use href="#i-search"></use></svg>
+                  <span class="sr-only">Search support requests</span>
+                  <input id="support-search" type="search" placeholder="Filter ticket, handle, or application ID" autocomplete="off" spellcheck="false" />
+                </label>
+              </div>
+              <div class="ad-table-wrap">
+                <table class="ad-table">
+                  <caption class="sr-only">Support and game request queue</caption>
+                  <thead><tr><th class="check"><input type="checkbox" id="support-select-all" aria-label="Select all support rows" /></th><th>Ticket</th><th>Type</th><th>Request</th><th>Platform</th><th>Status</th><th><span class="sr-only">Open</span></th></tr></thead>
+                  <tbody id="support-body"></tbody>
+                </table>
+              </div>
+              <div class="ad-list-foot"><span id="support-count">0 requests</span><span id="support-sync">Awaiting edge response</span></div>
+            </section>
+
+            <section class="ad-panel" data-panel="moderation" aria-labelledby="moderation-heading" hidden>
+              <div class="ad-panel-head">
+                <div><div class="ad-eyebrow">Anti-cheat / integrity</div><h2 id="moderation-heading">Moderation ledger.</h2><p>Review anomalous totals, ban public visibility, reset a record, or erase a profile. Every mutation is CSRF-protected and audited by the D1 row update.</p></div>
+                <button type="button" class="ad-btn" id="moderation-refresh">Refresh integrity</button>
+              </div>
+              <div class="ad-table-wrap">
+                <table class="ad-table">
+                  <caption class="sr-only">Leaderboard moderation records</caption>
+                  <thead><tr><th>Runner</th><th>Platform</th><th class="num">Quests</th><th class="num">Orbs</th><th class="num">Active days</th><th>Integrity</th><th>Status</th><th>Actions</th></tr></thead>
+                  <tbody id="moderation-body"></tbody>
+                </table>
+              </div>
+              <div class="ad-list-foot"><span id="moderation-count">0 records</span><span>Flagging is heuristic; review before acting.</span></div>
+            </section>
+
+            <section class="ad-panel" data-panel="catalog" aria-labelledby="catalog-heading" hidden>
+              <div class="ad-panel-head">
+                <div><div class="ad-eyebrow">Detectable catalog</div><h2 id="catalog-heading">Edge mirror verification.</h2><p>The desktop catalog is local. This checks the public campaign mirror and records a verification timestamp without claiming to download or mutate the local library.</p></div>
+                <button type="button" class="ad-btn ad-btn--primary" id="catalog-verify">Verify mirror</button>
+              </div>
+              <div class="ad-catalog-summary">
+                <div class="ad-card"><div class="ad-eyebrow">Public campaigns</div><strong id="catalog-count">—</strong><span id="catalog-verified">Not verified this session</span></div>
+                <div class="ad-card"><div class="ad-eyebrow">Schema</div><strong>APP ID / executable</strong><span>Local catalog remains on the desktop host</span></div>
+              </div>
+              <div class="ad-catalog-list" id="catalog-list"></div>
+            </section>
+
+            <section class="ad-panel" data-panel="release" aria-labelledby="release-heading" hidden>
+              <div class="ad-panel-head">
+                <div><div class="ad-eyebrow">Release / version config</div><h2 id="release-heading">Version surfaces.</h2><p>Update the operational version metadata stored in D1. Static site assets and binary manifests still require a normal release build.</p></div>
+                <a class="ad-btn" href="https://lunarquest.pages.dev/downloads/" target="_blank" rel="noreferrer">Open downloads <svg class="icon"><use href="#i-external"></use></svg></a>
+              </div>
+              <form class="ad-release-form" id="release-form">
+                <label>App version<input id="release-app" name="appVersion" inputmode="numeric" pattern="\d+\.\d+\.\d+" placeholder="1.4.0" required /></label>
+                <label>Installer build<input id="release-installer" name="installerVersion" inputmode="numeric" pattern="\d+\.\d+\.\d+" placeholder="1.3.1" required /></label>
+                <label>Channel<select id="release-channel" name="channel"><option value="stable">Stable</option><option value="beta">Beta</option></select></label>
+                <button type="submit" class="ad-btn ad-btn--primary" id="release-save">Save config</button>
+              </form>
+              <p class="ad-form-status" id="release-status" role="status" aria-live="polite"></p>
+              <div class="ad-release-note"><span class="status-dot" aria-hidden="true"></span> Config updates do not relabel or republish binaries.</div>
+            </section>
           </div>
-          <div class="table-wrap" id="table-wrap" hidden>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Runner</th>
-                  <th scope="col">Platform</th>
-                  <th scope="col">Quests</th>
-                  <th scope="col">Time</th>
-                  <th scope="col">Orbs</th>
-                  <th scope="col">Last active</th>
-                  <th scope="col"><span class="sr-only">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody id="records-body"></tbody>
-            </table>
-          </div>
-          <div class="records-foot">
-            <span id="last-updated">Awaiting edge response</span>
-            <span>No IP addresses / no Discord IDs</span>
-          </div>
-        </section>
-      </section>
+
+          <footer class="ad-footer">
+            <div class="ad-footer-left"><span class="status-dot" aria-hidden="true"></span><span id="footer-state">Authenticated / edge control</span><span id="footer-sync">Awaiting sync</span></div>
+            <div class="ad-footer-actions">
+              <button type="button" class="ad-text-btn" id="export-json">Export JSON</button>
+              <button type="button" class="ad-text-btn" id="export-csv">Export CSV</button>
+              <span>No credentials in client code</span>
+            </div>
+          </footer>
+        </div>
+      </div>
     </main>
 
-    <footer class="site-footer">
-      <span>LunarQuest admin / isolated host</span>
-      <div class="footer-legal">
-        <a href="https://lunarquest.pages.dev/legal/privacy/">Privacy</a>
-        <a href="https://lunarquest.pages.dev/legal/eula/">License</a>
-        <span>Cloudflare Pages + D1</span>
+    <dialog class="ad-dialog ad-palette" id="palette-dialog" aria-labelledby="palette-title">
+      <div class="ad-palette-panel">
+        <div class="ad-palette-search">
+          <svg class="icon"><use href="#i-search"></use></svg>
+          <label class="sr-only" for="palette-input">Quick actions</label>
+          <input id="palette-input" type="text" placeholder="Jump to a surface or run an action..." autocomplete="off" spellcheck="false" />
+          <kbd>ESC</kbd>
+        </div>
+        <h2 class="sr-only" id="palette-title">Quick actions</h2>
+        <div class="ad-palette-list" id="palette-list" role="listbox" aria-label="Quick actions"></div>
+        <div class="ad-palette-foot"><span>↑ ↓ navigate</span><span>↵ run</span><span>⌘K open</span></div>
       </div>
-    </footer>
+    </dialog>
+
+    <dialog class="ad-dialog" id="support-dialog" aria-labelledby="support-dialog-title">
+      <div class="ad-dialog-panel">
+        <header class="ad-dialog-head">
+          <div><div class="ad-eyebrow">Support detail</div><h2 id="support-dialog-title">Request.</h2></div>
+          <button type="button" class="ad-icon-btn" data-close="support-dialog" aria-label="Close support detail"><svg class="icon"><use href="#i-x"></use></svg></button>
+        </header>
+        <div class="ad-detail" id="support-detail"></div>
+        <footer class="ad-dialog-actions">
+          <button type="button" class="ad-btn" id="support-detail-triaged">Mark triaged</button>
+          <button type="button" class="ad-btn ad-btn--primary" id="support-detail-resolved">Mark resolved</button>
+        </footer>
+      </div>
+    </dialog>
+
+    <dialog class="ad-dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+      <div class="ad-dialog-panel">
+        <header class="ad-dialog-head">
+          <div><div class="ad-eyebrow">Confirm mutation</div><h2 id="confirm-title">Confirm action.</h2></div>
+          <button type="button" class="ad-icon-btn" data-close="confirm-dialog" aria-label="Cancel confirmation"><svg class="icon"><use href="#i-x"></use></svg></button>
+        </header>
+        <p class="ad-dialog-copy" id="confirm-copy"></p>
+        <div class="ad-confirm-warning" id="confirm-warning">This action is written to the production D1 ledger.</div>
+        <footer class="ad-dialog-actions">
+          <button type="button" class="ad-btn" data-close="confirm-dialog">Cancel</button>
+          <button type="button" class="ad-btn ad-btn--danger" id="confirm-action">Confirm</button>
+        </footer>
+      </div>
+    </dialog>
 
     <script src="./app.js" defer></script>
   </body>

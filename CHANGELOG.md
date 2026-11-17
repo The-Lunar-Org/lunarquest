@@ -1,4 +1,4 @@
-# 📜 LunarQuest Changelog
+# LunarQuest Changelog
 
 All notable changes to the **LunarQuest** project are documented in this file.
 
@@ -7,10 +7,63 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.1.0` through `1.1.9` (25,000+ Game library integration, multi-executable engine, CDN assets, and cloud feeds)
 * `1.2.0` through `1.2.9` (Cyber-Lunar monochrome overhaul, responsive UX, community hub, and sequential release tracking)
 * `1.3.0` through `1.3.9` (Platform-native desktop architecture, adaptive window chrome, and premium motion)
+* `1.4.0` (Zero-trust security hardening, unified web suite, and session reliability)
 
 ---
 
-## [1.3.1] - 2026-11-17 (Current Release)
+## [1.4.0] - 2026-11-18 (Current Release)
+### Where It Is Now
+A security-first release: scoped Tauri capabilities and strict CSP, compile-time runner integrity, a symlink-safe sandbox jail, a hardened MV3 extension, a server-gated Admin console, accurate macOS detection, a sequential quest queue, and a rebuilt Swiss-monochrome web suite.
+
+### Added
+- **Compile-time runner integrity**: Bundled runner binaries are verified against a build-time SHA-256 manifest before execution.
+- **Sandbox jail**: Symlink-safe, canonicalized per-application sandbox before any emulated process spawns.
+- **Sequential Quest Queue**: Runs one 15:30 session at a time so Discord never ignores concurrent sessions.
+
+### Security
+- **Tauri v2 capabilities**: Restricted the command, path, and asset-protocol surface, with a strict CSP and hardened response headers.
+- **IPC identity checks**: Unix socket and Windows named-pipe UID/impersonation validation before writing presence.
+- **Hardened MV3 extension**: MAIN-world isolation, zero fingerprinting surface, and a Discord-scoped bookmarklet for video quests.
+- **Server-gated Admin**: Admin console authentication enforced server-side rather than in client code.
+
+### Changed
+- **macOS detection**: Discord process and socket detection now resolves through `$TMPDIR`.
+- **Conflict scanning**: Removed false-positive cross-OS `.exe` warnings and corrected `darwin`-versus-IPC fallback for Windows-only titles.
+- **Desktop hierarchy**: Obsidian surface luminance, aligned global search input, sequential `⌘1–⌘6` navigation, Rich Presence title preview, modal scroll-fade masks, and non-truncated runner commands.
+
+### Fixed
+- Removed public-UI links to the private repository that returned 404 for users.
+- Corrected sticky-navbar masking and Diagnostics SVG bezier connections across the web suite.
+- Normalized search-field icon gutters, sidebar shortcut order, and modal exit motion across every surface.
+
+---
+
+## [1.3.2] - 2026-11-18
+### Where It Is Now
+A precision interaction pass across every view: shared search inputs with real icon gutters, sequential shortcut order, live Discord presence titles, consolidated conflict alerts, richer quest cards, host-aware runner controls, automatic IPC socket discovery, and masked modal scrolling.
+
+### Fixed
+- **Search input icons**: Quests, Leaderboard, and Version History now share a flex-based search control with a fixed 14px icon gutter and a clear action when text is present.
+- **Sidebar shortcut order**: Shortcuts now read sequentially from top to bottom: Quests 1, Video 2, Direct IPC 3, Leaderboard 4, Runners 5, Diagnostics 6.
+- **Conflict false positives**: macOS detection rejects every `.exe`/`.dll`/`.bat` manifest target and system path, and requires real game install locations plus exact executable matches.
+- **Discord offline on macOS**: Discord is considered online when a `discord-ipc-*` socket actually connects or the Discord app process is running.
+- **Dialog exit motion**: Modals now run a real 150ms scale/fade close instead of disappearing before the animation can start.
+- **Report focus rings**: Inputs use a crisp 1px luminance ring and a subtle accent glow rather than a thick browser-blue outline.
+- **Settings accent artifact**: The stray accent square is now a labeled color/token pill separated cleanly from the toggle.
+- **Truncated runner commands**: Full commands scroll horizontally behind a right fade mask with the complete command available on hover.
+
+### Changed
+- **Win32-only quests**: Cards show `IPC fallback` and Start connects through Direct Discord IPC instead of spawning a fake `.app`.
+- **Direct IPC preview**: The presence title follows the selected preset or custom tooltip, with a monogram artwork tile and a live elapsed timer.
+- **Quest cards**: Added ambient icon washes, geometric orb badges, semantic execution pills, an executable/Direct IPC mode popover, live 15:00 progress rings, and a single collapsible conflict inspector.
+- **Runner host cards**: The active host gets a brighter border while incompatible cards dim and disable sandbox spawning with a `Host: Windows only` / `Host: Linux only` label.
+- **Diagnostics scanning**: The socket pool scans `discord-ipc-0..9` across `TMPDIR` and `/tmp` on mount, lighting every live node in the topology and matrix.
+- **Modal rhythm**: Legal, Version History, Settings, and Setup use 24px outer padding, masked scroll edges, and Back navigation in the setup guide.
+- **Sequential Start Queue**: `Start queue (n)` runs one quest at a time for 15:30 before advancing.
+
+---
+
+## [1.3.1] - 2026-11-17
 ### Where It Is Now
 Runtime detection of competing game processes, guaranteed cleanup of emulated sessions on quit, an interactive per-catalog executable selector, and a premium UI pass with sliding indicators and spotlight surfaces.
 

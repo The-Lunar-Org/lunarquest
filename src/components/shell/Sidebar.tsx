@@ -68,7 +68,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className="flex h-[var(--control-height)] w-full items-center gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 text-left text-[11px] text-[var(--text-tertiary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
         >
           <Search className="h-3.5 w-3.5" />
-          <span className="min-w-0 flex-1 truncate">Search or run a command</span>
+          <span className="min-w-0 flex-1 truncate">Search...</span>
           <Kbd shortcut="commandPalette" />
         </button>
       </div>

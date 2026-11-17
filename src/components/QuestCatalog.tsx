@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
+  Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Database,
@@ -12,19 +14,34 @@ import {
   Plus,
   Radio,
   RefreshCw,
-  Search,
   Square,
   Terminal,
   X,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { GameConflict, GameEntry } from "../types";
+import { ActiveGameRecord, GameConflict, GameEntry, IpcFallbackRecord } from "../types";
+import {
+  displayExecName,
+  nativeExecutables,
+  normalizePlatform,
+  osSupport,
+  resolveLaunch,
+  validExecutables,
+} from "../lib/executables";
 import { GameBadge } from "./GameBadge";
 import { Button } from "./ui/Button";
 import { Dialog, DialogActions } from "./ui/Dialog";
 import { Field, Input } from "./ui/Input";
 import { IconButton } from "./ui/IconButton";
+import { SearchInput } from "./ui/SearchInput";
 import { SegmentedControl } from "./ui/SegmentedControl";
+
+export interface QueueState {
+  total: number;
+  index: number;
+  currentName: string;
+  phase: "running" | "resting";
+}
 
 interface QuestCatalogProps {
   games: GameEntry[];
@@ -40,6 +57,14 @@ interface QuestCatalogProps {
   addGameOpen?: boolean;
   onAddGameOpenChange?: (open: boolean) => void;
   conflicts: GameConflict[];
+  activeRecords?: ActiveGameRecord[];
+  onStartQueue: (games: GameEntry[]) => void;
+  onStopQueue: () => void;
+  onStartIpcFallback: (game: GameEntry) => Promise<void>;
+  onStopIpcFallback: () => Promise<void>;
+  forceParallel: boolean;
+  activeIpcFallback: IpcFallbackRecord | null;
+  queue: QueueState | null;
 }
 
 type CatalogFilter = "active" | "all" | "popular" | "darwin" | "win32" | "linux";
@@ -53,20 +78,51 @@ const ACTIVE_QUEST_IDS = [
   "1256193574228496465",
 ];
 
-function normalizeUserPlatform(osName?: string): "darwin" | "win32" | "linux" {
-  if (!osName) return "darwin";
-  const lower = osName.toLowerCase();
-  if (lower.includes("mac") || lower.includes("darwin")) return "darwin";
-  if (lower.includes("win")) return "win32";
-  if (lower.includes("linux")) return "linux";
-  return "darwin";
+function cleanExecName(raw: string): string {
+  return displayExecName(raw);
 }
 
-function cleanExecName(raw: string): string {
-  const stripped = raw.trim().replace(/^[><]+/, "");
-  const parts = stripped.split(/[/\\]/);
-  return parts[parts.length - 1] || stripped;
+function formatSessionTime(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
+  const seconds = Math.max(0, totalSeconds % 60).toString().padStart(2, "0");
+  return `${minutes}:${seconds}`;
 }
+
+function gameAccent(name: string): string {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) % 360;
+  return `hsla(${hash}, 30%, 48%, 0.38)`;
+}
+
+const QuestOrb: React.FC<{ className?: string }> = ({ className }) => (
+  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className={className}>
+    <path d="M8 1.4 14 4.8v6.4L8 14.6 2 11.2V4.8L8 1.4Z" stroke="currentColor" strokeWidth="1" />
+    <path d="M8 4.4 11.3 6.3v3.4L8 11.6 4.7 9.7V6.3L8 4.4Z" stroke="currentColor" strokeWidth="0.8" />
+    <circle cx="8" cy="8" r="1" fill="currentColor" />
+  </svg>
+);
+
+const SessionRing: React.FC<{ progress: number }> = ({ progress }) => {
+  const circumference = 2 * Math.PI * 6;
+  const offset = circumference - (Math.min(100, Math.max(0, progress)) / 100) * circumference;
+  return (
+    <svg viewBox="0 0 16 16" className="h-4 w-4 -rotate-90" aria-hidden="true">
+      <circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" strokeWidth="1.4" />
+      <circle
+        cx="8"
+        cy="8"
+        r="6"
+        fill="none"
+        stroke="var(--success)"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeDasharray={circumference}
+        strokeDashoffset={offset}
+        className="transition-[stroke-dashoffset] duration-500"
+      />
+    </svg>
+  );
+};
 
 export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   games,
@@ -82,13 +138,55 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   addGameOpen,
   onAddGameOpenChange,
   conflicts = [],
+  activeRecords = [],
+  onStartQueue,
+  onStopQueue,
+  onStartIpcFallback,
+  onStopIpcFallback,
+  forceParallel,
+  activeIpcFallback,
+  queue,
 }) => {
-  const userPlatform = normalizeUserPlatform(currentOs);
+  const userPlatform = normalizePlatform(currentOs);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>("active");
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 24;
   const [selectedExecs, setSelectedExecs] = useState<Record<string, string>>({});
+  const [manualModes, setManualModes] = useState<Record<string, "native" | "ipc">>({});
+  const [execPickerGameId, setExecPickerGameId] = useState<string | null>(null);
+  const [conflictExpanded, setConflictExpanded] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const [dismissedConflictKey, setDismissedConflictKey] = useState("");
+  const conflictKey = conflicts.map((conflict) => conflict.game_name).join("|");
+  const showConflictWarning = conflicts.length > 0 && dismissedConflictKey !== conflictKey;
+
+  useEffect(() => {
+    if (activeRecords.length === 0 && !activeIpcFallback) return;
+    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [activeIpcFallback, activeRecords.length]);
+
+  useEffect(() => {
+    if (!execPickerGameId) return;
+    const closePicker = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const picker = target.closest<HTMLElement>("[data-exec-picker]");
+      if (!picker || picker.dataset.execPicker !== execPickerGameId) {
+        setExecPickerGameId(null);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExecPickerGameId(null);
+    };
+    document.addEventListener("pointerdown", closePicker);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closePicker);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [execPickerGameId]);
 
   const [internalAddGameOpen, setInternalAddGameOpen] = useState(false);
   const addDialogOpen = addGameOpen ?? internalAddGameOpen;
@@ -172,66 +270,6 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const startIndex = (validPage - 1) * pageSize;
   const pageGames = filteredGames.slice(startIndex, startIndex + pageSize);
 
-  const getNativeExecutables = (game: GameEntry) => {
-    const valid = (game.executables || []).filter(
-      (executable) =>
-        executable.name &&
-        !executable.name.includes(":") &&
-        !executable.name.includes("*") &&
-        !executable.name.includes("?")
-    );
-    const native = valid.filter((executable) => executable.os === userPlatform);
-    // Prefer real game binaries over store launchers; launchers are listed last.
-    return [
-      ...native.filter((executable) => !executable.is_launcher),
-      ...native.filter((executable) => executable.is_launcher),
-    ];
-  };
-
-  const getGameExecInfo = (game: GameEntry, preferred?: string) => {
-    const validExecutables = (game.executables || []).filter(
-      (executable) =>
-        executable.name &&
-        !executable.name.includes(":") &&
-        !executable.name.includes("*") &&
-        !executable.name.includes("?")
-    );
-    const platformMatches = validExecutables.filter((executable) => executable.os === userPlatform);
-    const nativeBest =
-      (preferred && platformMatches.find((executable) => executable.name === preferred)) ||
-      platformMatches.find((executable) => !executable.is_launcher) ||
-      platformMatches[0];
-
-    if (nativeBest) {
-      return {
-        targetExec: nativeBest.name,
-        displayExec: cleanExecName(nativeBest.name),
-        isFallback: false,
-        osTag: userPlatform,
-        totalCount: validExecutables.length,
-      };
-    }
-
-    const fallbackExec =
-      userPlatform === "darwin"
-        ? `${game.name}.app`
-        : userPlatform === "win32"
-          ? validExecutables.find((executable) => executable.os === "win32" && !executable.is_launcher)?.name ||
-            validExecutables.find((executable) => executable.os === "win32")?.name ||
-            `${game.name}.exe`
-          : validExecutables.find((executable) => executable.os === "linux" && !executable.is_launcher)?.name ||
-            validExecutables.find((executable) => executable.os === "linux")?.name ||
-            game.name.toLowerCase().replace(/\s+/g, "_");
-
-    return {
-      targetExec: fallbackExec,
-      displayExec: cleanExecName(fallbackExec),
-      isFallback: true,
-      osTag: userPlatform,
-      totalCount: validExecutables.length,
-    };
-  };
-
   const handleSearchChange = (value: string) => {
     setSearchQuery(value);
     setCurrentPage(1);
@@ -267,13 +305,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     setCustomExec("");
   };
 
-  const handleStartAllActive = async () => {
-    for (const game of activeQuestGames) {
-      const info = getGameExecInfo(game);
-      if (!activeExecNames.has(info.targetExec)) {
-        await onLaunchGame(game, info.targetExec);
-      }
-    }
+  const handleStartAllActive = () => {
+    onStartQueue(activeQuestGames);
   };
 
   const coverage = [
@@ -306,46 +339,122 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               : "Quest catalog"}
           </h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">
-            Run verified campaigns concurrently. Presence is written locally without reading Discord credentials.
+            {forceParallel
+              ? "Parallel mode launches every native quest at once (advanced testing)."
+              : "Sequential queue runs one quest at a time — 15:30 each, then the next automatically."}
           </p>
         </div>
-        <Button
-          variant="primary"
-          icon={<Play className="h-3.5 w-3.5 fill-current" />}
-          disabled={activeQuestGames.length === 0}
-          onClick={() => void handleStartAllActive()}
-        >
-          Start all active
-        </Button>
+        {queue ? (
+          <Button
+            variant="danger"
+            icon={<Square className="h-3.5 w-3.5 fill-current" />}
+            onClick={onStopQueue}
+          >
+            Stop queue
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            icon={<Play className="h-3.5 w-3.5 fill-current" />}
+            disabled={activeQuestGames.length === 0}
+            onClick={handleStartAllActive}
+          >
+            {forceParallel
+              ? `Start all (${activeQuestGames.length})`
+              : `Start queue (${activeQuestGames.length})`}
+          </Button>
+        )}
       </header>
 
-      {conflicts.length > 0 && (
-        <div className="flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[color-mix(in_srgb,var(--warning)_35%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--warning)_6%,var(--surface-raised))] px-3 py-2.5">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
-          <div className="min-w-0 text-[10.5px] leading-5 text-[var(--text-secondary)]">
-            <span className="font-medium text-[var(--text-primary)]">Another game may be taking priority.</span>{" "}
-            {conflicts.map((conflict) => conflict.game_name).filter((name, index, all) => all.indexOf(name) === index).join(", ")}{" "}
-            appears to be running. Discord prioritizes a foreground game over background Quest runners — close or
-            unfocus it if your progress stays at 0%.
+      {queue && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-2">
+          <span className="flex min-w-0 items-center gap-2 font-mono text-[10px] text-[var(--text-secondary)]">
+            <span className="live-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--success)]" />
+            <span className="shrink-0 uppercase tracking-[0.08em]">
+              {forceParallel ? "Parallel" : "Sequential"} · {queue.index + 1}/{queue.total}
+            </span>
+            <span className="truncate text-[var(--text-tertiary)]">{queue.currentName}</span>
+          </span>
+          <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+            {queue.phase === "resting" ? "waiting for next" : "running 15:30"}
+          </span>
+        </div>
+      )}
+
+      {showConflictWarning && (
+        <div className="relative" data-conflict-pill>
+          <div
+            className="conflict-pill flex min-w-0 items-center gap-2.5 rounded-[var(--control-radius)] border px-3 py-1.5"
+            role="status"
+            aria-live="polite"
+          >
+            <span className="flex min-w-0 flex-1 items-center gap-2 text-[10.5px] text-[var(--text-secondary)]">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
+              <span className="truncate">
+                <span className="font-medium text-[var(--text-primary)]">{conflicts[0].game_name}</span>
+                {conflicts.length > 1 && (
+                  <span className="text-[var(--text-tertiary)]"> (+{conflicts.length - 1} more)</span>
+                )}{" "}
+                may take priority while running.
+              </span>
+            </span>
+            <button
+              type="button"
+              aria-expanded={conflictExpanded}
+              onClick={() => setConflictExpanded((value) => !value)}
+              className="conflict-pill-action"
+            >
+              Inspect
+              <ChevronDown
+                className={`h-3 w-3 transition-transform ${conflictExpanded ? "rotate-180" : ""}`}
+              />
+            </button>
+            <IconButton
+              label="Dismiss game warning"
+              onClick={() => {
+                setConflictExpanded(false);
+                setDismissedConflictKey(conflictKey);
+              }}
+              className="h-6 w-6 shrink-0"
+            >
+              <X className="h-3.5 w-3.5" />
+            </IconButton>
           </div>
+          {conflictExpanded && (
+            <div className="conflict-popover absolute left-0 right-0 top-[calc(100%+6px)] z-30 rounded-[var(--control-radius)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-3 shadow-[0_18px_45px_rgba(0,0,0,0.35)]">
+              <div className="section-label">Competing processes</div>
+              <div className="mt-2 space-y-1.5">
+                {conflicts.map((conflict) => (
+                  <div
+                    key={`${conflict.game_name}-${conflict.executable}`}
+                    className="flex items-center justify-between gap-3 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 py-1.5"
+                  >
+                    <span className="min-w-0 truncate text-[10px] text-[var(--text-primary)]">
+                      {conflict.game_name}
+                    </span>
+                    <span className="shrink-0 truncate font-mono text-[8.5px] text-[var(--text-tertiary)]">
+                      {conflict.executable}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-[9.5px] leading-5 text-[var(--text-tertiary)]">
+                These are verified game install paths, not system or sandbox processes. Close or unfocus the game if
+                Discord stops counting quest time.
+              </p>
+            </div>
+          )}
         </div>
       )}
 
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-        <Input
+        <SearchInput
           value={searchQuery}
-          onChange={(event) => handleSearchChange(event.target.value)}
-          placeholder="Search title, application ID, category, or executable..."
-          leadingIcon={<Search className="h-3.5 w-3.5" />}
-          trailing={
-            searchQuery ? (
-              <IconButton label="Clear search" onClick={() => handleSearchChange("")} className="h-6 w-6">
-                <X className="h-3.5 w-3.5" />
-              </IconButton>
-            ) : undefined
-          }
-          className="min-w-0 flex-1 font-mono"
-          aria-label="Search games"
+          onChange={handleSearchChange}
+          placeholder="Search quests, titles, or App ID..."
+          wrapperClassName="min-w-[260px] flex-1"
+          inputClassName="font-mono"
+          ariaLabel="Search games"
         />
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Button
@@ -378,28 +487,6 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         </div>
       </div>
 
-      {conflicts.length > 0 && (
-        <div className="surface-card flex flex-wrap items-start gap-2.5 rounded-[var(--control-radius)] border-[color-mix(in_srgb,var(--warning)_26%,var(--border-subtle))] p-3">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
-          <div className="min-w-0 flex-1">
-            <div className="text-[10.5px] font-medium text-[var(--text-primary)]">
-              {conflicts.length} game process{conflicts.length === 1 ? "" : "es"} already detected
-            </div>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {conflicts.slice(0, 4).map((conflict) => (
-                <span
-                  key={`${conflict.executable}-${conflict.game_name}`}
-                  className="rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8px] text-[var(--text-tertiary)]"
-                >
-                  {conflict.executable}
-                  {conflict.is_foreground ? " / foreground" : ""}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)] pb-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="overflow-x-auto pb-1">
           <SegmentedControl
@@ -431,94 +518,265 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       {pageGames.length > 0 ? (
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 min-[1500px]:grid-cols-3">
           {pageGames.map((game, index) => {
-            const nativeOptions = getNativeExecutables(game);
             const selectedExec = selectedExecs[game.id];
-            const { targetExec, displayExec, isFallback, osTag, totalCount } = getGameExecInfo(game, selectedExec);
-            const isCurrentlyActive = activeExecNames.has(targetExec) || activeExecNames.has(displayExec);
+            const nativeOptions = nativeExecutables(game, userPlatform);
+            const nativeStrategy = resolveLaunch(game, userPlatform, selectedExec);
+            const manualIpc = manualModes[game.id] === "ipc" && nativeStrategy.kind === "native";
+            const strategy = manualIpc
+              ? ({ kind: "ipc-fallback", reason: "manual" } as const)
+              : nativeStrategy;
+            const support = manualIpc
+              ? {
+                  label: "IPC fallback",
+                  tone: "fallback" as const,
+                  detail: "Direct Discord IPC · manual mode",
+                  strategy,
+                }
+              : osSupport(game, userPlatform);
+            const totalCount = validExecutables(game).length;
+            const isIpcFallback = strategy.kind === "ipc-fallback";
+            const targetExec = strategy.kind === "native" ? strategy.execName : "";
+            const displayExec = strategy.kind === "native" ? displayExecName(strategy.execName) : "Direct Discord IPC";
+            const selectedExecName =
+              nativeStrategy.kind === "native" ? nativeStrategy.execName : nativeOptions[0]?.name;
+            const isIpcActive = Boolean(activeIpcFallback && activeIpcFallback.app_id === game.id);
+            const isCurrentlyActive = isIpcFallback
+              ? isIpcActive
+              : activeExecNames.has(targetExec) || activeExecNames.has(displayExec);
             const isQuest = game.isLiveQuest || ACTIVE_QUEST_IDS.includes(game.id);
+            const activeRecord = activeRecords.find(
+              (record) =>
+                record.exec_name === targetExec ||
+                displayExecName(record.exec_name) === displayExec ||
+                record.game_name === game.name
+            );
+            const sessionStartedAt = isIpcFallback
+              ? isIpcActive
+                ? activeIpcFallback?.started_at
+                : undefined
+              : activeRecord?.launched_at;
+            const sessionElapsed = sessionStartedAt
+              ? Math.max(0, Math.floor(now / 1000) - sessionStartedAt)
+              : 0;
+            const sessionProgress = Math.min(100, Math.round((sessionElapsed / 900) * 100));
+            const sessionRemaining = Math.max(0, 900 - sessionElapsed);
+            const pickerOpen = execPickerGameId === game.id;
 
             return (
               <article
                 key={game.id}
                 style={{ animationDelay: `${Math.min(index, 8) * 22}ms` }}
                 data-spotlight
-                className={`catalog-card flex min-w-0 flex-col justify-between rounded-[var(--control-radius)] border p-3 ${
+                className={`catalog-card quest-card relative flex min-w-0 flex-col justify-between rounded-[var(--control-radius)] border p-3 ${
+                  pickerOpen ? "z-20" : ""
+                } ${
                   isCurrentlyActive
-                    ? "border-[color-mix(in_srgb,var(--success)_45%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_6%,var(--surface-raised))]"
+                    ? "is-running border-[color-mix(in_srgb,var(--success)_45%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_6%,var(--surface-raised))]"
                     : "border-[var(--border-subtle)] bg-[var(--surface-raised)] hover:border-[var(--border-strong)]"
                 }`}
               >
                 <div className="flex min-w-0 items-start gap-2.5">
-                  <GameBadge name={game.name} iconUrl={game.iconUrl} appId={game.id} size={34} />
+                  <div className="relative shrink-0">
+                    <span
+                      className="pointer-events-none absolute -inset-1.5 rounded-full blur-md"
+                      style={{ background: gameAccent(game.name) }}
+                      aria-hidden="true"
+                    />
+                    <GameBadge
+                      name={game.name}
+                      iconUrl={game.iconUrl}
+                      appId={game.id}
+                      size={40}
+                      className="relative"
+                    />
+                  </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
                       <h2 className="truncate text-[12px] font-semibold leading-tight text-[var(--text-primary)]">
                         {game.name}
                       </h2>
-                      <span className="shrink-0 rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--text-tertiary)]">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--text-secondary)]">
+                        <QuestOrb className="h-2.5 w-2.5 text-[var(--text-tertiary)]" />
                         {game.questReward || (isQuest ? "700 Orbs" : game.isPopular ? "15 min" : "Catalog")}
                       </span>
                     </div>
-                    <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[9.5px] text-[var(--text-tertiary)]">
+                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[9.5px] text-[var(--text-tertiary)]">
                       <span className="max-w-[45%] truncate rounded border border-[var(--border-subtle)] px-1.5 py-0.5">
                         {game.category || "Game"}
                       </span>
                       <span className="truncate font-mono">ID {game.id}</span>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 font-mono text-[8.5px] uppercase ${
+                          support.tone === "native"
+                            ? "border-[color-mix(in_srgb,var(--success)_45%,var(--border-subtle))] text-[var(--success)]"
+                            : support.tone === "fallback"
+                              ? "border-[color-mix(in_srgb,var(--warning)_45%,var(--border-subtle))] text-[var(--warning)]"
+                              : "border-[var(--border-subtle)] text-[var(--text-tertiary)]"
+                        }`}
+                      >
+                        <span
+                          className={`h-1 w-1 shrink-0 rounded-full ${
+                            support.tone === "native"
+                              ? "bg-[var(--success)]"
+                              : support.tone === "fallback"
+                                ? "bg-[var(--warning)]"
+                                : "bg-[var(--text-tertiary)]"
+                          }`}
+                        />
+                        {support.label}
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                {nativeOptions.length > 1 && (
-                  <select
-                    value={selectedExec || nativeOptions[0].name}
-                    onChange={(event) =>
-                      setSelectedExecs((previous) => ({ ...previous, [game.id]: event.target.value }))
-                    }
-                    className="mt-2 w-full min-w-0 appearance-none rounded-[calc(var(--control-radius)-1px)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1.5 font-mono text-[9.5px] text-[var(--text-secondary)] focus:border-[var(--border-strong)] focus:outline-none"
-                    aria-label={`Executable for ${game.name}`}
+                <div className="relative my-2.5" data-exec-picker={game.id}>
+                  <button
+                    type="button"
+                    aria-expanded={pickerOpen}
+                    aria-haspopup="listbox"
+                    onClick={() => setExecPickerGameId(pickerOpen ? null : game.id)}
+                    className="flex w-full min-w-0 items-center justify-between gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1.5 text-left transition-colors hover:border-[var(--border-strong)]"
                   >
-                    {nativeOptions.map((executable) => (
-                      <option key={executable.name} value={executable.name}>
-                        {executable.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-
-                <div className="my-2.5 flex min-w-0 items-center justify-between gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1.5">
-                  <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] text-[var(--text-secondary)]">
-                    <Terminal className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
-                    <span className="truncate select-text" title={targetExec}>
-                      {displayExec}
+                    <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] text-[var(--text-secondary)]">
+                      {isIpcFallback ? (
+                        <Radio className="h-3 w-3 shrink-0 text-[var(--warning)]" />
+                      ) : (
+                        <Terminal className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
+                      )}
+                      <span className="truncate select-text" title={targetExec || support.detail}>
+                        {displayExec}
+                      </span>
                     </span>
-                  </span>
-                  <span
-                    className={`shrink-0 font-mono text-[8.5px] uppercase ${
-                      isFallback ? "text-[var(--warning)]" : "text-[var(--text-tertiary)]"
-                    }`}
-                  >
-                    {isFallback ? `${osTag} fallback` : osTag === "darwin" ? "macOS" : osTag === "win32" ? "Windows" : "Linux"}
-                  </span>
+                    <ChevronDown
+                      className={`h-3 w-3 shrink-0 text-[var(--text-tertiary)] transition-transform ${
+                        pickerOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {pickerOpen && (
+                    <div
+                      role="listbox"
+                      aria-label={`Launch target for ${game.name}`}
+                      className="quest-exec-popover absolute left-0 right-0 top-[calc(100%+4px)] z-30 max-h-64 overflow-y-auto rounded-[var(--control-radius)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-1.5 shadow-[0_18px_45px_rgba(0,0,0,0.38)]"
+                    >
+                      {nativeOptions.length > 0 && (
+                        <div className="px-1.5 pb-1 pt-1 font-mono text-[7.5px] uppercase tracking-[0.09em] text-[var(--text-tertiary)]">
+                          Discord manifest
+                        </div>
+                      )}
+                      {nativeOptions.map((executable) => {
+                        const active = !manualIpc && executable.name === selectedExecName;
+                        return (
+                          <button
+                            key={executable.name}
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            onClick={() => {
+                              setSelectedExecs((previous) => ({ ...previous, [game.id]: executable.name }));
+                              setManualModes((previous) => ({ ...previous, [game.id]: "native" }));
+                              setExecPickerGameId(null);
+                            }}
+                            className={`flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left font-mono text-[9px] transition-colors hover:bg-[var(--surface-hover)] ${
+                              active ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
+                            }`}
+                          >
+                            <span className="min-w-0 flex-1 truncate" title={executable.name}>
+                              {executable.name}
+                            </span>
+                            <span className="shrink-0 font-mono text-[7.5px] uppercase text-[var(--text-tertiary)]">
+                              {executable.is_launcher ? "Launcher" : "Native"}
+                            </span>
+                            {active && <Check className="h-3 w-3 shrink-0 text-[var(--success)]" />}
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={manualIpc || nativeStrategy.kind === "ipc-fallback"}
+                        onClick={() => {
+                          setManualModes((previous) => ({ ...previous, [game.id]: "ipc" }));
+                          setExecPickerGameId(null);
+                        }}
+                        className={`flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left font-mono text-[9px] transition-colors hover:bg-[var(--surface-hover)] ${
+                          manualIpc || nativeStrategy.kind === "ipc-fallback"
+                            ? "text-[var(--warning)]"
+                            : "text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        <Radio className="h-3 w-3 shrink-0" />
+                        <span className="min-w-0 flex-1 truncate">Direct Discord IPC</span>
+                        {(manualIpc || nativeStrategy.kind === "ipc-fallback") && (
+                          <Check className="h-3 w-3 shrink-0" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedGameForExecModal(game);
+                          setExecPickerGameId(null);
+                        }}
+                        className="mt-1 flex w-full items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-1.5 pb-1 pt-2 text-left font-mono text-[8.5px] text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)]"
+                      >
+                        Inspect all {totalCount} executables
+                        <Layers className="h-3 w-3 shrink-0" />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
+                {sessionStartedAt && (
+                  <div className="mb-2 flex items-center justify-between gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[color-mix(in_srgb,var(--success)_28%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_5%,var(--surface-sunken))] px-2 py-1.5">
+                    <span className="flex items-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.05em] text-[var(--success)]">
+                      <SessionRing progress={sessionProgress} />
+                      {formatSessionTime(sessionRemaining)} / 15:00
+                    </span>
+                    <span className="font-mono text-[8.5px] tabular-nums text-[var(--text-tertiary)]">
+                      {sessionProgress}%
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex items-center gap-1.5">
-                  <Button
-                    compact
-                    variant={isCurrentlyActive ? "danger" : "secondary"}
-                    className="flex-1"
-                    icon={
-                      isCurrentlyActive ? (
-                        <Square className="h-3 w-3 fill-current" />
-                      ) : (
-                        <Play className="h-3 w-3" />
-                      )
-                    }
-                    onClick={() =>
-                      isCurrentlyActive ? void onStopGame?.(targetExec) : void onLaunchGame(game, targetExec)
-                    }
-                  >
-                    {isCurrentlyActive ? "Stop session" : "Start quest"}
-                  </Button>
+                  {isIpcFallback ? (
+                    <Button
+                      compact
+                      variant={isIpcActive ? "danger" : "secondary"}
+                      className="flex-1"
+                      icon={
+                        isIpcActive ? (
+                          <Square className="h-3 w-3 fill-current" />
+                        ) : (
+                          <Radio className="h-3 w-3" />
+                        )
+                      }
+                      onClick={() => {
+                        void (isIpcActive ? onStopIpcFallback() : onStartIpcFallback(game));
+                      }}
+                    >
+                      {isIpcActive ? "Stop IPC" : "Start via IPC"}
+                    </Button>
+                  ) : (
+                    <Button
+                      compact
+                      variant={isCurrentlyActive ? "danger" : "secondary"}
+                      className="flex-1"
+                      icon={
+                        isCurrentlyActive ? (
+                          <Square className="h-3 w-3 fill-current" />
+                        ) : (
+                          <Play className="h-3 w-3" />
+                        )
+                      }
+                      onClick={() =>
+                        isCurrentlyActive ? void onStopGame?.(targetExec) : void onLaunchGame(game, targetExec)
+                      }
+                    >
+                      {isCurrentlyActive ? "Stop session" : "Start quest"}
+                    </Button>
+                  )}
                   <IconButton
                     label={`Inspect ${totalCount} executables for ${game.name}`}
                     tooltip={`${totalCount} registered executables`}
@@ -540,6 +798,15 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     <Radio className="h-3.5 w-3.5" />
                   </IconButton>
                 </div>
+
+                {sessionStartedAt && (
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden rounded-b-[var(--control-radius)] bg-[var(--surface-active)]">
+                    <span
+                      className="block h-full bg-[var(--success)] transition-[width] duration-700"
+                      style={{ width: `${sessionProgress}%` }}
+                    />
+                  </span>
+                )}
               </article>
             );
           })}
@@ -714,8 +981,13 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             <div className="space-y-1.5">
               {(selectedGameForExecModal.executables || []).map((executable, index) => {
                 const isNative = executable.os === userPlatform;
-                const isRunning =
-                  activeExecNames.has(executable.name) || activeExecNames.has(cleanExecName(executable.name));
+                const canIpcFallback =
+                  !isNative && executable.os === "win32" && userPlatform !== "win32";
+                const ipcActive =
+                  canIpcFallback && activeIpcFallback?.app_id === selectedGameForExecModal.id;
+                const isRunning = isNative
+                  ? activeExecNames.has(executable.name) || activeExecNames.has(cleanExecName(executable.name))
+                  : ipcActive;
                 return (
                   <div
                     key={`${executable.name}-${index}`}
@@ -726,9 +998,13 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                         <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--text-tertiary)]">
                           {executable.os}
                         </span>
-                        {isNative && (
+                        {isNative ? (
                           <span className="font-mono text-[8.5px] uppercase text-[var(--success)]">Native</span>
-                        )}
+                        ) : canIpcFallback ? (
+                          <span className="font-mono text-[8.5px] uppercase text-[var(--warning)]">
+                            IPC fallback
+                          </span>
+                        ) : null}
                         {executable.is_launcher && (
                           <span className="font-mono text-[8.5px] text-[var(--text-tertiary)]">Launcher</span>
                         )}
@@ -739,14 +1015,18 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     </div>
                     <Button
                       compact
-                      variant={isRunning ? "ghost" : "primary"}
+                      variant={isRunning ? "ghost" : isNative ? "primary" : "secondary"}
                       disabled={isRunning}
                       onClick={() => {
-                        void onLaunchGame(selectedGameForExecModal, executable.name);
+                        if (isNative) {
+                          void onLaunchGame(selectedGameForExecModal, executable.name);
+                        } else {
+                          void onStartIpcFallback(selectedGameForExecModal);
+                        }
                         setSelectedGameForExecModal(null);
                       }}
                     >
-                      {isRunning ? "Running" : "Launch"}
+                      {isRunning ? "Running" : isNative ? "Launch" : "Launch via IPC"}
                     </Button>
                   </div>
                 );
