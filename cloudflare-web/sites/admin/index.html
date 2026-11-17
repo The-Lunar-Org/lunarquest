@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
+    <a class="skip-link" href="#ad-main">Skip to main content</a>
     <svg class="icon-sprite" aria-hidden="true" focusable="false">
       <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
       <symbol id="i-support" viewBox="0 0 24 24"><path d="M4 5h16v12H7l-3 3V5Z"/><path d="M8 9h8M8 13h5"/></symbol>
@@ -51,7 +52,7 @@
       </div>
     </header>
 
-    <main class="ad-main">
+    <main class="ad-main" id="ad-main" tabindex="-1">
       <section class="ad-gate" id="login-view" aria-labelledby="gate-title">
         <div class="ad-gate-copy">
           <div class="ad-eyebrow"><span class="status-dot" aria-hidden="true"></span> Isolated admin host / authentication required</div>
@@ -112,7 +113,7 @@
           <header class="ad-topbar">
             <div>
               <div class="ad-topbar-kicker" id="section-kicker">Overview</div>
-              <h1 id="section-title">Mission overview.</h1>
+              <h2 id="section-title">Mission overview.</h2>
             </div>
             <div class="ad-topbar-actions">
               <button type="button" class="ad-command-btn" id="palette-trigger">
@@ -210,7 +211,7 @@
                   <tbody id="support-body"></tbody>
                 </table>
               </div>
-              <div class="ad-list-foot"><span id="support-count">0 requests</span><span id="support-sync">Awaiting edge response</span></div>
+              <div class="ad-list-foot"><span id="support-count" role="status" aria-live="polite">0 requests</span><span id="support-sync">Awaiting edge response</span></div>
             </section>
 
             <section class="ad-panel" data-panel="moderation" aria-labelledby="moderation-heading" hidden>
@@ -261,6 +262,7 @@
             <div class="ad-footer-actions">
               <button type="button" class="ad-text-btn" id="export-json">Export JSON</button>
               <button type="button" class="ad-text-btn" id="export-csv">Export CSV</button>
+              <a class="ad-text-btn" href="https://lunarquest.pages.dev/legal/accessibility/">Accessibility</a>
               <span>No credentials in client code</span>
             </div>
           </footer>
@@ -268,7 +270,7 @@
       </div>
     </main>
 
-    <dialog class="ad-dialog ad-palette" id="palette-dialog" aria-labelledby="palette-title">
+    <dialog class="ad-dialog ad-palette" id="palette-dialog" role="dialog" aria-modal="true" aria-labelledby="palette-title">
       <div class="ad-palette-panel">
         <div class="ad-palette-search">
           <svg class="icon"><use href="#i-search"></use></svg>
@@ -282,7 +284,7 @@
       </div>
     </dialog>
 
-    <dialog class="ad-dialog" id="support-dialog" aria-labelledby="support-dialog-title">
+    <dialog class="ad-dialog" id="support-dialog" role="dialog" aria-modal="true" aria-labelledby="support-dialog-title">
       <div class="ad-dialog-panel">
         <header class="ad-dialog-head">
           <div><div class="ad-eyebrow">Support detail</div><h2 id="support-dialog-title">Request.</h2></div>
@@ -296,7 +298,7 @@
       </div>
     </dialog>
 
-    <dialog class="ad-dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+    <dialog class="ad-dialog" id="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
       <div class="ad-dialog-panel">
         <header class="ad-dialog-head">
           <div><div class="ad-eyebrow">Confirm mutation</div><h2 id="confirm-title">Confirm action.</h2></div>

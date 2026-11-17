@@ -14,20 +14,34 @@ export const DownloadFallbackDialog: React.FC<DownloadFallbackDialogProps> = ({
   fileName,
 }) => {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.showModal();
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
+
+  const restoreFocus = () => {
+    const trigger = triggerRef.current;
+    triggerRef.current = null;
+    if (trigger?.isConnected) window.requestAnimationFrame(() => trigger.focus());
+  };
 
   return (
     <dialog
       ref={dialogRef}
       className="lq-download-fallback"
       aria-labelledby="download-fallback-title"
-      onClose={onClose}
+      aria-modal="true"
+      onClose={() => {
+        restoreFocus();
+        onClose();
+      }}
       onClick={(event) => {
         if (event.target === dialogRef.current) onClose();
       }}

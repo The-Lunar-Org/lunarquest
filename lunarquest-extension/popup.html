@@ -204,25 +204,43 @@
     .btn-primary:active {
       transform: translateY(0);
     }
+    .switch:focus-visible,
+    .btn-primary:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: 3px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+      .btn-primary:hover {
+        transform: none;
+        box-shadow: none;
+      }
+    }
   </style>
 </head>
 <body>
-  <div class="header">
+  <header class="header">
     <div class="brand">
-      <div class="brand-icon">☾</div>
+      <div class="brand-icon" aria-hidden="true">☾</div>
       <div class="brand-text">
         <h1>LUNARQUEST</h1>
-        <span>COMPANION &bull; v1.5.1</span>
+        <span>COMPANION &bull; v1.5.2</span>
       </div>
     </div>
     <div class="status-badge">
-      <div class="status-dot"></div>
-      <span id="status-text">ACTIVE</span>
+      <div class="status-dot" aria-hidden="true"></div>
+      <span id="status-text" role="status" aria-live="polite">ACTIVE</span>
     </div>
-  </div>
+  </header>
 
-  <div class="card">
-    <div class="card-label">Core Engine Telemetry</div>
+  <main>
+  <section class="card" aria-labelledby="engine-title">
+    <h2 class="card-label" id="engine-title">Core Engine Telemetry</h2>
     <div class="spec-grid">
       <div class="spec-row">
         <span class="spec-name">Tab Focus Spoof</span>
@@ -241,9 +259,9 @@
         <span class="spec-val" id="sequence-val">AUTO · STOP AT END</span>
       </div>
     </div>
-  </div>
+  </section>
 
-  <div class="card">
+  <section class="card">
     <div class="toggle-row">
       <div class="toggle-copy">
         <strong>Auto-advance</strong>
@@ -251,15 +269,16 @@
       </div>
       <div id="auto-advance" class="switch" role="switch" aria-checked="true" tabindex="0" aria-label="Auto-advance"></div>
     </div>
-  </div>
+  </section>
 
   <div class="hint-box">
     <strong>How it runs:</strong> press <em>Watch</em> on a quest — it plays muted in the background at 1.0x. At 100% the card is dismissed and the next quest starts automatically. When no further video quests remain, the sequence stops and stays stopped.
   </div>
 
-  <button id="open-quests-btn" class="btn-primary">
+  <button type="button" id="open-quests-btn" class="btn-primary">
     <span>Open Discord Quests</span>
   </button>
+  </main>
 
   <script src="popup.js"></script>
 </body>

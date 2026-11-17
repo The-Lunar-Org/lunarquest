@@ -47,7 +47,16 @@ export const Dialog: React.FC<DialogProps> = ({
   const descriptionId = useId();
   const [closing, setClosing] = useState(false);
   const wasOpenRef = useRef(false);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
   if (open) wasOpenRef.current = true;
+
+  const restoreFocus = () => {
+    const target = restoreFocusRef.current;
+    restoreFocusRef.current = null;
+    if (target && target.isConnected) {
+      window.requestAnimationFrame(() => target.focus({ preventScroll: true }));
+    }
+  };
 
   useEffect(() => {
     const dialog = ref.current;
@@ -56,7 +65,13 @@ export const Dialog: React.FC<DialogProps> = ({
     if (open) {
       setClosing(false);
       if (!dialog.open) {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && !dialog.contains(active)) {
+          restoreFocusRef.current = active;
+        }
         dialog.showModal();
+        dialog.setAttribute("role", "dialog");
+        dialog.setAttribute("aria-modal", "true");
         const preferred = dialog.querySelector<HTMLElement>("[data-autofocus]");
         if (preferred) {
           preferred.focus({ preventScroll: true });
@@ -80,6 +95,7 @@ export const Dialog: React.FC<DialogProps> = ({
         if (dialog.open) dialog.close();
         wasOpenRef.current = false;
         setClosing(false);
+        restoreFocus();
       }, 150);
       return () => window.clearTimeout(timer);
     }
@@ -98,6 +114,8 @@ export const Dialog: React.FC<DialogProps> = ({
     <dialog
       ref={ref}
       tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
       className={cn("ui-dialog", closing && "is-closing", className)}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}

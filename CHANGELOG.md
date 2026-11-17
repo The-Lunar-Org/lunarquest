@@ -11,10 +11,30 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.4.1` (macOS signature fix, clean-download hardening, and zero-quarantine installers)
 * `1.5.0` (Evergreen autonomy, self-healing state, and zero-server escape hatches)
 * `1.5.1` (Security-only edge authentication and session hardening)
+* `1.5.2` (Structural accessibility pass and legal-to-code parity)
 
 ---
 
-## [1.5.1] - 2026-11-18 (Current Release)
+## [1.5.2] - 2026-11-17 (Current Release)
+### Accessibility
+- **Landmarks and skip links**: Every surface (website, leaderboard, admin console, desktop app) now opens with a keyboard-focusable "Skip to main content" link, and each surface is structured with `header` / `nav` / `main` / `section` / `footer` landmarks. [A11Y]
+- **Modal semantics**: All dialogs — Settings, Version history, Setup guide, Report & game request, Legal documentation, Add custom game, and the web drawers — declare `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, trap Tab/Shift+Tab, dismiss on Escape, and restore focus to the exact trigger on close. [A11Y]
+- **Live announcements**: Polite live regions now cover quest start/completion, clipboard copies, IPC state, and search result counts ("6 matching quests"). Status dots are paired with explicit text labels. [A11Y]
+- **Keyboard-only Video Shield**: The bookmarklet ships a copy-URL plus step-by-step bookmark creation path, so dragging is never required (WCAG 2.2 2.5.7). [A11Y]
+- **Real accessibility overrides**: Settings → Appearance → Accessibility adds `Auto (OS) / On / Off` for reduced motion and high contrast, plus 100 / 115 / 130% text scaling that reflows instead of clipping. The website footer exposes the same controls without an account. [A11Y]
+- **Focus and target sizing**: Unmistakable 2px `:focus-visible` rings with a 2px offset, 24px minimum hit targets, and larger icon-button targets. [A11Y]
+- **Audio-optional completion**: The 15-minute claim chime is paired with a visible "Ready to claim" badge and a window/taskbar title badge. [A11Y]
+- **Diagram alternatives**: Diagnostics topology and Video Shield radar carry accessible titles and summaries; decorative hairlines are hidden from assistive tech. [A11Y]
+
+### Legal
+- **Policy-to-code parity**: The Privacy Policy and Data Charter now state that leaderboard telemetry is off by default and transmits zero packets until explicit opt-in, matching the shipped client. [LEGAL]
+- **Erasure accuracy**: Documented erasure now uses the device identifier, is fully self-serve from Settings → Privacy and the leaderboard footer, and no longer claims "no remote records exist." [LEGAL]
+- **Payload accuracy**: The published telemetry categories match what the client actually sends; uncollected fields (Discord snowflakes, avatar glyphs) were removed from the disclosure. [LEGAL]
+- **Accessibility Statement**: New `docs/legal/ACCESSIBILITY.md` documents the WCAG 2.2 AA target, keyboard shortcuts, motion/contrast controls, known limitations, and feedback channels, published in the desktop legal modal and the website legal center. [LEGAL]
+
+---
+
+## [1.5.1] - 2026-11-18
 ### Security
 - **Edge authentication hardening**: SEC: Hardened server-side PBKDF2 admin session authentication and strict HttpOnly cookie isolation.
 - **Mutation boundary**: Administrator state changes require strict origin validation and CSRF tokens.

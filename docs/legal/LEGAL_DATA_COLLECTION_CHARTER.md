@@ -28,6 +28,8 @@ This Charter establishes the strict legal, architectural, and data privacy bound
 | **Quest Name & Game Title** (e.g. `Delta Force`) | Gameplay Activity | ✅ **SAFE** | Public Discord promotional campaign name. Contains zero private data. |
 | **Emulated Duration** (e.g. `15 min`) | Performance Metric | ✅ **SAFE** | Standard timer elapsed to prove quest milestone completion. |
 | **Estimated Rewards** (e.g. `700 Orbs`) | Public Game Metric | ✅ **SAFE** | Publicly known reward value set by Discord. |
+| **Client Version** (e.g. `1.5.1`) | Build Metadata | ✅ **SAFE** | Used only to verify runner compatibility; contains no personal data. |
+| **Device Identifier** (random UUID) | Erasure Key | ✅ **SAFE** | Stored only as a one-way hash so you can erase your own record without an account. |
 | **Discord Auth Token / Session Cookies** | Account Credential | 🛑 **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Immediate violation of privacy laws. |
 | **Passwords, Emails, Phone Numbers** | Sensitive PII | 🛑 **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Zero personal identification requested. |
 | **Direct Messages & Chat Histories** | Private Communications | 🛑 **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Intra-device socket never reads messages. |
@@ -39,9 +41,9 @@ This Charter establishes the strict legal, architectural, and data privacy bound
 ## 4. LEGAL BASIS FOR PROCESSING (GDPR ARTICLE 6(1)(a))
 Participation in the Community Leaderboard is strictly **opt-in**:
 - **Default State:** 100% Offline & Zero Telemetry. If you do not opt in, nothing is ever transmitted.
-- **Opt-In Requirement:** The user must explicitly tick the checkbox:  
+- **Opt-In Requirement:** The user must explicitly enable the **Community leaderboard** toggle in Settings → Privacy, which carries the consent text:  
   *"I agree to share my public alias, platform, and completed quest statistics on the public LunarQuest leaderboard."*
-- **Revocability:** Consent may be withdrawn at any time simply by unchecking the toggle in LunarQuest settings.
+- **Revocability:** Consent may be withdrawn at any time by disabling the toggle in LunarQuest settings, or by using **Erase my leaderboard data** in Settings → Privacy.
 
 ---
 
@@ -49,9 +51,10 @@ Participation in the Community Leaderboard is strictly **opt-in**:
 
 ### 5.1 Right to Erasure ("Right to be Forgotten" - GDPR Article 17)
 Any user who has submitted data to the leaderboard can permanently erase their profile and all associated quest history at any time without providing a reason:
-- **Web Interface:** Click "Request Data Erasure" in the footer of the Cloudflare website.
-- **Automated API:** Dispatch a `POST` request to `https://<your-worker-domain>/api/user/delete` with `{"username": "<your-handle>"}`.
-- All records in Cloudflare D1 / KV are permanently removed within sixty (60) seconds.
+- **Desktop App:** Settings → Privacy → **Erase my leaderboard data** (withdraws consent and deletes locally and at the edge).
+- **Web Interface:** Open **Erase my handle** on the leaderboard website and submit your device identifier.
+- **Automated API:** Dispatch a `POST` request to `https://<your-worker-domain>/api/user/delete` with `{"deviceId": "<your-device-identifier>"}`. The identifier is shown in the app's privacy section while telemetry is enabled.
+- All records in Cloudflare D1 are permanently removed. No email or support ticket is required.
 
 ### 5.2 Right to Access & Transparency (GDPR Article 15)
 Anyone can query the full public quest history associated with their pseudonym at `https://<your-worker-domain>/api/user/logs?userId=<id>`.

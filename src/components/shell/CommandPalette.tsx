@@ -35,6 +35,7 @@ function scoreCommand(command: AppCommand, query: string): number {
 export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, commands }) => {
   const { os } = usePlatform();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const restoreRef = useRef<HTMLElement | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [query, setQuery] = useState("");
@@ -65,9 +66,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, c
   useEffect(() => {
     if (!open) return;
     const dialog = dialogRef.current;
+    const trigger = document.activeElement;
+    if (trigger instanceof HTMLElement && !dialog?.contains(trigger)) {
+      restoreRef.current = trigger;
+    }
     if (dialog && !dialog.open) dialog.showModal();
     return () => {
       if (dialog?.open) dialog.close();
+      const target = restoreRef.current;
+      restoreRef.current = null;
+      if (target?.isConnected) window.requestAnimationFrame(() => target.focus());
     };
   }, [open]);
 
@@ -87,6 +95,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, c
   return createPortal(
     <dialog
       ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
       className="cmd-dialog"
       aria-label="Command palette"
       onCancel={(event) => {

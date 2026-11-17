@@ -268,7 +268,7 @@ export const VideoQuestHub: React.FC = () => {
             <div>
               <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">Bookmarklet</h2>
               <p className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">
-                Drag the chip into your bookmarks bar, or copy the source.
+                Copy the URL, then create the bookmark by keyboard — dragging is optional, never required.
               </p>
             </div>
           </div>
@@ -277,8 +277,11 @@ export const VideoQuestHub: React.FC = () => {
             icon={copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             onClick={() => void copyBookmarklet()}
           >
-            {copied ? "Copied" : "Copy bookmarklet"}
+            {copied ? "Copied" : "Copy bookmarklet URL"}
           </Button>
+          <span className="sr-only" role="status" aria-live="polite">
+            {copied ? "Bookmarklet URL copied to clipboard." : ""}
+          </span>
         </div>
 
         <div className="p-4">
@@ -329,10 +332,20 @@ export const VideoQuestHub: React.FC = () => {
             <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
               <div className="section-label">Setup on {osLabel}</div>
               <ol className="mt-2 space-y-1.5 text-[10px] leading-5 text-[var(--text-secondary)]">
-                <li>01. Press <Kbd keys={bookmarkShortcut} /> to show the bookmarks bar.</li>
-                <li>02. Drag the chip above into the bar.</li>
-                <li>03. Click it once on the Discord quest video.</li>
+                <li>
+                  01. Press <Kbd keys={bookmarkShortcut} /> to show the bookmarks bar.
+                </li>
+                <li>
+                  02. Choose <strong className="font-medium text-[var(--text-primary)]">Copy bookmarklet URL</strong>{" "}
+                  above, then add a bookmark (browser menu → Bookmarks → Add bookmark) and paste the{" "}
+                  <code className="font-mono text-[9.5px]">javascript:</code> URL into its URL field.
+                </li>
+                <li>03. Open the Discord quest video and activate the bookmark once.</li>
               </ol>
+              <p className="mt-2 text-[9px] leading-4 text-[var(--text-tertiary)]">
+                Dragging the chip into the bar is a shortcut, not a requirement — every step above works with
+                keyboard only.
+              </p>
             </div>
             <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
               <div className="section-label">Result</div>

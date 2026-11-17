@@ -68,6 +68,7 @@ export const DiagnosticsView: React.FC = () => {
 
       <div className="lq-topology-wrap">
         <svg viewBox="0 0 900 270" className="lq-topology" role="img" aria-label="LunarQuest runtime connected through Discord IPC sockets to the Discord desktop client">
+          <title>Runtime topology — local core, Discord IPC socket pool, and the Discord desktop client</title>
           <defs>
             <pattern id="lq-diag-grid" width="28" height="28" patternUnits="userSpaceOnUse">
               <path d="M28 0H0V28" fill="none" stroke="rgba(255,255,255,.055)" strokeWidth="1" />

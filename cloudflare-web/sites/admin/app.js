@@ -524,7 +524,13 @@ function openSupport(id) {
     section.append(row);
     elements.supportDetail.append(section);
   }
-  elements.supportDialog.showModal();
+  showModal(elements.supportDialog);
+}
+
+function showModal(dialog) {
+  if (!dialog || dialog.open) return;
+  dialog._returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  dialog.showModal();
 }
 
 async function copyText(value, message) {
@@ -542,7 +548,7 @@ function openConfirm(title, copy, confirmLabel, action, warning = "This action i
   elements.confirmCopy.textContent = copy;
   elements.confirmWarning.textContent = warning;
   elements.confirmAction.textContent = confirmLabel;
-  elements.confirmDialog.showModal();
+  showModal(elements.confirmDialog);
 }
 
 async function moderate(userId, action) {
@@ -591,7 +597,7 @@ async function deleteSupport(ids) {
 function openPalette() {
   elements.paletteInput.value = "";
   buildPalette("");
-  elements.paletteDialog.showModal();
+  showModal(elements.paletteDialog);
   elements.paletteInput.focus();
 }
 
@@ -650,6 +656,16 @@ function closeDialog(id) {
   const dialog = document.getElementById(id);
   if (dialog?.open) dialog.close();
 }
+
+// WCAG 2.4.3: return focus to the exact trigger when any admin modal closes.
+[elements.paletteDialog, elements.supportDialog, elements.confirmDialog].forEach((dialog) => {
+  if (!dialog) return;
+  dialog.addEventListener("close", () => {
+    const target = dialog._returnFocus;
+    dialog._returnFocus = null;
+    if (target && target.isConnected) target.focus();
+  });
+});
 
 async function logout() {
   const { response } = await api("/api/admin/logout", { method: "POST" });

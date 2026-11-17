@@ -81,6 +81,17 @@ const SingleActiveGameRow: React.FC<{
     ? 0
     : Math.min(100, Math.round((elapsedSeconds / targetSeconds) * 100));
   const complete = !continuous && progress >= 100;
+
+  // Visual counterpart to the claim chime for deaf and hard-of-hearing users:
+  // a window/taskbar title badge that persists until the session is stopped.
+  useEffect(() => {
+    if (!complete) return;
+    const previousTitle = document.title;
+    document.title = `Quest ready · ${game.game_name} — LunarQuest`;
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [complete, game.game_name]);
   const minutes = Math.floor(elapsedSeconds / 60).toString().padStart(2, "0");
   const seconds = (elapsedSeconds % 60).toString().padStart(2, "0");
 
@@ -116,7 +127,16 @@ const SingleActiveGameRow: React.FC<{
           </span>
         </div>
       </div>
-      {complete && <CheckCircle2 className="hidden h-3.5 w-3.5 shrink-0 text-[var(--success)] sm:block" />}
+      {complete && (
+        <span
+          role="status"
+          aria-live="polite"
+          className="flex shrink-0 items-center gap-1 rounded border border-[var(--success)] px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--success)]"
+        >
+          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+          Ready to claim
+        </span>
+      )}
       <Button
         compact
         variant="ghost"

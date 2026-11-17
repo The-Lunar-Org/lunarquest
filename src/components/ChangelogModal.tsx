@@ -24,6 +24,10 @@ const TAG_STYLES: Record<ChangelogItem["type"], { label: string; className: stri
     label: "A11Y",
     className: "border-emerald-300/20 bg-emerald-300/[0.05] text-emerald-200",
   },
+  legal: {
+    label: "LEGAL",
+    className: "border-teal-300/20 bg-teal-300/[0.05] text-teal-200",
+  },
   fix: {
     label: "FIX",
     className: "border-amber-300/20 bg-amber-300/[0.05] text-amber-200",

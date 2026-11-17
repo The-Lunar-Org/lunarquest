@@ -31,7 +31,7 @@
     <h1>Privacy Policy</h1>
     <p>What stays local, what the opt-in leaderboard receives, and how erasure works.</p>
     <div class="legal-meta"><span>Source updated</span><span>November 17, 2026</span></div>
-    <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/" aria-current="page"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/legal/data/"><span>05</span>Data</a><a href="/legal/license/"><span>06</span>License</a></nav>
+    <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/" aria-current="page"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/legal/data/"><span>05</span>Data</a><a href="/legal/accessibility/"><span>06</span>A11Y</a><a href="/legal/license/"><span>07</span>License</a></nav>
   </aside>
   <article class="legal-content">
 <p><strong>Last Revised: November 16, 2026</strong><br><strong>Effective Date: November 16, 2026</strong></p>
@@ -44,7 +44,7 @@
 <ul>
 <li><strong>Zero Account Credentials Ingested:</strong> We do NOT ask for, read, inspect, store, or transmit your Discord credentials, user authentication tokens, email addresses, passwords, or Multi-Factor Authentication (MFA) secrets.</li>
 <li><strong>Zero Remote Telemetry &amp; Tracking:</strong> We do NOT incorporate tracking cookies, remote analytics beacons, telemetry daemons, crash collectors, or fingerprinting scripts.</li>
-<li><strong>No Centralized Servers:</strong> Project Lunar operates no centralized user database, cloud ingestion infrastructure, or data brokering network.</li>
+<li><strong>No Centralized Account Database:</strong> Project Lunar operates no account system and no data brokering network. The only remote surface is the optional, opt-in community leaderboard described in Section 7, which is off until you enable it.</li>
 <li><strong>100% Local Processing:</strong> Window generation, process orchestration, and IPC socket communications occur strictly on your physical machine.</li>
 <li><strong>Auditable &amp; Transparent Architecture:</strong> All process managers and network interfaces are fully documented for user transparency and verification.</li>
 </ul>
@@ -83,7 +83,7 @@
 <h3>4. LOCAL PERSISTENCE AND ARTIFACT LIFECYCLE</h3>
 <p><strong>4.1 Local User Preferences:</strong> Any configuration settings (such as UI theme selections, recently activated quest profiles, or favorite game templates) are stored exclusively in local user application storage (e.g., <code>localStorage</code> or local JSON configuration files within the operating system&#39;s designated app support directory).</p>
 <p><strong>4.2 Ephemeral Dummy Executable Storage:</strong> When the application generates dummy runner binaries or dummy application bundles to simulate games, these files are written into a dedicated local sandboxed workspace directory. Users maintain absolute control over these files and may delete them manually or utilize the in-app cleanup controls at any time.</p>
-<p><strong>4.3 Total Deletion &amp; Removal:</strong> Complete erasure of the Application and its generated local files can be accomplished at any moment simply by removing the application bundle (<code>LunarQuest.app</code>) from <code>/Applications</code> or deleting the application directory and associated local app data folders. No remote data unlinking or deletion requests are required, as no remote records exist.</p>
+<p><strong>4.3 Total Deletion &amp; Removal:</strong> Complete erasure of the Application and its generated local files can be accomplished at any moment simply by removing the application bundle (<code>LunarQuest.app</code>) from <code>/Applications</code> or deleting the application directory and associated local app data folders. This removes all local state, including your stored leaderboard opt-in. It does <strong>not</strong> remove a public leaderboard record you previously chose to publish; that record is erased through the self-serve controls described in Section 7.5.</p>
 <hr>
 <h3>5. CHILDREN’S PRIVACY AND STATUTORY COMPLIANCE</h3>
 <p><strong>5.1 COPPA Compliance:</strong> LunarQuest does not knowingly collect, harvest, solicit, or store personal information from children under the age of thirteen (13), or under the applicable age of digital consent specified by local jurisdiction (such as sixteen (16) under the European Union General Data Protection Regulation - GDPR).</p>
@@ -104,18 +104,19 @@
 <hr>
 <h3>7. PUBLIC GAMEPLAY TELEMETRY &amp; COMMUNITY LEADERBOARD (CLOUDFLARE EDGE SERVICE)</h3>
 <p><strong>7.1 Nature and Default Activation of Public Gameplay Telemetry:</strong>
-To coordinate community quest rewards and verify cross-platform runner stability, LunarQuest initiates basic, non-sensitive public gameplay telemetry by default upon launching quest emulation. <strong>No sensitive credentials, passwords, or personal communications are ever transmitted.</strong> Users retain absolute control and may opt out of telemetry at any time by toggling off &quot;Community Telemetry&quot; in the application settings or submitting a self-service data erasure request.</p>
+Public gameplay telemetry is <strong>off by default</strong>. LunarQuest transmits <strong>zero network packets</strong> to the leaderboard service until you explicitly opt in from Settings → Privacy (or the Leaderboard screen) by enabling &quot;Community leaderboard&quot;. Consent is affirmative and revocable: unchecking the toggle in LunarQuest settings stops all future transmission, and the self-serve erasure controls in Section 7.5 remove any record already published. <strong>No sensitive credentials, passwords, or personal communications are ever transmitted.</strong></p>
+<p>If you never opt in, the application operates entirely locally and no leaderboard record is ever created.</p>
 <p><strong>7.2 Permitted Telemetry Categories (Strictly Public &amp; Non-Sensitive):</strong>
 Pursuant to the principle of <strong>Data Minimization (GDPR Article 5(1)(c))</strong>, only the following non-sensitive attributes are collected:</p>
 <ol>
-<li><strong>Public Pseudonym / Handle:</strong> User-selected display alias (e.g., <code>AstroRunner#4021</code>) or public Discord username.</li>
-<li><strong>Public Discord Identifier:</strong> Public Discord snowflake ID for verified profile badge linking (e.g., <code>discord.com/users/&lt;snowflake&gt;</code>).</li>
-<li><strong>Avatar Glyph:</strong> Non-identifying visual vector glyph (e.g., Crown, Bolt, Rocket, Visor).</li>
-<li><strong>Operating System Platform:</strong> High-level platform architecture classification (<code>macOS arm64</code>, <code>Windows x64</code>, <code>Linux ELF</code>).</li>
+<li><strong>Public Pseudonym / Handle:</strong> The display alias you choose (e.g., <code>AstroRunner#4021</code>). This is the only identity field shown publicly.</li>
+<li><strong>Operating System Platform:</strong> High-level platform classification (<code>macOS</code>, <code>Windows</code>, <code>Linux</code>).</li>
 <li><strong>Quest Completion Statistics:</strong> The Discord Application ID, game title (e.g., <code>Delta Force</code>), quest campaign name, emulated duration in minutes, and estimated Orbs earned.</li>
 <li><strong>Cumulative Counters:</strong> Total count of completed quests, total minutes emulated, and ISO 8601 timestamps of quest completions.</li>
-<li><strong>Client Version:</strong> Semantic application version string (e.g., <code>1.1.0</code>).</li>
+<li><strong>Client Version:</strong> Semantic application version string (e.g., <code>1.5.1</code>).</li>
+<li><strong>Device Identifier:</strong> A random UUID generated on your device. It is stored only as a server-side one-way hash and exists solely so you can erase your own record without an account. It is never displayed and never used for advertising or cross-site tracking.</li>
 </ol>
+<p><strong>Not collected:</strong> Discord snowflake IDs, avatar glyphs, email addresses, IP addresses in plaintext, chat or direct messages, and any local file paths.</p>
 <p><strong>7.3 Strictly Prohibited &amp; Protected Secrets (NEVER COLLECTED / ZERO SURVEILLANCE):</strong>
 Under NO circumstance does Project Lunar, LunarQuest, or the Cloudflare API request, intercept, inspect, ingest, or store:</p>
 <ul>
@@ -134,8 +135,10 @@ To safeguard the community network against DDoS attacks, automated scraping, bot
 <p><strong>7.5 Data Retention and Right to be Forgotten (GDPR Article 17 / CCPA):</strong>
 Any user may exercise their <strong>Right to Erasure</strong> at any time:</p>
 <ul>
-<li>Users may submit a self-service purge request via the automated endpoint <code>POST /api/user/delete</code> or via the &quot;Request Data Erasure&quot; interface on the Cloudflare website.</li>
-<li>Upon receipt of the request, all records, handles, cumulative counters, and quest logs associated with the identifier are permanently and irreversibly expunged from the database within sixty (60) seconds.</li>
+<li><strong>Desktop app:</strong> Settings → Privacy → <strong>Erase my leaderboard data</strong>. This withdraws consent, deletes the local handle and device identifier, and requests edge deletion in one action.</li>
+<li><strong>Leaderboard website:</strong> <strong>Erase my handle</strong> in the header or privacy section opens the same self-serve form.</li>
+<li><strong>Automated API:</strong> <code>POST /api/user/delete</code> with <code>{&quot;deviceId&quot;: &quot;&lt;your-device-identifier&gt;&quot;}</code>. The identifier is shown in the app&#39;s privacy section when telemetry is enabled.</li>
+<li>Upon receipt of the request, the public profile, handle, cumulative counters, and associated quest events are permanently and irreversibly expunged from the database. No email, support ticket, or account is required.</li>
 </ul>
 <hr>
 <h3>8. SECURITY ARCHITECTURE &amp; LOCAL INTEGRITY</h3>

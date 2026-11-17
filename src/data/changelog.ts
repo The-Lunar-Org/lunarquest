@@ -1,5 +1,5 @@
 export interface ChangelogItem {
-  type: "feat" | "arch" | "ui" | "a11y" | "fix" | "perf" | "security" | "web" | "ext";
+  type: "feat" | "arch" | "ui" | "a11y" | "legal" | "fix" | "perf" | "security" | "web" | "ext";
   description: string;
 }
 
@@ -14,15 +14,60 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.5.1";
+export const CURRENT_VERSION = "1.5.2";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.5.2",
+    title: "Accessible by Structure, Honest by Policy",
+    date: "November 17, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "A structural accessibility pass across every surface: skip links and landmarks, real focus traps and restoration, live status announcements, keyboard-only setup paths, and working reduced-motion, high-contrast, and text-scaling overrides. The legal set now matches the code, with a published accessibility statement and self-serve erasure in Settings.",
+    highlights: [
+      {
+        type: "a11y",
+        description:
+          "Every surface now opens with a skip link and semantic landmarks, and every modal enforces role=dialog, aria-modal, Escape dismissal, focus trapping, and focus restoration to the exact trigger.",
+      },
+      {
+        type: "a11y",
+        description:
+          "Settings → Appearance → Accessibility now truly overrides the OS with Auto/On/Off reduced motion and high contrast, plus 100/115/130% text scaling that reflows instead of clipping.",
+      },
+      {
+        type: "a11y",
+        description:
+          "The Video Shield bookmarklet ships a keyboard-only path — copy the URL and add a bookmark — so dragging is never required (WCAG 2.2 2.5.7).",
+      },
+      {
+        type: "a11y",
+        description:
+          "Live regions announce search counts, clipboard copies, IPC state, and quest readiness; the claim chime is paired with a visible Ready-to-claim badge and window title badge.",
+      },
+      {
+        type: "legal",
+        description:
+          "Reconciled the Privacy Policy and Data Charter with the shipped client: opt-in telemetry is off with zero packets until consent, the erasure endpoint uses the device identifier, and the payload categories match what is actually sent.",
+      },
+      {
+        type: "legal",
+        description:
+          "Added an Accessibility Statement covering the WCAG 2.2 AA target, keyboard shortcuts, motion and contrast controls, and feedback channels, published in the desktop legal modal and the website legal center.",
+      },
+      {
+        type: "a11y",
+        description:
+          "Self-serve erasure is now available in Settings → Privacy (with the erasure identifier) and from the leaderboard footer, with focus-visible rings, 24px minimum targets, and keyboard-operable tabs throughout.",
+      },
+    ],
+  },
   {
     version: "1.5.1",
     title: "Edge Authentication Hardening",
     date: "November 18, 2026",
     releaseType: "patch",
-    isLatest: true,
     summary:
       "A security-only edge update hardening administrator authentication and session isolation without changing the public leaderboard data model.",
     highlights: [

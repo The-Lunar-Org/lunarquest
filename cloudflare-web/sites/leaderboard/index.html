@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
+    <a class="skip-link" href="#lb-main">Skip to main content</a>
     <svg class="icon-sprite" aria-hidden="true" focusable="false">
       <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m0 0 6-6m-6 6 6 6"/></symbol>
       <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></symbol>
@@ -51,7 +52,7 @@
       </div>
     </header>
 
-    <main class="lb-main">
+    <main class="lb-main" id="lb-main" tabindex="-1">
       <section class="lb-hero" aria-labelledby="page-title">
         <div class="lb-eyebrow">
           <span class="status-dot" aria-hidden="true"></span>
@@ -145,7 +146,7 @@
         <div class="lb-section-head">
           <div class="lb-section-label"><span>02</span><span>Verified ledger</span></div>
           <div class="lb-section-actions">
-            <span class="lb-count" id="ledger-count">0 verified records</span>
+            <span class="lb-count" id="ledger-count" role="status" aria-live="polite" aria-atomic="true">0 verified records</span>
             <span class="lb-status lb-status--compact" id="ledger-state" aria-live="polite"><span class="status-dot" aria-hidden="true"></span><span>Connecting</span></span>
           </div>
         </div>
@@ -263,12 +264,14 @@
           <a href="https://lunarquest.pages.dev/downloads/">Releases</a>
           <a href="https://lunarquest.pages.dev/legal/privacy/">Privacy</a>
           <a href="https://lunarquest.pages.dev/legal/eula/">License</a>
+          <a href="https://lunarquest.pages.dev/legal/accessibility/">Accessibility</a>
+          <button type="button" class="lb-footer-link" id="footer-erase">Erase my data</button>
         </div>
         <div class="lb-footer-meta"><span class="status-dot" aria-hidden="true"></span>100% opt-in ledger / D1</div>
       </div>
     </footer>
 
-    <dialog class="lb-dialog" id="schema-dialog" aria-labelledby="schema-title">
+    <dialog class="lb-dialog" id="schema-dialog" role="dialog" aria-modal="true" aria-labelledby="schema-title">
       <div class="lb-dialog-panel">
         <header class="lb-dialog-head">
           <div>
@@ -296,7 +299,7 @@
       </div>
     </dialog>
 
-    <dialog class="lb-dialog" id="erase-dialog" aria-labelledby="erase-title">
+    <dialog class="lb-dialog" id="erase-dialog" role="dialog" aria-modal="true" aria-labelledby="erase-title">
       <div class="lb-dialog-panel">
         <header class="lb-dialog-head">
           <div>

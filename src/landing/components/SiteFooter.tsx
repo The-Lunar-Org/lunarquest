@@ -2,6 +2,7 @@ import React from "react";
 import { ArrowUpRight } from "lucide-react";
 import { LEGAL_URL, RELEASE } from "../content";
 import { LunarMark, Wordmark } from "./LunarMark";
+import { AccessibilityMenu } from "./AccessibilityMenu";
 import { requestDownload } from "../lib/download";
 
 const FOOTER_GROUPS = [
@@ -34,6 +35,7 @@ const FOOTER_GROUPS = [
       { label: "End-user license", href: "/legal/eula/" },
       { label: "Disclaimer", href: "/legal/disclaimer/" },
       { label: "Data charter", href: "/legal/data/" },
+      { label: "Accessibility statement", href: "/legal/accessibility/" },
     ],
   },
 ] as const;
@@ -63,6 +65,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenChangelog }) => (
               Release notes v{RELEASE.appVersion}
               <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
             </button>
+            <AccessibilityMenu />
           </div>
         </div>
 

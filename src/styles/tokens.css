@@ -63,6 +63,9 @@
   --text-inverted: #09090b;
   --border-subtle: rgba(255, 255, 255, 0.06);
   --border-strong: rgba(255, 255, 255, 0.14);
+  /* WCAG 2.4.13: the ring itself must stay visible against every surface. */
+  --focus-ring: #ffffff;
+  --focus-ring-offset: #09090b;
   --divider: rgba(255, 255, 255, 0.045);
   --shadow-window: 0 32px 100px rgba(0, 0, 0, 0.58);
 }
@@ -124,6 +127,8 @@
   --border-subtle: rgba(0, 0, 0, 0.09);
   --border-strong: rgba(0, 0, 0, 0.2);
   --divider: rgba(0, 0, 0, 0.06);
+  --focus-ring: #000000;
+  --focus-ring-offset: #ffffff;
   --shadow-window: 0 24px 70px rgba(0, 0, 0, 0.16);
   --success: #248a3d;
   --danger: #d70015;
@@ -219,14 +224,65 @@
   --sidebar-width: 216px;
 }
 
+/*
+ * High contrast override (Auto/On in Settings, or `prefers-contrast: more`).
+ * Hairlines are lifted to a visible weight and secondary copy is pushed to
+ * AAA contrast so state is never carried by colour alone.
+ */
 [data-contrast="more"] {
-  --border-subtle: var(--text-primary);
-  --border-strong: var(--text-primary);
+  --border-subtle: rgba(255, 255, 255, 0.45);
+  --border-strong: rgba(255, 255, 255, 0.72);
+  --divider: rgba(255, 255, 255, 0.4);
+  --text-secondary: #fafafa;
+  --text-tertiary: #d4d4d8;
   --surface-window: var(--surface-fallback);
   --surface-sidebar: var(--surface-sidebar-solid);
+  --surface-hover: rgba(255, 255, 255, 0.1);
+  --surface-active: rgba(255, 255, 255, 0.16);
+  --spotlight-color: transparent;
+  --ambient-color: transparent;
 }
 
+[data-theme="light"][data-contrast="more"] {
+  --border-subtle: rgba(0, 0, 0, 0.55);
+  --border-strong: rgba(0, 0, 0, 0.78);
+  --divider: rgba(0, 0, 0, 0.45);
+  --text-primary: #000000;
+  --text-secondary: #111111;
+  --text-tertiary: #2a2a30;
+  --surface-hover: rgba(0, 0, 0, 0.09);
+  --surface-active: rgba(0, 0, 0, 0.16);
+  --focus-ring: #000000;
+  --focus-ring-offset: #ffffff;
+}
+
+/*
+ * Reduced motion override. Mirrors the OS media query (platform.css) so the
+ * manual "On" toggle behaves identically on every host.
+ */
 [data-reduced-motion="reduce"] {
-  --motion-fast: 60ms;
+  --motion-fast: 0ms;
   --motion-base: 80ms;
+  --motion-slow: 80ms;
+}
+
+[data-reduced-motion="reduce"] *,
+[data-reduced-motion="reduce"] *::before,
+[data-reduced-motion="reduce"] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 80ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 80ms !important;
+}
+
+/*
+ * Text scaling. `zoom` on the root reflows layout (unlike transform), so
+ * controls, tables, and modal footers grow instead of clipping at 115%/130%.
+ */
+[data-text-scale="large"] {
+  zoom: 1.15;
+}
+
+[data-text-scale="xlarge"] {
+  zoom: 1.3;
 }

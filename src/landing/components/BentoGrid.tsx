@@ -71,7 +71,7 @@ export const BentoGrid: React.FC = () => {
                   <span><strong>OS process table</strong><small>read-only detection</small></span>
                 </div>
                 <span className="lq-local-link" aria-hidden="true">
-                  <svg viewBox="0 0 120 28" className="lq-local-line">
+                  <svg viewBox="0 0 120 28" className="lq-local-line" aria-hidden="true" focusable="false">
                     <path d="M0 14h110" />
                     <path d="M0 14h110" className="lq-local-pulse" />
                   </svg>
@@ -82,7 +82,7 @@ export const BentoGrid: React.FC = () => {
                   <span><strong>discord-ipc-0</strong><small>local socket only</small></span>
                 </div>
                 <span className="lq-local-link" aria-hidden="true">
-                  <svg viewBox="0 0 120 28" className="lq-local-line">
+                  <svg viewBox="0 0 120 28" className="lq-local-line" aria-hidden="true" focusable="false">
                     <path d="M0 14h110" />
                     <path d="M0 14h110" className="lq-local-pulse" />
                   </svg>

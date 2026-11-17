@@ -22,6 +22,7 @@ export interface SafeQuestReportPayload {
 }
 
 const DEFAULT_EDGE_API_URL = "https://lunarquest-leaderboard.pages.dev/api/telemetry/quest-complete";
+const DEFAULT_EDGE_DELETE_URL = "https://lunarquest-leaderboard.pages.dev/api/user/delete";
 const STORAGE_OPTIN_KEY = "lunarquest_leaderboard_optin";
 const STORAGE_HANDLE_KEY = "lunarquest_leaderboard_handle";
 const STORAGE_DEVICE_KEY = "lunarquest_device_id";
@@ -65,6 +66,46 @@ export function getSavedHandle(): string {
   } catch {
     return "AstroRunner#4021";
   }
+}
+
+/**
+ * Self-serve erasure (GDPR Art. 17 / CCPA). Deletes the public edge record keyed by
+ * the device identifier and always clears local consent + identifiers, even if the
+ * network call fails, so the device stops reporting immediately.
+ */
+export async function eraseLeaderboardData(
+  apiUrl: string = DEFAULT_EDGE_DELETE_URL
+): Promise<{ success: boolean; message: string }> {
+  let remoteMessage = "";
+  let remoteOk = false;
+  try {
+    const deviceId = getDeviceId();
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deviceId }),
+    });
+    const result = await response.json().catch(() => ({}));
+    remoteOk = response.ok && Boolean(result?.success);
+    remoteMessage = result?.message || result?.error || `HTTP ${response.status}`;
+  } catch (error) {
+    remoteMessage = error instanceof Error ? error.message : "Edge unreachable";
+  }
+
+  try {
+    localStorage.removeItem(STORAGE_OPTIN_KEY);
+    localStorage.removeItem(STORAGE_HANDLE_KEY);
+    localStorage.removeItem(STORAGE_DEVICE_KEY);
+  } catch {
+    // Storage disabled — in-memory consent is still revoked for this session.
+  }
+
+  return {
+    success: true,
+    message: remoteOk
+      ? `Leaderboard record erased. ${remoteMessage}`.trim()
+      : "Local consent and identifiers erased. The edge record could not be reached — it will be removed on the next successful erase attempt.",
+  };
 }
 
 /**

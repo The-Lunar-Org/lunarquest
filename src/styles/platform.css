@@ -109,24 +109,50 @@ a {
   color: var(--text-primary);
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+/* WCAG 2.4.1 — the first tab stop bypasses navigation on every surface. */
+.skip-link {
+  position: fixed;
+  left: 8px;
+  top: 8px;
+  z-index: 200;
+  transform: translateY(-200%);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--control-radius);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--shadow-raised);
+  transition: transform var(--motion-fast) var(--motion-ease);
 }
 
-[data-os="macos"] :focus-visible {
-  outline-width: 3px;
-  outline-offset: 1px;
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* WCAG 2.2 2.4.11 / 2.4.13 — unmistakable ring with a 2px offset gap. */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--control-radius);
 }
 
 [data-os="windows"] :focus-visible {
-  outline: 1px solid var(--text-primary);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--surface-canvas), 0 0 0 3px var(--accent);
+  box-shadow: 0 0 0 2px var(--focus-ring-offset);
 }
 
 [data-contrast="more"] :focus-visible {
   outline-width: 3px;
+}
+
+/* Never let a sticky title bar hide the focused anchor target. */
+main [id],
+[role="dialog"] [id] {
+  scroll-margin-top: 84px;
 }
 
 svg.lucide {
@@ -471,7 +497,7 @@ a,
   align-items: center;
   justify-content: center;
   gap: 7px;
-  height: var(--control-height);
+  min-height: max(var(--control-height), 28px);
   padding: 0 11px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--control-radius);
@@ -548,8 +574,9 @@ a,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--control-height);
-  height: var(--control-height);
+  /* WCAG 2.2 2.5.8: icon-only controls keep a 32px pointer/touch target. */
+  min-width: max(var(--control-height), 32px);
+  min-height: max(var(--control-height), 32px);
   border: 1px solid transparent;
   border-radius: var(--control-radius);
   color: var(--text-secondary);
@@ -717,6 +744,13 @@ a,
   transition:
     background-color var(--motion-fast) var(--motion-ease),
     border-color var(--motion-fast) var(--motion-ease);
+}
+
+/* Extends the 32x18 visual switch to a >=24px tall hit target without reskinning it. */
+.ui-switch::before {
+  content: "";
+  position: absolute;
+  inset: -4px -2px;
 }
 
 .ui-switch::after {
@@ -1767,67 +1801,61 @@ dialog.ui-dialog.is-closing::backdrop {
   animation: fade-in var(--motion-base) var(--motion-ease);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 80ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 80ms !important;
-  }
-
-  .ui-button:active:not(:disabled),
-  .ui-button:hover:not(:disabled),
-  .ui-icon-button:active:not(:disabled),
-  .ui-icon-button:hover:not(:disabled),
-  .sidebar-item:active,
-  .sidebar-item:hover svg,
-  .catalog-card:hover,
-  .catalog-card:active,
-  .preset-card:active,
-  .segmented-item:active,
-  .appearance-choice:active {
-    transform: none;
-  }
-
-  .app-shell,
-  .view-enter,
-  .panel-enter,
-  .catalog-card,
-  .cmd-palette,
-  .toast-enter,
-  dialog.ui-dialog[open] {
-    animation: fade-in 80ms linear;
-  }
-
-  .live-dot::after {
-    animation: none;
-    opacity: 0;
-  }
-
-  .telemetry-flow {
-    animation: none;
-  }
+/*
+ * Reduced motion applies when the OS asks for it OR the user forces it in
+ * Settings (`data-reduced-motion="reduce"`). The dataset is the effective value.
+ */
+[data-reduced-motion="reduce"] *,
+[data-reduced-motion="reduce"] *::before,
+[data-reduced-motion="reduce"] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 80ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 80ms !important;
 }
 
-@media (prefers-contrast: more) {
-  [data-theme][data-os] {
-    --surface-window: var(--surface-fallback);
-    --surface-sidebar: var(--surface-sidebar-solid);
-    --border-subtle: var(--text-primary);
-    --border-strong: var(--text-primary);
-  }
+[data-reduced-motion="reduce"] .ui-button:active:not(:disabled),
+[data-reduced-motion="reduce"] .ui-button:hover:not(:disabled),
+[data-reduced-motion="reduce"] .ui-icon-button:active:not(:disabled),
+[data-reduced-motion="reduce"] .ui-icon-button:hover:not(:disabled),
+[data-reduced-motion="reduce"] .sidebar-item:active,
+[data-reduced-motion="reduce"] .sidebar-item:hover svg,
+[data-reduced-motion="reduce"] .catalog-card:hover,
+[data-reduced-motion="reduce"] .catalog-card:active,
+[data-reduced-motion="reduce"] .preset-card:active,
+[data-reduced-motion="reduce"] .segmented-item:active,
+[data-reduced-motion="reduce"] .appearance-choice:active {
+  transform: none;
+}
 
-  .workspace::before,
-  .workspace::after {
-    display: none;
-  }
+[data-reduced-motion="reduce"] .app-shell,
+[data-reduced-motion="reduce"] .view-enter,
+[data-reduced-motion="reduce"] .panel-enter,
+[data-reduced-motion="reduce"] .catalog-card,
+[data-reduced-motion="reduce"] .cmd-palette,
+[data-reduced-motion="reduce"] .toast-enter,
+[data-reduced-motion="reduce"] dialog.ui-dialog[open] {
+  animation: fade-in 80ms linear;
+}
 
-  .ui-panel,
-  .ui-inset,
-  dialog.ui-dialog,
-  .cmd-palette {
-    backdrop-filter: none;
-  }
+[data-reduced-motion="reduce"] .live-dot::after {
+  animation: none;
+  opacity: 0;
+}
+
+[data-reduced-motion="reduce"] .telemetry-flow {
+  animation: none;
+}
+
+/* High-contrast effective state (Auto/On), independent of the OS flag. */
+[data-contrast="more"] .workspace::before,
+[data-contrast="more"] .workspace::after {
+  display: none;
+}
+
+[data-contrast="more"] .ui-panel,
+[data-contrast="more"] .ui-inset,
+[data-contrast="more"] dialog.ui-dialog,
+[data-contrast="more"] .cmd-palette {
+  backdrop-filter: none;
 }

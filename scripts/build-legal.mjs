@@ -42,6 +42,13 @@ const LEGAL_DOCS = [
     summary: "The exact public fields used by the optional leaderboard and the data that is never collected.",
   },
   {
+    slug: "accessibility",
+    file: "docs/legal/ACCESSIBILITY.md",
+    label: "Accessibility Statement",
+    short: "A11Y",
+    summary: "WCAG 2.2 AA conformance target, keyboard shortcuts, motion and contrast controls, and feedback channels.",
+  },
+  {
     slug: "license",
     file: "LICENSE",
     label: "Software License",
@@ -74,6 +81,7 @@ function rewriteMarkdownLinks(html) {
     "EULA.md": "/legal/eula/",
     "DISCLAIMER.md": "/legal/disclaimer/",
     "LEGAL_DATA_COLLECTION_CHARTER.md": "/legal/data/",
+    "ACCESSIBILITY.md": "/legal/accessibility/",
     "LICENSE": "/legal/license/",
     "LICENSE.md": "/legal/license/",
   };
