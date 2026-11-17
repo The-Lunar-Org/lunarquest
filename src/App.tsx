@@ -429,7 +429,7 @@ export const App: React.FC = () => {
       <UpdateModal
         isOpen={isUpdateModalOpen}
         onClose={() => setIsUpdateModalOpen(false)}
-        currentVersion="1.1.0"
+        currentVersion="1.2.0"
       />
 
       {/* The Lunar Org Discord Bot Support Modal */}
