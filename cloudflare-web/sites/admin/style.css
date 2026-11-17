@@ -138,7 +138,7 @@ button {
   justify-content: space-between;
   gap: 16px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(5, 5, 7, 0.96);
+  background: #050507;
   backdrop-filter: blur(20px) saturate(135%);
   -webkit-backdrop-filter: blur(20px) saturate(135%);
   padding: 0 18px;
@@ -565,7 +565,7 @@ button {
   font-size: 9px;
 }
 
-.ad-topbar h2 {
+.ad-topbar h1 {
   margin: 4px 0 0;
   color: var(--text);
   font-size: clamp(1.3rem, 2.2vw, 1.7rem);

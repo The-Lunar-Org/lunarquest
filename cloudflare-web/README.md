@@ -22,6 +22,7 @@ The main deployment is the Vite landing page. The leaderboard and admin sites ar
 
 ```bash
 npx wrangler d1 execute lunarquest-ledger --remote --file=schema.sql
+npx wrangler d1 execute lunarquest-ledger --remote --file=migrations/0002_admin_ops.sql
 ```
 
 The only initial state is:
@@ -55,10 +56,14 @@ Never commit these values. The local one-time admin password is stored outside s
 
 - Admin API is only available on the admin hostname.
 - Admin sessions are HMAC-signed, HttpOnly, Secure, SameSite=Strict cookies with one-hour expiry.
+- Every admin mutation requires a matching CSRF cookie/header pair; missing or mismatched tokens are rejected.
+- Admin controls are not rendered as interactive until the server verifies the session.
+- Support reports are stored in D1 for triage; the Discord webhook is an optional forward, not the system of record.
+- Moderation can ban, reset, or erase a record; public queries exclude banned users.
 - Password verification uses salted HMAC-SHA256 with a high-entropy generated password.
 - Login is rate-limited by hashed IP: five attempts per fifteen minutes.
 - Admin actions require same-origin browser requests.
 - Public leaderboard fields exclude IPs, Discord IDs, tokens, emails, and private account data.
 - Device-bound erasure uses the original anonymous device identifier.
 - Payload limits, strict JSON checks, numeric clamping, CORS allowlisting, CSP, HSTS, frame denial, COOP/CORP, and permissions policy are enforced.
-- Optional `DISCORD_REPORTS_WEBHOOK` must be a rotated Discord webhook stored as a Pages secret. Reports fail closed when it is absent.
+- Optional `DISCORD_REPORTS_WEBHOOK` is a rotated Discord webhook stored as a Pages secret. Reports are always stored in D1; webhook forwarding is best-effort and never blocks triage when absent.

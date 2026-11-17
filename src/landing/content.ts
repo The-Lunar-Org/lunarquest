@@ -1,7 +1,7 @@
 import { CURRENT_VERSION } from "../data/changelog";
 
 export const APP_VERSION = CURRENT_VERSION;
-export const INSTALLER_VERSION = "1.4.0";
+export const INSTALLER_VERSION = "1.4.1";
 /**
  * Base URL for hosted release artifacts. Point this at your CDN/release host if installers live
  * somewhere other than `/downloads`. Never point it at a private GitHub releases URL.
@@ -293,6 +293,18 @@ export interface ChangelogPreviewEntry {
 }
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
+  {
+    version: "1.4.1",
+    title: "macOS Signature Fix & Clean-Download Hardening",
+    date: "November 18, 2026",
+    summary:
+      "Ad-hoc signed macOS bundle and nested runner (no more \"damaged\" error), complete Windows VERSIONINFO publisher metadata, clean binary download headers, and zero-quarantine terminal installers.",
+    highlights: [
+      { type: "fix", description: "The macOS app and its embedded runner are signed before bundling, with a CI codesign seal check so broken builds can never ship." },
+      { type: "security", description: "Windows binaries carry CompanyName, FileDescription, ProductName, and LegalCopyright; releases use opt-level 3 with no packers." },
+      { type: "feat", description: "One-line install.sh / install.ps1 verify SHA-256 and install without the browser quarantine flag." },
+    ],
+  },
   {
     version: "1.4.0",
     title: "Zero-Trust Hardening & Unified Web Suite",

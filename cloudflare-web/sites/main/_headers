@@ -22,32 +22,72 @@
   Cache-Control: public, max-age=604800
 
 /downloads/*.dmg
-  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/x-apple-diskimage
   Content-Disposition: attachment
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=31536000, immutable
 
 /downloads/*.exe
-  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/vnd.microsoft.portable-executable
   Content-Disposition: attachment
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=31536000, immutable
 
 /downloads/*.msi
-  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/x-msi
   Content-Disposition: attachment
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=31536000, immutable
 
 /downloads/*.deb
-  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/vnd.debian.binary-package
   Content-Disposition: attachment
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=31536000, immutable
 
 /downloads/*.rpm
-  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/x-rpm
   Content-Disposition: attachment
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=31536000, immutable
+
+/downloads/*.AppImage
+  Content-Type: application/octet-stream
+  Content-Disposition: attachment
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=31536000, immutable
+
+/downloads/*.zip
+  Content-Type: application/zip
+  Content-Disposition: attachment
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=31536000, immutable
 
 /downloads/lunarquest-runner-linux
-  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/octet-stream
   Content-Disposition: attachment
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=31536000, immutable
 
 /downloads/lunarquest-runner-darwin
-  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/octet-stream
   Content-Disposition: attachment
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=31536000, immutable
+
+/downloads/SHA256SUMS.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=300
+
+/install.sh
+  Content-Type: text/plain; charset=utf-8
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=300
+
+/install.ps1
+  Content-Type: text/plain; charset=utf-8
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=300
 
 /api/*
   Cache-Control: no-store

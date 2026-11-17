@@ -1,5 +1,14 @@
-import React from "react";
-import { ArrowUpRight, Download, Laptop, Monitor, Terminal } from "lucide-react";
+import React, { useState } from "react";
+import {
+  ArrowUpRight,
+  Check,
+  Copy,
+  Download,
+  Laptop,
+  Monitor,
+  ShieldCheck,
+  Terminal,
+} from "lucide-react";
 import {
   PLATFORMS,
   PLATFORM_KEYS,
@@ -27,6 +36,69 @@ const SECONDARY_LINKS: Record<PlatformKey, { label: string; href: string } | nul
   macos: null,
   windows: { label: "MSI alternative", href: RELEASE.windowsMsi },
   linux: { label: "RPM alternative", href: RELEASE.linuxRpm },
+};
+
+const INSTALL_COMMANDS = [
+  { id: "unix", label: "macOS · Linux", command: "curl -fsSL https://lunarquest.pages.dev/install.sh | sh" },
+  { id: "win", label: "Windows", command: "irm https://lunarquest.pages.dev/install.ps1 | iex" },
+] as const;
+
+const QuickInstall: React.FC = () => {
+  const [copied, setCopied] = useState<string | null>(null);
+
+  const copy = async (id: string, command: string) => {
+    try {
+      await navigator.clipboard.writeText(command);
+      setCopied(id);
+      window.setTimeout(() => setCopied((current) => (current === id ? null : current)), 1600);
+    } catch {
+      // Clipboard permission denied: the command stays selectable in the code block.
+    }
+  };
+
+  return (
+    <SpotlightCard as="article" className="lq-quick-install">
+      <div className="lq-quick-head">
+        <span className="lq-quick-badge">
+          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          Zero-quarantine quick install
+        </span>
+        <span className="lq-quick-reco">Recommended on macOS</span>
+      </div>
+      <p className="lq-quick-copy">
+        Terminal installs skip the browser quarantine flag entirely: curl fetches the exact release,
+        verifies its SHA-256 against the published manifest, and copies the app into Applications.
+      </p>
+      <div className="lq-quick-commands">
+        {INSTALL_COMMANDS.map((item) => (
+          <div key={item.id} className="lq-quick-row">
+            <span className="lq-quick-os">{item.label}</span>
+            <code className="lq-quick-cmd">{item.command}</code>
+            <button
+              type="button"
+              className="lq-quick-copy-btn"
+              onClick={() => void copy(item.id, item.command)}
+              aria-label={`Copy install command for ${item.label}`}
+            >
+              {copied === item.id ? (
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{copied === item.id ? "Copied" : "Copy"}</span>
+            </button>
+          </div>
+        ))}
+      </div>
+      <details className="lq-quick-help">
+        <summary>Already downloaded via Chrome and seeing “damaged”?</summary>
+        <div className="lq-quick-help-body">
+          <code>xattr -cr /Applications/LunarQuest.app</code>
+          <span>Run this once in Terminal to clear the quarantine flag, then open LunarQuest normally.</span>
+        </div>
+      </details>
+    </SpotlightCard>
+  );
 };
 
 export const DownloadDock: React.FC = () => (
@@ -94,6 +166,10 @@ export const DownloadDock: React.FC = () => (
           );
         })}
       </div>
+
+      <Reveal delay={0.1} className="lq-quick-wrap">
+        <QuickInstall />
+      </Reveal>
 
       <Reveal delay={0.12} className="lq-download-foot">
         <span><span className="lq-status-dot" aria-hidden="true" />Full desktop installers · app + embedded runner</span>
