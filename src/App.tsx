@@ -140,6 +140,12 @@ export const App: React.FC = () => {
     refreshSystemInfo();
     fetchActiveQuestsFeed();
 
+    // First-run onboarding check: Prompt EULA acceptance if not already accepted
+    const eulaAccepted = localStorage.getItem("lunarquest_eula_accepted_v1");
+    if (eulaAccepted !== "true") {
+      setIsOnboardingModalOpen(true);
+    }
+
     // Silently load cached games from disk if available
     invoke<string>("fetch_discord_detectable_games", { forceRefresh: false })
       .then((jsonStr) => {
@@ -445,11 +451,12 @@ export const App: React.FC = () => {
         onClose={() => setIsDiscordModalOpen(false)}
       />
 
-      {/* Onboarding / Setup Guide Modal */}
+      {/* Onboarding / Setup Guide & EULA Modal */}
       <OnboardingModal
         isOpen={isOnboardingModalOpen}
         onClose={() => setIsOnboardingModalOpen(false)}
         detectedOs={systemInfo?.os}
+        onOpenLegal={() => setIsLegalModalOpen(true)}
       />
     </div>
   );
