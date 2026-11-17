@@ -7,6 +7,7 @@ import { DirectIpcController } from "./components/DirectIpcController";
 import { RunnersHub } from "./components/RunnersHub";
 import { SystemDiagnostics } from "./components/SystemDiagnostics";
 import { VideoQuestHub } from "./components/VideoQuestHub";
+import { LeaderboardHub } from "./components/LeaderboardHub";
 import { LegalDocsModal } from "./components/LegalDocsModal";
 import { UpdateModal } from "./components/UpdateModal";
 import { DiscordSupportModal } from "./components/DiscordSupportModal";
@@ -16,7 +17,7 @@ import { GameEntry, ActiveGameRecord, DiscordIpcStatus, SystemDiagnosticInfo } f
 import { AlertCircle, CheckCircle } from "lucide-react";
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<"catalog" | "video" | "ipc" | "runners" | "diagnostics">("catalog");
+  const [activeTab, setActiveTab] = useState<"catalog" | "video" | "leaderboard" | "ipc" | "runners" | "diagnostics">("catalog");
   const [games, setGames] = useState<GameEntry[]>(POPULAR_QUEST_GAMES);
   const [activeGames, setActiveGames] = useState<ActiveGameRecord[]>([]);
   const [ipcStatus, setIpcStatus] = useState<DiscordIpcStatus | null>(null);
@@ -373,6 +374,8 @@ export const App: React.FC = () => {
         )}
 
         {activeTab === "video" && <VideoQuestHub />}
+
+        {activeTab === "leaderboard" && <LeaderboardHub />}
 
         {activeTab === "ipc" && (
           <DirectIpcController

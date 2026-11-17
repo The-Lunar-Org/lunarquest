@@ -152,7 +152,7 @@
           </div>
         </div>
         <div class="metric-value" id="stat-total-users">--</div>
-        <div class="metric-sub"><span id="stat-active-now">--</span> currently emulating</div>
+        <div class="metric-sub"><span id="stat-active-now">--</span> active &bull; <span id="stat-desktop-runners">--</span> desktop &bull; <span id="stat-extension-users">--</span> ext</div>
         <div class="metric-sparkline"><div class="metric-sparkline-bar" style="width: 92%"></div></div>
       </div>
 
@@ -197,6 +197,13 @@
           <!-- Terminal / Linux SVG -->
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
           Linux
+        </button>
+        <button data-platform="extension" class="segment-btn">
+          <!-- Extension / Puzzle SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4h4.5a2.5 2.5 0 0 0 5 0H18a2 2 0 0 1 2 2v4.5a2.5 2.5 0 0 0 0 5V20a2 2 0 0 1-2 2h-4.5a2.5 2.5 0 0 1-5 0H4a2 2 0 0 1-2-2v-4.5a2.5 2.5 0 0 1 0-5V6a2 2 0 0 1 2-2z"/>
+          </svg>
+          Extension
         </button>
       </div>
 
@@ -484,9 +491,14 @@
       </div>
 
       <div style="padding: 1.25rem 0; font-size: 0.75rem; color: var(--text-secondary); line-height: 1.6; display: flex; flex-direction: column; gap: 1rem; max-height: 55vh; overflow-y: auto;">
+        <div style="padding: 0.75rem 1rem; border-radius: 8px; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.2); color: #fca5a5;">
+          <strong style="color: #ffffff; display: block; margin-bottom: 0.25rem;">Non-Affiliation &amp; Ban Immunity Disclaimer</strong>
+          LunarQuest is an independent project and is NOT affiliated with, sponsored by, or endorsed by Discord Inc. or any game publisher. Project Lunar bears ZERO liability for any third-party account warnings, suspensions, bans, or lost rewards. Users assume 100% of the risk.
+        </div>
+
         <div style="padding: 0.75rem 1rem; border-radius: 8px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-bright);">
           <strong style="color: #ffffff; display: block; margin-bottom: 0.25rem;">Privacy-by-Design Architecture</strong>
-          LunarQuest is completely local-first. Participation in this community leaderboard is 100% voluntary and opt-in under GDPR Article 6(1)(a).
+          LunarQuest operates locally on your machine. Participation in this community leaderboard is 100% voluntary and opt-in under GDPR Article 6(1)(a).
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; font-size: 0.7rem;">
@@ -511,8 +523,9 @@
           </div>
         </div>
 
-        <div style="font-size: 0.65rem; color: var(--text-muted); font-family: var(--font-mono);">
-          GDPR Article 17 Right to Erasure: Click "GDPR Erasure" in the footer at any time to permanently remove all your metrics within 60 seconds.
+        <div style="font-size: 0.65rem; color: var(--text-muted); font-family: var(--font-mono); line-height: 1.5;">
+          <strong>DMCA &amp; IP Protection:</strong> All game names and trademarks belong to their respective owners under nominative fair use (15 U.S.C. &sect; 1115(b)(4)). To request modification or takedown under 17 U.S.C. &sect; 512, email <code style="color: #38bdf8;">contact.theraj01@gmail.com</code>.<br><br>
+          <strong>GDPR Article 17 Right to Erasure:</strong> Click "GDPR Erasure" in the footer at any time to permanently remove all your metrics within 60 seconds.
         </div>
       </div>
 

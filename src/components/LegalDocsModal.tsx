@@ -26,7 +26,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
                 Project Lunar: Legal & Regulatory Documentation
               </h3>
               <p className="text-xs text-zinc-400">
-                Official terms, EULA, privacy policy, non-affiliation disclaimers, and open-source license.
+                Official terms, EULA, privacy policy, non-affiliation disclaimers, and software license.
               </p>
             </div>
           </div>
@@ -46,7 +46,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
             { id: "charter", label: "Telemetry & Leaderboard Charter", icon: Shield },
             { id: "eula", label: "EULA", icon: Scale },
             { id: "disclaimer", label: "Non-Affiliation Disclaimer", icon: AlertTriangle },
-            { id: "license", label: "MIT License", icon: CheckCircle2 },
+            { id: "license", label: "Software License", icon: CheckCircle2 },
           ].map((tab) => {
             const Icon = tab.icon;
             const isCurrent = activeDoc === tab.id;
@@ -75,27 +75,49 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
                 LunarQuest Terms of Service & User Agreement
               </h2>
               <p className="text-slate-400 font-mono text-[11px]">
-                Effective Date: November 16, 2026 | Project Lunar Legal Documentation
+                Effective Date: November 17, 2026 | Project Lunar Legal Documentation
               </p>
-              <h4 className="text-sm font-semibold text-cyan-300">1. Functional Scope & Nature of Software</h4>
+
+              <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 space-y-1">
+                <span className="font-bold block text-rose-400">CRITICAL LEGAL NOTICE & VOLUNTARY RISK ASSUMPTION:</span>
+                <p className="text-xs">
+                  LunarQuest is an independent local simulation and companion utility. Online platforms (including Discord Inc.) enforce automated fraud detection and terms of service. Project Lunar bears ZERO liability for any third-party account warnings, bans, suspensions, or revoked rewards. You use this software entirely at your own risk.
+                </p>
+              </div>
+
+              <h4 className="text-sm font-semibold text-cyan-300">1. Scope of Utility & Absolute Non-Affiliation</h4>
               <p>
-                LunarQuest is an open-source, client-side developer utility and game presence emulation framework engineered exclusively to facilitate cross-platform presence bridging, local inter-process communication (IPC) simulation, window title orchestration, and development-stage activity presence simulation across Apple macOS, Microsoft Windows, and GNU/Linux environments.
+                LunarQuest operates strictly locally by broadcasting standard local Rich Presence messages to the local Discord desktop client through the standard local IPC socket/pipe interface (<code>discord-ipc-0</code>) and managing local dummy process instances. Project Lunar is completely unaffiliated with, and unendorsed by, Discord Inc., Valve Corporation, Epic Games Inc., Riot Games, HoYoverse, or any other game publisher.
               </p>
+
               <h4 className="text-sm font-semibold text-cyan-300">2. Grant of Limited License</h4>
               <p>
-                Subject to User's strict adherence to this Agreement and the applicable MIT open-source license, Licensor grants User a personal, revocable, non-exclusive, non-transferable, royalty-free license to download, install, execute, and utilize the executable binaries of LunarQuest on hardware legitimately owned or controlled by User.
+                Subject to User's strict adherence to this Agreement and the Software License, Licensor grants User a personal, revocable, non-exclusive, non-transferable, royalty-free license to download, install, execute, and utilize the executable binaries of LunarQuest solely for personal, non-commercial evaluation and simulation purposes on hardware legitimately owned or controlled by User.
               </p>
+
               <h4 className="text-sm font-semibold text-cyan-300">3. User Warranties & Prohibited Conduct</h4>
               <p>
-                User warrants that User shall not utilize the Software for any fraudulent, malicious, or tortious purpose, nor package or distribute the Software alongside spyware, trojans, or ransomware. User retains sole, non-delegable responsibility for the configuration of game identifiers and socket connections.
+                User expressly agrees NOT to: (i) deploy the Software for unlawful, fraudulent, or malicious purposes; (ii) tamper with, bypass, or circumvent any anti-cheat software (such as Easy Anti-Cheat, BattlEye, Riot Vanguard, Ricochet, VAC); (iii) inject code or hook memory of Discord or any game executable; (iv) intercept, capture, or harvest any authentication tokens, passwords, or session secrets; or (v) package the Software alongside malware or trojans.
               </p>
-              <h4 className="text-sm font-semibold text-cyan-300">4. Assumption of Risk & Third-Party Terms</h4>
+
+              <h4 className="text-sm font-semibold text-cyan-300">4. Assumption of Risk, Ban Immunity & Zero Reward Guarantee</h4>
               <p>
-                User acknowledges that online service providers (including Discord Inc.) maintain independent Terms of Service. User voluntarily assumes all foreseeable and unforeseeable risks, including administrative actions, warnings, rate-limiting, forfeitures of virtual promotions, or account restrictions.
+                User retains sole, non-delegable responsibility for compliance with all third-party Terms of Service. Project Lunar makes NO GUARANTEE of ban immunity or quest completion. Project Lunar disclaims any liability for third-party account sanctions, rate limits, bans, or lost promotional items/Orbs.
               </p>
-              <h4 className="text-sm font-semibold text-cyan-300">5. Absolute Disclaimer of Warranties</h4>
+
+              <h4 className="text-sm font-semibold text-cyan-300">5. Absolute Disclaimer of Warranties ("AS IS")</h4>
               <p className="font-mono text-xs bg-slate-950 p-3 rounded-xl border border-white/5 text-slate-400">
-                TO THE MAXIMUM EXTENT PERMITTED UNDER APPLICABLE LAW, THE SOFTWARE IS PROVIDED ENTIRELY ON AN "AS IS" AND "AS AVAILABLE" BASIS, WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR FREEDOM FROM PROGRAMMING ERRORS.
+                TO THE MAXIMUM EXTENT PERMITTED UNDER APPLICABLE LAW, THE SOFTWARE IS PROVIDED ENTIRELY ON AN "AS IS", "WITH ALL FAULTS", AND "AS AVAILABLE" BASIS, WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, ACCURACY, AND NON-INFRINGEMENT.
+              </p>
+
+              <h4 className="text-sm font-semibold text-cyan-300">6. Limitation of Liability & Aggregate Cap</h4>
+              <p>
+                In no event shall Project Lunar, its authors, or contributors be liable for any direct, indirect, special, incidental, punitive, or consequential damages. Aggregate cumulative liability under this Agreement shall never exceed $0.00 USD (or maximum $1.00 USD).
+              </p>
+
+              <h4 className="text-sm font-semibold text-cyan-300">7. User Indemnification & Dispute Resolution</h4>
+              <p>
+                User agrees to indemnify, defend, and hold harmless Project Lunar from all claims, losses, or legal costs arising from User's use or misuse of the Software or third-party disputes. All disputes must be resolved through binding individual arbitration under California law with an explicit class action waiver and a 1-year statute of limitations.
               </p>
             </div>
           )}
@@ -106,15 +128,15 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
                 LunarQuest Privacy Policy & Local-Only Guarantee
               </h2>
               <p className="text-slate-400 font-mono text-[11px]">
-                Effective Date: November 16, 2026 | Privacy-by-Design Architecture
+                Effective Date: November 17, 2026 | Privacy-by-Design Architecture
               </p>
               <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 space-y-1">
                 <span className="font-bold block">100% Zero-Remote Surveillance Commitment</span>
                 <p className="text-xs">
-                  LunarQuest contains zero analytics beacons, tracking cookies, telemetry collectors, or remote crash loggers. All data operations are strictly intra-device.
+                  LunarQuest contains zero analytics beacons, tracking cookies, telemetry collectors, or remote crash loggers. All core presence operations are strictly intra-device.
                 </p>
               </div>
-              <h4 className="text-sm font-semibold text-cyan-300">1. Zero Credential Collection</h4>
+              <h4 className="text-sm font-semibold text-cyan-300">1. Zero Credential Collection (CFAA Compliance)</h4>
               <p>
                 We do NOT ask for, read, inspect, store, or transmit your Discord credentials, user authentication tokens, email addresses, passwords, or Multi-Factor Authentication (MFA) secrets.
               </p>
@@ -122,9 +144,13 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
               <p>
                 Window generation, process emulation, and IPC socket communications occur exclusively through local Unix Domain Sockets ($TMPDIR/discord-ipc-0) or Windows Named Pipes (\\.\pipe\discord-ipc-0).
               </p>
-              <h4 className="text-sm font-semibold text-cyan-300">3. Optional Leaderboard (Section 7)</h4>
+              <h4 className="text-sm font-semibold text-cyan-300">3. Optional Leaderboard (Strictly Opt-In)</h4>
               <p>
                 Participation in the Cloudflare-hosted public leaderboard is strictly opt-in. Safe non-sensitive metrics (alias, OS, completed quest name, and duration) are only broadcast when the user explicitly provides consent.
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">4. Right to be Forgotten (GDPR Article 17)</h4>
+              <p>
+                Any user who opts into the leaderboard can permanently expunge their profile and quest logs at any time via the self-service erasure endpoint (<code>POST /api/user/delete</code>).
               </p>
             </div>
           )}
@@ -136,7 +162,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
                 Community Leaderboard & Safe Data Charter
               </h2>
               <p className="text-slate-400 font-mono text-[11px]">
-                Effective Date: November 16, 2026 | Cloudflare Global Edge Telemetry
+                Effective Date: November 17, 2026 | Cloudflare Global Edge Telemetry
               </p>
               <div className="p-4 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-300 space-y-1">
                 <span className="font-bold block">Zero Account Credentials Stored or Transmitted</span>
@@ -181,19 +207,27 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
                 LunarQuest End-User License Agreement ("EULA")
               </h2>
               <p className="text-slate-400 font-mono text-[11px]">
-                Effective Date: November 16, 2026 | End-User Rights & Covenants
+                Effective Date: November 17, 2026 | End-User Rights & Covenants
               </p>
-              <h4 className="text-sm font-semibold text-cyan-300">1. Intellectual Property & Branding</h4>
+              <h4 className="text-sm font-semibold text-cyan-300">1. Proprietary Software Grant & Scope</h4>
               <p>
-                "LunarQuest", "Project Lunar", and related logos are trademarks of Project Lunar. All third-party game titles, trademarks, and corporate identifiers referenced within the application are the property of their respective owners, utilized solely for nominative identification and technical compatibility.
+                Licensor grants User a personal, revocable, non-exclusive, non-transferable, royalty-free license to execute compiled binaries of the Software solely for personal, non-commercial evaluation and simulation purposes on hardware owned or controlled by User.
               </p>
-              <h4 className="text-sm font-semibold text-cyan-300">2. Limitation of Liability</h4>
+              <h4 className="text-sm font-semibold text-cyan-300">2. Strict Restrictions & Non-Circumvention</h4>
               <p>
-                In no event shall Project Lunar or its contributors be liable for any indirect, special, incidental, punitive, or consequential damages, including loss of profits, third-party account disciplinary actions, or data loss.
+                User shall not reverse engineer proprietary components, tamper with anti-cheat drivers, inject code into third-party games, harvest account tokens, or bundle the Software with malicious code. Interoperability mechanisms are strictly limited to statutory safe harbors (17 U.S.C. § 1201(f) & EU Directive 2009/24/EC).
               </p>
-              <h4 className="text-sm font-semibold text-cyan-300">3. Export Controls</h4>
+              <h4 className="text-sm font-semibold text-cyan-300">3. Antivirus False-Positives & Ban Disclaimer</h4>
               <p>
-                User warrants that User is not located in any sanctioned territory or on any denied-party registry under United States or international export administration laws.
+                Process creation and local socket emulation may trigger heuristic antivirus false positives (e.g. Windows Defender SmartScreen). User assumes full responsibility for execution. Licensor provides zero warranty of ban immunity or quest rewards and bears zero liability for third-party account restrictions.
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">4. Complete Limitation of Liability & Cap</h4>
+              <p>
+                In no event shall Project Lunar or its contributors be liable for any direct, indirect, special, incidental, punitive, or consequential damages. Licensor's aggregate cumulative liability shall not exceed $0.00 USD.
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">5. Binding Individual Arbitration & 1-Year Limitation</h4>
+              <p>
+                All disputes shall be decided by binding individual arbitration with a mutual class action waiver. Any claim must be filed within one (1) year after the cause of action arises or be permanently barred.
               </p>
             </div>
           )}
@@ -204,28 +238,35 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
                 Legal Disclaimer & Non-Affiliation Statement
               </h2>
               <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 space-y-1">
-                <span className="font-bold block">NON-AFFILIATION NOTICE</span>
+                <span className="font-bold block">ABSOLUTE NON-AFFILIATION NOTICE</span>
                 <p className="text-xs">
-                  LunarQuest is an independent community project and is NOT affiliated with, authorized, endorsed, or sponsored by Discord Inc., Microsoft Corporation, Valve Corporation, Epic Games, or any game developer.
+                  LunarQuest is an independent community software companion. It is NOT affiliated with, authorized, endorsed, sponsored, or certified by Discord Inc., Valve Corporation, Epic Games, Riot Games, HoYoverse, EA, Blizzard, Sony, Microsoft, or any game publisher.
                 </p>
               </div>
-              <h4 className="text-sm font-semibold text-cyan-300">Nominative Trademark Notice</h4>
+              <h4 className="text-sm font-semibold text-cyan-300">1. Nominative Fair Use of Trademarks</h4>
               <p>
-                All company, product, and service names used in this application are for identification purposes only. All trademarks and registered trademarks are the property of their respective owners.
+                All company, product, and game names used in this application are for descriptive and technical interoperability purposes only (15 U.S.C. § 1115(b)(4)). All trademarks and registered marks are the property of their respective owners.
               </p>
-              <h4 className="text-sm font-semibold text-white">Compliance with Online Platform Rules</h4>
+              <h4 className="text-sm font-semibold text-cyan-300">2. Statutory Interoperability (DMCA § 1201(f))</h4>
               <p>
-                Users are solely responsible for ensuring that their use of presence emulation tools complies with the Terms of Service and Community Guidelines of any online service or platform they utilize.
+                Protocol inspection and local socket communication are executed strictly within the statutory interoperability exemptions under Section 1201(f) of the Digital Millennium Copyright Act and Article 6 of the EU Software Directive (Directive 2009/24/EC).
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">3. Non-Tampering & Anti-Cheat Coexistence</h4>
+              <p>
+                LunarQuest does not inject DLLs, patch process memory, bypass anti-cheat systems (Easy Anti-Cheat, BattlEye, Vanguard), or crack server traffic. It operates purely as a local user-space utility communicating via local standard OS IPC sockets.
+              </p>
+              <h4 className="text-sm font-semibold text-cyan-300">4. Anti-Inducement & Account Compliance</h4>
+              <p>
+                Project Lunar does not encourage or induce any breach of third-party platform rules. Users are solely responsible for ensuring compliance with third-party Terms of Service.
               </p>
 
-              <h4 className="text-sm font-semibold text-white">Artwork & Logo Attribution</h4>
+              <h4 className="text-sm font-semibold text-white">5. DMCA Safe Harbor Notice & Takedown Protocol</h4>
               <div className="p-3.5 rounded-xl bg-black/60 border border-white/10 text-xs text-zinc-300 space-y-1.5">
-                <span className="font-semibold text-white block">Visual Media & Logo Attribution</span>
                 <p>
-                  The LunarQuest emblem illustration (celestial hand and starlight visual) is sourced from Pinterest. All copyrights, moral rights, and intellectual property belong entirely to their original author and creator. LunarQuest claims no proprietary ownership over the original artwork.
+                  Project Lunar respects intellectual property rights. If you are a copyright or trademark owner and request modification or removal of any asset, identifier, or artwork, submit a notice pursuant to 17 U.S.C. § 512 to our designated agent:
                 </p>
-                <p className="text-[11px] text-zinc-500 font-mono">
-                  Original copyright remains with the original artist. If you are the creator and request attribution adjustments or removal, contact <a href="mailto:contact.theraj01@gmail.com" className="text-white underline">contact.theraj01@gmail.com</a>.
+                <p className="text-[11px] text-zinc-400 font-mono">
+                  Designated Agent Email: <a href="mailto:contact.theraj01@gmail.com" className="text-sky-400 underline">contact.theraj01@gmail.com</a>. Disputed items will be reviewed and removed within 48 hours.
                 </p>
               </div>
             </div>
@@ -234,29 +275,48 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
           {activeDoc === "license" && (
             <div className="space-y-4">
               <h2 className="text-lg font-bold text-white border-b border-white/10 pb-2">
-                MIT Open-Source License
+                LunarQuest Proprietary Software License
               </h2>
               <p className="text-slate-400 font-mono text-[11px]">
-                Copyright (c) 2026 Project Lunar Contributors
+                Copyright (c) 2026 Project Lunar Contributors. All Rights Reserved.
               </p>
               <pre className="p-4 rounded-xl bg-slate-950 border border-white/10 font-mono text-xs text-slate-300 whitespace-pre-wrap leading-relaxed">
-{`Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+{`LUNARQUEST PROPRIETARY SOFTWARE LICENSE
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Copyright (c) 2026 Project Lunar Contributors. All Rights Reserved.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.`}
+NOTICE: This software, compiled binaries, documentation, assets, and all associated
+intellectual property ("Software") are the exclusive proprietary property of
+Project Lunar Contributors.
+
+GRANT OF LIMITED LICENSE:
+A personal, revocable, non-exclusive, non-transferable, non-sublicensable, royalty-free
+license is granted to end users solely to install and use the compiled binary
+distributions of this Software for personal, non-commercial evaluation and simulation
+purposes, strictly subject to the terms of the End-User License Agreement (EULA.md)
+and Terms of Service (TERMS_OF_SERVICE.md).
+
+RESTRICTIONS:
+You may NOT, under any circumstances:
+  1. Copy, reproduce, distribute, publish, or publicly display the source code.
+  2. Modify, adapt, translate, reverse-engineer, decompile, disassemble, or create
+     derivative works based on the Software or any portion thereof.
+  3. Remove, alter, or obscure any proprietary notices, labels, or marks.
+  4. Use the Software for commercial purposes without prior written authorization.
+  5. Sublicense, sell, rent, lease, or transfer rights to the Software.
+  6. Use the Software to bypass anti-cheat systems, tamper with memory, or harvest tokens.
+
+NO OPEN-SOURCE LICENSE IS GRANTED:
+This repository is made publicly visible for reference and download of official
+release artifacts only. Public visibility does NOT constitute an open-source license.
+No license under any open-source or free-software license (including MIT, Apache,
+GPL, LGPL, or similar) is granted, implied, or applicable.
+
+DISCLAIMER OF WARRANTIES:
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE, AND NON-INFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY.`}
               </pre>
             </div>
           )}

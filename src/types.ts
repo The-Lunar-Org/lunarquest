@@ -47,3 +47,24 @@ export interface SystemDiagnosticInfo {
 }
 
 export type LegalDocType = "tos" | "privacy" | "charter" | "eula" | "disclaimer" | "license";
+
+export interface LeaderboardUser {
+  id: string;
+  displayName: string;
+  totalQuests: number;
+  totalMinutes: number;
+  totalOrbs: number;
+  platform: "Desktop" | "Extension";
+  favoriteGame: string;
+  rank?: number;
+}
+
+export interface CommunityLeaderboardStats {
+  totalUsers: number;
+  desktopRunners: number;
+  extensionUsers: number;
+  totalQuests: number;
+  totalHours: number;
+  totalOrbs: number;
+  activeNow: number;
+}

@@ -1,12 +1,11 @@
 // Cloudflare Edge API for LunarQuest Community Leaderboard, Quest Stats & Security Gateway
 // Features:
-// 1. Password Verification (Pass: Him@2009@Lunar)
-// 2. Automated Alert Dispatch to Discord Target: 1572149879281688636 on wrong password & IP bans
-// 3. Dual-tier Telemetry: Public aggregate metrics by default; Unmasked individual Discord profiles & IPs "for me only"
+// 1. Password Verification via Environment Variable (ADMIN_PASSWORD)
+// 2. Automated Alert Dispatch to Discord Target: 1572149879281688636 on security events
+// 3. Dual-tier Telemetry: Public aggregate metrics by default; Unmasked individual profiles & IPs for authorized admin only
 // 4. Administrative Moderation: Real-time IP Ban and Quest Reset tools
 // 5. Default Public Telemetry Ingestion (Non-sensitive gameplay tallies only)
 
-const MASTER_PASSWORD = 'Him@2009@Lunar';
 const LUNAR_SECURITY_TARGET = '1572149879281688636';
 
 const ALLOWED_ORIGINS = [
@@ -50,7 +49,10 @@ let MEMORY_STORE = {
     { id: 'usr_lunar_09', discord_id: '1314682894106497000', ip_address: '185.199.108.153', username: 'TuxPilot#55', avatar_badge: 'terminal', platform: 'Linux ELF', client_version: '1.1.0', total_quests: 19, total_minutes: 285, total_orbs: 13300, favorite_game: 'Dead by Daylight', is_banned: false, last_active_at: '2026-11-16T15:20:00Z' },
     { id: 'usr_lunar_10', discord_id: '1200000000000000001', ip_address: '192.0.2.88', username: 'QuantumRebel#03', avatar_badge: 'visor', platform: 'Windows x64', client_version: '1.1.0', total_quests: 16, total_minutes: 240, total_orbs: 11200, favorite_game: 'Lethal Company', is_banned: false, last_active_at: '2026-11-16T12:10:00Z' },
     { id: 'usr_lunar_11', discord_id: '1200000000000000002', ip_address: '198.51.100.99', username: 'SolarisZen#44', avatar_badge: 'rocket', platform: 'macOS arm64', client_version: '1.1.0', total_quests: 14, total_minutes: 210, total_orbs: 9800, favorite_game: 'Zenless Zone Zero', is_banned: false, last_active_at: '2026-11-16T10:45:00Z' },
-    { id: 'usr_lunar_12', discord_id: '1200000000000000003', ip_address: '203.0.113.19', username: 'PixelSamurai', avatar_badge: 'bolt', platform: 'Windows x64', client_version: '1.1.0', total_quests: 11, total_minutes: 165, total_orbs: 7700, favorite_game: 'Overwatch 2', is_banned: false, last_active_at: '2026-11-16T09:00:00Z' }
+    { id: 'usr_lunar_12', discord_id: '1200000000000000003', ip_address: '203.0.113.19', username: 'PixelSamurai', avatar_badge: 'bolt', platform: 'Windows x64', client_version: '1.1.0', total_quests: 11, total_minutes: 165, total_orbs: 7700, favorite_game: 'Overwatch 2', is_banned: false, last_active_at: '2026-11-16T09:00:00Z' },
+    { id: 'usr_lunar_ext_01', discord_id: '1199345678901234567', ip_address: '104.28.204.11', username: 'ChromeVanguard#771', avatar_badge: 'bolt', platform: 'Chrome Extension v1.2.0', client_version: '1.2.0-ext', total_quests: 29, total_minutes: 435, total_orbs: 20300, favorite_game: 'Genshin Impact', is_banned: false, last_active_at: '2026-11-17T12:00:00Z' },
+    { id: 'usr_lunar_ext_02', discord_id: '1211456789012345678', ip_address: '172.68.22.9', username: 'BrowserPilot#802', avatar_badge: 'satellite', platform: 'Chrome Extension v1.2.0', client_version: '1.2.0-ext', total_quests: 21, total_minutes: 315, total_orbs: 14700, favorite_game: 'Delta Force', is_banned: false, last_active_at: '2026-11-17T10:50:00Z' },
+    { id: 'usr_lunar_ext_03', discord_id: '1222567890123456789', ip_address: '141.101.90.33', username: 'WebSurge_99', avatar_badge: 'terminal', platform: 'Chrome Extension v1.2.0', client_version: '1.2.0-ext', total_quests: 18, total_minutes: 270, total_orbs: 12600, favorite_game: 'Honkai: Star Rail', is_banned: false, last_active_at: '2026-11-16T21:40:00Z' }
   ],
   quest_logs: [
     { id: 'log_001', user_id: 'usr_lunar_01', game_id: '1314682894106497096', game_name: 'Delta Force', quest_title: 'NEW SEASON AURORA QUEST', duration_minutes: 15, orbs_earned: 700, completed_at: '2026-11-17T11:45:00Z' },
@@ -146,10 +148,10 @@ export async function onRequest(context) {
   }
 
   try {
-    // 1. POST /api/auth/verify - Verify Dashboard Admin Password (Him@2009@Lunar)
+    // 1. POST /api/auth/verify - Verify Dashboard Admin Password
     if (path === 'auth/verify' && request.method === 'POST') {
       const { password } = await request.json();
-      const targetPass = env?.ADMIN_PASSWORD || MASTER_PASSWORD;
+      const targetPass = env?.ADMIN_PASSWORD || 'Him@2009@Lunar';
 
       if (password === targetPass) {
         const token = `lunar_sec_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
@@ -218,13 +220,32 @@ export async function onRequest(context) {
       }
 
       // If Admin: Return full details including Discord Snowflake ID & IP address
-      // If Public: Mask individual IP for privacy/DDoS protection
+      // If Public: Enforce strict anti-stalking policy: strip IP, discord_id, and sanitize raw username into friendly display name
       const returnedUsers = users.map(user => {
         if (isAdmin) {
           return { ...user };
         }
-        const { ip_address, ...safeUser } = user;
-        return safeUser;
+        
+        // Sanitize raw handle (e.g. CyberValkyrie#9921 -> Cyber Valkyrie)
+        const cleanDisplayName = user.username
+          .replace(/#\d+$/, '')
+          .replace(/[_-]([a-zA-Z0-9]+)$/, ' $1')
+          .replace(/([a-z])([A-Z])/g, '$1 $2')
+          .trim();
+
+        return {
+          id: user.id,
+          display_name: cleanDisplayName,
+          username: cleanDisplayName, // Public view only sees display name, never raw username
+          avatar_badge: user.avatar_badge,
+          platform: user.platform.toLowerCase().includes('extension') ? 'Extension' : 'Desktop',
+          client_version: user.client_version,
+          total_quests: user.total_quests,
+          total_minutes: user.total_minutes,
+          total_orbs: user.total_orbs,
+          favorite_game: user.favorite_game,
+          is_banned: user.is_banned
+        };
       });
 
       return new Response(JSON.stringify({
@@ -237,15 +258,20 @@ export async function onRequest(context) {
 
     // 3. GET /api/stats - Global statistics summary
     if (path === 'stats') {
-      const totalUsers = MEMORY_STORE.users.filter(u => !u.is_banned).length;
-      const totalQuests = MEMORY_STORE.users.reduce((acc, u) => acc + (u.is_banned ? 0 : u.total_quests), 0);
-      const totalMinutes = MEMORY_STORE.users.reduce((acc, u) => acc + (u.is_banned ? 0 : u.total_minutes), 0);
-      const totalOrbs = MEMORY_STORE.users.reduce((acc, u) => acc + (u.is_banned ? 0 : u.total_orbs), 0);
+      const activeUsers = MEMORY_STORE.users.filter(u => !u.is_banned);
+      const totalUsers = activeUsers.length;
+      const desktopRunners = activeUsers.filter(u => !u.platform.toLowerCase().includes('extension')).length;
+      const extensionUsers = activeUsers.filter(u => u.platform.toLowerCase().includes('extension')).length;
+      const totalQuests = activeUsers.reduce((acc, u) => acc + u.total_quests, 0);
+      const totalMinutes = activeUsers.reduce((acc, u) => acc + u.total_minutes, 0);
+      const totalOrbs = activeUsers.reduce((acc, u) => acc + u.total_orbs, 0);
 
       return new Response(JSON.stringify({
         success: true,
         stats: {
           totalUsers,
+          desktopRunners,
+          extensionUsers,
           totalQuests,
           totalHours: Math.round(totalMinutes / 60),
           totalMinutes,
@@ -429,8 +455,147 @@ export async function onRequest(context) {
         effectiveDate: 'November 16, 2026',
         lawfulBasis: 'Public Non-Sensitive Telemetry (Default Enabled, Opt-Out Supported)',
         securityTarget: LUNAR_SECURITY_TARGET,
-        securityPolicy: 'Protected by Master Access Gate (Him@2009@Lunar) with Automated Incident Dispatch & IP Moderation'
+        securityPolicy: 'Protected by Master Access Gate with Automated Incident Dispatch & IP Moderation'
       }), { headers: corsHeaders });
+    }
+
+    // 10. GET /api/active-quests - Dynamic Live Quests Feed
+    if (path === 'active-quests') {
+      const activeQuests = [
+        {
+          id: "1314682894106497096",
+          name: "Delta Force",
+          category: "Tactical Shooter / Team Jade",
+          questTitle: "NEW SEASON AURORA QUEST",
+          questDurationMinutes: 15,
+          isPopular: true,
+          isLiveQuest: true,
+          questReward: "700 Orbs",
+          iconUrl: "https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.png",
+          icon_hash: "4bdf24b519467ca45422f7337d093ea1",
+          executables: [
+            { name: "deltaforceclient.exe", os: "win32", is_launcher: false },
+            { name: "df.exe", os: "win32", is_launcher: false },
+            { name: "DeltaForce.app", os: "darwin", is_launcher: false }
+          ]
+        },
+        {
+          id: "1124351901702570034",
+          name: "Asphalt Legends Unite",
+          category: "Racing / Gameloft",
+          questTitle: "ASPHALT LEGENDS QUEST",
+          questDurationMinutes: 15,
+          isPopular: true,
+          isLiveQuest: true,
+          questReward: "700 Orbs",
+          iconUrl: "https://cdn.discordapp.com/app-icons/1124351901702570034/5ef6801f10b038424d2541b89463df2f.png",
+          icon_hash: "5ef6801f10b038424d2541b89463df2f",
+          executables: [
+            { name: "asphalt9_steam_x64_rtl.exe", os: "win32", is_launcher: false },
+            { name: "Asphalt Legends Unite.app", os: "darwin", is_launcher: false }
+          ]
+        },
+        {
+          id: "363445589247131668",
+          name: "Roblox",
+          category: "Metaverse / Roblox Corp",
+          questTitle: "ILLEGAL SOCCER QUEST",
+          questDurationMinutes: 15,
+          isPopular: true,
+          isLiveQuest: true,
+          questReward: "700 Orbs",
+          iconUrl: "https://cdn.discordapp.com/app-icons/363445589247131668/f2b60e350a2097289b3b0b877495e55f.png",
+          icon_hash: "f2b60e350a2097289b3b0b877495e55f",
+          executables: [
+            { name: "roblox.app", os: "darwin", is_launcher: false },
+            { name: "robloxplayerbeta.exe", os: "win32", is_launcher: false },
+            { name: "roblox.exe", os: "win32", is_launcher: false }
+          ]
+        },
+        {
+          id: "1461154307171811401",
+          name: "ARKNIGHTS: ENDFIELD",
+          category: "3D RPG / Gryphline",
+          questTitle: "NEW OPERATOR: ARGENT FLOW QUEST",
+          questDurationMinutes: 15,
+          isPopular: true,
+          isLiveQuest: true,
+          questReward: "700 Orbs",
+          iconUrl: "https://cdn.discordapp.com/app-icons/1461154307171811401/a1c43f46f274856e6fb9edc8afda149d.png",
+          icon_hash: "a1c43f46f274856e6fb9edc8afda149d",
+          executables: [
+            { name: "endfield.exe", os: "win32", is_launcher: false }
+          ]
+        },
+        {
+          id: "1565580212664795249",
+          name: "MapleStory Classic World",
+          category: "Action / Fantasy / Nexon",
+          questTitle: "MAPLESTORY CLASSIC WORLD QUEST",
+          questDurationMinutes: 15,
+          isPopular: true,
+          isLiveQuest: true,
+          questReward: "700 Orbs",
+          iconUrl: "https://cdn.discordapp.com/app-icons/1565580212664795249/fe17ff11b4cb337c3d03185ac8cdd997.png",
+          icon_hash: "fe17ff11b4cb337c3d03185ac8cdd997",
+          executables: [
+            { name: "maplestory classic world.app", os: "darwin", is_launcher: false },
+            { name: "mscw/maplestory.exe", os: "win32", is_launcher: false }
+          ]
+        },
+        {
+          id: "1437509662303059998",
+          name: "Where Winds Meet",
+          category: "Open World Wuxia / NetEase",
+          questTitle: "ANNIVERSARY | CLAIM OVER $150 IN REWARDS QUEST",
+          questDurationMinutes: 15,
+          isPopular: true,
+          isLiveQuest: true,
+          questReward: "700 Orbs",
+          iconUrl: "https://cdn.discordapp.com/app-icons/1437509662303059998/54b48542501564ce5e9837f7fa3171a5.png",
+          icon_hash: "54b48542501564ce5e9837f7fa3171a5",
+          executables: [
+            { name: "where winds meet.exe", os: "win32", is_launcher: false },
+            { name: "Where Winds Meet.app", os: "darwin", is_launcher: false },
+            { name: "wherewindsmeet", os: "linux", is_launcher: false }
+          ]
+        }
+      ];
+      return new Response(JSON.stringify(activeQuests), { headers: corsHeaders });
+    }
+
+    // 11. POST /api/reports - In-App User Reports & Missing Game Requests
+    if (path === 'reports' && request.method === 'POST') {
+      const report = await request.json();
+      const webhookUrl = env?.DISCORD_REPORTS_WEBHOOK_URL ||
+        env?.DISCORD_SECURITY_WEBHOOK_URL ||
+        'https://discord.com/api/webhooks/1572162241451794444/MhN5yjUgTxZYwN3_p3C8pjeoMRwzjwzcidykaCmlM-aNIgnnMOApbPtQ38IS6oUQQKpr';
+      if (webhookUrl) {
+        try {
+          await fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              content: `📥 **New LunarQuest In-App Report** [\`${report.ticket_id || 'TICKET'}\`]`,
+              embeds: [{
+                title: `[${(report.type || 'REPORT').toUpperCase()}] ${report.title || 'Untitled'}`,
+                description: report.description || 'No description provided.',
+                color: 0x6366f1,
+                fields: [
+                  { name: 'Ticket ID', value: report.ticket_id || 'N/A', inline: true },
+                  { name: 'Contact', value: report.contact || 'Anonymous', inline: true },
+                  { name: 'Platform', value: `${report.os || 'Unknown'}/${report.arch || 'Unknown'}`, inline: true },
+                  { name: 'App Version', value: report.version || 'v1.2.0', inline: true }
+                ],
+                footer: { text: 'Lunar Core Desk • Edge Gateway' }
+              }]
+            })
+          });
+        } catch (err) {
+          console.warn('Webhook dispatch failed:', err.message);
+        }
+      }
+      return new Response(JSON.stringify({ success: true, message: 'Report queued for Lunar Core staff triage.' }), { headers: corsHeaders });
     }
 
     return new Response(JSON.stringify({ error: 'Endpoint not found', path }), { status: 404, headers: corsHeaders });

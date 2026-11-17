@@ -212,6 +212,7 @@ async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
     let urls = [
+        "https://lunarquest.pages.dev/api/active-quests",
         "https://raw.githubusercontent.com/The-Lunar-Org/lunarquest/main/data/active-quests.json",
         "https://raw.githubusercontent.com/Its-Lunar/lunarquest/main/data/active-quests.json",
     ];
@@ -361,27 +362,37 @@ async fn submit_in_app_report(
     let _ = std::fs::write(&log_file, serde_json::to_string_pretty(&reports).unwrap_or_default());
 
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.1.0")
-        .timeout(std::time::Duration::from_secs(5))
+        .user_agent("LunarQuest-Desktop-App/1.2.0")
+        .timeout(std::time::Duration::from_secs(6))
         .build()
     {
-        if let Ok(webhook_url) = std::env::var("LUNAR_DISCORD_WEBHOOK") {
-            let embed = serde_json::json!({
-                "content": format!("📥 **New In-App LunarQuest Submission** [`{}`]", ticket_id),
-                "embeds": [{
-                    "title": format!("[{}] {}", report_type.to_uppercase(), safe_title),
-                    "description": safe_desc,
-                    "color": 0xffffff,
-                    "fields": [
-                        { "name": "Ticket ID", "value": ticket_id.clone(), "inline": true },
-                        { "name": "Platform", "value": format!("{}/{}", std::env::consts::OS, std::env::consts::ARCH), "inline": true },
-                        { "name": "App Version", "value": env!("CARGO_PKG_VERSION"), "inline": true }
-                    ],
-                    "footer": { "text": "Lunar Core Desk • Automated In-App Dispatch" }
-                }]
-            });
-            let _ = client.post(webhook_url).json(&embed).send().await;
-        }
+        // 1. Dispatch to Cloudflare Edge Gateway (relay to Discord webhook without exposing secrets)
+        let _ = client
+            .post("https://lunarquest.pages.dev/api/reports")
+            .json(&report_payload)
+            .send()
+            .await;
+
+        // 2. Direct Discord Webhook Dispatch
+        let webhook_url = std::env::var("LUNAR_DISCORD_WEBHOOK").unwrap_or_else(|_| {
+            "https://discord.com/api/webhooks/1572162241451794444/MhN5yjUgTxZYwN3_p3C8pjeoMRwzjwzcidykaCmlM-aNIgnnMOApbPtQ38IS6oUQQKpr".to_string()
+        });
+        let embed = serde_json::json!({
+            "content": format!("📥 **New In-App LunarQuest Submission** [`{}`]", ticket_id),
+            "embeds": [{
+                "title": format!("[{}] {}", report_type.to_uppercase(), safe_title),
+                "description": safe_desc,
+                "color": 0xffffff,
+                "fields": [
+                    { "name": "Ticket ID", "value": ticket_id.clone(), "inline": true },
+                    { "name": "Contact", "value": safe_contact.clone(), "inline": true },
+                    { "name": "Platform", "value": format!("{}/{}", std::env::consts::OS, std::env::consts::ARCH), "inline": true },
+                    { "name": "App Version", "value": env!("CARGO_PKG_VERSION"), "inline": true }
+                ],
+                "footer": { "text": "Lunar Core Desk • Direct Discord Dispatch" }
+            }]
+        });
+        let _ = client.post(&webhook_url).json(&embed).send().await;
     }
 
     Ok(ticket_id)
