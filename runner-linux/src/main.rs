@@ -29,6 +29,26 @@ fn main() {
     let running = Arc::new(AtomicBool::new(true));
     let r = running.clone();
 
+    // Exit automatically if the LunarQuest parent process dies, so no orphaned fake-game
+    // processes linger after the app quits or crashes.
+    #[cfg(target_os = "linux")]
+    {
+        let parent = unsafe { libc::getppid() };
+        unsafe {
+            libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
+        }
+        if unsafe { libc::getppid() } != parent {
+            std::process::exit(0);
+        }
+        std::thread::spawn(move || loop {
+            thread::sleep(Duration::from_secs(2));
+            let current = unsafe { libc::getppid() };
+            if current != parent || current <= 1 {
+                std::process::exit(0);
+            }
+        });
+    }
+
     // Loop until signaled
     while r.load(Ordering::SeqCst) {
         thread::sleep(Duration::from_secs(1));

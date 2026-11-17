@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Heart,
@@ -248,6 +249,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 key={index}
                 type="button"
                 aria-label={`Open onboarding step ${index + 1}`}
+                aria-current={index === currentStep ? "step" : undefined}
                 onClick={() => setCurrentStep(index)}
                 className={`h-1.5 rounded-full transition-[width,background-color] ${
                   index === currentStep
@@ -258,6 +260,16 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             ))}
           </div>
           <div className="flex items-center gap-2">
+            {currentStep > 0 && (
+              <Button
+                compact
+                variant="ghost"
+                icon={<ArrowLeft className="h-3.5 w-3.5" />}
+                onClick={() => setCurrentStep((step) => Math.max(0, step - 1))}
+              >
+                Back
+              </Button>
+            )}
             <Button
               compact
               variant="ghost"

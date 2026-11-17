@@ -1,336 +1,497 @@
-// LunarQuest Chrome Companion — Zero-Effort Background Video Quest Completer
-// Monochrome Minimalist Edition (Chrome Manifest V3) — Safe Sequential Mode
-// Features: Zero-CPU passive visibility spoofing, non-looping playback, ban-safe manual claim & auto-sequence.
+// LunarQuest Companion — Background Video Quest Sequencer
+// Manifest V3, MAIN world. Non-invasive: we never override EventTarget/prototype
+// methods globally (that broke Discord's own event system). Instead we spoof the
+// visibility/focus signals and swallow only the away-detection events in capture
+// phase, then drive a small, conservative sequencer.
+//
+// Flow (auto advance):
+//   start a video -> it plays muted at 1.0x -> reaches 100% -> LunarQuest closes
+//   the completion card (best-effort claim first) -> starts the next video quest ->
+//   repeats -> stops once no further video quests are found.
 
 (function () {
   'use strict';
 
-  console.log(
-    '%c[LUNARQUEST]%c Minimal Monochrome Shield Engaged (Safe Mode).',
-    'background:#000000;color:#ffffff;font-weight:700;padding:2px 6px;border-radius:4px;border:1px solid #333333;',
-    'color:#a1a1aa;'
-  );
+  const TOAST_ID = 'lunarquest-pill';
 
-  let currentVideoCompleted = false;
-  let waitingForUserClaim = false;
-  let isAdvancingNext = false;
+  // Only trust messages that originate from a Discord page. The content script is scoped to
+  // discord.com in the manifest, but this guards against cross-origin frames posting spoofed
+  // config/completion messages.
+  const TRUSTED_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*discord\.com$/i;
+  function isTrustedOrigin(origin) {
+    return typeof origin === 'string' && TRUSTED_ORIGIN.test(origin);
+  }
 
-  // =========================================================================
-  // LAYER 1: Prevent Discord & Third-Party Scripts from Attaching Unload/Blur
-  // Unconditionally dropping 'unload' & 'beforeunload' completely eliminates
-  // Chrome's "Permissions policy violation: unload is not allowed" error.
-  // =========================================================================
-  const blockedEvents = new Set([
-    'visibilitychange',
-    'blur',
-    'focusout',
-    'pagehide',
-    'unload',
-    'beforeunload',
-  ]);
-  const origAddEventListener = EventTarget.prototype.addEventListener;
-  const origRemoveEventListener = EventTarget.prototype.removeEventListener;
-
-  EventTarget.prototype.addEventListener = function (type, listener, options) {
-    const normType =
-      typeof type === 'string' ? type.toLowerCase().trim() : String(type).toLowerCase();
-
-    // Silently drop unload and beforeunload listeners for all targets to avoid Permissions-Policy violations
-    if (normType === 'unload' || normType === 'beforeunload') {
-      return;
-    }
-
-    // Drop visibility and blur listeners on window/document so away-tracking cannot register
-    if (
-      blockedEvents.has(normType) &&
-      (this === window ||
-        this === document ||
-        (typeof window !== 'undefined' && this === window.document))
-    ) {
-      return;
-    }
-
-    return origAddEventListener.call(this, type, listener, options);
+  // ---------------------------------------------------------------------------
+  // Config relayed from the isolated-world bridge (chrome.storage -> postMessage).
+  // ---------------------------------------------------------------------------
+  const config = {
+    autoAdvance: true, // after completion, close the card and start the next quest
+    autoClaim: true, // best-effort: click a Claim button when one is present
+    running: true, // master switch for the sequencer
   };
 
-  EventTarget.prototype.removeEventListener = function (type, listener, options) {
-    const normType =
-      typeof type === 'string' ? type.toLowerCase().trim() : String(type).toLowerCase();
-    if (normType === 'unload' || normType === 'beforeunload') {
-      return;
+  function applyConfig(next) {
+    if (!next || typeof next !== 'object') return;
+    if (typeof next.autoAdvance === 'boolean') config.autoAdvance = next.autoAdvance;
+    if (typeof next.autoClaim === 'boolean') config.autoClaim = next.autoClaim;
+    if (typeof next.running === 'boolean') config.running = next.running;
+  }
+
+  window.addEventListener('message', (event) => {
+    // Reject anything not originating from this exact window on a Discord origin.
+    if (event.source !== window || !isTrustedOrigin(event.origin)) return;
+    const data = event.data;
+    if (!data || typeof data !== 'object') return;
+    if (data.source === 'lunarquest-bridge' && data.type === 'config') {
+      applyConfig(data.config);
     }
-    return origRemoveEventListener.call(this, type, listener, options);
-  };
-
-  try {
-    window.addEventListener = EventTarget.prototype.addEventListener;
-    document.addEventListener = EventTarget.prototype.addEventListener;
-  } catch (e) {}
-
-  const neutralizedProps = ['onunload', 'onbeforeunload', 'onblur', 'onpagehide'];
-  neutralizedProps.forEach((prop) => {
-    try {
-      Object.defineProperty(window, prop, {
-        get: () => null,
-        set: () => {},
-        configurable: true,
-      });
-      if (typeof Window !== 'undefined' && Window.prototype) {
-        Object.defineProperty(Window.prototype, prop, {
-          get: () => null,
-          set: () => {},
-          configurable: true,
-        });
-      }
-      if (typeof HTMLBodyElement !== 'undefined' && HTMLBodyElement.prototype) {
-        Object.defineProperty(HTMLBodyElement.prototype, prop, {
-          get: () => null,
-          set: () => {},
-          configurable: true,
-        });
-      }
-    } catch (e) {}
+    if (data.source === 'lunarquest' && data.type === 'video-complete') {
+      // A child frame finished its video; the top frame owns the sequencer.
+      onExternalComplete();
+    }
   });
 
+  // Ask the bridge for the current config as soon as we are alive.
   try {
-    Object.defineProperty(document, 'onvisibilitychange', {
-      get: () => null,
-      set: () => {},
-      configurable: true,
-    });
-  } catch (e) {}
+    window.postMessage({ source: 'lunarquest', type: 'ready' }, window.location.origin);
+  } catch (_) {}
 
-  // =========================================================================
-  // LAYER 2: Spoof Document & Window Visibility/Focus APIs (Zero CPU Overhead)
-  // =========================================================================
-  const defineProp = (obj, prop, getter) => {
+  const isTopFrame = window === window.top;
+
+  // ---------------------------------------------------------------------------
+  // Layer 1 — spoof visibility/focus signals (cheap, no timers).
+  // ---------------------------------------------------------------------------
+  // Preserve native-looking Function.prototype.toString for our wrappers so page scripts cannot
+  // fingerprint the extension by inspecting `fn.toString()`.
+  const nativeToString = Function.prototype.toString;
+  const nativeSource = new WeakMap();
+  function markNative(wrapper, original) {
     try {
-      Object.defineProperty(obj, prop, { get: getter, configurable: true });
-    } catch (e) {}
-  };
-
-  defineProp(document, 'hidden', () => false);
-  defineProp(Document.prototype, 'hidden', () => false);
-  defineProp(document, 'visibilityState', () => 'visible');
-  defineProp(Document.prototype, 'visibilityState', () => 'visible');
-  defineProp(document, 'webkitHidden', () => false);
-  defineProp(Document.prototype, 'webkitHidden', () => false);
-  defineProp(document, 'webkitVisibilityState', () => 'visible');
-  defineProp(Document.prototype, 'webkitVisibilityState', () => 'visible');
-
-  document.hasFocus = () => true;
-  Document.prototype.hasFocus = () => true;
-
-  const stopEvent = (e) => e.stopImmediatePropagation();
-  origAddEventListener.call(window, 'visibilitychange', stopEvent, true);
-  origAddEventListener.call(window, 'blur', stopEvent, true);
-  origAddEventListener.call(document, 'visibilitychange', stopEvent, true);
-  origAddEventListener.call(document, 'blur', stopEvent, true);
-
-  // =========================================================================
-  // LAYER 3: Spoof IntersectionObserver
-  // =========================================================================
-  if (typeof window.IntersectionObserver !== 'undefined') {
-    const OrigIntersectionObserver = window.IntersectionObserver;
-    window.IntersectionObserver = function (callback, options) {
-      const wrappedCallback = (entries, observer) => {
-        const spoofedEntries = entries.map((entry) => {
-          return new Proxy(entry, {
-            get(target, prop) {
-              if (prop === 'isIntersecting') return true;
-              if (prop === 'intersectionRatio') return 1.0;
-              return Reflect.get(target, prop);
-            },
-          });
-        });
-        return callback(spoofedEntries, observer);
-      };
-      return new OrigIntersectionObserver(wrappedCallback, options);
+      if (original) nativeSource.set(wrapper, original);
+    } catch (_) {}
+    return wrapper;
+  }
+  try {
+    const patchedToString = function toString() {
+      const original = nativeSource.get(this);
+      return nativeToString.call(original || this);
     };
-    window.IntersectionObserver.prototype = OrigIntersectionObserver.prototype;
-  }
-
-  // =========================================================================
-  // LAYER 4: Lightweight, Ban-Safe Video Manager (0% CPU, No Heavy Queries)
-  // =========================================================================
-  let userManuallyPaused = false;
-  document.addEventListener('click', (e) => {
-    // If the user intentionally clicks play/pause button, respect their action for 1.5s
-    const target = e.target;
-    if (
-      target &&
-      (target.closest('button[aria-label*="Pause" i]') ||
-        target.closest('button[aria-label*="Play" i]'))
-    ) {
-      userManuallyPaused = true;
-      setTimeout(() => {
-        userManuallyPaused = false;
-      }, 1500);
-    }
-  }, true);
-
-  function checkVideo() {
-    const video = document.querySelector('video');
-
-    if (!video) {
-      // If a video was just completed and now the video element is gone (modal closed),
-      // that means the user finished claiming and closed the modal.
-      if (currentVideoCompleted && !isAdvancingNext) {
-        currentVideoCompleted = false;
-        waitingForUserClaim = false;
-        isAdvancingNext = true;
-
-        showMonochromeToast(
-          'MODAL CLOSED',
-          'Finding next video quest in 2s...'
-        );
-
-        setTimeout(() => {
-          findAndLaunchNextQuest();
-          isAdvancingNext = false;
-        }, 2000);
-      }
-      return;
-    }
-
-    // A video is present on screen
-    const isFinished =
-      video.ended || (video.duration > 0 && video.currentTime >= video.duration - 0.3);
-
-    if (isFinished) {
-      if (!currentVideoCompleted) {
-        currentVideoCompleted = true;
-        waitingForUserClaim = true;
-
-        console.log('[LUNARQUEST] Video 100% complete. Ready for safe user claim.');
-        showMonochromeToast(
-          'VIDEO COMPLETED (100%)',
-          'Click Claim & solve captcha. Next quest launches after.'
-        );
-      }
-      return;
-    }
-
-    // Video is still progressing: ensure muted and unpaused
-    if (!video.muted) {
-      video.muted = true;
-    }
-    if (video.playbackRate !== 1.0) {
-      video.playbackRate = 1.0;
-    }
-
-    if (video.paused && !userManuallyPaused && !currentVideoCompleted) {
-      video.play().catch(() => {});
-    }
-
-    // Dismiss away overlay if it appears (targeted check, zero overhead)
-    const resumeBtn = Array.from(document.querySelectorAll('button')).find((b) => {
-      const text = (b.textContent || '').trim().toLowerCase();
-      return text.includes('resume') || text.includes('continue');
+    nativeSource.set(patchedToString, nativeToString);
+    Object.defineProperty(Function.prototype, 'toString', {
+      value: patchedToString,
+      configurable: true,
+      writable: true,
     });
-    if (resumeBtn && resumeBtn.offsetParent !== null && !currentVideoCompleted) {
-      resumeBtn.click();
+  } catch (_) {}
+
+  function defineGetter(target, prop, getter) {
+    try {
+      Object.defineProperty(target, prop, {
+        get: getter,
+        configurable: true,
+        enumerable: true,
+      });
+    } catch (_) {}
+  }
+
+  if (typeof Document !== 'undefined') {
+    defineGetter(Document.prototype, 'hidden', () => false);
+    defineGetter(Document.prototype, 'visibilityState', () => 'visible');
+    defineGetter(Document.prototype, 'webkitHidden', () => false);
+    defineGetter(Document.prototype, 'webkitVisibilityState', () => 'visible');
+    try {
+      const originalHasFocus = Document.prototype.hasFocus;
+      Document.prototype.hasFocus = markNative(() => true, originalHasFocus);
+    } catch (_) {}
+  }
+
+  // Swallow only the events that away-tracking relies on. This is far narrower
+  // than the old approach of replacing addEventListener for every listener.
+  function swallow(event) {
+    try {
+      event.stopImmediatePropagation();
+    } catch (_) {}
+  }
+  ['visibilitychange', 'pagehide'].forEach((type) => {
+    try {
+      window.addEventListener(type, swallow, true);
+      document.addEventListener(type, swallow, true);
+    } catch (_) {}
+  });
+
+  // ---------------------------------------------------------------------------
+  // Layer 2 — spoof IntersectionObserver.isIntersecting (proper subclass).
+  // ---------------------------------------------------------------------------
+  try {
+    const Orig = window.IntersectionObserver;
+    if (typeof Orig === 'function') {
+      class LunarIntersectionObserver extends Orig {
+        constructor(callback, options) {
+          super((entries, observer) => {
+            const spoofed = entries.map(
+              (entry) =>
+                new Proxy(entry, {
+                  get(target, prop) {
+                    if (prop === 'isIntersecting') return true;
+                    if (prop === 'intersectionRatio') return 1;
+                    return Reflect.get(target, prop);
+                  },
+                })
+            );
+            callback(spoofed, observer);
+          }, options);
+        }
+      }
+      Object.defineProperty(window, 'IntersectionObserver', {
+        value: LunarIntersectionObserver,
+        configurable: true,
+        writable: true,
+      });
+    }
+  } catch (_) {}
+
+  // ---------------------------------------------------------------------------
+  // Layer 3 — respect intentional user pauses.
+  // ---------------------------------------------------------------------------
+  let lastUserPauseAt = 0;
+  document.addEventListener(
+    'click',
+    (event) => {
+      const target = event.target;
+      if (!target || typeof target.closest !== 'function') return;
+      if (
+        target.closest('button[aria-label*="Pause" i]') ||
+        target.closest('button[aria-label*="Play" i]')
+      ) {
+        lastUserPauseAt = Date.now();
+      }
+    },
+    true
+  );
+
+  // ---------------------------------------------------------------------------
+  // Sequencer state.
+  // ---------------------------------------------------------------------------
+  let handledVideo = null;
+  let handledComplete = false;
+  let pendingAdvance = false;
+  let advanceTicks = 0;
+  const doneKeys = new Set();
+
+  function questKey(video) {
+    try {
+      const container =
+        video.closest('[role="dialog"], [class*="quest"], [class*="modal"], [class*="card"]') ||
+        document.body;
+      const text = (container && container.textContent ? container.textContent : '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 120);
+      if (text) return text;
+    } catch (_) {}
+    return 'video-' + Math.round((video && video.duration) || 0);
+  }
+
+  function buttonKey(button) {
+    try {
+      const card =
+        button.closest('[class*="card"], [class*="quest"], [class*="modal"]') ||
+        button.parentElement;
+      const text = (card && card.textContent ? card.textContent : '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 120);
+      return text || (button.textContent || '').trim().slice(0, 120);
+    } catch (_) {
+      return '';
     }
   }
 
-  // Single lightweight heartbeat every 800ms (consumes ~0.01% CPU)
-  setInterval(checkVideo, 800);
+  function findActiveVideo() {
+    const videos = Array.from(document.querySelectorAll('video')).filter((video) => {
+      const rect = video.getBoundingClientRect();
+      return rect.width > 40 && rect.height > 40;
+    });
+    if (videos.length === 0) return null;
+    // Prefer a playing, then longer video.
+    videos.sort((a, b) => {
+      const ap = a.paused ? 0 : 1;
+      const bp = b.paused ? 0 : 1;
+      if (ap !== bp) return bp - ap;
+      return (b.duration || 0) - (a.duration || 0);
+    });
+    return videos[0];
+  }
 
-  // =========================================================================
-  // LAYER 5: Safe Sequential Quest Advancer (One After Another)
-  // =========================================================================
-  function findAndLaunchNextQuest() {
-    if (!location.href.includes('quest')) {
-      return;
+  function isVisible(element) {
+    return Boolean(element && element.offsetParent !== null);
+  }
+
+  function findClickable(predicate) {
+    const nodes = Array.from(
+      document.querySelectorAll('button, [role="button"], a[role="button"]')
+    );
+    return nodes.find((node) => {
+      if (!isVisible(node)) return false;
+      if (node.disabled || node.getAttribute('aria-disabled') === 'true') return false;
+      try {
+        return predicate(node);
+      } catch (_) {
+        return false;
+      }
+    });
+  }
+
+  function tryAutoClaim() {
+    if (!config.autoClaim) return false;
+    const claim = findClickable((node) => {
+      const text = (node.textContent || '').trim().toLowerCase();
+      return /^(claim|claim reward|collect|redeem)\b/.test(text);
+    });
+    if (claim) {
+      try {
+        claim.click();
+        return true;
+      } catch (_) {}
     }
+    return false;
+  }
 
-    // Scan for buttons containing "Watch" that are visible and enabled
-    const buttons = Array.from(document.querySelectorAll('button, [role="button"]'));
-    const nextWatchBtn = buttons.find((btn) => {
-      const text = (btn.textContent || '').trim().toLowerCase();
+  function dismissCard() {
+    const dialog = document.querySelector('[role="dialog"]') || document;
+    const buttons = Array.from(dialog.querySelectorAll('button, [role="button"]'));
+    const closeBtn = buttons.find((node) => {
+      if (!isVisible(node)) return false;
+      const label = (
+        (node.getAttribute('aria-label') || '') +
+        ' ' +
+        (node.textContent || '')
+      ).toLowerCase();
+      return /(close|dismiss|cancel|skip|not now|no thanks|maybe later)/.test(label);
+    });
+    if (closeBtn) {
+      try {
+        closeBtn.click();
+        return;
+      } catch (_) {}
+    }
+    try {
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          code: 'Escape',
+          keyCode: 27,
+          which: 27,
+          bubbles: true,
+        })
+      );
+    } catch (_) {}
+  }
+
+  function clickResumeIfPresent() {
+    const resume = findClickable((node) => {
+      const text = (node.textContent || '').trim().toLowerCase();
+      return (
+        text.includes('resume') ||
+        text.includes('continue') ||
+        text.includes("i'm here") ||
+        text.includes('still watching')
+      );
+    });
+    if (resume) {
+      try {
+        resume.click();
+      } catch (_) {}
+    }
+  }
+
+  function findNextWatchButton() {
+    return findClickable((node) => {
+      const text = (node.textContent || '').trim().toLowerCase();
       const isWatch =
         text.includes('watch 30s') ||
         text.includes('watch video') ||
         text.includes('watch trailer') ||
-        /^watch(\s+\d+[sm]\+?)?$/i.test(text);
-
-      const isVisible = btn.offsetParent !== null;
-      const isDisabled =
-        btn.disabled ||
-        btn.getAttribute('aria-disabled') === 'true' ||
-        btn.classList.contains('disabled');
-
-      return isWatch && isVisible && !isDisabled;
+        /^watch(\s+\d+\s*[sm]\+?)?$/.test(text);
+      if (!isWatch) return false;
+      const key = buttonKey(node);
+      if (key && doneKeys.has(key)) return false;
+      return true;
     });
+  }
 
-    if (nextWatchBtn) {
-      const card =
-        nextWatchBtn.closest('[class*="card"], [class*="quest"]') || nextWatchBtn.parentElement;
-      const titleEl = card
-        ? card.querySelector('h2, h3, h4, [class*="title"], [class*="heading"]')
-        : null;
-      const questTitle = titleEl ? (titleEl.textContent || '').trim() : 'Next Video Quest';
+  function stopSequence(message) {
+    pendingAdvance = false;
+    advanceTicks = 0;
+    toast('SEQUENCE STOPPED', message);
+  }
 
-      console.log('[LUNARQUEST] One-After-Another: Launching next quest ->', questTitle);
-      showMonochromeToast(
-        'ONE AFTER ANOTHER',
-        `Starting: ${questTitle.slice(0, 24)}...`
-      );
+  function advanceToNext() {
+    const nextBtn = findNextWatchButton();
+    if (!nextBtn) {
+      // Give the page a little time to render remaining cards before giving up.
+      if (advanceTicks > 12) {
+        stopSequence('All available video quests are complete.');
+      }
+      return;
+    }
+    const key = buttonKey(nextBtn);
+    if (key) doneKeys.add(key);
+    pendingAdvance = false;
+    advanceTicks = 0;
+    toast('NEXT QUEST', 'Starting the next video quest…');
+    try {
+      nextBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (_) {}
+    setTimeout(() => {
+      try {
+        nextBtn.click();
+      } catch (_) {}
+    }, 500);
+  }
 
-      nextWatchBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setTimeout(() => {
-        nextWatchBtn.click();
-      }, 600);
-    } else {
-      console.log('[LUNARQUEST] All available video quests completed.');
-      showMonochromeToast(
-        'ALL QUESTS COMPLETED',
-        'No further video quests detected on this page.'
-      );
+  function onExternalComplete() {
+    if (!isTopFrame || !config.running) return;
+    handledComplete = true;
+    pendingAdvance = true;
+    advanceTicks = 0;
+    toast('VIDEO COMPLETE', config.autoAdvance ? 'Loading the next quest…' : 'Claim it, then close.');
+    if (config.autoAdvance) {
+      tryAutoClaim();
+      setTimeout(dismissCard, 1500);
     }
   }
 
-  // =========================================================================
-  // LAYER 6: Black & White Minimal Premium Toast
-  // =========================================================================
-  function showMonochromeToast(title, subtitle) {
-    if (window.self !== window.top || !document.body) return;
+  // ---------------------------------------------------------------------------
+  // Layer 4 — the heartbeat (single interval, ~0.01% CPU).
+  // ---------------------------------------------------------------------------
+  // Only touch media when the page is actually showing Discord Quests. This keeps normal videos
+  // people watch in chat channels/DMs untouched (they keep playing, pausing, and audio).
+  function isQuestSurface() {
+    try {
+      if (/quest/i.test(window.location.pathname)) return true;
+      return Boolean(
+        document.querySelector(
+          '[class*="quest" i], [aria-label*="quest" i], [data-list-item-id*="quest" i]'
+        )
+      );
+    } catch (_) {
+      return false;
+    }
+  }
 
-    const existing = document.getElementById('lunarquest-pill');
+  function tick() {
+    if (!config.running) return;
+    if (!isQuestSurface()) return;
+
+    const video = findActiveVideo();
+
+    if (video) {
+      if (video !== handledVideo) {
+        handledVideo = video;
+        handledComplete = false;
+      }
+
+      if (!video.muted) video.muted = true;
+      if (video.playbackRate !== 1.0) video.playbackRate = 1.0;
+
+      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      const finished =
+        video.ended || (duration > 0 && video.currentTime >= duration - 0.5);
+
+      if (finished) {
+        if (handledComplete) return;
+        handledComplete = true;
+        pendingAdvance = true;
+        advanceTicks = 0;
+        const key = questKey(video);
+        if (key) doneKeys.add(key);
+
+        if (isTopFrame) {
+          toast(
+            'VIDEO COMPLETE',
+            config.autoAdvance
+              ? 'Closing the card and starting the next quest…'
+              : 'Click Claim, then close to continue.'
+          );
+        }
+
+        if (config.autoAdvance) {
+          if (isTopFrame) {
+            tryAutoClaim();
+            setTimeout(dismissCard, 1500);
+          }
+        } else if (!isTopFrame) {
+          try {
+            window.top.postMessage({ source: 'lunarquest', type: 'video-complete' }, window.location.origin);
+          } catch (_) {}
+        }
+        return;
+      }
+
+      // Still playing. Re-arm completion tracking if the same <video> element was
+      // reused for a new clip (or the user rewound it), and cancel any stale advance.
+      if (handledComplete) handledComplete = false;
+      pendingAdvance = false;
+
+      if (video.paused && Date.now() - lastUserPauseAt > 1500) {
+        video.play().catch(() => {});
+      }
+      clickResumeIfPresent();
+      return;
+    }
+
+    // No video on screen. Only advance if a preceding video actually completed,
+    // so we never start a quest on a cold page load.
+    if (!pendingAdvance || !isTopFrame) return;
+    // Manual mode never auto-starts the next quest; the user drives it.
+    if (!config.autoAdvance) {
+      pendingAdvance = false;
+      return;
+    }
+    advanceTicks += 1;
+    if (advanceTicks < 3) return; // ~2s grace for the modal to close
+    advanceToNext();
+  }
+
+  setInterval(tick, 700);
+
+  // ---------------------------------------------------------------------------
+  // Layer 5 — minimal monochrome toast.
+  // ---------------------------------------------------------------------------
+  function toast(title, subtitle) {
+    if (window.self !== window.top || !document.body) return;
+    const existing = document.getElementById(TOAST_ID);
     if (existing) existing.remove();
 
     const banner = document.createElement('div');
-    banner.id = 'lunarquest-pill';
+    banner.id = TOAST_ID;
     banner.style.cssText =
-      'position:fixed;top:20px;right:20px;z-index:99999999;background:#000000;border:1px solid rgba(255,255,255,0.18);color:#ffffff;padding:12px 18px;border-radius:14px;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;font-size:12px;display:flex;align-items:center;gap:12px;box-shadow:0 16px 40px rgba(0,0,0,0.8),0 0 1px rgba(255,255,255,0.3);backdrop-filter:blur(16px);pointer-events:none;transition:all 0.5s cubic-bezier(0.16,1,0.3,1);max-width:340px;';
-    banner.innerHTML = `
-      <div style="width:24px;height:24px;border-radius:6px;background:#18181b;border:1px solid rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;font-size:12px;color:#ffffff;shrink-0;">☾</div>
-      <div>
-        <div style="font-weight:600;font-size:12px;letter-spacing:-0.01em;color:#ffffff;">${title}</div>
-        <div style="font-size:10px;font-family:ui-monospace,monospace;color:#a1a1aa;margin-top:2px;">${subtitle}</div>
-      </div>
-    `;
+      'position:fixed;top:20px;right:20px;z-index:2147483647;background:#000;border:1px solid rgba(255,255,255,0.18);color:#fff;padding:12px 16px;border-radius:14px;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;font-size:12px;display:flex;align-items:center;gap:12px;box-shadow:0 16px 40px rgba(0,0,0,0.8);backdrop-filter:blur(16px);pointer-events:none;max-width:340px;transition:opacity .5s,transform .5s;';
+
+    const mark = document.createElement('div');
+    mark.style.cssText =
+      'width:24px;height:24px;border-radius:6px;background:#18181b;border:1px solid rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;';
+    mark.textContent = '\u263D';
+
+    const copy = document.createElement('div');
+    const titleEl = document.createElement('div');
+    titleEl.style.cssText = 'font-weight:600;font-size:12px;color:#fff;';
+    titleEl.textContent = String(title);
+    const subtitleEl = document.createElement('div');
+    subtitleEl.style.cssText =
+      'font-size:10px;font-family:ui-monospace,monospace;color:#a1a1aa;margin-top:2px;';
+    subtitleEl.textContent = String(subtitle);
+    copy.append(titleEl, subtitleEl);
+
+    banner.append(mark, copy);
     document.body.appendChild(banner);
 
     setTimeout(() => {
       banner.style.opacity = '0';
       banner.style.transform = 'translateY(-6px)';
-      setTimeout(() => banner.remove(), 600);
-    }, 6000);
+      setTimeout(() => banner.remove(), 500);
+    }, 5000);
   }
-
-  let welcomeBannerShown = false;
-  function showWelcomeBanner() {
-    if (welcomeBannerShown || window.self !== window.top || !document.body) return;
-    const videos = document.querySelectorAll('video');
-    if (videos.length === 0) return;
-
-    welcomeBannerShown = true;
-    showMonochromeToast(
-      'LUNARQUEST ACTIVE',
-      'MUTED · BACKGROUND SAFE · 1.0x'
-    );
-  }
-
-  setInterval(showWelcomeBanner, 2000);
 })();

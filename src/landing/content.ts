@@ -1,5 +1,7 @@
-export const APP_VERSION = "1.3.2";
-export const INSTALLER_VERSION = "1.3.1";
+import { CURRENT_VERSION } from "../data/changelog";
+
+export const APP_VERSION = CURRENT_VERSION;
+export const INSTALLER_VERSION = "1.4.0";
 /**
  * Base URL for hosted release artifacts. Point this at your CDN/release host if installers live
  * somewhere other than `/downloads`. Never point it at a private GitHub releases URL.
@@ -291,6 +293,18 @@ export interface ChangelogPreviewEntry {
 }
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
+  {
+    version: "1.4.0",
+    title: "Zero-Trust Hardening & Unified Web Suite",
+    date: "November 18, 2026",
+    summary:
+      "Locked-down Tauri capabilities and CSP, compile-time runner integrity, a symlink-safe sandbox jail, a hardened MV3 extension, a server-gated Admin console, accurate macOS detection, a sequential quest queue, and a rebuilt Swiss-monochrome web suite.",
+    highlights: [
+      { type: "security", description: "Scoped Tauri v2 capabilities and a strict CSP, with compile-time SHA-256 runner integrity and a symlink-safe sandbox jail." },
+      { type: "arch", description: "Fixed macOS Discord detection via $TMPDIR, removed false-positive cross-OS conflict warnings, and added a sequential quest queue." },
+      { type: "web", description: "Rebuilt the landing site, leaderboard, and Admin console in high-contrast Swiss monochrome and removed private-repo links." },
+    ],
+  },
   {
     version: "1.3.2",
     title: "Search, Shortcut & Surface Precision Pass",

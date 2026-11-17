@@ -58,8 +58,9 @@ const TopologySchematic: React.FC<{
   connected: boolean;
   discordRunning: boolean;
   activeSlot: number;
+  availableSlots: number[];
   scanning: boolean;
-}> = ({ connected, discordRunning, activeSlot, scanning }) => (
+}> = ({ connected, discordRunning, activeSlot, availableSlots, scanning }) => (
   <svg
     viewBox="0 0 900 244"
     className="h-[210px] w-full min-w-[680px]"
@@ -131,28 +132,35 @@ const TopologySchematic: React.FC<{
         discord-ipc-0..9
       </text>
       <g transform="translate(390 133)">
-        {Array.from({ length: 10 }, (_, index) => (
-          <rect
-            key={index}
-            x={index * 12}
-            y="0"
-            width="8"
-            height="12"
-            rx="1"
-            fill={
-              index === activeSlot
-                ? "rgba(255,255,255,0.88)"
-                : scanning && index === activeSlot + 1
-                  ? "rgba(255,255,255,0.4)"
-                  : "rgba(255,255,255,0.08)"
-            }
-            stroke={index === activeSlot ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.1)"}
-            strokeWidth="0.7"
-          />
-        ))}
+        {Array.from({ length: 10 }, (_, index) => {
+          const live = availableSlots.includes(index) || (connected && index === activeSlot);
+          return (
+            <rect
+              key={index}
+              x={index * 12}
+              y="0"
+              width="8"
+              height="12"
+              rx="1"
+              fill={
+                live
+                  ? "rgba(255,255,255,0.88)"
+                  : scanning && index === activeSlot + 1
+                    ? "rgba(255,255,255,0.4)"
+                    : "rgba(255,255,255,0.08)"
+              }
+              stroke={live ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.1)"}
+              strokeWidth="0.7"
+            />
+          );
+        })}
       </g>
       <text x="390" y="157" fill="rgba(255,255,255,0.34)" fontSize="7" fontFamily="var(--font-code)">
-        {connected ? `SLOT ${activeSlot} ACTIVE` : "SCANNING / IDLE"}
+        {connected
+          ? `SLOT ${activeSlot} ACTIVE`
+          : availableSlots.length > 0
+            ? `${availableSlots.length} LIVE SOCKET${availableSlots.length === 1 ? "" : "S"}`
+            : "SCANNING / IDLE"}
       </text>
     </g>
 
@@ -199,6 +207,8 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
   const ipcReady = ipcStatus?.is_connected ?? false;
   const activeCount = systemInfo?.active_processes_count ?? 0;
   const activeSlot = parseSocketSlot(ipcStatus);
+  const availableSlots = ipcStatus?.available_slots ?? [];
+  const socketReady = ipcReady || availableSlots.length > 0;
   const [isPinging, setIsPinging] = useState(false);
   const [scanningSlot, setScanningSlot] = useState(0);
   const [latency, setLatency] = useState<number | null>(null);
@@ -237,11 +247,32 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
     () =>
       Array.from({ length: 10 }, (_, index) => ({
         index,
-        active: index === activeSlot,
+        active: availableSlots.includes(index) || index === activeSlot,
         scanning: isPinging && index === scanningSlot,
       })),
-    [activeSlot, isPinging, scanningSlot]
+    [activeSlot, availableSlots, isPinging, scanningSlot]
   );
+
+  // Run the initial socket scan automatically when Diagnostics mounts so the panel never sits at
+  // "not scanned this session".
+  useEffect(() => {
+    let active = true;
+    setScanningSlot(0);
+    setIsPinging(true);
+    const started = performance.now();
+    Promise.resolve(onRefresh())
+      .catch(() => undefined)
+      .finally(() => {
+        if (!active) return;
+        setLatency(Math.max(1, Math.round(performance.now() - started)));
+        setLastScan(new Date());
+        setIsPinging(false);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="space-y-4">
@@ -272,8 +303,12 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
           <div>
             <div className="section-label">Live process topology</div>
             <div className="mt-1 flex items-center gap-2 text-[11px] text-[var(--text-secondary)]">
-              <span className={`h-1.5 w-1.5 rounded-full ${ipcReady ? "live-dot bg-[var(--success)]" : "bg-[var(--text-tertiary)]"}`} />
-              {ipcReady ? "Signal active" : "Awaiting signal"}
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  socketReady ? "live-dot bg-[var(--success)]" : "bg-[var(--text-tertiary)]"
+                }`}
+              />
+              {ipcReady ? "Signal active" : availableSlots.length > 0 ? "Socket available" : "Awaiting signal"}
               <span className="text-[var(--border-strong)]">/</span>
               <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
                 {lastScan ? `scanned ${lastScan.toLocaleTimeString()}` : "not scanned this session"}
@@ -286,7 +321,13 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
               {latency != null ? `${latency} ms` : "— ms"}
             </span>
             <span className="h-3 w-px bg-[var(--divider)]" />
-            <span>{ipcReady ? `slot ${activeSlot}` : "no active slot"}</span>
+            <span>
+              {ipcReady
+                ? `slot ${activeSlot}`
+                : availableSlots.length > 0
+                  ? `${availableSlots.length} socket${availableSlots.length === 1 ? "" : "s"}`
+                  : "no active slot"}
+            </span>
           </div>
         </div>
         <div className="overflow-x-auto px-2 pb-2">
@@ -294,6 +335,7 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
             connected={ipcReady}
             discordRunning={discordRunning}
             activeSlot={activeSlot}
+            availableSlots={availableSlots}
             scanning={isPinging}
           />
         </div>
@@ -312,7 +354,7 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
                 role="listitem"
                 className={`socket-slot ${slot.active ? "is-active" : ""} ${slot.scanning ? "is-scanning" : ""}`}
                 aria-label={`discord-ipc-${slot.index} ${
-                  slot.active ? "active" : slot.scanning ? "scanning" : "idle"
+                  slot.active ? "connected" : slot.scanning ? "scanning" : "idle"
                 }`}
               >
                 <span className="font-mono text-[9px] tabular-nums">{slot.index}</span>

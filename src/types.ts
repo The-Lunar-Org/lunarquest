@@ -44,6 +44,7 @@ export interface DiscordIpcStatus {
   active_client_id: string | null;
   socket_path: string | null;
   last_error: string | null;
+  available_slots?: number[] | null;
 }
 
 export interface SystemDiagnosticInfo {
@@ -59,6 +60,12 @@ export interface GameConflict {
   game_name: string;
   executable: string;
   is_foreground: boolean;
+}
+
+export interface IpcFallbackRecord {
+  app_id: string;
+  game_name: string;
+  started_at: number;
 }
 
 export interface DetectableGame {

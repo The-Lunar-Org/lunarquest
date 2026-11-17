@@ -17,12 +17,14 @@ if (!fs.existsSync(landingHtml) || !fs.existsSync(sourceAssets)) {
 fs.rmSync(targetAssets, { recursive: true, force: true });
 fs.cpSync(sourceAssets, targetAssets, { recursive: true });
 
+// Keep exactly the asset files the landing page references, so shared chunks
+// (e.g. the changelog chunk imported by landing content) are never deleted.
+const landingHtmlContent = fs.readFileSync(landingHtml, "utf8");
+const referencedAssets = new Set(
+  [...landingHtmlContent.matchAll(/(?:src|href)="\.\/assets\/([^"]+)"/g)].map((match) => match[1])
+);
 for (const entry of fs.readdirSync(targetAssets)) {
-  if (
-    !entry.startsWith("landing-") &&
-    !entry.startsWith("volume-x-") &&
-    !entry.startsWith("x-")
-  ) {
+  if (!referencedAssets.has(entry)) {
     fs.rmSync(path.join(targetAssets, entry), { force: true });
   }
 }

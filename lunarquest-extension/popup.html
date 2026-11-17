@@ -117,6 +117,54 @@
       border-radius: 6px;
       border: 1px solid rgba(255, 255, 255, 0.06);
     }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .toggle-copy strong {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+    .toggle-copy span {
+      display: block;
+      margin-top: 3px;
+      font-size: 10px;
+      line-height: 1.5;
+      color: #71717a;
+    }
+    .switch {
+      position: relative;
+      flex: 0 0 auto;
+      width: 42px;
+      height: 24px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      cursor: pointer;
+      transition: background 0.18s ease;
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .switch[aria-checked="true"] {
+      background: #ffffff;
+    }
+    .switch[aria-checked="true"]::after {
+      background: #000000;
+      transform: translateX(18px);
+    }
     .hint-box {
       background: rgba(255, 255, 255, 0.02);
       border: 1px dashed rgba(255, 255, 255, 0.12);
@@ -164,12 +212,12 @@
       <div class="brand-icon">☾</div>
       <div class="brand-text">
         <h1>LUNARQUEST</h1>
-        <span>COMPANION &bull; v1.3.1</span>
+        <span>COMPANION &bull; v1.4.0</span>
       </div>
     </div>
     <div class="status-badge">
       <div class="status-dot"></div>
-      <span>ACTIVE</span>
+      <span id="status-text">ACTIVE</span>
     </div>
   </div>
 
@@ -181,30 +229,32 @@
         <span class="spec-val">LOCKED TRUE</span>
       </div>
       <div class="spec-row">
-        <span class="spec-name">Permissions Policy</span>
-        <span class="spec-val">PROTECTED</span>
-      </div>
-      <div class="spec-row">
         <span class="spec-name">Audio State</span>
         <span class="spec-val">MUTED</span>
       </div>
       <div class="spec-row">
         <span class="spec-name">Playback Pacing</span>
-        <span class="spec-val">1.0x (NON-LOOP)</span>
+        <span class="spec-val">1.0x</span>
       </div>
       <div class="spec-row">
-        <span class="spec-name">Claim Mode</span>
-        <span class="spec-val">USER / CAPTCHA SAFE</span>
-      </div>
-      <div class="spec-row">
-        <span class="spec-name">Sequence Queue</span>
-        <span class="spec-val">ONE AFTER ANOTHER</span>
+        <span class="spec-name">Sequence</span>
+        <span class="spec-val" id="sequence-val">AUTO · STOP AT END</span>
       </div>
     </div>
   </div>
 
+  <div class="card">
+    <div class="toggle-row">
+      <div class="toggle-copy">
+        <strong>Auto-advance</strong>
+        <span>Start a video. When it completes, LunarQuest closes it and starts the next, until none remain.</span>
+      </div>
+      <div id="auto-advance" class="switch" role="switch" aria-checked="true" tabindex="0" aria-label="Auto-advance"></div>
+    </div>
+  </div>
+
   <div class="hint-box">
-    <strong>Safe Sequential Mode:</strong> Click "Watch" on any quest. LunarQuest plays the video in the background without pausing. At 100%, you click Claim and complete the CAPTCHA safely. Closing the modal automatically starts the next video quest.
+    <strong>How it runs:</strong> press <em>Watch</em> on a quest — it plays muted in the background at 1.0x. At 100% the card is dismissed and the next quest starts automatically. When no further video quests remain, the sequence stops and stays stopped.
   </div>
 
   <button id="open-quests-btn" class="btn-primary">

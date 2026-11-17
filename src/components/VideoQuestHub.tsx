@@ -1,14 +1,19 @@
 import React, { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import {
   AlertTriangle,
   Bookmark,
   Check,
   Clock,
   Copy,
+  Download,
   Film,
+  FolderOpen,
   Globe,
   GripVertical,
   Link2,
+  Loader2,
   Pause,
   Play,
   Shield,
@@ -16,11 +21,12 @@ import {
   VolumeX,
 } from "lucide-react";
 import { usePlatform } from "../platform/PlatformProvider";
+import { toErrorMessage } from "../lib/errors";
 import { Button } from "./ui/Button";
 import { Kbd } from "./ui/Kbd";
 
 const SAFE_BOOKMARKLET =
-  `javascript:(function(){try{Object.defineProperty(document,'hidden',{get:()=>false,configurable:true});Object.defineProperty(document,'visibilityState',{get:()=>'visible',configurable:true});Document.prototype.hasFocus=()=>true;window.addEventListener('visibilitychange',e=>e.stopImmediatePropagation(),true);window.addEventListener('blur',e=>e.stopImmediatePropagation(),true);HTMLMediaElement.prototype.pause=function(){return Promise.resolve();};}catch(e){}function m(){document.querySelectorAll('video').forEach(v=>{v.muted=true;v.playbackRate=1.0;if(v.paused)v.play().catch(()=>{});});document.querySelectorAll('div,p,span').forEach(el=>{if(el.textContent&&el.textContent.includes('We paused the video while you are away')){el.style.display='none';}});}m();setInterval(m,500);alert('LunarQuest Away-Shield active. Away-pause blocked, audio muted, tab focus spoofed.');})();`;
+  `javascript:(function(){if(location.protocol!=='https:'||!/^([a-z0-9-]+\\.)?discord\\.com$/i.test(location.hostname))return;try{var K='__lq_shield_v2__';var P=HTMLMediaElement.prototype;if(!P.pause[K]){var orig=P.pause;var wrapped=function pause(){try{var q=/quest/i.test(location.pathname)||!!document.querySelector('[class*="quest" i],[aria-label*="quest" i]');var inside=this&&this.closest&&this.closest('[role="dialog"],[class*="quest" i],[class*="modal" i]');if(q&&inside){return Promise.resolve();}return orig.apply(this,arguments);}catch(e){return orig.apply(this,arguments);}};Object.defineProperty(wrapped,K,{value:true});P.pause=wrapped;}else if(P.pause[K+'t']){clearInterval(P.pause[K+'t']);}try{var D=Document.prototype;Object.defineProperty(D,'hidden',{get:function(){return false;},configurable:true,enumerable:true});Object.defineProperty(D,'visibilityState',{get:function(){return 'visible';},configurable:true,enumerable:true});D.hasFocus=function(){return true;};}catch(e){}function m(){document.querySelectorAll('video').forEach(function(v){if(!(/quest/i.test(location.pathname)||(v.closest&&v.closest('[role="dialog"],[class*="quest" i],[class*="modal" i]'))))return;v.muted=true;v.playbackRate=1.0;if(v.paused){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}});document.querySelectorAll('div,p,span').forEach(function(el){if(el.textContent&&el.textContent.indexOf('We paused the video while you are away')!==-1){el.style.display='none';}});}m();var t=setInterval(m,500);P.pause[K+'t']=t;alert('LunarQuest Away-Shield active. Away-pause blocked on quests only, audio muted, focus spoofed.');}catch(e){}})();`;
 
 const DURATION = 135;
 
@@ -39,11 +45,44 @@ export const VideoQuestHub: React.FC = () => {
   const [elapsed, setElapsed] = useState(108);
   const [dragOver, setDragOver] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const [exportState, setExportState] = useState<"idle" | "working" | "done" | "error">("idle");
+  const [exportPath, setExportPath] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [pathCopied, setPathCopied] = useState(false);
 
   const osLabel = actualOs === "macos" ? "macOS" : actualOs === "windows" ? "Windows" : "Linux";
   const bookmarkShortcut = actualOs === "macos" ? ["⌘", "⇧", "B"] : ["Ctrl", "Shift", "B"];
   const advancing = playing && (!unfocused || shieldEnabled);
   const progress = Math.min(100, (elapsed / DURATION) * 100);
+
+  const downloadExtension = async () => {
+    setExportState("working");
+    setExportError(null);
+    try {
+      const path = await invoke<string>("export_extension_package");
+      setExportPath(path);
+      setExportState("done");
+      try {
+        await revealItemInDir(path);
+      } catch {
+        // Revealing is best-effort; the path is still shown for manual navigation.
+      }
+    } catch (error) {
+      setExportState("error");
+      setExportError(toErrorMessage(error));
+    }
+  };
+
+  const copyExtensionPath = async () => {
+    if (!exportPath) return;
+    try {
+      await navigator.clipboard.writeText(exportPath);
+      setPathCopied(true);
+      window.setTimeout(() => setPathCopied(false), 1800);
+    } catch {
+      // Clipboard access can be denied by the webview.
+    }
+  };
 
   useEffect(() => {
     if (!advancing) return;
@@ -306,24 +345,119 @@ export const VideoQuestHub: React.FC = () => {
       </section>
 
       <section className="surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
-        <div className="flex items-start gap-3 border-b border-[var(--border-subtle)] p-4">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)]">
-            <Globe className="h-4 w-4 text-[var(--text-secondary)]" />
+        <div className="flex flex-col gap-3 border-b border-[var(--border-subtle)] p-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)]">
+              <Globe className="h-4 w-4 text-[var(--text-secondary)]" />
+            </div>
+            <div>
+              <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">Persistent extension</h2>
+              <p className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">
+                Runs on discord.com/quest-home. Auto-advances through video quests and stops when none remain.
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">Persistent extension</h2>
-            <p className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">
-              Automatic on discord.com/quest-home in Chromium browsers.
-            </p>
-          </div>
+          <Button
+            variant="primary"
+            icon={
+              exportState === "working" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )
+            }
+            disabled={exportState === "working"}
+            onClick={() => void downloadExtension()}
+          >
+            {exportState === "working"
+              ? "Preparing"
+              : exportState === "done"
+                ? "Download again"
+                : "Download extension"}
+          </Button>
         </div>
 
-        <div className="relative p-4">
+        <div className="space-y-3 p-4">
+          {exportState === "done" && exportPath && (
+            <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+              <div className="section-label">Saved to</div>
+              <div
+                className="mt-1 truncate font-mono text-[10px] text-[var(--text-secondary)] select-text"
+                title={exportPath}
+              >
+                {exportPath}
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Button
+                  compact
+                  variant="secondary"
+                  icon={<FolderOpen className="h-3.5 w-3.5" />}
+                  onClick={() => void revealItemInDir(exportPath).catch(() => undefined)}
+                >
+                  Show in folder
+                </Button>
+                <Button
+                  compact
+                  variant="ghost"
+                  icon={pathCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  onClick={() => void copyExtensionPath()}
+                >
+                  {pathCopied ? "Copied" : "Copy path"}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {exportState === "error" && (
+            <div className="flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[color-mix(in_srgb,var(--warning)_35%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--warning)_6%,var(--surface-raised))] p-3 text-[10.5px] leading-5 text-[var(--text-secondary)]">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
+              <span>
+                Could not prepare the extension: {exportError ?? "unknown error"}. You can still load it from the
+                app's installation folder.
+              </span>
+            </div>
+          )}
+
+          <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+            <div className="section-label">How the sequence runs</div>
+            <ol className="mt-2 space-y-1.5 text-[10px] leading-5 text-[var(--text-secondary)]">
+              <li>
+                <span className="font-mono text-[var(--text-tertiary)]">01.</span> Press{" "}
+                <strong className="font-medium text-[var(--text-primary)]">Watch</strong> on a video quest. It plays
+                muted at 1.0× in the background.
+              </li>
+              <li>
+                <span className="font-mono text-[var(--text-tertiary)]">02.</span> At 100% LunarQuest dismisses the card
+                and immediately starts the next video quest.
+              </li>
+              <li>
+                <span className="font-mono text-[var(--text-tertiary)]">03.</span> It repeats one after another, then
+                stops once no video quests remain.
+              </li>
+            </ol>
+            <p className="mt-2 text-[9.5px] leading-5 text-[var(--text-tertiary)]">
+              Toggle auto-advance or manual claim in the extension popup. Playback stays at 1.0× because Discord
+              validates real elapsed time.
+            </p>
+          </div>
+
           <div className="extension-grid grid grid-cols-1 gap-2 md:grid-cols-3 md:gap-3">
             {[
-              ["01", "Open extensions", "Navigate to chrome://extensions and enable Developer mode."],
-              ["02", "Load unpacked", "Select the lunarquest-extension folder packaged with the app."],
-              ["03", "Play normally", "Quest videos stay active and muted without opening developer tools."],
+              [
+                "01",
+                "Download",
+                "Press Download extension; the unpacked folder is placed in your Downloads.",
+              ],
+              [
+                "02",
+                "Load unpacked",
+                "Open chrome://extensions, enable Developer mode, and select the LunarQuest-Extension folder.",
+              ],
+              [
+                "03",
+                "Press Watch",
+                "Open discord.com/quest-home and start any video quest. LunarQuest handles the rest.",
+              ],
             ].map(([step, title, detail]) => (
               <div
                 key={step}

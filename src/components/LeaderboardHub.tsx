@@ -8,7 +8,6 @@ import {
   Lock,
   Puzzle,
   RefreshCw,
-  Search,
   Shield,
   ShieldCheck,
   Sparkles,
@@ -17,9 +16,9 @@ import {
 import { CommunityLeaderboardStats, LeaderboardUser } from "../types";
 import { getSavedHandle, isLeaderboardOptedIn, setLeaderboardOptIn } from "../lib/telemetry";
 import { Button } from "./ui/Button";
-import { Input } from "./ui/Input";
+import { Input, Select } from "./ui/Input";
+import { SearchInput } from "./ui/SearchInput";
 import { SegmentedControl } from "./ui/SegmentedControl";
-import { Select } from "./ui/Input";
 
 const EMPTY_STATS: CommunityLeaderboardStats = {
   totalUsers: 0,
@@ -381,12 +380,11 @@ export const LeaderboardHub: React.FC = () => {
           ]}
         />
         <div className="flex w-full items-center gap-2 xl:w-auto">
-          <Input
+          <SearchInput
             value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
+            onChange={setSearchQuery}
             placeholder="Search name or game"
-            leadingIcon={<Search className="h-3.5 w-3.5" />}
-            aria-label="Search leaderboard"
+            ariaLabel="Search leaderboard"
             wrapperClassName="min-w-0 flex-1 sm:w-56 sm:flex-none"
           />
           <div className="w-[132px] shrink-0">

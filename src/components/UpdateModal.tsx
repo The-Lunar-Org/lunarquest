@@ -10,7 +10,6 @@ import {
   History,
   RefreshCw,
 } from "lucide-react";
-import { toErrorMessage } from "../lib/errors";
 import { Button } from "./ui/Button";
 import { Dialog, DialogActions } from "./ui/Dialog";
 
@@ -42,12 +41,13 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 }) => {
   const [loading, setLoading] = useState(false);
   const [release, setRelease] = useState<ReleaseInfo | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
   const [hasUpdate, setHasUpdate] = useState(false);
+  const downloadsUrl = "https://lunarquest.pages.dev/downloads/";
 
   const checkForUpdates = async () => {
     setLoading(true);
-    setError(null);
+    setUnavailable(false);
     try {
       let rawJson = "";
       try {
@@ -57,7 +57,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           "https://api.github.com/repos/The-Lunar-Org/lunarquest/releases/latest",
           { headers: { Accept: "application/vnd.github.v3+json" } }
         );
-        if (!response.ok) throw new Error(`GitHub API responded with status ${response.status}`);
+        if (!response.ok) throw new Error("release-channel-unavailable");
         rawJson = await response.text();
       }
 
@@ -66,8 +66,12 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       setHasUpdate(
         data.tag_name.replace(/^v/, "").trim() !== currentVersion.replace(/^v/, "").trim()
       );
-    } catch (nextError) {
-      setError(toErrorMessage(nextError, "Failed to check for updates"));
+    } catch {
+      // The source repository is private, so the public release API is intentionally unavailable.
+      // Degrade to a calm notice with a link to the public downloads page instead of a 404 error.
+      setUnavailable(true);
+      setRelease(null);
+      setHasUpdate(false);
     } finally {
       setLoading(false);
     }
@@ -126,16 +130,31 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       {loading && (
         <div className="flex flex-col items-center justify-center gap-3 py-12">
           <RefreshCw className="h-5 w-5 animate-spin text-[var(--text-tertiary)]" />
-          <p className="font-mono text-[10px] text-[var(--text-tertiary)]">Querying GitHub release channel</p>
+          <p className="font-mono text-[10px] text-[var(--text-tertiary)]">Checking the release channel</p>
         </div>
       )}
 
-      {error && (
-        <div className="flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[color-mix(in_srgb,var(--danger)_30%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--danger)_7%,transparent)] p-3 text-[var(--danger)]">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+      {!loading && unavailable && (
+        <div className="flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-tertiary)]" />
           <div>
-            <p className="text-[11px] font-medium">Unable to fetch the latest release</p>
-            <p className="mt-0.5 font-mono text-[9.5px] opacity-80">{error}</p>
+            <p className="text-[11px] font-medium text-[var(--text-primary)]">
+              Automatic update checks are unavailable
+            </p>
+            <p className="mt-0.5 text-[10px] leading-5 text-[var(--text-secondary)]">
+              This build ships outside the public release channel. Download the latest installer and checksums from the
+              downloads page.
+            </p>
+            <Button
+              compact
+              className="mt-2"
+              trailingIcon={<ExternalLink className="h-3 w-3" />}
+              onClick={() => {
+                void openUrl(downloadsUrl).catch(() => window.open(downloadsUrl, "_blank"));
+              }}
+            >
+              Open downloads
+            </Button>
           </div>
         </div>
       )}
@@ -168,7 +187,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               variant="primary"
               trailingIcon={<ExternalLink className="h-3 w-3" />}
               onClick={() => {
-                openUrl(release.html_url).catch(() => window.open(release.html_url, "_blank"));
+                void openUrl(downloadsUrl).catch(() => window.open(downloadsUrl, "_blank"));
               }}
             >
               Release
@@ -194,7 +213,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 .map((entry) => (
                   <a
                     key={entry.label}
-                    href={entry.asset?.browser_download_url}
+                    href={downloadsUrl}
                     className="flex items-center justify-between gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] px-2.5 py-2 text-[10px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                   >
                     <span className="truncate">{entry.label}</span>

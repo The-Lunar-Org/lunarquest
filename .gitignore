@@ -33,10 +33,18 @@ tailwind.config.*
 # --- Secrets & Environment ---
 .env
 .env.*
+.dev.vars
+*.dev.vars
+.wrangler/
 *.pem
 *.key
+*.p8
 *.p12
 *.cer
+*.keystore
+*.jks
+*.mobileprovision
+.tauri/
 
 # --- IDE & OS ---
 .DS_Store

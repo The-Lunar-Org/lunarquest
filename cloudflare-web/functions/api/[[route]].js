@@ -10,6 +10,8 @@ const ALLOWED_ORIGINS = [
 ];
 
 const ADMIN_SESSION_COOKIE = "lunar_admin";
+const ADMIN_CSRF_COOKIE = "lunar_admin_csrf";
+const SUPPORT_STATUSES = new Set(["open", "triaged", "resolved", "spam"]);
 const ALLOWED_ORIGIN_SUFFIXES = [
   ".lunarquest.pages.dev",
   ".lunarquest-leaderboard.pages.dev",
@@ -146,28 +148,38 @@ function corsHeaders(origin) {
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, X-CSRF-Token",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
 }
 
 function jsonResponse(payload, status, origin, extraHeaders = {}) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-      ...corsHeaders(origin),
-      ...extraHeaders,
-    },
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    ...corsHeaders(origin),
   });
+  for (const [key, value] of Object.entries(extraHeaders)) {
+    if (key.toLowerCase() === "set-cookie" && Array.isArray(value)) {
+      for (const cookie of value) headers.append("Set-Cookie", cookie);
+    } else {
+      headers.set(key, value);
+    }
+  }
+  return new Response(JSON.stringify(payload), { status, headers });
+}
+
+function makeCookie(name, value, { maxAge = 3600, path = "/api/admin", httpOnly = true, secure = true } = {}) {
+  return `${name}=${value}; Path=${path}; Max-Age=${maxAge}; SameSite=Strict${httpOnly ? "; HttpOnly" : ""}${secure ? "; Secure" : ""}`;
 }
 
 function cleanText(value, maxLength) {
   return String(value || "")
-    .replace(/[\u0000-\u001f\u007f]/g, "")
+    // Strip control chars and Unicode bidi-override characters so stored handles/quest names
+    // cannot spoof the rendered leaderboard.
+    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/gi, "")
     .trim()
     .slice(0, maxLength);
 }
@@ -228,6 +240,19 @@ function timingSafeEqual(a, b) {
     difference |= a.charCodeAt(index) ^ b.charCodeAt(index);
   }
   return difference === 0;
+}
+
+function requireCsrf(request) {
+  const cookie = getCookie(request, ADMIN_CSRF_COOKIE);
+  const header = request.headers.get("x-csrf-token") || "";
+  return Boolean(cookie && header && timingSafeEqual(cookie, header));
+}
+
+function extractReportFields(payload) {
+  const text = `${payload?.title || ""} ${payload?.description || ""}`;
+  const applicationId = text.match(/\b\d{17,20}\b/)?.[0] || "";
+  const executableName = text.match(/\b[A-Za-z0-9_. -]+\.(?:exe|app)\b/i)?.[0]?.trim() || "";
+  return { applicationId, executableName };
 }
 
 function bytesToBase64Url(bytes) {
@@ -375,7 +400,7 @@ export async function onRequest(context) {
   }
 
   const db = env.DB;
-  const needsDatabase = ["stats", "leaderboard", "telemetry/quest-complete", "user/delete"].includes(path);
+  const needsDatabase = ["stats", "leaderboard", "telemetry/quest-complete", "user/delete", "reports"].includes(path);
   if (needsDatabase && !db) {
     return jsonResponse({ success: false, error: "Leaderboard database is not configured." }, 503, origin);
   }
@@ -397,7 +422,11 @@ export async function onRequest(context) {
 
     const sessionValue = getCookie(request, ADMIN_SESSION_COOKIE);
     const authenticated = await verifyAdminSession(sessionValue, env.ADMIN_SESSION_SECRET);
-    const secureCookie = `Path=/api/admin; HttpOnly; Secure; SameSite=Strict`;
+    const secureCookie = url.protocol === "https:";
+    const sessionCookie = (value, maxAge) =>
+      makeCookie(ADMIN_SESSION_COOKIE, value, { maxAge, path: "/api/admin", httpOnly: true, secure: secureCookie });
+    const csrfCookie = (value, maxAge) =>
+      makeCookie(ADMIN_CSRF_COOKIE, value, { maxAge, path: "/", httpOnly: false, secure: secureCookie });
 
     if (path === "admin/session" && request.method === "GET") {
       return jsonResponse({ success: authenticated }, authenticated ? 200 : 401, origin);
@@ -431,23 +460,24 @@ export async function onRequest(context) {
       }
 
       const token = await createAdminSession(env.ADMIN_SESSION_SECRET);
+      const csrfToken = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
       return jsonResponse(
         { success: true },
         200,
         origin,
-        { "Set-Cookie": `${ADMIN_SESSION_COOKIE}=${token}; ${secureCookie}; Max-Age=3600` }
+        { "Set-Cookie": [sessionCookie(token, 3600), csrfCookie(csrfToken, 3600)] }
       );
     }
 
     if (path === "admin/logout" && request.method === "POST") {
-      if (!isSameOriginRequest(request, url)) {
+      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
       return jsonResponse(
         { success: true },
         200,
         origin,
-        { "Set-Cookie": `${ADMIN_SESSION_COOKIE}=; ${secureCookie}; Max-Age=0` }
+        { "Set-Cookie": [sessionCookie("", 0), csrfCookie("", 0)] }
       );
     }
 
@@ -476,9 +506,21 @@ export async function onRequest(context) {
 
       const users = await db
         .prepare(
-          `SELECT id, display_name, platform, client_version, total_quests, total_minutes, total_orbs, favorite_game, opt_in_at, last_active_at
-           FROM community_users
-           ORDER BY total_quests DESC, total_orbs DESC, last_active_at DESC
+          `SELECT u.id, u.display_name, u.platform, u.client_version, u.total_quests, u.total_minutes,
+                  u.total_orbs, u.favorite_game, u.opt_in_at, u.last_active_at,
+                  COALESCE(m.status, 'clear') AS moderation_status,
+                  COALESCE(m.reason, '') AS moderation_reason,
+                  (SELECT COUNT(DISTINCT substr(completed_at, 1, 10)) FROM quest_events WHERE user_id = u.id) AS active_days,
+                  CASE
+                    WHEN u.total_quests > 0 AND (
+                      u.total_minutes > u.total_quests * 180 OR
+                      u.total_orbs > u.total_quests * 2000 OR
+                      u.total_minutes < u.total_quests * 5
+                    ) THEN 1 ELSE 0
+                  END AS flagged
+           FROM community_users u
+           LEFT JOIN leaderboard_moderation m ON m.user_id = u.id
+           ORDER BY u.total_quests DESC, u.total_orbs DESC, u.last_active_at DESC
            LIMIT 250`
         )
         .all();
@@ -509,7 +551,7 @@ export async function onRequest(context) {
     }
 
     if (path === "admin/status" && request.method === "POST") {
-      if (!isSameOriginRequest(request, url)) {
+      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
 
@@ -535,7 +577,7 @@ export async function onRequest(context) {
     }
 
     if (path === "admin/erase" && request.method === "POST") {
-      if (!isSameOriginRequest(request, url)) {
+      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
 
@@ -552,10 +594,234 @@ export async function onRequest(context) {
 
       await db.batch([
         db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM leaderboard_moderation WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM community_users WHERE id = ?").bind(userId),
       ]);
 
       return jsonResponse({ success: true }, 200, origin);
+    }
+
+    if (path === "admin/support" && request.method === "GET") {
+      const status = url.searchParams.get("status") || "all";
+      const limit = toInteger(url.searchParams.get("limit"), 1, 200, 100);
+      const query = status !== "all" && SUPPORT_STATUSES.has(status)
+        ? db.prepare("SELECT * FROM support_requests WHERE status = ? ORDER BY created_at DESC LIMIT ?").bind(status, limit)
+        : db.prepare("SELECT * FROM support_requests ORDER BY created_at DESC LIMIT ?").bind(limit);
+      const rows = await query.all();
+      const counts = await db.prepare("SELECT status, COUNT(*) AS count FROM support_requests GROUP BY status").all();
+      return jsonResponse({ success: true, requests: rows.results || [], counts: counts.results || [] }, 200, origin);
+    }
+
+    if (path === "admin/support" && request.method === "POST") {
+      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
+        return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
+      }
+      const contentType = request.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        return jsonResponse({ success: false, error: "Invalid request." }, 415, origin);
+      }
+      const body = await request.json();
+      const status = String(body?.status || "");
+      const ids = Array.isArray(body?.ids) ? body.ids : body?.id ? [body.id] : [];
+      if (!SUPPORT_STATUSES.has(status) || ids.length < 1 || ids.length > 50) {
+        return jsonResponse({ success: false, error: "Invalid support update." }, 400, origin);
+      }
+      const cleanIds = ids
+        .map((id) => cleanText(id, 64))
+        .filter((id) => /^sup_[a-z0-9-]{8,64}$/i.test(id));
+      if (cleanIds.length !== ids.length) {
+        return jsonResponse({ success: false, error: "Invalid support record." }, 400, origin);
+      }
+      const now = new Date().toISOString();
+      await db.batch(
+        cleanIds.map((id) =>
+          db.prepare("UPDATE support_requests SET status = ?, updated_at = ? WHERE id = ?").bind(status, now, id)
+        )
+      );
+      return jsonResponse({ success: true, updated: cleanIds.length, status }, 200, origin);
+    }
+
+    if (path === "admin/support/delete" && request.method === "POST") {
+      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
+        return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
+      }
+      const contentType = request.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        return jsonResponse({ success: false, error: "Invalid request." }, 415, origin);
+      }
+      const body = await request.json();
+      const ids = Array.isArray(body?.ids) ? body.ids : body?.id ? [body.id] : [];
+      const cleanIds = ids
+        .map((id) => cleanText(id, 64))
+        .filter((id) => /^sup_[a-z0-9-]{8,64}$/i.test(id));
+      if (!cleanIds.length || cleanIds.length !== ids.length || cleanIds.length > 50) {
+        return jsonResponse({ success: false, error: "Invalid support record." }, 400, origin);
+      }
+      await db.batch(cleanIds.map((id) => db.prepare("DELETE FROM support_requests WHERE id = ?").bind(id)));
+      return jsonResponse({ success: true, deleted: cleanIds.length }, 200, origin);
+    }
+
+    if (path === "admin/moderation" && request.method === "GET") {
+      const rows = await db
+        .prepare(
+          `SELECT u.id, u.display_name, u.platform, u.total_quests, u.total_minutes, u.total_orbs,
+                  u.last_active_at, COALESCE(m.status, 'clear') AS moderation_status,
+                  COALESCE(m.reason, '') AS moderation_reason,
+                  (SELECT COUNT(DISTINCT substr(completed_at, 1, 10)) FROM quest_events WHERE user_id = u.id) AS active_days,
+                  CASE
+                    WHEN u.total_quests > 0 AND (
+                      u.total_minutes > u.total_quests * 180 OR
+                      u.total_orbs > u.total_quests * 2000 OR
+                      u.total_minutes < u.total_quests * 5
+                    ) THEN 1 ELSE 0
+                  END AS flagged
+           FROM community_users u
+           LEFT JOIN leaderboard_moderation m ON m.user_id = u.id
+           ORDER BY flagged DESC, u.total_orbs DESC, u.last_active_at DESC
+           LIMIT 250`
+        )
+        .all();
+      return jsonResponse({ success: true, users: rows.results || [] }, 200, origin);
+    }
+
+    if (path === "admin/moderation" && request.method === "POST") {
+      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
+        return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
+      }
+      const contentType = request.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        return jsonResponse({ success: false, error: "Invalid request." }, 415, origin);
+      }
+      const body = await request.json();
+      const userId = cleanText(body?.userId, 64);
+      const action = String(body?.action || "");
+      const reason = cleanText(body?.reason, 180);
+      if (!/^usr_[a-f0-9]{24}$/.test(userId) || !["ban", "clear", "erase"].includes(action)) {
+        return jsonResponse({ success: false, error: "Invalid moderation action." }, 400, origin);
+      }
+      const now = new Date().toISOString();
+      if (action === "erase") {
+        await db.batch([
+          db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(userId),
+          db.prepare("DELETE FROM leaderboard_moderation WHERE user_id = ?").bind(userId),
+          db.prepare("DELETE FROM community_users WHERE id = ?").bind(userId),
+        ]);
+      } else {
+        const status = action === "ban" ? "banned" : "clear";
+        await db
+          .prepare(
+            `INSERT INTO leaderboard_moderation (user_id, status, reason, updated_at)
+             VALUES (?, ?, ?, ?)
+             ON CONFLICT(user_id) DO UPDATE SET status = excluded.status, reason = excluded.reason, updated_at = excluded.updated_at`
+          )
+          .bind(userId, status, reason, now)
+          .run();
+      }
+      return jsonResponse({ success: true, action, userId }, 200, origin);
+    }
+
+    if (path === "admin/catalog" && request.method === "GET") {
+      const verified = await db
+        .prepare("SELECT value FROM system_state WHERE key = 'catalog_verified_at'")
+        .first();
+      return jsonResponse(
+        {
+          success: true,
+          activeQuests: ACTIVE_QUESTS.length,
+          verifiedAt: verified?.value || "",
+          games: ACTIVE_QUESTS.map((game) => ({
+            id: game.id,
+            name: game.name,
+            category: game.category,
+            reward: game.questReward,
+          })),
+        },
+        200,
+        origin
+      );
+    }
+
+    if (path === "admin/catalog/sync" && request.method === "POST") {
+      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
+        return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
+      }
+      const now = new Date().toISOString();
+      await db
+        .prepare(
+          "INSERT INTO system_state (key, value) VALUES ('catalog_verified_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+        )
+        .bind(now)
+        .run();
+      return jsonResponse({ success: true, activeQuests: ACTIVE_QUESTS.length, verifiedAt: now }, 200, origin);
+    }
+
+    if (path === "admin/release" && request.method === "GET") {
+      const rows = await db
+        .prepare("SELECT key, value FROM system_state WHERE key IN ('app_version', 'installer_version', 'release_channel')")
+        .all();
+      const values = Object.fromEntries((rows.results || []).map((row) => [row.key, row.value]));
+      return jsonResponse(
+        {
+          success: true,
+          appVersion: values.app_version || "1.3.2",
+          installerVersion: values.installer_version || "1.3.1",
+          channel: values.release_channel || "stable",
+        },
+        200,
+        origin
+      );
+    }
+
+    if (path === "admin/release" && request.method === "POST") {
+      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
+        return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
+      }
+      const contentType = request.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        return jsonResponse({ success: false, error: "Invalid request." }, 415, origin);
+      }
+      const body = await request.json();
+      const appVersion = cleanText(body?.appVersion, 20);
+      const installerVersion = cleanText(body?.installerVersion, 20);
+      const channel = cleanText(body?.channel, 16);
+      if (
+        !/^\d+\.\d+\.\d+$/.test(appVersion) ||
+        !/^\d+\.\d+\.\d+$/.test(installerVersion) ||
+        !["stable", "beta"].includes(channel)
+      ) {
+        return jsonResponse({ success: false, error: "Invalid release configuration." }, 400, origin);
+      }
+      await db.batch([
+        db.prepare("INSERT INTO system_state (key, value) VALUES ('app_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(appVersion),
+        db.prepare("INSERT INTO system_state (key, value) VALUES ('installer_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(installerVersion),
+        db.prepare("INSERT INTO system_state (key, value) VALUES ('release_channel', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(channel),
+      ]);
+      return jsonResponse({ success: true, appVersion, installerVersion, channel }, 200, origin);
+    }
+
+    if (path === "admin/health" && request.method === "GET") {
+      const started = performance.now();
+      const users = await db.prepare("SELECT COUNT(*) AS count FROM community_users").first();
+      const events = await db.prepare("SELECT COUNT(*) AS count FROM quest_events").first();
+      const support = await db.prepare("SELECT COUNT(*) AS count FROM support_requests").first();
+      const openSupport = await db.prepare("SELECT COUNT(*) AS count FROM support_requests WHERE status = 'open'").first();
+      const moderation = await db.prepare("SELECT COUNT(*) AS count FROM leaderboard_moderation WHERE status = 'banned'").first();
+      return jsonResponse(
+        {
+          success: true,
+          latencyMs: Math.round(performance.now() - started),
+          counts: {
+            users: Number(users?.count) || 0,
+            events: Number(events?.count) || 0,
+            support: Number(support?.count) || 0,
+            openSupport: Number(openSupport?.count) || 0,
+            banned: Number(moderation?.count) || 0,
+          },
+          leaderboardStatus: await getLeaderboardStatus(db),
+        },
+        200,
+        origin
+      );
     }
 
     return jsonResponse({ success: false, error: "Endpoint not found." }, 404, origin);
@@ -568,16 +834,25 @@ export async function onRequest(context) {
         .prepare(
           `SELECT
             COUNT(*) AS totalUsers,
-            COALESCE(SUM(total_quests), 0) AS totalQuests,
-            COALESCE(SUM(total_minutes), 0) AS totalMinutes,
-            COALESCE(SUM(total_orbs), 0) AS totalOrbs,
-            COALESCE(SUM(CASE WHEN LOWER(platform) LIKE '%extension%' THEN 1 ELSE 0 END), 0) AS extensionUsers
-          FROM community_users`
+            COALESCE(SUM(u.total_quests), 0) AS totalQuests,
+            COALESCE(SUM(u.total_minutes), 0) AS totalMinutes,
+            COALESCE(SUM(u.total_orbs), 0) AS totalOrbs,
+            COALESCE(SUM(CASE WHEN LOWER(u.platform) LIKE '%extension%' THEN 1 ELSE 0 END), 0) AS extensionUsers
+          FROM community_users u
+          WHERE NOT EXISTS (
+            SELECT 1 FROM leaderboard_moderation m WHERE m.user_id = u.id AND m.status = 'banned'
+          )`
         )
         .first();
 
       const active = await db
-        .prepare("SELECT COUNT(*) AS activeNow FROM community_users WHERE last_active_at >= ?")
+        .prepare(
+          `SELECT COUNT(*) AS activeNow FROM community_users u
+           WHERE u.last_active_at >= ?
+             AND NOT EXISTS (
+               SELECT 1 FROM leaderboard_moderation m WHERE m.user_id = u.id AND m.status = 'banned'
+             )`
+        )
         .bind(new Date(Date.now() - 5 * 60 * 1000).toISOString())
         .first();
 
@@ -608,20 +883,56 @@ export async function onRequest(context) {
     if (path === "leaderboard" && request.method === "GET") {
       const leaderboardStatus = await getLeaderboardStatus(db);
       const limit = toInteger(url.searchParams.get("limit"), 1, 100, 50);
-      const result = await db
-        .prepare(
-          `SELECT id, display_name, platform, total_quests, total_minutes, total_orbs, favorite_game, last_active_at
-           FROM community_users
-           ORDER BY total_quests DESC, total_orbs DESC, last_active_at DESC
-           LIMIT ?`
-        )
-        .bind(limit)
-        .all();
+      const windowParam = url.searchParams.get("window");
+      const windowDays = windowParam === "7d" ? 7 : windowParam === "30d" ? 30 : 0;
+      const cutoff = windowDays ? new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000).toISOString() : "";
+      let result;
+
+      if (!cutoff) {
+        result = await db
+          .prepare(
+            `SELECT u.id, u.display_name, u.platform, u.total_quests, u.total_minutes, u.total_orbs,
+                    u.favorite_game, u.last_active_at,
+                    (SELECT COUNT(DISTINCT substr(completed_at, 1, 10)) FROM quest_events WHERE user_id = u.id) AS active_days
+             FROM community_users u
+             WHERE NOT EXISTS (
+               SELECT 1 FROM leaderboard_moderation m WHERE m.user_id = u.id AND m.status = 'banned'
+             )
+             ORDER BY u.total_orbs DESC, u.total_quests DESC, u.last_active_at DESC
+             LIMIT ?`
+          )
+          .bind(limit)
+          .all();
+      } else {
+        result = await db
+          .prepare(
+            `SELECT u.id, u.display_name, u.platform, u.favorite_game,
+                    COUNT(e.id) AS total_quests,
+                    COALESCE(SUM(e.duration_minutes), 0) AS total_minutes,
+                    COALESCE(SUM(e.orbs_earned), 0) AS total_orbs,
+                    MAX(e.completed_at) AS last_active_at,
+                    (SELECT COUNT(DISTINCT substr(completed_at, 1, 10))
+                     FROM quest_events
+                     WHERE user_id = u.id AND completed_at >= ?) AS active_days
+             FROM community_users u
+             JOIN quest_events e ON e.user_id = u.id
+             WHERE e.completed_at >= ?
+               AND NOT EXISTS (
+                 SELECT 1 FROM leaderboard_moderation m WHERE m.user_id = u.id AND m.status = 'banned'
+               )
+             GROUP BY u.id
+             ORDER BY total_orbs DESC, total_quests DESC, last_active_at DESC
+             LIMIT ?`
+          )
+          .bind(cutoff, cutoff, limit)
+          .all();
+      }
 
       return jsonResponse(
         {
           success: true,
           leaderboardStatus,
+          window: windowDays ? `${windowDays}d` : "all",
           count: result.results?.length || 0,
           users: result.results || [],
         },
@@ -650,12 +961,13 @@ export async function onRequest(context) {
       const deviceId = cleanText(payload?.deviceId, 128);
       const handle = cleanHandle(payload?.username);
       const gameName = cleanText(payload?.gameName, 64);
-      const gameId = cleanText(payload?.gameId, 24);
+      const gameId = cleanText(payload?.gameId, 24).replace(/[^0-9]/g, "");
       const questTitle = cleanText(payload?.questTitle, 80) || "DISCORD QUEST";
       const platform = cleanText(payload?.platform, 32) || "Desktop";
       const clientVersion = cleanText(payload?.clientVersion, 24) || "unknown";
       const durationMinutes = toInteger(payload?.durationMinutes, 1, 180, 15);
-      const orbsEarned = toInteger(payload?.orbsEarned, 0, 10000, 700);
+      // Cap per-quest orbs at a realistic ceiling so a crafted payload cannot inflate standings.
+      const orbsEarned = toInteger(payload?.orbsEarned, 0, 2000, 700);
 
       if (deviceId.length < 16 || handle.length < 2 || !gameName) {
         return jsonResponse({ success: false, error: "Required public fields are missing." }, 400, origin);
@@ -666,6 +978,13 @@ export async function onRequest(context) {
       const dedupKey = await sha256Hex(`${deviceHash}:${gameId}:${day}`);
       const userId = `usr_${deviceHash.slice(0, 24)}`;
       const now = new Date().toISOString();
+      const moderated = await db
+        .prepare("SELECT status FROM leaderboard_moderation WHERE user_id = ?")
+        .bind(userId)
+        .first();
+      if (moderated?.status === "banned") {
+        return jsonResponse({ success: false, error: "This runner is not eligible for submission." }, 403, origin);
+      }
 
       try {
         await db.batch([
@@ -723,8 +1042,14 @@ export async function onRequest(context) {
 
     if (path === "user/delete" && request.method === "POST") {
       const contentType = request.headers.get("content-type") || "";
-      if (!contentType.includes("application/json")) {
-        return jsonResponse({ success: false, error: "Invalid request body." }, 415, origin);
+      const contentLength = Number(request.headers.get("content-length") || 0);
+      if (!contentType.includes("application/json") || contentLength > 2048) {
+        return jsonResponse({ success: false, error: "Invalid request body." }, 413, origin);
+      }
+
+      const ipHash = await sha256Hex(`${getClientIp(request)}:${env.HASH_PEPPER || "lunar-edge"}`);
+      if (!(await checkRateLimit(db, ipHash, "user_delete", 5, 3600))) {
+        return jsonResponse({ success: false, error: "Too many erasure attempts. Try again later." }, 429, origin);
       }
 
       const payload = await request.json();
@@ -745,6 +1070,7 @@ export async function onRequest(context) {
 
       await db.batch([
         db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(user.id),
+        db.prepare("DELETE FROM leaderboard_moderation WHERE user_id = ?").bind(user.id),
         db.prepare("DELETE FROM community_users WHERE id = ?").bind(user.id),
       ]);
 
@@ -784,12 +1110,32 @@ export async function onRequest(context) {
       }
 
       const payload = await request.json();
-      const delivered = await forwardReport(env, payload);
-      if (!delivered) {
-        return jsonResponse({ success: false, error: "Report delivery is not configured." }, 503, origin);
+      const now = new Date().toISOString();
+      const id = `sup_${crypto.randomUUID()}`;
+      const ticketId = `LQ-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
+      const type = payload?.type === "game_request" ? "game_request" : "bug_report";
+      const title = cleanText(payload?.title, 90) || "Untitled report";
+      const description = cleanText(payload?.description, 1500) || "No description provided.";
+      const contact = cleanText(payload?.contact, 80);
+      const platform = cleanText(payload?.os, 24) || "unknown";
+      const arch = cleanText(payload?.arch, 24) || "unknown";
+      const { applicationId, executableName } = extractReportFields(payload);
+
+      try {
+        await db
+          .prepare(
+            `INSERT INTO support_requests
+              (id, ticket_id, type, title, description, contact, platform, arch, application_id, executable_name, status, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`
+          )
+          .bind(id, ticketId, type, title, description, contact, platform, arch, applicationId, executableName, now, now)
+          .run();
+      } catch {
+        return jsonResponse({ success: false, error: "Support queue is temporarily unavailable." }, 503, origin);
       }
 
-      return jsonResponse({ success: true, message: "Report queued." }, 202, origin);
+      const delivered = await forwardReport(env, payload).catch(() => false);
+      return jsonResponse({ success: true, ticketId, delivered, message: "Report queued." }, 202, origin);
     }
 
     return jsonResponse({ success: false, error: "Endpoint not found." }, 404, origin);

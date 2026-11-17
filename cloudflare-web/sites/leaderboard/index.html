@@ -3,225 +3,321 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#050507" />
     <meta name="robots" content="index,follow" />
     <meta
       name="description"
-      content="LunarQuest community ledger. Live Cloudflare edge totals, privacy-first telemetry, and verified runner standings. Leaderboard ingestion is currently in build."
+      content="LunarQuest community leaderboard. Opt-in standings from verified Edge runners, with real D1 totals and a self-serve erasure path."
     />
-    <title>LunarQuest — Community Ledger</title>
+    <title>Community Leaderboard — LunarQuest</title>
     <link rel="icon" href="/lunar-mark.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <div class="page-grid" aria-hidden="true"></div>
+    <svg class="icon-sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m0 0 6-6m-6 6 6 6"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.8-4M4 4v5h5M4 13a8 8 0 0 0 14.8 4M20 20v-5h-5"/></symbol>
+      <symbol id="i-erase" viewBox="0 0 24 24"><path d="m4 15 7-7 7 7-5 5H7l-3-3Z"/><path d="M9 9 15 3l6 6-6 6"/></symbol>
+      <symbol id="i-schema" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16M12 13h5M12 17h5"/></symbol>
+      <symbol id="i-mac" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="12" rx="2"/><path d="M2 19h20M9 15v4m6-4v4"/></symbol>
+      <symbol id="i-win" viewBox="0 0 24 24"><path d="m3 5 8-1v7H3V5Zm0 8h8v7l-8-1v-6Zm9-9 9-2v9h-9V4Zm0 9h9v9l-9-2v-7Z"/></symbol>
+      <symbol id="i-linux" viewBox="0 0 24 24"><path d="m5 5 4 1 2-2h2l2 2 4-1 2 4-2 4 1 4-3 3H7l-3-3 1-4-2-4 2-4Z"/><circle cx="12" cy="10" r="2"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-4.8"/></symbol>
+    </svg>
 
-    <header class="site-header">
-      <a class="brand" href="https://lunarquest.pages.dev" aria-label="LunarQuest home">
-        <img class="brand-mark" src="/lunar-mark.svg" alt="" width="24" height="24" />
-        <span class="brand-word">LUNARQUEST</span>
-        <span class="brand-meta">COMMUNITY LEDGER</span>
-      </a>
-      <nav class="site-nav" aria-label="Primary">
-        <a href="https://lunarquest.pages.dev">Main site</a>
-        <a href="#ledger">Ledger</a>
-        <a href="#privacy">Privacy</a>
-        <a href="https://lunarquest.pages.dev/legal/">Legal</a>
-        <a class="nav-download" href="https://lunarquest.pages.dev/downloads/">Download</a>
-      </nav>
+    <header class="lb-header">
+      <div class="lb-header-inner">
+        <a class="lb-back" href="https://lunarquest.pages.dev">
+          <svg class="icon"><use href="#i-back"></use></svg>
+          <span>Back to LunarQuest</span>
+        </a>
+        <div class="lb-badge"><span class="lb-badge-mark">LQ</span> Community Leaderboard</div>
+        <div class="lb-header-actions">
+          <span class="lb-status" id="header-status" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="header-status-text">Connecting</span>
+          </span>
+          <a class="lb-download" href="https://lunarquest.pages.dev/downloads/">
+            <svg class="icon"><use href="#i-download"></use></svg>
+            <span>Download App</span>
+          </a>
+        </div>
+      </div>
     </header>
 
-    <main>
-      <section class="hero" aria-labelledby="page-title">
-        <div class="hero-label">
+    <main class="lb-main">
+      <section class="lb-hero" aria-labelledby="page-title">
+        <div class="lb-eyebrow">
           <span class="status-dot" aria-hidden="true"></span>
-          <span>Cloudflare edge / D1 ledger</span>
+          Opt-in edge ledger · Cloudflare D1
         </div>
-        <div class="hero-grid">
-          <h1 id="page-title">Community.<br /><span>In build.</span></h1>
-          <div class="hero-side">
+        <div class="lb-hero-grid">
+          <h1 id="page-title">Community.<br /><span>Verified.</span></h1>
+          <div class="lb-hero-side">
             <p>
-              The leaderboard is being verified. This page reads only from the live edge database and never displays
-              seeded or synthetic records.
+              Standings from runners who explicitly opted in. No seeded handles, no synthetic orbs, and no hidden
+              account data. The edge ledger is the only source.
             </p>
-            <div class="hero-status" id="hero-status" aria-live="polite">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span>Connecting to edge</span>
+            <div class="lb-hero-actions">
+              <button type="button" class="lb-btn lb-btn--primary" id="refresh-btn">
+                <svg class="icon"><use href="#i-refresh"></use></svg>
+                Refresh ledger
+              </button>
+              <button type="button" class="lb-btn" id="open-erase">
+                <svg class="icon"><use href="#i-erase"></use></svg>
+                Erase my handle
+              </button>
             </div>
           </div>
+        </div>
+        <div class="lb-sync-strip">
+          <span class="lb-sync-label"><span class="status-dot" aria-hidden="true"></span> Edge ledger status</span>
+          <span id="sync-status" class="lb-sync-value">Connecting to edge</span>
+          <span class="lb-sync-meta" id="sync-meta">Awaiting first response</span>
+          <button type="button" class="lb-text-btn" id="open-schema">
+            <svg class="icon"><use href="#i-schema"></use></svg>
+            Schema / demo
+          </button>
         </div>
       </section>
 
-      <section class="campaign-banner" aria-labelledby="campaign-title">
-        <div class="campaign-head">
-          <div class="section-label"><span>Live</span><span>Discord campaigns</span></div>
-          <div class="section-state">04 active</div>
-        </div>
-        <div class="campaign-layout">
-          <div class="campaign-copy">
-            <h2 id="campaign-title">The quests behind the numbers.</h2>
-            <p>Current Discord campaigns indexed by LunarQuest. Standings stay separate from the campaign catalog.</p>
-            <a class="campaign-link" href="https://lunarquest.pages.dev/#interface">
-              Open quest catalog
-              <span aria-hidden="true">↗</span>
-            </a>
-          </div>
-          <div class="game-grid">
-            <div class="game-tile">
-              <img src="./games/delta-force.png" alt="Delta Force campaign icon" width="64" height="64" loading="lazy" />
-              <div><span class="game-name">Delta Force</span><span class="game-meta">Tactical shooter / 700 Orbs</span></div>
-            </div>
-            <div class="game-tile">
-              <img src="./games/roblox.png" alt="Roblox campaign icon" width="64" height="64" loading="lazy" />
-              <div><span class="game-name">Roblox</span><span class="game-meta">Metaverse / 700 Orbs</span></div>
-            </div>
-            <div class="game-tile">
-              <img src="./games/genshin-impact.png" alt="Genshin Impact campaign icon" width="64" height="64" loading="lazy" />
-              <div><span class="game-name">Genshin Impact</span><span class="game-meta">Action RPG / 700 Orbs</span></div>
-            </div>
-            <div class="game-tile">
-              <img src="./games/space-marine-2.png" alt="Space Marine 2 campaign icon" width="64" height="64" loading="lazy" />
-              <div><span class="game-name">Space Marine 2</span><span class="game-meta">Action shooter / 700 Orbs</span></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="metrics" aria-label="Community totals">
-        <article class="metric-cell">
-          <div class="metric-label"><span>Total runners</span><span>01</span></div>
-          <div class="metric-value" id="stat-users">—</div>
-          <div class="metric-foot" id="stat-active">Edge ledger</div>
+      <section class="lb-metrics" aria-label="Community totals">
+        <article class="lb-metric" data-spotlight>
+          <div class="lb-metric-head"><span>Verified runners</span><span>01</span></div>
+          <div class="lb-metric-value" id="stat-runners">—</div>
+          <div class="lb-metric-foot"><span class="status-dot" aria-hidden="true"></span><span class="metric-state" id="state-runners">Awaiting opt-in sync</span></div>
         </article>
-        <article class="metric-cell">
-          <div class="metric-label"><span>Orbs earned</span><span>02</span></div>
-          <div class="metric-value" id="stat-orbs">—</div>
-          <div class="metric-foot">Verified rewards</div>
+        <article class="lb-metric" data-spotlight>
+          <div class="lb-metric-head"><span>Quests completed</span><span>02</span></div>
+          <div class="lb-metric-value" id="stat-quests">—</div>
+          <div class="lb-metric-foot"><span class="status-dot" aria-hidden="true"></span><span class="metric-state" id="state-quests">Awaiting opt-in sync</span></div>
         </article>
-        <article class="metric-cell">
-          <div class="metric-label"><span>Quests logged</span><span>03</span></div>
-          <div class="metric-value" id="stat-quests">—</div>
-          <div class="metric-foot">Opt-in completions</div>
+        <article class="lb-metric" data-spotlight>
+          <div class="lb-metric-head"><span>Total orbs claimed</span><span>03</span></div>
+          <div class="lb-metric-value" id="stat-orbs">—</div>
+          <div class="lb-metric-foot"><span class="status-dot" aria-hidden="true"></span><span class="metric-state" id="state-orbs">Awaiting opt-in sync</span></div>
         </article>
-        <article class="metric-cell">
-          <div class="metric-label"><span>Hours simulated</span><span>04</span></div>
-          <div class="metric-value" id="stat-hours">—</div>
-          <div class="metric-foot">Community total</div>
+        <article class="lb-metric" data-spotlight>
+          <div class="lb-metric-head"><span>Emulated hours</span><span>04</span></div>
+          <div class="lb-metric-value" id="stat-hours">—</div>
+          <div class="lb-metric-foot"><span class="status-dot" aria-hidden="true"></span><span class="metric-state" id="state-hours">Awaiting opt-in sync</span></div>
         </article>
       </section>
 
-      <section class="ledger" id="ledger" aria-labelledby="ledger-title">
-        <div class="section-head">
-          <div class="section-label"><span>02</span><span>Verified standings</span></div>
-          <div class="section-actions">
-            <button type="button" class="refresh-btn" id="refresh-btn">Refresh</button>
-            <div class="section-state" id="ledger-state" aria-live="polite">In build</div>
+      <section class="lb-section" id="podium-section" aria-labelledby="podium-title">
+        <div class="lb-section-head">
+          <div class="lb-section-label"><span>01</span><span>Top three</span></div>
+          <span class="lb-section-note" id="podium-note">Live standings / selected timeframe</span>
+        </div>
+        <div class="lb-section-title-row">
+          <h2 id="podium-title">The podium.</h2>
+          <p>Ranked by the selected metric. Only completed, opt-in quest sessions count.</p>
+        </div>
+        <div class="lb-podium" id="podium">
+          <article class="lb-podium-card" data-rank="1">
+            <div class="lb-podium-top"><span class="lb-rank-badge">#01</span><span class="lb-slot-state">Open slot</span></div>
+            <div class="lb-podium-name">Awaiting verified runner</div>
+            <div class="lb-podium-platform">No opt-in record</div>
+            <div class="lb-podium-stats"><div><strong>—</strong><span>Orbs</span></div><div><strong>—</strong><span>Active days</span></div></div>
+          </article>
+          <article class="lb-podium-card" data-rank="2">
+            <div class="lb-podium-top"><span class="lb-rank-badge">#02</span><span class="lb-slot-state">Open slot</span></div>
+            <div class="lb-podium-name">Awaiting verified runner</div>
+            <div class="lb-podium-platform">No opt-in record</div>
+            <div class="lb-podium-stats"><div><strong>—</strong><span>Orbs</span></div><div><strong>—</strong><span>Active days</span></div></div>
+          </article>
+          <article class="lb-podium-card" data-rank="3">
+            <div class="lb-podium-top"><span class="lb-rank-badge">#03</span><span class="lb-slot-state">Open slot</span></div>
+            <div class="lb-podium-name">Awaiting verified runner</div>
+            <div class="lb-podium-platform">No opt-in record</div>
+            <div class="lb-podium-stats"><div><strong>—</strong><span>Orbs</span></div><div><strong>—</strong><span>Active days</span></div></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="lb-section" id="ledger" aria-labelledby="ledger-title">
+        <div class="lb-section-head">
+          <div class="lb-section-label"><span>02</span><span>Verified ledger</span></div>
+          <div class="lb-section-actions">
+            <span class="lb-count" id="ledger-count">0 verified records</span>
+            <span class="lb-status lb-status--compact" id="ledger-state" aria-live="polite"><span class="status-dot" aria-hidden="true"></span><span>Connecting</span></span>
           </div>
         </div>
-        <div class="section-title-row">
-          <h2 id="ledger-title">No synthetic runners.</h2>
-          <div class="ledger-tools" id="ledger-tools" hidden>
-            <label class="search">
-              <span class="sr-only">Search community ledger</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-              <input id="search" type="search" placeholder="Filter handle or game" autocomplete="off" />
-            </label>
-            <label class="select-wrap">
-              <span class="sr-only">Sort standings</span>
-              <select id="sort">
-                <option value="quests">Most quests</option>
-                <option value="orbs">Most orbs</option>
-                <option value="minutes">Most time</option>
-              </select>
-            </label>
-          </div>
+        <div class="lb-section-title-row">
+          <h2 id="ledger-title">Precision standings.</h2>
+          <p>Search, filter by platform, and change the time window. Every row comes from the live edge ledger.</p>
         </div>
 
-        <div class="empty-ledger" id="empty-ledger">
-          <div class="game-mosaic" aria-hidden="true">
-            <img src="./games/delta-force.png" alt="" width="128" height="128" loading="lazy" />
-            <img src="./games/roblox.png" alt="" width="128" height="128" loading="lazy" />
-            <img src="./games/genshin-impact.png" alt="" width="128" height="128" loading="lazy" />
-            <img src="./games/space-marine-2.png" alt="" width="128" height="128" loading="lazy" />
+        <div class="lb-toolbar">
+          <label class="lb-search">
+            <svg class="icon"><use href="#i-search"></use></svg>
+            <span class="sr-only">Search the leaderboard</span>
+            <input id="search" type="search" placeholder="Search handle, game, or platform" autocomplete="off" spellcheck="false" />
+            <button type="button" class="lb-search-clear" id="search-clear" aria-label="Clear leaderboard search" hidden>
+              <svg class="icon"><use href="#i-x"></use></svg>
+            </button>
+          </label>
+          <div class="lb-filter-group" role="group" aria-label="Filter by operating system">
+            <button type="button" class="lb-pill" data-os="all" aria-pressed="true">All</button>
+            <button type="button" class="lb-pill" data-os="windows" aria-pressed="false"><svg class="icon"><use href="#i-win"></use></svg>Windows</button>
+            <button type="button" class="lb-pill" data-os="macos" aria-pressed="false"><svg class="icon"><use href="#i-mac"></use></svg>macOS</button>
+            <button type="button" class="lb-pill" data-os="linux" aria-pressed="false"><svg class="icon"><use href="#i-linux"></use></svg>Linux</button>
           </div>
-          <div class="empty-copy">
-            <div class="empty-kicker">Edge ingestion / in build</div>
-            <h3>Standings open after verification.</h3>
-            <p>
-              The public table appears when a real opt-in completion reaches the D1 ledger. Nothing is cached or
-              substituted. Install the companion, opt in, and the first verified entry renders here.
+          <div class="lb-filter-group" role="group" aria-label="Time window">
+            <button type="button" class="lb-pill" data-window="all" aria-pressed="true">All-time</button>
+            <button type="button" class="lb-pill" data-window="30d" aria-pressed="false">30d</button>
+            <button type="button" class="lb-pill" data-window="7d" aria-pressed="false">7d</button>
+          </div>
+          <label class="lb-select">
+            <span class="sr-only">Sort standings</span>
+            <select id="sort">
+              <option value="orbs">Most orbs</option>
+              <option value="quests">Most quests</option>
+              <option value="minutes">Emulated time</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="lb-empty" id="empty-state">
+          <div class="lb-empty-mark" aria-hidden="true"><svg class="icon"><use href="#i-shield"></use></svg></div>
+          <div>
+            <div class="lb-empty-kicker" id="empty-kicker">Edge ingestion / awaiting sync</div>
+            <h3 id="empty-title">The first verified record opens the board.</h3>
+            <p id="empty-copy">
+              No opt-in completions have reached the public edge ledger yet. Nothing is seeded or substituted. Install
+              the companion, opt in from Settings, and the first real entry appears here.
             </p>
-            <div class="empty-actions">
-              <a href="https://lunarquest.pages.dev/downloads/">Download app</a>
-              <a href="https://lunarquest.pages.dev/legal/privacy/">Privacy details</a>
+            <div class="lb-empty-actions">
+              <a class="lb-btn lb-btn--primary" href="https://lunarquest.pages.dev/downloads/">Download app</a>
+              <button type="button" class="lb-btn" id="empty-refresh">Retry edge sync</button>
             </div>
           </div>
         </div>
 
-        <div class="table-wrap" id="table-wrap" hidden>
+        <div class="lb-table-wrap" id="table-wrap" hidden>
           <table>
+            <caption class="sr-only">Verified LunarQuest community standings</caption>
             <thead>
               <tr>
                 <th scope="col">Rank</th>
                 <th scope="col">Runner</th>
                 <th scope="col">Platform</th>
-                <th scope="col">Quests</th>
-                <th scope="col">Time</th>
-                <th scope="col">Orbs</th>
-                <th scope="col">Featured game</th>
+                <th scope="col" class="num">Quests</th>
+                <th scope="col" class="num">Orbs</th>
+                <th scope="col" class="num">Hours</th>
+                <th scope="col" class="num">Active days</th>
               </tr>
             </thead>
             <tbody id="leaderboard-body"></tbody>
           </table>
         </div>
-
-        <div class="ledger-foot">
-          <span id="ledger-count">0 verified records</span>
+        <div class="lb-table-foot">
           <span id="ledger-updated">Awaiting edge response</span>
+          <span>No Discord IDs · no raw IPs · opt-in only</span>
         </div>
       </section>
 
-      <section class="privacy" id="privacy" aria-labelledby="privacy-title">
-        <div class="section-head">
-          <div class="section-label"><span>03</span><span>Data boundary</span></div>
-          <div class="section-state">Opt-in</div>
+      <section class="lb-section lb-privacy" id="privacy" aria-labelledby="privacy-title">
+        <div class="lb-section-head">
+          <div class="lb-section-label"><span>03</span><span>Privacy boundary</span></div>
+          <span class="lb-count">Opt-in / erasable</span>
         </div>
-        <div class="privacy-grid">
-          <div class="privacy-title">
+        <div class="lb-privacy-grid">
+          <div>
             <h2 id="privacy-title">Less data.<br />Less risk.</h2>
+            <p class="lb-privacy-copy">
+              The public record is intentionally small: an alias, platform category, totals, and the games you chose to
+              share. Discord credentials and raw network addresses are never collected.
+            </p>
+            <button type="button" class="lb-btn" id="privacy-erase">
+              <svg class="icon"><use href="#i-erase"></use></svg>
+              Erase my handle / opt out
+            </button>
           </div>
-          <div class="privacy-ledger">
-            <div class="privacy-row"><span>Discord tokens</span><span>Not requested</span></div>
-            <div class="privacy-row"><span>Raw IP addresses</span><span>Not stored</span></div>
-            <div class="privacy-row"><span>Discord snowflake IDs</span><span>Never collected</span></div>
-            <div class="privacy-row"><span>Public fields</span><span>Handle / platform / totals</span></div>
-            <div class="privacy-row"><span>Erasure</span><span>Device-bound delete endpoint</span></div>
-            <div class="privacy-row"><span>Leaderboard state</span><span id="privacy-state">In build</span></div>
+          <div class="lb-privacy-ledger">
+            <div><span>Discord tokens</span><strong>Not requested</strong></div>
+            <div><span>Raw IP addresses</span><strong>Not stored</strong></div>
+            <div><span>Discord IDs</span><strong>Never collected</strong></div>
+            <div><span>Public fields</span><strong>Handle · platform · totals</strong></div>
+            <div><span>Erasure</span><strong>Device-bound delete</strong></div>
+            <div><span>Ingestion</span><strong>Explicit opt-in only</strong></div>
           </div>
         </div>
       </section>
     </main>
 
-    <footer class="site-footer">
-      <div class="footer-top">
+    <footer class="lb-footer">
+      <div class="lb-footer-inner">
         <div>
-          <div class="brand-word">LUNARQUEST</div>
-          <div class="footer-note">Local-first Discord quest companion. Cloudflare edge ledger.</div>
+          <a class="lb-footer-brand" href="https://lunarquest.pages.dev">LUNARQUEST</a>
+          <p>Local-first Discord quest companion. Community totals are opt-in and hosted on Cloudflare D1.</p>
         </div>
-        <div class="footer-links">
+        <div class="lb-footer-links">
           <a href="https://lunarquest.pages.dev">Main site</a>
           <a href="https://lunarquest.pages.dev/downloads/">Releases</a>
           <a href="https://lunarquest.pages.dev/legal/privacy/">Privacy</a>
           <a href="https://lunarquest.pages.dev/legal/eula/">License</a>
         </div>
-      </div>
-      <div class="footer-bottom">
-        <span>Independent tool. Not affiliated with Discord Inc.</span>
-        <span>Cloudflare Pages / D1</span>
+        <div class="lb-footer-meta"><span class="status-dot" aria-hidden="true"></span>100% opt-in ledger / D1</div>
       </div>
     </footer>
+
+    <dialog class="lb-dialog" id="schema-dialog" aria-labelledby="schema-title">
+      <div class="lb-dialog-panel">
+        <header class="lb-dialog-head">
+          <div>
+            <div class="lb-eyebrow">Public schema / example only</div>
+            <h2 id="schema-title">What a record contains.</h2>
+          </div>
+          <button type="button" class="lb-icon-btn" data-close-dialog="schema-dialog" aria-label="Close schema preview"><svg class="icon"><use href="#i-x"></use></svg></button>
+        </header>
+        <p class="lb-dialog-copy">
+          The live ledger renders only values returned by the edge API. The row below is an example shape, not a
+          community record.
+        </p>
+        <div class="lb-schema-table" role="table" aria-label="Leaderboard record schema">
+          <div role="row"><span role="cell">display_name</span><span role="cell">Public alias</span><span role="cell">string · 2–24</span></div>
+          <div role="row"><span role="cell">platform</span><span role="cell">Host category</span><span role="cell">macOS / Windows / Linux</span></div>
+          <div role="row"><span role="cell">total_quests</span><span role="cell">Verified completions</span><span role="cell">integer</span></div>
+          <div role="row"><span role="cell">total_orbs</span><span role="cell">Claimed rewards</span><span role="cell">integer</span></div>
+          <div role="row"><span role="cell">total_minutes</span><span role="cell">Emulated session time</span><span role="cell">integer</span></div>
+          <div role="row"><span role="cell">active_days</span><span role="cell">Distinct completion days</span><span role="cell">integer</span></div>
+        </div>
+        <div class="lb-example-row">
+          <span class="lb-example-tag">Example</span>
+          <strong>EXAMPLE#000</strong><span>macOS</span><span>12 quests</span><span>8,400 orbs</span><span>3h 00m</span>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="lb-dialog" id="erase-dialog" aria-labelledby="erase-title">
+      <div class="lb-dialog-panel">
+        <header class="lb-dialog-head">
+          <div>
+            <div class="lb-eyebrow">Self-serve erasure</div>
+            <h2 id="erase-title">Erase my handle.</h2>
+          </div>
+          <button type="button" class="lb-icon-btn" data-close-dialog="erase-dialog" aria-label="Close erasure form"><svg class="icon"><use href="#i-x"></use></svg></button>
+        </header>
+        <p class="lb-dialog-copy">
+          Enter the anonymous device identifier used when you opted in. It never leaves this request except as a
+          server-side hash, and it is not displayed on the board.
+        </p>
+        <form class="lb-erase-form" id="erase-form">
+          <label for="device-id">Device identifier</label>
+          <input id="device-id" name="device-id" type="password" autocomplete="off" spellcheck="false" minlength="16" maxlength="128" required placeholder="Paste the identifier from the app" />
+          <button type="submit" class="lb-btn lb-btn--primary" id="erase-submit">Erase public record</button>
+          <p class="lb-form-status" id="erase-status" role="status" aria-live="polite"></p>
+        </form>
+        <p class="lb-dialog-fine">Erasure removes the public profile and all associated quest events. It cannot be undone.</p>
+      </div>
+    </dialog>
 
     <script src="./app.js" defer></script>
   </body>

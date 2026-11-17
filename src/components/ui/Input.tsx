@@ -16,21 +16,31 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       return <input ref={ref} className={cn("ui-input", className)} {...focusAttribute} {...props} />;
     }
 
+    // Enforce the icon gutters inline so the `.ui-input` base `padding` rule can never override
+    // them (that was causing the magnifying-glass to sit on top of the placeholder text).
+    const iconPadding: React.CSSProperties = {};
+    if (leadingIcon) iconPadding.paddingLeft = "2.25rem";
+    if (trailing) iconPadding.paddingRight = "2.25rem";
+
     return (
-      <div className={cn("relative", wrapperClassName)}>
+      <div className={cn("relative flex items-center", wrapperClassName)}>
         {leadingIcon && (
-          <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 z-10 flex -translate-y-1/2 items-center text-[var(--text-tertiary)]"
+          >
             {leadingIcon}
           </span>
         )}
         <input
           ref={ref}
-          className={cn("ui-input", leadingIcon && "pl-8", trailing && "pr-8", className)}
+          className={cn("ui-input", className)}
+          style={iconPadding}
           {...focusAttribute}
           {...props}
         />
         {trailing && (
-          <span className="absolute right-1.5 top-1/2 -translate-y-1/2">{trailing}</span>
+          <span className="absolute right-2 top-1/2 z-10 flex -translate-y-1/2 items-center">{trailing}</span>
         )}
       </div>
     );

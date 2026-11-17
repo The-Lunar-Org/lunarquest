@@ -1,14 +1,113 @@
 mod detectable_games;
 mod discord_ipc;
+mod extension;
 mod process_manager;
 
 use detectable_games::{DetectableGame, GameConflict};
 use discord_ipc::{ActivityPayload, DiscordIpcStatus, DISCORD_SESSION};
 use process_manager::{ActiveGameRecord, GameLaunchConfig};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::sync::Mutex as StdMutex;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 #[cfg(target_os = "macos")]
 use tauri::menu::{Menu, MenuItem, SubmenuBuilder};
+
+/// Maximum length for any free-form text argument crossing the IPC bridge.
+const MAX_TEXT_FIELD: usize = 128;
+/// Hard cap on network responses consumed by command handlers (2 MB is enough for GitHub/quest feeds).
+const MAX_FEED_BYTES: usize = 2 * 1024 * 1024;
+
+/// Discord snowflakes are always 17–20 ASCII digits.
+fn is_snowflake(value: &str) -> bool {
+    let trimmed = value.trim();
+    trimmed == value
+        && (17..=20).contains(&trimmed.len())
+        && trimmed.chars().all(|c| c.is_ascii_digit())
+}
+
+/// Strip control/NUL characters and cap length for an argument bound for the OS or a log.
+fn sanitize_arg(value: &str, max_len: usize) -> String {
+    value
+        .chars()
+        .filter(|c| !c.is_control() && *c != '\0')
+        .take(max_len)
+        .collect()
+}
+
+/// Sanitize a user-supplied report field: drop control and bidi-override characters, cap length,
+/// and neutralise Discord mention/ping syntax.
+fn sanitize_report_field(text: &str, max_len: usize) -> String {
+    text.chars()
+        .filter(|c| {
+            !c.is_control()
+                && !matches!(*c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+        })
+        .take(max_len)
+        .collect::<String>()
+        .replace('@', "(at)")
+        .replace('`', "'")
+}
+
+/// Simple in-process cooldown table for expensive commands. Returns `true` when the caller is
+/// still inside the cooldown window.
+static COMMAND_GATES: once_cell::sync::Lazy<StdMutex<HashMap<&'static str, Instant>>> =
+    once_cell::sync::Lazy::new(|| StdMutex::new(HashMap::new()));
+
+fn within_cooldown(key: &'static str, cooldown: Duration) -> bool {
+    let mut gates = COMMAND_GATES
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let now = Instant::now();
+    if let Some(last) = gates.get(key) {
+        if now.duration_since(*last) < cooldown {
+            return true;
+        }
+    }
+    gates.insert(key, now);
+    false
+}
+
+/// Fetch a URL over HTTPS with a bounded body size and timeout.
+async fn fetch_text_limited(
+    client: &reqwest::Client,
+    url: &str,
+    max_bytes: usize,
+) -> Result<String, String> {
+    if !url.starts_with("https://") {
+        return Err("Refusing non-HTTPS URL.".to_string());
+    }
+
+    let mut response = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| format!("Request failed: {}", e))?;
+
+    if !response.status().is_success() {
+        return Err(format!("HTTP {}", response.status()));
+    }
+    if let Some(length) = response.content_length() {
+        if length as usize > max_bytes {
+            return Err("Response exceeds size limit.".to_string());
+        }
+    }
+
+    let mut body: Vec<u8> = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|e| format!("Failed to read response body: {}", e))?
+    {
+        if body.len() + chunk.len() > max_bytes {
+            return Err("Response exceeds size limit.".to_string());
+        }
+        body.extend_from_slice(&chunk);
+    }
+
+    String::from_utf8(body).map_err(|e| format!("Response was not valid UTF-8: {}", e))
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SystemDiagnosticInfo {
@@ -17,6 +116,50 @@ pub struct SystemDiagnosticInfo {
     pub app_version: String,
     pub active_processes_count: usize,
     pub discord_running: bool,
+}
+
+/// A Quest running purely through Direct Discord IPC (no local game process). Used on macOS/Linux
+/// for titles whose Discord manifest only declares `win32` executables.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IpcFallbackRecord {
+    pub app_id: String,
+    pub game_name: String,
+    pub started_at: i64,
+}
+
+static IPC_FALLBACK: once_cell::sync::Lazy<std::sync::Mutex<Option<IpcFallbackRecord>>> =
+    once_cell::sync::Lazy::new(|| std::sync::Mutex::new(None));
+
+fn timestamp_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn discord_process_running() -> bool {
+    let system = sysinfo::System::new_all();
+    system.processes().values().any(|process| {
+        let name = process.name().to_string_lossy().to_lowercase();
+        if name.contains("discord") {
+            return true;
+        }
+        // Match the actual macOS bundle binary even if the display name is unusual.
+        let exe = process
+            .exe()
+            .map(|path| path.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        exe.contains("discord.app/contents/macos/")
+            || exe.contains("/discord/discord")
+            || exe.contains("discordptb.app/contents/macos/")
+            || exe.contains("discordcanary.app/contents/macos/")
+    })
+}
+
+/// Discord is considered online if its desktop process is running **or** a live local IPC socket
+/// exists. An existing `discord-ipc-*` socket is definitive proof the client is online.
+fn discord_desktop_online() -> bool {
+    discord_ipc::ipc_socket_available() || discord_process_running()
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -238,6 +381,20 @@ async fn launch_emulated_game(
     game_name: String,
     exec_name: String,
 ) -> Result<ActiveGameRecord, String> {
+    let app_id_str = app_id.to_string();
+    // app_id 0 is reserved for the built-in "Runner Sandbox" self-test; every real launch must
+    // carry a valid Discord snowflake.
+    if app_id != 0 && !is_snowflake(&app_id_str) {
+        return Err(
+            "Security Policy Violation: app_id must be a 17–20 digit Discord snowflake.".to_string(),
+        );
+    }
+    let game_name = sanitize_arg(&game_name, MAX_TEXT_FIELD);
+    let exec_name = sanitize_arg(&exec_name, MAX_TEXT_FIELD);
+    if exec_name.trim().is_empty() {
+        return Err("Security Policy Violation: exec_name must not be empty.".to_string());
+    }
+
     let config = GameLaunchConfig {
         app_id,
         game_name,
@@ -248,6 +405,10 @@ async fn launch_emulated_game(
 
 #[tauri::command]
 async fn terminate_emulated_game(exec_name: String) -> Result<String, String> {
+    let exec_name = sanitize_arg(&exec_name, MAX_TEXT_FIELD);
+    if exec_name.trim().is_empty() {
+        return Err("Security Policy Violation: exec_name must not be empty.".to_string());
+    }
     process_manager::stop_game_emulation(&exec_name)?;
     Ok(format!("Terminated emulated process for: {}", exec_name))
 }
@@ -269,12 +430,17 @@ async fn connect_discord_ipc(
     // validates against the actual game-named process rather than the Tauri host.
     runner_pid: Option<u32>,
 ) -> Result<String, String> {
+    // Validate the client id and clamp the timestamp to a sane window before serialising.
+    let client_id = discord_ipc::sanitize_client_id(&client_id)?;
+    let now = timestamp_now();
+    let start_timestamp = start_timestamp.filter(|ts| *ts > 0 && *ts <= now + 3600);
+
     let payload = ActivityPayload {
         client_id,
-        details,
-        state,
-        large_image_key,
-        large_image_text,
+        details: discord_ipc::sanitize_presence_text(&details),
+        state: discord_ipc::sanitize_presence_text(&state),
+        large_image_key: discord_ipc::sanitize_presence_text(&large_image_key),
+        large_image_text: discord_ipc::sanitize_presence_text(&large_image_text),
         start_timestamp,
         runner_pid,
     };
@@ -315,18 +481,62 @@ async fn get_detectable_games(
         .app_data_dir()
         .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
     let _ = std::fs::create_dir_all(&app_data_dir);
+
+    // Throttle forced registry syncs: a hostile/buggy frontend cannot hammer Discord's API.
+    if force_refresh.unwrap_or(false)
+        && within_cooldown("detectable_refresh", Duration::from_secs(30))
+    {
+        return detectable_games::read_cached_games(&app_data_dir).ok_or_else(|| {
+            "A registry refresh was requested too soon. Please wait before retrying.".to_string()
+        });
+    }
+
     detectable_games::fetch_detectable_games(&app_data_dir, force_refresh.unwrap_or(false)).await
 }
 
 /// Scan the process table for *other* registered games currently running (e.g. VALORANT), so the
 /// UI can warn that Discord prioritizes a foreground/active game over background Quest runners.
+///
+/// A short result cache bounds how often this relatively expensive process-table scan can run.
+static CONFLICT_CACHE: once_cell::sync::Lazy<StdMutex<Option<(Instant, Vec<GameConflict>)>>> =
+    once_cell::sync::Lazy::new(|| StdMutex::new(None));
+
 #[tauri::command]
 fn get_active_game_conflicts(handle: AppHandle) -> Result<Vec<GameConflict>, String> {
+    {
+        let cache = CONFLICT_CACHE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some((scanned_at, cached)) = cache.as_ref() {
+            if scanned_at.elapsed() < Duration::from_secs(2) {
+                return Ok(cached.clone());
+            }
+        }
+    }
+
     let app_data_dir = handle
         .path()
         .app_data_dir()
         .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
-    Ok(detectable_games::detect_active_game_conflicts(&app_data_dir))
+    let conflicts = detectable_games::detect_active_game_conflicts(&app_data_dir);
+
+    let mut cache = CONFLICT_CACHE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *cache = Some((Instant::now(), conflicts.clone()));
+    Ok(conflicts)
+}
+
+/// Writes the unpacked browser extension to the user's Downloads folder so it can be loaded via
+/// `chrome://extensions` → "Load unpacked". Returns the folder path.
+#[tauri::command]
+fn export_extension_package(handle: AppHandle) -> Result<String, String> {
+    let download_dir = handle
+        .path()
+        .download_dir()
+        .map_err(|e| format!("Failed to resolve the Downloads folder: {}", e))?;
+    let target = extension::export_extension(&download_dir)?;
+    Ok(target.to_string_lossy().to_string())
 }
 
 #[tauri::command]
@@ -351,68 +561,38 @@ async fn fetch_discord_detectable_games(handle: AppHandle, force_refresh: Option
 
     let client = reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-        .timeout(std::time::Duration::from_secs(25))
+        .timeout(Duration::from_secs(15))
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
-    // Primary: Fast GitHub Pages CDN from markterence/discord-quest-completer
-    let mirror_url = "https://markterence.github.io/discord-quest-completer/detectable.json";
-    if let Ok(res) = client.get(mirror_url).send().await {
-        if res.status().is_success() {
-            if let Ok(text) = res.text().await {
-                if text.len() > 1000 {
-                    let _ = std::fs::write(&cache_file, &text);
-                    return Ok(text);
-                }
+    // Both sources are pinned HTTPS constants — no caller-supplied URL is ever fetched.
+    let urls = [
+        "https://markterence.github.io/discord-quest-completer/detectable.json",
+        "https://discord.com/api/applications/detectable",
+    ];
+
+    for url in urls {
+        if let Ok(text) = fetch_text_limited(&client, url, 25 * 1024 * 1024).await {
+            if text.len() > 1000 {
+                let _ = detectable_games::write_cache_atomic(&cache_file, text.as_bytes());
+                return Ok(text);
             }
         }
     }
 
-    // Fallback: Official Discord API
-    let discord_url = "https://discord.com/api/applications/detectable";
-    let res = client
-        .get(discord_url)
-        .send()
-        .await
-        .map_err(|e| format!("Failed to fetch detectable applications: {}", e))?;
-
-    let text = res
-        .text()
-        .await
-        .map_err(|e| format!("Failed to read response text: {}", e))?;
-
-    if text.len() > 1000 {
-        let _ = std::fs::write(&cache_file, &text);
-    }
-
-    Ok(text)
+    Err("Failed to fetch the detectable games registry.".to_string())
 }
 
 #[tauri::command]
 async fn fetch_latest_github_release() -> Result<String, String> {
     let client = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.1.0 (macOS/Darwin)")
+        .user_agent("LunarQuest-Desktop-App/1.4.0 (macOS/Darwin)")
+        .timeout(Duration::from_secs(10))
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
     let url = "https://api.github.com/repos/The-Lunar-Org/lunarquest/releases/latest";
-    let res = client
-        .get(url)
-        .header("Accept", "application/vnd.github.v3+json")
-        .send()
-        .await
-        .map_err(|e| format!("Failed to connect to GitHub releases: {}", e))?;
-
-    if !res.status().is_success() {
-        return Err(format!("GitHub API responded with status {}", res.status()));
-    }
-
-    let text = res
-        .text()
-        .await
-        .map_err(|e| format!("Failed to read release data: {}", e))?;
-
-    Ok(text)
+    fetch_text_limited(&client, url, MAX_FEED_BYTES).await
 }
 
 fn validate_quest_feed_json(text: &str) -> bool {
@@ -449,7 +629,7 @@ async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
     let cache_file = app_data_dir.join("active_quests_cache.json");
 
     let client = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.1.0")
+        .user_agent("LunarQuest-Desktop-App/1.4.0")
         .timeout(std::time::Duration::from_secs(10))
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
@@ -461,14 +641,10 @@ async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
     ];
 
     for url in &urls {
-        if let Ok(res) = client.get(*url).send().await {
-            if res.status().is_success() {
-                if let Ok(text) = res.text().await {
-                    if validate_quest_feed_json(&text) {
-                        let _ = std::fs::write(&cache_file, &text);
-                        return Ok(text);
-                    }
-                }
+        if let Ok(text) = fetch_text_limited(&client, url, MAX_FEED_BYTES).await {
+            if validate_quest_feed_json(&text) {
+                let _ = detectable_games::write_cache_atomic(&cache_file, text.as_bytes());
+                return Ok(text);
             }
         }
     }
@@ -488,8 +664,10 @@ async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
 #[tauri::command]
 async fn fetch_game_icon_from_discord(app_id: String) -> Result<String, String> {
     let clean_id = app_id.trim();
-    if clean_id.is_empty() {
-        return Err("Application ID cannot be empty".to_string());
+    if !is_snowflake(clean_id) {
+        return Err(
+            "Security Policy Violation: Application ID must be a 17–20 digit snowflake.".to_string(),
+        );
     }
 
     let client = reqwest::Client::builder()
@@ -551,6 +729,11 @@ async fn submit_in_app_report(
     description: String,
     contact: Option<String>,
 ) -> Result<String, String> {
+    // Throttle report submission so a compromised/buggy frontend cannot flood the report webhook.
+    if within_cooldown("report_submit", Duration::from_secs(30)) {
+        return Err("Please wait before submitting another report.".to_string());
+    }
+
     let app_data_dir = handle
         .path()
         .app_data_dir()
@@ -567,25 +750,24 @@ async fn submit_in_app_report(
     let random_suffix = uuid::Uuid::new_v4().to_string();
     let ticket_id = format!("LUNAR-{}-{}", timestamp, &random_suffix[..8].to_uppercase());
 
-    // MED-04: Sanitize user input to prevent Discord webhook injection / @everyone abuse
-    let sanitize_input = |text: &str, max_len: usize| -> String {
-        text.chars()
-            .take(max_len)
-            .collect::<String>()
-            .replace('@', "(at)")
-            .replace('`', "'")
-    };
-
-    let safe_title = sanitize_input(&title, 128);
-    let safe_desc = sanitize_input(&description, 2048);
+    // MED-04: Sanitize user input to prevent Discord webhook injection / @everyone abuse and
+    // strip control / bidi-override characters that could spoof the rendered report.
+    let safe_type = sanitize_arg(&report_type, 32);
+    let safe_title = sanitize_report_field(&title, 128);
+    let safe_desc = sanitize_report_field(&description, 2048);
     let safe_contact = contact
         .as_deref()
-        .map(|c| sanitize_input(c, 128))
+        .map(|c| sanitize_report_field(c, 128))
+        .filter(|c| !c.trim().is_empty())
         .unwrap_or_else(|| "Anonymous User".to_string());
+
+    if safe_title.trim().is_empty() || safe_desc.trim().is_empty() {
+        return Err("Report title and description must not be empty.".to_string());
+    }
 
     let report_payload = serde_json::json!({
         "ticket_id": ticket_id,
-        "type": report_type,
+        "type": if safe_type.is_empty() { "report" } else { safe_type.as_str() },
         "title": safe_title,
         "description": safe_desc,
         "contact": safe_contact,
@@ -602,10 +784,15 @@ async fn submit_in_app_report(
         Vec::new()
     };
     reports.push(report_payload.clone());
+    // Bound the on-disk report log so repeated submissions cannot grow it without limit.
+    if reports.len() > 200 {
+        let excess = reports.len() - 200;
+        reports.drain(0..excess);
+    }
     let _ = std::fs::write(&log_file, serde_json::to_string_pretty(&reports).unwrap_or_default());
 
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.3.1")
+        .user_agent("LunarQuest-Desktop-App/1.4.0")
         .timeout(std::time::Duration::from_secs(6))
         .build()
     {
@@ -622,21 +809,75 @@ async fn submit_in_app_report(
 #[tauri::command]
 fn get_system_diagnostic_info() -> Result<SystemDiagnosticInfo, String> {
     let active = process_manager::get_active_games_list();
-    
-    // Check if Discord is running
-    let s = sysinfo::System::new_all();
-    let discord_running = s.processes().values().any(|p| {
-        let name = p.name().to_string_lossy().to_lowercase();
-        name.contains("discord")
-    });
 
     Ok(SystemDiagnosticInfo {
         os: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         active_processes_count: active.len(),
-        discord_running,
+        discord_running: discord_desktop_online(),
     })
+}
+
+/// Lightweight Discord online probe (process table + live IPC socket) for periodic polling.
+#[tauri::command]
+fn check_discord_desktop() -> Result<bool, String> {
+    Ok(discord_desktop_online())
+}
+
+#[tauri::command]
+async fn start_ipc_fallback(app_id: String, game_name: String) -> Result<IpcFallbackRecord, String> {
+    let app_id = discord_ipc::sanitize_client_id(&app_id)?;
+    let game_name = sanitize_arg(&game_name, MAX_TEXT_FIELD);
+    if game_name.trim().is_empty() {
+        return Err("Security Policy Violation: game_name must not be empty.".to_string());
+    }
+
+    let started_at = timestamp_now();
+    let payload = ActivityPayload {
+        client_id: app_id.clone(),
+        details: Some("Playing".to_string()),
+        state: Some(game_name.clone()),
+        large_image_key: None,
+        large_image_text: None,
+        start_timestamp: Some(started_at),
+        runner_pid: None,
+    };
+
+    {
+        let mut session = DISCORD_SESSION.lock().await;
+        session.connect_and_set_activity(payload).await?;
+    }
+
+    let record = IpcFallbackRecord {
+        app_id,
+        game_name,
+        started_at,
+    };
+    *IPC_FALLBACK
+        .lock()
+        .map_err(|_| "IPC fallback state is poisoned".to_string())? = Some(record.clone());
+    Ok(record)
+}
+
+#[tauri::command]
+async fn stop_ipc_fallback() -> Result<(), String> {
+    {
+        let mut session = DISCORD_SESSION.lock().await;
+        let _ = session.disconnect().await;
+    }
+    *IPC_FALLBACK
+        .lock()
+        .map_err(|_| "IPC fallback state is poisoned".to_string())? = None;
+    Ok(())
+}
+
+#[tauri::command]
+fn get_ipc_fallback() -> Result<Option<IpcFallbackRecord>, String> {
+    Ok(IPC_FALLBACK
+        .lock()
+        .map_err(|_| "IPC fallback state is poisoned".to_string())?
+        .clone())
 }
 
 fn get_discord_settings_paths() -> Vec<std::path::PathBuf> {
@@ -777,7 +1018,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.3.1"
+        "version": "v1.4.0"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());
@@ -790,10 +1031,39 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
     Ok(())
 }
 
+/// Blocks WebView navigation away from the local bundle. Only the Tauri/asset/ipc protocols and
+/// (in dev) the local Vite server are permitted — so dropping a link or file onto the window can
+/// never navigate the app to a remote phishing/XSS page.
+fn navigation_guard<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri::plugin::Builder::new("lunarquest-navigation-guard")
+        .on_navigation(|_webview, url| {
+            let scheme = url.scheme();
+            if matches!(scheme, "tauri" | "asset" | "ipc") {
+                return true;
+            }
+            match url.host_str() {
+                Some(host)
+                    if matches!(
+                        host,
+                        "tauri.localhost" | "ipc.localhost" | "asset.localhost"
+                    ) =>
+                {
+                    true
+                }
+                Some(host) if cfg!(debug_assertions) && matches!(host, "localhost" | "127.0.0.1") => {
+                    true
+                }
+                _ => false,
+            }
+        })
+        .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app_build = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(navigation_guard())
         .setup(|app| {
             #[cfg(target_os = "macos")]
             {
@@ -818,7 +1088,12 @@ pub fn run() {
             fetch_gamelist_gh_mirror,
             get_detectable_games,
             get_active_game_conflicts,
+            export_extension_package,
             get_system_diagnostic_info,
+            check_discord_desktop,
+            start_ipc_fallback,
+            stop_ipc_fallback,
+            get_ipc_fallback,
             check_discord_devtools,
             enable_discord_devtools,
             fetch_latest_github_release,
@@ -828,13 +1103,24 @@ pub fn run() {
             check_onboarding_accepted,
             save_onboarding_accepted
         ])
-        .build(tauri::generate_context!())
-        .expect("LunarQuest: runtime failure during Tauri application initialization")
-        .run(|app_handle, event| {
-            if let tauri::RunEvent::Exit = event {
-                // Guarantee zero orphan emulated processes and empty sandbox folders on quit.
-                process_manager::cleanup_all_sessions();
-            }
-            let _ = app_handle;
-        });
+        .build(tauri::generate_context!());
+
+    let app = match app_build {
+        Ok(app) => app,
+        Err(error) => {
+            eprintln!(
+                "LunarQuest: failed to initialize the application: {}",
+                error
+            );
+            std::process::exit(1);
+        }
+    };
+
+    app.run(|app_handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            // Guarantee zero orphan emulated processes and empty sandbox folders on quit.
+            process_manager::cleanup_all_sessions();
+        }
+        let _ = app_handle;
+    });
 }

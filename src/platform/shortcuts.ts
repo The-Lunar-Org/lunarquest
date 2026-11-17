@@ -34,11 +34,11 @@ const DEFINITIONS: Record<ShortcutId, ShortcutDefinition> = {
   },
   view3: {
     keys: { macos: ["⌘", "3"], windows: ["Ctrl", "3"], linux: ["Ctrl", "3"] },
-    label: "Leaderboard",
+    label: "Direct IPC",
   },
   view4: {
     keys: { macos: ["⌘", "4"], windows: ["Ctrl", "4"], linux: ["Ctrl", "4"] },
-    label: "Direct IPC",
+    label: "Leaderboard",
   },
   view5: {
     keys: { macos: ["⌘", "5"], windows: ["Ctrl", "5"], linux: ["Ctrl", "5"] },

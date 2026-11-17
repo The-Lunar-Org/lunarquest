@@ -1,16 +1,14 @@
 {
   "manifest_version": 3,
   "name": "LunarQuest — Discord Quest Auto-Companion",
-  "version": "1.3.1",
-  "description": "Automatically bypasses Discord video quest tab-focus pauses, mutes audio, and ensures background completion without 400 Bad Request errors.",
+  "version": "1.4.0",
+  "description": "Plays Discord video quests muted in the background, auto-advances to the next quest after each one completes, and stops when the queue is done.",
   "permissions": [
-    "tabs",
-    "activeTab"
+    "storage"
   ],
-  "host_permissions": [
-    "*://discord.com/*",
-    "*://*.discord.com/*"
-  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';"
+  },
   "icons": {
     "32": "icons/icon-32.png",
     "48": "icons/icon-48.png",
@@ -28,8 +26,15 @@
   "content_scripts": [
     {
       "matches": [
-        "*://discord.com/*",
-        "*://*.discord.com/*"
+        "https://discord.com/*"
+      ],
+      "js": ["bridge.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://discord.com/*"
       ],
       "js": ["content.js"],
       "run_at": "document_start",

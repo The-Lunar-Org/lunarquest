@@ -6,7 +6,9 @@ use std::iter::once;
 use std::os::windows::ffi::OsStrExt;
 use std::ptr::null_mut;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::LibraryLoader::{
+    GetModuleHandleW, SetDefaultDllDirectories, LOAD_LIBRARY_SEARCH_SYSTEM32,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
     PostQuitMessage, RegisterClassExW, ShowWindow, TranslateMessage, MSG, SW_SHOW,
@@ -74,6 +76,10 @@ fn main() {
     let class_name = to_wide_str(&class_name_str);
 
     unsafe {
+        // Block DLL sideloading/hijacking from the sandbox working directory: only System32 may
+        // satisfy dynamic library loads for this process.
+        SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
+
         let instance = GetModuleHandleW(std::ptr::null());
         let wc = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,

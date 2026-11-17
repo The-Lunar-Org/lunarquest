@@ -126,6 +126,33 @@ function formatElapsed(seconds: number): string {
   return `${hours}:${minutes}:${rest}`;
 }
 
+const PRESET_TONES: Record<string, string> = {
+  SM2: "rgba(92, 112, 138, 0.5)",
+  GI: "rgba(66, 124, 118, 0.46)",
+  HSR: "rgba(108, 91, 142, 0.46)",
+  VA: "rgba(156, 74, 78, 0.42)",
+  TF: "rgba(148, 118, 62, 0.42)",
+};
+
+function presenceMonogram(title: string): string {
+  const words = title
+    .replace(/[^a-zA-Z0-9\s]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return "DC";
+  return (words[0][0] + (words[1]?.[0] ?? "")).toUpperCase();
+}
+
+function presenceArt(seed: string, tone?: string): string {
+  if (tone) {
+    return `radial-gradient(circle at 28% 22%, ${tone}, transparent 62%), linear-gradient(145deg, rgba(255,255,255,0.16), rgba(255,255,255,0.02) 58%, rgba(0,0,0,0.28))`;
+  }
+  let hash = 0;
+  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) % 360;
+  return `radial-gradient(circle at 28% 22%, hsla(${hash}, 32%, 44%, 0.46), transparent 62%), linear-gradient(145deg, rgba(255,255,255,0.16), rgba(255,255,255,0.02) 58%, rgba(0,0,0,0.28))`;
+}
+
 export const DirectIpcController: React.FC<DirectIpcControllerProps> = ({
   ipcStatus,
   onConnectIpc,
@@ -159,8 +186,9 @@ export const DirectIpcController: React.FC<DirectIpcControllerProps> = ({
   }, [prefillClientId, prefillGameName]);
 
   const isConnected = ipcStatus?.is_connected ?? false;
-  const selectedPreset =
-    PRESET_QUESTS.find((preset) => preset.id === clientId) ?? PRESET_QUESTS[0];
+  const selectedPreset = PRESET_QUESTS.find((preset) => preset.id === clientId.trim());
+  const presenceTitle =
+    selectedPreset?.name || largeImageText.trim() || details.trim() || "Custom Discord presence";
   const elapsed = includeTimestamp ? Math.max(0, Math.floor((now - previewStartedAt) / 1000)) : 0;
 
   const applyPreset = (preset: PresetQuest) => {
@@ -210,7 +238,7 @@ export const DirectIpcController: React.FC<DirectIpcControllerProps> = ({
         </span>
       </header>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-4">
           <section>
             <div className="mb-2 flex items-center justify-between">
@@ -364,7 +392,7 @@ export const DirectIpcController: React.FC<DirectIpcControllerProps> = ({
           </section>
         </div>
 
-        <aside className="space-y-3 xl:sticky xl:top-4">
+        <aside className="space-y-3 lg:sticky lg:top-4">
           <section
             className={`discord-presence-card rounded-[var(--window-radius)] border p-3 transition-all ${
               isConnected
@@ -403,11 +431,21 @@ export const DirectIpcController: React.FC<DirectIpcControllerProps> = ({
 
             <div className="discord-activity mt-3 overflow-hidden rounded-[6px] border border-white/[0.08] bg-[#1b1d22]">
               <div className="flex gap-3 p-3">
-                <div className="relative flex h-[64px] w-[64px] shrink-0 flex-col items-center justify-center rounded-[4px] border border-white/[0.12] bg-[#101115]">
-                  <span className="h-9 w-9 text-white/85">
-                    <PresetGlyph code={selectedPreset.code} />
-                  </span>
-                  <span className="mt-1 font-mono text-[7px] uppercase tracking-[0.08em] text-white/45">
+                <div
+                  className="presence-art relative flex h-[60px] w-[60px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[4px] border border-white/[0.14]"
+                  style={{ background: presenceArt(presenceTitle, selectedPreset ? PRESET_TONES[selectedPreset.code] : undefined) }}
+                >
+                  <span className="presence-art-grid absolute inset-0 opacity-35" aria-hidden="true" />
+                  {selectedPreset ? (
+                    <span className="relative h-8 w-8 text-white/90">
+                      <PresetGlyph code={selectedPreset.code} />
+                    </span>
+                  ) : (
+                    <span className="relative font-mono text-[14px] font-semibold tracking-[-0.04em] text-white/90">
+                      {presenceMonogram(presenceTitle)}
+                    </span>
+                  )}
+                  <span className="relative mt-1 max-w-[52px] truncate font-mono text-[6.5px] uppercase tracking-[0.06em] text-white/55">
                     {largeImageKey || "no image"}
                   </span>
                   <span
@@ -421,7 +459,9 @@ export const DirectIpcController: React.FC<DirectIpcControllerProps> = ({
                   <div className="font-mono text-[8px] uppercase tracking-[0.08em] text-white/35">
                     Playing a game
                   </div>
-                  <div className="mt-0.5 truncate text-[11px] font-semibold text-white">LunarQuest</div>
+                  <div className="mt-0.5 truncate text-[11px] font-semibold text-white" title={presenceTitle}>
+                    {presenceTitle}
+                  </div>
                   <div className="mt-1.5 truncate text-[10px] text-white/75">{details || "No details set"}</div>
                   <div className="mt-0.5 truncate text-[10px] text-white/55">{state || "No state set"}</div>
                   <div className="mt-1.5 flex items-center gap-1 font-mono text-[9px] text-white/45">
@@ -445,6 +485,37 @@ export const DirectIpcController: React.FC<DirectIpcControllerProps> = ({
               <span>{isConnected ? "SYNCED" : "LOCAL"}</span>
             </div>
           </section>
+
+          <div className="surface-card rounded-[var(--window-radius)] p-3" data-spotlight>
+            <div className="section-label">Apply presence</div>
+            <p className="mt-1 text-[10px] leading-5 text-[var(--text-tertiary)]">
+              Writes the current payload to <span className="font-mono">discord-ipc-0</span> with this Quest's
+              application ID.
+            </p>
+            <div className="mt-2">
+              {isConnected ? (
+                <Button
+                  variant="danger"
+                  className="w-full"
+                  icon={<Power className="h-3.5 w-3.5" />}
+                  onClick={() => void onDisconnectIpc()}
+                >
+                  Disconnect IPC
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  className="w-full"
+                  icon={<Radio className="h-3.5 w-3.5" />}
+                  loading={isConnecting}
+                  disabled={!clientId.trim()}
+                  onClick={connect}
+                >
+                  {isConnecting ? "Connecting" : "Connect / Send Activity"}
+                </Button>
+              )}
+            </div>
+          </div>
 
           <div className="surface-card rounded-[var(--window-radius)] p-4" data-spotlight>
             <div className="section-label">Transport</div>

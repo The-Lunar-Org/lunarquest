@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::path::{Component, Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use tauri::{path::BaseDirectory, AppHandle, Manager};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -31,6 +31,29 @@ pub struct ActiveGameRecord {
 static ACTIVE_GAMES: once_cell::sync::Lazy<Mutex<Vec<ActiveGameRecord>>> =
     once_cell::sync::Lazy::new(|| Mutex::new(Vec::new()));
 
+/// Never allow more than this many concurrent emulated runner sessions.
+const MAX_ACTIVE_SESSIONS: usize = 8;
+
+/// Poison-safe accessor for the active-games table (a poisoned lock must not panic a command).
+fn active_games_lock() -> std::sync::MutexGuard<'static, Vec<ActiveGameRecord>> {
+    ACTIVE_GAMES
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Canonical root of every per-session sandbox folder. Set once when the sandbox is first
+/// resolved so cleanup routines can prove a delete target actually lives inside it.
+static SANDBOX_ROOT: OnceLock<PathBuf> = OnceLock::new();
+
+/// Hard cap on any single component (filename or folder) materialised inside the sandbox.
+const MAX_PATH_COMPONENT: usize = 128;
+/// Hard cap on any argument handed to a spawned runner process.
+const MAX_SPAWN_ARG: usize = 128;
+
+mod runner_hashes {
+    include!(concat!(env!("OUT_DIR"), "/runner_hashes.rs"));
+}
+
 fn get_sandbox_dir(handle: &AppHandle) -> Result<PathBuf, String> {
     let app_data_dir = handle
         .path()
@@ -39,6 +62,11 @@ fn get_sandbox_dir(handle: &AppHandle) -> Result<PathBuf, String> {
     let games_dir = app_data_dir.join("simulated_games");
     fs::create_dir_all(&games_dir)
         .map_err(|e| format!("Failed to create simulated games dir: {}", e))?;
+    restrict_dir_permissions(&games_dir);
+    // Cache the canonical root for later delete-time jail checks.
+    if let Ok(canonical) = fs::canonicalize(&games_dir) {
+        let _ = SANDBOX_ROOT.set(canonical);
+    }
     Ok(games_dir)
 }
 
@@ -58,10 +86,197 @@ fn resolve_runner_resource(handle: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| format!("Failed to resolve runner resource ({}): {}", resource_subpath, e))
 }
 
+fn expected_runner_hash() -> &'static str {
+    #[cfg(target_os = "macos")]
+    {
+        runner_hashes::LUNARQUEST_RUNNER_DARWIN
+    }
+    #[cfg(target_os = "windows")]
+    {
+        runner_hashes::LUNARQUEST_RUNNER_WINDOWS_EXE
+    }
+    #[cfg(target_os = "linux")]
+    {
+        runner_hashes::LUNARQUEST_RUNNER_LINUX
+    }
+}
+
+fn constant_time_eq(a: &str, b: &str) -> bool {
+    let a = a.as_bytes();
+    let b = b.as_bytes();
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for i in 0..a.len() {
+        diff |= a[i] ^ b[i];
+    }
+    diff == 0
+}
+
+/// Verify that the runner we are about to execute is our own compiled artefact and not a symlink
+/// swapped in by another local process. Returns the verified bytes so the caller can write exactly
+/// what was hashed (closing the verify→copy→spawn TOCTOU window). SHA-256 is embedded at build time
+/// by `build.rs`.
+fn load_verified_runner(path: &Path) -> Result<Vec<u8>, String> {
+    let metadata = fs::symlink_metadata(path)
+        .map_err(|e| format!("Runner binary is missing or unreadable ({:?}): {}", path, e))?;
+    if metadata.file_type().is_symlink() {
+        return Err(format!(
+            "Security Policy Violation: runner binary {:?} is a symlink and will not be executed.",
+            path
+        ));
+    }
+    if !metadata.is_file() {
+        return Err(format!(
+            "Security Policy Violation: runner resource {:?} is not a regular file.",
+            path
+        ));
+    }
+    if metadata.len() == 0 {
+        return Err("Security Policy Violation: runner binary is empty.".to_string());
+    }
+
+    let bytes = fs::read(path)
+        .map_err(|e| format!("Failed to read runner binary for verification: {}", e))?;
+
+    let expected = expected_runner_hash();
+    if !expected.is_empty() {
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        hasher.update(&bytes);
+        let actual = format!("{:x}", hasher.finalize());
+        if !constant_time_eq(&actual, expected) {
+            return Err(
+                "Security Policy Violation: runner binary failed integrity verification (SHA-256 mismatch)."
+                    .to_string(),
+            );
+        }
+    }
+    Ok(bytes)
+}
+
+/// True when a path relative to the sandbox root tries to escape it (`..`, absolute roots,
+/// Windows prefixes / UNC paths).
+fn has_forbidden_component(path: &Path) -> bool {
+    path.components().any(|component| {
+        matches!(
+            component,
+            Component::ParentDir | Component::RootDir | Component::Prefix(_)
+        )
+    })
+}
+
+/// Reject any symlink that sits between `root` and `target` so a pre-created link cannot
+/// redirect a sandbox write outside the jail.
+fn ensure_no_symlink_between(root: &Path, target: &Path) -> Result<(), String> {
+    let relative = target
+        .strip_prefix(root)
+        .map_err(|_| "Security Policy Violation: path is outside the sandbox root.".to_string())?;
+    if has_forbidden_component(relative) {
+        return Err(
+            "Security Policy Violation: sandbox path contains traversal or an absolute prefix."
+                .to_string(),
+        );
+    }
+
+    let mut cursor = root.to_path_buf();
+    for component in relative.components() {
+        cursor.push(component.as_os_str());
+        if let Ok(metadata) = fs::symlink_metadata(&cursor) {
+            if metadata.file_type().is_symlink() {
+                return Err(format!(
+                    "Security Policy Violation: refusing to follow symlink at {:?}.",
+                    cursor
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Canonical containment check: the resolved target must start with the canonical sandbox root.
+fn ensure_canonical_within(root: &Path, target: &Path) -> Result<(), String> {
+    let canonical_root = fs::canonicalize(root)
+        .map_err(|e| format!("Failed to resolve sandbox root {:?}: {}", root, e))?;
+    let canonical_target = fs::canonicalize(target)
+        .map_err(|e| format!("Failed to resolve sandbox target {:?}: {}", target, e))?;
+    if !canonical_target.starts_with(&canonical_root) {
+        return Err(format!(
+            "Security Policy Violation: {:?} escapes sandbox root {:?}.",
+            canonical_target, canonical_root
+        ));
+    }
+    Ok(())
+}
+
+/// Create a directory (and parents) inside the jail, refusing symlinked components.
+fn safe_create_dir(root: &Path, dir: &Path) -> Result<(), String> {
+    ensure_no_symlink_between(root, dir)?;
+    fs::create_dir_all(dir).map_err(|e| format!("Failed to create directory {:?}: {}", dir, e))?;
+    ensure_canonical_within(root, dir)
+}
+
+/// Copy the verified runner bytes to `target`, refusing to overwrite a symlink. Writing from the
+/// already-hashed bytes means the spawned file is exactly the verified artefact.
+fn safe_write_binary(root: &Path, source_bytes: &[u8], target: &Path) -> Result<(), String> {
+    ensure_no_symlink_between(root, target)?;
+    if let Ok(metadata) = fs::symlink_metadata(target) {
+        if metadata.file_type().is_symlink() {
+            return Err(format!(
+                "Security Policy Violation: refusing to overwrite symlink at {:?}.",
+                target
+            ));
+        }
+    }
+    fs::write(target, source_bytes)
+        .map_err(|e| format!("Failed to write runner to {:?}: {}", target, e))?;
+    ensure_canonical_within(root, target)
+}
+
+/// Restrict a sandbox directory to the current user (0o700) on Unix.
+fn restrict_dir_permissions(dir: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(metadata) = fs::metadata(dir) {
+            let mut perms = metadata.permissions();
+            perms.set_mode(0o700);
+            let _ = fs::set_permissions(dir, perms);
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = dir;
+    }
+}
+
+/// Escape a value for safe inclusion in the generated `Info.plist` XML document.
+#[cfg(target_os = "macos")]
+fn xml_escape(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+/// Strip control characters and cap the length of an argument handed to a spawned process.
+fn sanitize_spawn_arg(value: &str) -> String {
+    value
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_SPAWN_ARG)
+        .collect()
+}
+
 /// Strip characters that are unsafe for filesystem paths but keep the characters that
 /// appear in real game executable names (spaces, dots, hyphens, underscores, commas, parentheses).
 pub fn sanitize_filename(name: &str) -> String {
-    let sanitized: String = name.chars()
+    let sanitized: String = name
+        .chars()
+        .filter(|c| !c.is_control() && *c != '\0')
         .map(|c| {
             if c.is_alphanumeric()
                 || c == '.'
@@ -77,15 +292,26 @@ pub fn sanitize_filename(name: &str) -> String {
                 '_'
             }
         })
+        .take(MAX_PATH_COMPONENT)
         .collect();
 
-    // Prevent directory traversal or empty/hidden filenames
+    // Prevent directory traversal or empty/hidden filenames.
     let trimmed = sanitized.trim_matches(['.', ' ']).to_string();
     if trimmed.is_empty() || trimmed.contains("..") {
-        "game_binary".to_string()
-    } else {
-        trimmed
+        return "game_binary".to_string();
     }
+
+    // Windows reserved device names must never become a filename inside the sandbox.
+    let stem = trimmed.split('.').next().unwrap_or("").to_ascii_uppercase();
+    const RESERVED: &[&str] = &[
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
+        "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    ];
+    if RESERVED.contains(&stem.as_str()) {
+        return "game_binary".to_string();
+    }
+
+    trimmed
 }
 
 /// Separates subpath and sanitized filename from executable path.
@@ -94,10 +320,16 @@ pub fn sanitize_filename(name: &str) -> String {
 /// - "win64/stormground.exe"
 /// - "bin\Shipping.exe"
 /// - ">javaw.exe"
+///
+/// Any traversal-like segment (`..`, `.`) is dropped, and every component is sanitised and
+/// length-capped so it can never escape the per-session sandbox folder.
 pub fn parse_executable_path(name: &str) -> (PathBuf, String) {
     let clean = name.trim().trim_start_matches(['>', '<']);
     let normalized = clean.replace('\\', "/");
-    let mut parts: Vec<&str> = normalized.split('/').filter(|s| !s.is_empty()).collect();
+    let mut parts: Vec<&str> = normalized
+        .split('/')
+        .filter(|s| !s.is_empty() && *s != "." && *s != "..")
+        .collect();
 
     if parts.is_empty() {
         return (PathBuf::new(), "game.exe".to_string());
@@ -107,7 +339,7 @@ pub fn parse_executable_path(name: &str) -> (PathBuf, String) {
     let clean_filename = sanitize_filename(file_part);
 
     let mut subpath = PathBuf::new();
-    for part in parts {
+    for part in parts.into_iter().take(8) {
         let clean_dir = sanitize_filename(part);
         if !clean_dir.is_empty() {
             subpath.push(clean_dir);
@@ -117,32 +349,54 @@ pub fn parse_executable_path(name: &str) -> (PathBuf, String) {
     (subpath, clean_filename)
 }
 
-pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Result<ActiveGameRecord, String> {
-    let runner_src = resolve_runner_resource(handle)?;
-    if !runner_src.exists() {
-        return Err(format!(
-            "Embedded runner binary not found at {:?}. Please run build-runners first.",
-            runner_src
-        ));
+pub fn spawn_game_emulation(
+    handle: &AppHandle,
+    config: GameLaunchConfig,
+) -> Result<ActiveGameRecord, String> {
+    // The game name is only ever used for display (window title / plist metadata); strip
+    // control characters and cap it so it cannot break out of an argument or XML document.
+    let safe_game_name = sanitize_spawn_arg(&config.game_name);
+    let safe_exec_name: String = config
+        .exec_name
+        .chars()
+        .filter(|c| !c.is_control() && *c != '\0')
+        .take(MAX_PATH_COMPONENT)
+        .collect();
+
+    // Cap concurrent runner sessions so a hostile/buggy frontend cannot exhaust PIDs or FDs.
+    {
+        let active = active_games_lock();
+        if active.len() >= MAX_ACTIVE_SESSIONS {
+            return Err(format!(
+                "Security Policy Violation: at most {} concurrent runner sessions are allowed.",
+                MAX_ACTIVE_SESSIONS
+            ));
+        }
     }
+
+    let runner_src = resolve_runner_resource(handle)?;
+    // Hash the runner once and use the exact verified bytes below.
+    let runner_bytes = load_verified_runner(&runner_src)?;
 
     let games_dir = get_sandbox_dir(handle)?;
     let app_folder = games_dir.join(config.app_id.to_string());
-    fs::create_dir_all(&app_folder)
-        .map_err(|e| format!("Failed to create app folder: {}", e))?;
+    safe_create_dir(&games_dir, &app_folder)?;
+    restrict_dir_permissions(&app_folder);
 
-    let (subpath, clean_exec) = parse_executable_path(&config.exec_name);
+    let (subpath, clean_exec) = parse_executable_path(&safe_exec_name);
 
-    // CRIT-05: Path traversal prevention & sandbox boundary validation
-    let proposed_subpath = PathBuf::from(config.app_id.to_string()).join(&subpath);
-    let proposed_str = proposed_subpath.to_string_lossy();
-    if proposed_str.contains("..") || proposed_str.starts_with('/') || proposed_str.starts_with('\\') {
+    // CRIT-05: Path traversal prevention & sandbox boundary validation.
+    if has_forbidden_component(&subpath) {
         return Err(format!(
             "Security Policy Violation: Executable path contains illegal traversal elements: {:?}",
             config.exec_name
         ));
     }
-    if clean_exec.contains("..") || clean_exec.starts_with('/') || clean_exec.starts_with('\\') {
+    if clean_exec.contains("..")
+        || clean_exec.starts_with('/')
+        || clean_exec.starts_with('\\')
+        || clean_exec.contains('\0')
+    {
         return Err(format!(
             "Security Policy Violation: Executable filename contains illegal traversal elements: {:?}",
             clean_exec
@@ -153,12 +407,9 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
         app_folder.clone()
     } else {
         let p = app_folder.join(&subpath);
-        fs::create_dir_all(&p)
-            .map_err(|e| format!("Failed to create executable subfolder {:?}: {}", p, e))?;
+        safe_create_dir(&games_dir, &p)?;
         p
     };
-
-    let _is_bundle = clean_exec.ends_with(".app");
 
     #[cfg(target_os = "macos")]
     {
@@ -176,13 +427,11 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
 
         let bundle_path = target_dir.join(&bundle_name);
         let macos_dir = bundle_path.join("Contents/MacOS");
-        fs::create_dir_all(&macos_dir)
-            .map_err(|e| format!("Failed to create bundle directories: {}", e))?;
+        safe_create_dir(&games_dir, &macos_dir)?;
 
         let binary_name = bundle_name.strip_suffix(".app").unwrap_or(&bundle_name);
         let dst_binary = macos_dir.join(binary_name);
-        fs::copy(&runner_src, &dst_binary)
-            .map_err(|e| format!("Failed to copy runner binary to bundle: {}", e))?;
+        safe_write_binary(&games_dir, &runner_bytes, &dst_binary)?;
 
         use std::os::unix::fs::PermissionsExt;
         let mut perms = fs::metadata(&dst_binary)
@@ -193,10 +442,10 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
             .map_err(|e| format!("Failed to set permissions: {}", e))?;
 
         // If the game also expects the original raw binary name (e.g. asphalt9_steam_x64_rtl.exe),
-        // copy runner inside Contents/MacOS so both process name lookups succeed
+        // copy runner inside Contents/MacOS so both process name lookups succeed.
         if !clean_exec.ends_with(".app") && clean_exec != binary_name {
             let alt_binary = macos_dir.join(&clean_exec);
-            let _ = fs::copy(&runner_src, &alt_binary);
+            let _ = safe_write_binary(&games_dir, &runner_bytes, &alt_binary);
             let mut alt_perms = perms.clone();
             alt_perms.set_mode(0o755);
             let _ = fs::set_permissions(&alt_binary, alt_perms);
@@ -214,7 +463,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
     <key>CFBundleIdentifier</key>
     <string>com.projectlunar.sim.{app_id}</string>
     <key>CFBundleName</key>
-    <string>{title}</string>
+    <string>{bundle_name}</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -223,8 +472,9 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
     <string>11.0</string>
 </dict>
 </plist>"#,
-            title = config.game_name,
-            binary = binary_name,
+            title = xml_escape(&safe_game_name),
+            binary = xml_escape(binary_name),
+            bundle_name = xml_escape(binary_name),
             app_id = config.app_id
         );
 
@@ -232,9 +482,9 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
             .map_err(|e| format!("Failed to write Info.plist: {}", e))?;
 
         // Spawn the bundle binary directly to guarantee long-lived process PID
-        // that matches the CFBundleExecutable and stays alive for the entire quest session
+        // that matches the CFBundleExecutable and stays alive for the entire quest session.
         let mut cmd = std::process::Command::new(&dst_binary);
-        cmd.args(["--title", &config.game_name]);
+        cmd.args(["--title", &safe_game_name]);
 
         let child = cmd
             .spawn()
@@ -245,7 +495,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
 
         let record = ActiveGameRecord {
             app_id: config.app_id,
-            game_name: config.game_name,
+            game_name: safe_game_name,
             exec_name: config.exec_name,
             bundle_path: final_bundle_path.to_string_lossy().to_string(),
             launched_at: chrono_timestamp_now(),
@@ -253,7 +503,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
             sandbox_dir: app_folder.clone(),
         };
 
-        let mut lock = ACTIVE_GAMES.lock().unwrap();
+        let mut lock = active_games_lock();
         lock.retain(|g| g.exec_name != record.exec_name);
         lock.push(record.clone());
 
@@ -269,19 +519,19 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
         };
 
         let target_exe = target_dir.join(&final_exec_name);
-        fs::copy(&runner_src, &target_exe)
-            .map_err(|e| format!("Failed to copy runner executable: {}", e))?;
+        safe_write_binary(&games_dir, &runner_bytes, &target_exe)?;
 
         let mut cmd = std::process::Command::new(&target_exe);
-        cmd.args(["--title", &config.game_name]);
+        cmd.args(["--title", &safe_game_name]);
         let child = cmd
             .spawn()
             .map_err(|e| format!("Failed to spawn Windows process: {}", e))?;
+        attach_kill_on_close_job(&child)?;
         let runner_pid = child.id();
 
         let record = ActiveGameRecord {
             app_id: config.app_id,
-            game_name: config.game_name,
+            game_name: safe_game_name,
             exec_name: config.exec_name,
             bundle_path: target_exe.to_string_lossy().to_string(),
             launched_at: chrono_timestamp_now(),
@@ -289,7 +539,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
             sandbox_dir: app_folder.clone(),
         };
 
-        let mut lock = ACTIVE_GAMES.lock().unwrap();
+        let mut lock = active_games_lock();
         lock.retain(|g| g.exec_name != record.exec_name);
         lock.push(record.clone());
 
@@ -299,8 +549,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
     #[cfg(target_os = "linux")]
     {
         let target_bin = target_dir.join(&clean_exec);
-        fs::copy(&runner_src, &target_bin)
-            .map_err(|e| format!("Failed to copy Linux runner binary: {}", e))?;
+        safe_write_binary(&games_dir, &runner_bytes, &target_bin)?;
 
         use std::os::unix::fs::PermissionsExt;
         let mut perms = fs::metadata(&target_bin)
@@ -311,7 +560,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
             .map_err(|e| format!("Failed to set permissions: {}", e))?;
 
         let mut cmd = std::process::Command::new(&target_bin);
-        cmd.args(["--title", &config.game_name]);
+        cmd.args(["--title", &safe_game_name]);
         let child = cmd
             .spawn()
             .map_err(|e| format!("Failed to spawn Linux process: {}", e))?;
@@ -319,7 +568,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
 
         let record = ActiveGameRecord {
             app_id: config.app_id,
-            game_name: config.game_name,
+            game_name: safe_game_name,
             exec_name: config.exec_name,
             bundle_path: target_bin.to_string_lossy().to_string(),
             launched_at: chrono_timestamp_now(),
@@ -327,7 +576,7 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
             sandbox_dir: app_folder.clone(),
         };
 
-        let mut lock = ACTIVE_GAMES.lock().unwrap();
+        let mut lock = active_games_lock();
         lock.retain(|g| g.exec_name != record.exec_name);
         lock.push(record.clone());
 
@@ -338,6 +587,52 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
     {
         Err("Unsupported operating system for local game emulation.".to_string())
     }
+}
+
+/// Assign a spawned runner to a Windows job object flagged `KILL_ON_JOB_CLOSE`. The job handle is
+/// kept alive for the lifetime of the app, so if LunarQuest exits or crashes the OS closes the
+/// handle and terminates the runner — no orphaned emulated-game processes.
+#[cfg(windows)]
+fn attach_kill_on_close_job(child: &std::process::Child) -> Result<(), String> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    };
+
+    static JOB_HANDLES: once_cell::sync::Lazy<Mutex<Vec<isize>>> =
+        once_cell::sync::Lazy::new(|| Mutex::new(Vec::new()));
+
+    unsafe {
+        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        if job == 0 {
+            return Err("Failed to create runner job object.".to_string());
+        }
+
+        let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        let configured = SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            &info as *const _ as *const core::ffi::c_void,
+            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+        );
+        if configured == 0 {
+            return Err("Failed to configure runner job object.".to_string());
+        }
+
+        let process = child.as_raw_handle() as isize;
+        if AssignProcessToJobObject(job, process) == 0 {
+            return Err("Failed to assign runner to job object.".to_string());
+        }
+
+        JOB_HANDLES
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push(job);
+    }
+    Ok(())
 }
 
 fn terminate_pid(pid: u32) {
@@ -370,21 +665,50 @@ fn is_record_match(record: &ActiveGameRecord, exec_name: &str, clean_filename: &
         || record.bundle_path.contains(clean_filename)
 }
 
+/// Delete a sandbox folder only when it is provably the canonical `<sandbox_root>/<app_id>`
+/// folder. Corrupted state can never turn this into a recursive delete of a user directory.
+fn safe_remove_sandbox(sandbox_dir: &Path) {
+    let Some(root) = SANDBOX_ROOT.get() else {
+        return;
+    };
+    let Ok(canonical) = fs::canonicalize(sandbox_dir) else {
+        return;
+    };
+    if canonical == *root {
+        return;
+    }
+    let Ok(relative) = canonical.strip_prefix(root) else {
+        return;
+    };
+    let components: Vec<_> = relative.components().collect();
+    // Must be at least one level below the sandbox root and no deeper than a sane session tree.
+    if components.is_empty() || components.len() > 8 {
+        return;
+    }
+    // The first component is always the numeric application id.
+    let first = components[0].as_os_str().to_string_lossy();
+    if first.is_empty() || !first.chars().all(|c| c.is_ascii_digit()) {
+        return;
+    }
+    let _ = fs::remove_dir_all(&canonical);
+}
+
 /// Remove a per-application sandbox folder only when no other live session still relies on it
 /// (a game can technically have several executables running at once under one `app_id`).
-fn remove_unused_sandbox(sandbox_dir: &std::path::Path) {
+fn remove_unused_sandbox(sandbox_dir: &Path) {
     let still_in_use = ACTIVE_GAMES
         .lock()
         .map(|lock| lock.iter().any(|g| g.sandbox_dir == sandbox_dir))
         .unwrap_or(false);
 
     if !still_in_use && sandbox_dir.exists() {
-        let _ = fs::remove_dir_all(sandbox_dir);
+        safe_remove_sandbox(sandbox_dir);
     }
 }
 
 pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
     let (_, clean_filename) = parse_executable_path(exec_name);
+    #[cfg_attr(windows, allow(unused_variables))]
     let binary_name_no_ext = clean_filename
         .strip_suffix(".app")
         .or_else(|| clean_filename.strip_suffix(".exe"))
@@ -392,7 +716,7 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
 
     // 1. Terminate matching sessions by exact PID and remember their sandbox folders.
     let matching_sandboxes: Vec<PathBuf> = {
-        let lock = ACTIVE_GAMES.lock().unwrap();
+        let lock = active_games_lock();
         lock.iter()
             .filter(|g| is_record_match(g, exec_name, &clean_filename))
             .map(|g| {
@@ -446,7 +770,7 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
 
     // 3. Drop matching records, then clean up the sandbox copies they owned.
     {
-        let mut lock = ACTIVE_GAMES.lock().unwrap();
+        let mut lock = active_games_lock();
         lock.retain(|g| !is_record_match(g, exec_name, &clean_filename));
     }
     for sandbox in matching_sandboxes {
@@ -460,7 +784,7 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
 /// the process table and `%APPDATA%`/App Support sandbox are left clean.
 pub fn cleanup_all_sessions() {
     let sandboxes: Vec<PathBuf> = {
-        let lock = ACTIVE_GAMES.lock().unwrap();
+        let lock = active_games_lock();
         lock.iter()
             .map(|g| {
                 terminate_pid(g.runner_pid);
@@ -470,19 +794,19 @@ pub fn cleanup_all_sessions() {
     };
 
     {
-        let mut lock = ACTIVE_GAMES.lock().unwrap();
+        let mut lock = active_games_lock();
         lock.clear();
     }
 
     for sandbox in sandboxes {
         if sandbox.exists() {
-            let _ = fs::remove_dir_all(&sandbox);
+            safe_remove_sandbox(&sandbox);
         }
     }
 }
 
 pub fn get_active_games_list() -> Vec<ActiveGameRecord> {
-    let lock = ACTIVE_GAMES.lock().unwrap();
+    let lock = active_games_lock();
     lock.clone()
 }
 

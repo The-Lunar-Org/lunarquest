@@ -6,6 +6,7 @@ import {
   Info,
   Keyboard,
   Laptop,
+  Layers,
   Monitor,
   Moon,
   Palette,
@@ -40,6 +41,8 @@ interface SettingsDialogProps {
   onOpenSupport: () => void;
   onOpenLegal: () => void;
   onOpenOnboarding: () => void;
+  forceParallel: boolean;
+  onForceParallelChange: (value: boolean) => void;
 }
 
 const SECTIONS: Array<{
@@ -54,6 +57,26 @@ const SECTIONS: Array<{
 ];
 
 const OS_LABEL = { macos: "macOS", windows: "Windows", linux: "Linux" } as const;
+
+function accentHex(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.startsWith("#")) return trimmed.toUpperCase();
+  const match = trimmed.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+  if (!match) return trimmed.toUpperCase();
+  return `#${[match[1], match[2], match[3]]
+    .map((channel) => Number(channel).toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase()}`;
+}
+
+const ACCENT_NAMES: Record<string, string> = {
+  "#3B82F6": "System blue",
+  "#0075FF": "System blue",
+  "#007AFF": "macOS blue",
+  "#0078D4": "Windows blue",
+  "#3584E4": "Linux blue",
+  "#8E8E93": "System gray",
+};
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { value: "system", label: "System", icon: Monitor },
@@ -214,6 +237,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onOpenSupport,
   onOpenLegal,
   onOpenOnboarding,
+  forceParallel,
+  onForceParallelChange,
 }) => {
   const platform = usePlatform();
   const [section, setSection] = useState<SettingsSection>(initialSection);
@@ -249,6 +274,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       icon={<SlidersHorizontal className="h-4 w-4" />}
       size="xl"
       bodyClassName="p-0"
+      bodyMask={false}
       footer={
         <DialogActions
           leading={
@@ -292,7 +318,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           ))}
         </nav>
 
-        <div className="min-w-0 flex-1 overflow-y-auto p-5">
+        <div className="modal-scroll-mask min-w-0 flex-1 overflow-y-auto p-6">
           <div key={section} className="panel-enter">
           {section === "appearance" && (
             <div className="space-y-6">
@@ -391,12 +417,22 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     Applied to focus rings, selection, toggles, and form accents.
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className="h-3 w-3 rounded-[3px] border border-[var(--border-strong)]"
-                    style={{ background: platform.accentColor }}
-                    aria-hidden="true"
-                  />
+                <div className="flex items-center gap-3">
+                  <span className="accent-chip">
+                    <span
+                      className="accent-chip-swatch"
+                      style={{ background: platform.accentColor }}
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono text-[9px] text-[var(--text-secondary)]">
+                      {accentHex(platform.accentColor)}
+                    </span>
+                    <span className="text-[9.5px] text-[var(--text-tertiary)]">
+                      {platform.useSystemAccent
+                        ? ACCENT_NAMES[accentHex(platform.accentColor)] ?? "System accent"
+                        : "App default"}
+                    </span>
+                  </span>
                   <Switch
                     checked={platform.useSystemAccent}
                     onCheckedChange={platform.setUseSystemAccent}
@@ -449,6 +485,24 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   </div>
                 </div>
                 <Switch checked={audioEnabled} onCheckedChange={toggleAudio} label="Quest claim chime" />
+              </div>
+
+              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
+                <div className="flex items-start gap-3">
+                  <Layers className="mt-0.5 h-4 w-4 text-[var(--text-tertiary)]" />
+                  <div>
+                    <div className="text-[11px] font-medium text-[var(--text-primary)]">Force parallel queue</div>
+                    <div className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">
+                      Default runs one quest at a time (15:30 each, then the next). Enable only for advanced testing —
+                      concurrent games can starve Discord's credit.
+                    </div>
+                  </div>
+                </div>
+                <Switch
+                  checked={forceParallel}
+                  onCheckedChange={onForceParallelChange}
+                  label="Force parallel queue"
+                />
               </div>
 
               <div className="space-y-2">

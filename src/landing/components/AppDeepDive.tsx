@@ -50,7 +50,7 @@ export const AppDeepDive: React.FC = () => {
           index="02"
           eyebrow="App preview"
           title="Every tool inside one native window."
-          description="Four real surfaces from the v1.3.2 desktop app. Switch tabs to inspect the same views, controls, and local states you use every day."
+          description={`Four real surfaces from the v${RELEASE.appVersion} desktop app. Switch tabs to inspect the same views, controls, and local states you use every day.`}
           id="deep-title"
         />
 

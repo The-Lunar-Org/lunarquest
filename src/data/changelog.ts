@@ -1,5 +1,5 @@
 export interface ChangelogItem {
-  type: "feat" | "arch" | "ui" | "a11y" | "fix" | "perf" | "security";
+  type: "feat" | "arch" | "ui" | "a11y" | "fix" | "perf" | "security" | "web" | "ext";
   description: string;
 }
 
@@ -14,15 +14,145 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.3.1";
+export const CURRENT_VERSION = "1.4.0";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.4.0",
+    title: "Zero-Trust Hardening & Unified Web Suite",
+    date: "November 18, 2026",
+    releaseType: "minor",
+    isLatest: true,
+    summary:
+      "A security-first release: locked-down Tauri capabilities and CSP, compile-time runner integrity, a symlink-safe sandbox jail, a hardened MV3 extension, and a server-gated Admin console, alongside accurate macOS detection, a sequential quest queue, and a rebuilt Swiss-monochrome web suite.",
+    highlights: [
+      {
+        type: "security",
+        description:
+          "Scoped Tauri v2 capabilities to the exact commands, paths, and asset protocols the app uses, with a strict CSP and hardened response headers.",
+      },
+      {
+        type: "security",
+        description:
+          "Verified the bundled runner binaries against a compile-time SHA-256 manifest and enforced a symlink-safe sandbox jail before any emulated process spawns.",
+      },
+      {
+        type: "security",
+        description:
+          "Added Unix socket and Windows named-pipe UID/impersonation checks before writing presence, and gated the Admin console behind server-side authentication.",
+      },
+      {
+        type: "ext",
+        description:
+          "Hardened the MV3 extension with MAIN-world isolation, a zero-fingerprinting surface, and a Discord-scoped bookmarklet for video quests.",
+      },
+      {
+        type: "arch",
+        description:
+          "Fixed macOS Discord detection through $TMPDIR socket discovery, removed false-positive cross-OS .exe conflict warnings, and corrected darwin-versus-IPC fallback for Windows-only titles.",
+      },
+      {
+        type: "arch",
+        description:
+          "Added a smart sequential quest queue that runs one 15:30 session at a time to avoid Discord ignoring concurrent sessions.",
+      },
+      {
+        type: "ui",
+        description:
+          "Overhauled desktop hierarchy and obsidian surface luminance, aligned the global search input, and mapped sequential ⌘1–⌘6 navigation across every view.",
+      },
+      {
+        type: "ui",
+        description:
+          "Added a live Rich Presence game-title preview, modal scroll-fade masks, and non-truncated runner command previews.",
+      },
+      {
+        type: "web",
+        description:
+          "Rebuilt the landing site, public leaderboard, and Admin Mission Control in high-contrast Swiss monochrome with 3D scroll choreography, fixed sticky-navbar masking and Diagnostics SVG connections, and removed private-repo links from public UI.",
+      },
+      {
+        type: "fix",
+        description:
+          "Corrected search-field icon gutters, sidebar shortcut order, and modal exit motion across every surface.",
+      },
+    ],
+  },
+  {
+    version: "1.3.2",
+    title: "Search, Shortcut & Surface Precision Pass",
+    date: "November 18, 2026",
+    releaseType: "patch",
+    summary:
+      "A zero-regression interaction pass across every view: shared search inputs with real icon gutters, sequential shortcut order, live Discord presence titles, consolidated conflict alerts, richer quest cards, host-aware runner controls, automatic IPC socket discovery, and masked modal scrolling.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Replaced every search field with a shared flex-based input so the 14px magnifier and placeholder can never overlap, with a clear action whenever text is present.",
+      },
+      {
+        type: "fix",
+        description:
+          "Renumbered sidebar shortcuts to match visual order: Quests 1, Video 2, Direct IPC 3, Leaderboard 4, Runners 5, Diagnostics 6.",
+      },
+      {
+        type: "fix",
+        description:
+          "macOS conflict detection now rejects every .exe/.dll/.bat manifest target and requires real game install paths, eliminating the false-positive warning stack.",
+      },
+      {
+        type: "fix",
+        description:
+          "Discord is detected via a live discord-ipc socket connect or the running Discord.app process, so macOS no longer shows 'Discord offline'.",
+      },
+      {
+        type: "feat",
+        description:
+          "Win32-only quests use Direct Discord IPC instead of spawning fake .app stubs on macOS/Linux.",
+      },
+      {
+        type: "ui",
+        description:
+          "The Discord presence preview now follows the selected game or custom tooltip, with a monogram artwork tile and a live elapsed timer.",
+      },
+      {
+        type: "ui",
+        description:
+          "Quest cards gained ambient icon washes, geometric orb badges, semantic execution pills, an executable/Direct IPC mode popover, and live 15:00 progress rings.",
+      },
+      {
+        type: "ui",
+        description:
+          "Runner cards now mark the host build, dim incompatible targets, disable cross-OS sandbox spawns, and scroll full command previews with a fade mask.",
+      },
+      {
+        type: "feat",
+        description:
+          "Diagnostics scans discord-ipc-0 through discord-ipc-9 on mount across TMPDIR and /tmp, lighting every live socket in the topology and matrix.",
+      },
+      {
+        type: "ui",
+        description:
+          "Settings replaces the stray accent swatch with a labeled token chip; inputs use a crisp 1px luminance focus ring instead of thick blue outlines.",
+      },
+      {
+        type: "ui",
+        description:
+          "Legal, version history, settings, and setup surfaces now share 24px outer rhythm, masked scroll edges, and a 150ms scale/fade dialog transition with Back navigation in the setup guide.",
+      },
+      {
+        type: "feat",
+        description:
+          "Start Queue runs one quest at a time (15:30 each) to avoid Discord ignoring concurrent sessions.",
+      },
+    ],
+  },
   {
     version: "1.3.1",
     title: "Game Conflict Detection & Session Lifecycle Hardening",
     date: "November 17, 2026",
     releaseType: "patch",
-    isLatest: true,
     summary:
       "Runtime detection of competing game processes, guaranteed cleanup of emulated sessions on quit, an interactive per-catalog executable selector, and a premium UI pass with sliding indicators and spotlight surfaces.",
     highlights: [
