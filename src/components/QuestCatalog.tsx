@@ -61,7 +61,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const userPlatform = normalizeUserPlatform(currentOs);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedFilter, setSelectedFilter] = useState<"all" | "popular" | "darwin" | "win32" | "linux">("all");
+  const [selectedFilter, setSelectedFilter] = useState<"active" | "all" | "popular" | "darwin" | "win32" | "linux">("active");
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 24;
 
@@ -73,6 +73,13 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 
   // Inspect / Select Executables Modal State
   const [selectedGameForExecModal, setSelectedGameForExecModal] = useState<GameEntry | null>(null);
+
+  // Active verified quest IDs
+  const activeQuestIds = useMemo(() => ["1314682894106497096", "1124351901702570034", "363445589247131668", "1461154307171811401"], []);
+
+  const activeQuestGames = useMemo(() => {
+    return games.filter((g) => g.isLiveQuest || activeQuestIds.includes(g.id));
+  }, [games, activeQuestIds]);
 
   // Filter games based on search & category
   const filteredGames = useMemo(() => {
@@ -88,6 +95,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 
       if (!matchesSearch) return false;
 
+      if (selectedFilter === "active") return game.isLiveQuest || activeQuestIds.includes(game.id);
       if (selectedFilter === "popular") return game.isPopular;
       if (selectedFilter === "darwin") return game.executables.some((e) => e.os === "darwin");
       if (selectedFilter === "win32") return game.executables.some((e) => e.os === "win32");
@@ -97,10 +105,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 
     if (q) {
       result.sort((a, b) => {
-        // Active verified quest campaigns (Delta Force, Asphalt) prioritized at the very top
-        const activeQuestIds = ["1314682894106497096", "1124351901702570034"];
-        const aIsQuest = activeQuestIds.includes(a.id);
-        const bIsQuest = activeQuestIds.includes(b.id);
+        // Active verified quest campaigns (Delta Force, Asphalt, Roblox, Endfield) prioritized at top
+        const aIsQuest = a.isLiveQuest || activeQuestIds.includes(a.id);
+        const bIsQuest = b.isLiveQuest || activeQuestIds.includes(b.id);
         if (aIsQuest && !bIsQuest) return -1;
         if (!aIsQuest && bIsQuest) return 1;
 
@@ -125,7 +132,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     }
 
     return result;
-  }, [games, searchQuery, selectedFilter]);
+  }, [games, searchQuery, selectedFilter, activeQuestIds]);
 
   // Handle Search Input Change
   const handleSearchChange = (val: string) => {
@@ -134,7 +141,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   };
 
   // Handle Filter Change
-  const handleFilterChange = (filter: "all" | "popular" | "darwin" | "win32" | "linux") => {
+  const handleFilterChange = (filter: "active" | "all" | "popular" | "darwin" | "win32" | "linux") => {
     setSelectedFilter(filter);
     setCurrentPage(1);
   };
@@ -204,8 +211,48 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     setCustomExec("");
   };
 
+  const handleStartAllActive = async () => {
+    for (const g of activeQuestGames) {
+      const info = getGameExecInfo(g);
+      if (!activeExecNames.has(info.targetExec)) {
+        await onLaunchGame(g, info.targetExec);
+      }
+    }
+  };
+
   return (
     <div className="space-y-5">
+      {/* Active Quests Auto-Detected Hero Banner */}
+      <div className="bg-gradient-to-r from-purple-950/40 via-sky-950/30 to-blue-950/20 border border-purple-500/25 rounded-2xl p-5 backdrop-blur-md">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                <Sparkles className="w-3 h-3 text-purple-300" />
+                Active Discord Quests (Live)
+              </span>
+              <span className="text-[11px] text-zinc-400 font-mono">
+                {activeQuestGames.length} Campaigns Active
+              </span>
+            </div>
+            <h2 className="text-base font-bold text-white tracking-tight">
+              Delta Force &bull; Asphalt &bull; Roblox &bull; Arknights: Endfield
+            </h2>
+            <p className="text-xs text-zinc-400 mt-0.5 max-w-xl">
+              LunarQuest automatically detected active Discord quests with 700 Orbs rewards. Click below to start all active quests simultaneously in the background!
+            </p>
+          </div>
+
+          <button
+            onClick={handleStartAllActive}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/30 transition-all transform active:scale-98 shrink-0"
+          >
+            <Play className="w-3.5 h-3.5 fill-white" />
+            <span>Start All Active ({activeQuestGames.length})</span>
+          </button>
+        </div>
+      </div>
+
       {/* Search & Actions Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Sleek Search */}
@@ -254,6 +301,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/[0.06] pb-3 text-xs gap-2">
         <div className="flex items-center space-x-1 overflow-x-auto scrollbar-none">
           {[
+            { key: "active", label: `🔥 Active Quests (${activeQuestGames.length})` },
             { key: "all", label: "All Games" },
             { key: "popular", label: "Popular Quests" },
             { key: "darwin", label: "macOS (.app)" },
@@ -314,9 +362,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                       >
                         {game.name}
                       </h3>
-                      {game.id === "1314682894106497096" || game.id === "1124351901702570034" ? (
+                      {game.questReward || game.isLiveQuest || activeQuestIds.includes(game.id) ? (
                         <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/40 shrink-0 shadow-sm shadow-purple-500/20">
-                          <Sparkles className="w-2.5 h-2.5 text-purple-300" /> 700 Orbs
+                          <Sparkles className="w-2.5 h-2.5 text-purple-300" /> {game.questReward || "700 Orbs"}
                         </span>
                       ) : game.isPopular ? (
                         <span className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-sky-500/10 text-sky-300 border border-sky-500/20 shrink-0">

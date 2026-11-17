@@ -44,7 +44,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </button>
 
         {/* Minimal Center Navigation Tabs */}
-        <nav className="flex items-center p-0.5 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+        <nav className="flex items-center p-0.5 rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-x-auto scrollbar-none">
           {[
             { id: "catalog", label: "Quests", icon: Laptop },
             { id: "video", label: "Video Quests", icon: Film },
@@ -58,14 +58,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id as any)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 flex items-center space-x-1.5 ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-all duration-150 flex items-center space-x-1.5 ${
                   isCurrent
                     ? "bg-white/[0.08] text-white shadow-sm border border-white/[0.08]"
                     : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.02]"
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${isCurrent ? "text-sky-400" : "text-zinc-400"}`} />
-                <span>{item.label}</span>
+                <Icon className={`w-3.5 h-3.5 shrink-0 ${isCurrent ? "text-sky-400" : "text-zinc-400"}`} />
+                <span className="whitespace-nowrap">{item.label}</span>
               </button>
             );
           })}
