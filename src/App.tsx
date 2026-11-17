@@ -12,7 +12,9 @@ import { LegalDocsModal } from "./components/LegalDocsModal";
 import { UpdateModal } from "./components/UpdateModal";
 import { DiscordSupportModal } from "./components/DiscordSupportModal";
 import { OnboardingModal } from "./components/OnboardingModal";
+import { ChangelogModal } from "./components/ChangelogModal";
 import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
+import { CURRENT_VERSION } from "./data/changelog";
 import { GameEntry, ActiveGameRecord, DiscordIpcStatus, SystemDiagnosticInfo } from "./types";
 import { AlertCircle, CheckCircle } from "lucide-react";
 
@@ -27,6 +29,7 @@ export const App: React.FC = () => {
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [isDiscordModalOpen, setIsDiscordModalOpen] = useState(false);
   const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
+  const [isChangelogModalOpen, setIsChangelogModalOpen] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [isConnectingIpc, setIsConnectingIpc] = useState(false);
   const [isFetchingRemote, setIsFetchingRemote] = useState(false);
@@ -347,6 +350,7 @@ export const App: React.FC = () => {
         openUpdateModal={() => setIsUpdateModalOpen(true)}
         openDiscordModal={() => setIsDiscordModalOpen(true)}
         openOnboardingModal={() => setIsOnboardingModalOpen(true)}
+        openChangelogModal={() => setIsChangelogModalOpen(true)}
         systemInfo={systemInfo}
         ipcStatus={ipcStatus}
         activeCount={activeGames.length}
@@ -421,6 +425,13 @@ export const App: React.FC = () => {
             </a>
             <span>&bull;</span>
             <button
+              onClick={() => setIsChangelogModalOpen(true)}
+              className="hover:text-zinc-200 transition-colors"
+            >
+              Changelog (v{CURRENT_VERSION})
+            </button>
+            <span>&bull;</span>
+            <button
               onClick={() => setIsLegalModalOpen(true)}
               className="hover:text-zinc-200 transition-colors"
             >
@@ -432,6 +443,12 @@ export const App: React.FC = () => {
         </div>
       </footer>
 
+      {/* Version History & Changelog Modal */}
+      <ChangelogModal
+        isOpen={isChangelogModalOpen}
+        onClose={() => setIsChangelogModalOpen(false)}
+      />
+
       {/* Legal & Regulatory Modal */}
       <LegalDocsModal
         isOpen={isLegalModalOpen}
@@ -442,7 +459,8 @@ export const App: React.FC = () => {
       <UpdateModal
         isOpen={isUpdateModalOpen}
         onClose={() => setIsUpdateModalOpen(false)}
-        currentVersion="1.2.0"
+        currentVersion={CURRENT_VERSION}
+        openChangelog={() => setIsChangelogModalOpen(true)}
       />
 
       {/* The Lunar Org Discord Bot Support Modal */}

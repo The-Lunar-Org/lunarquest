@@ -27,10 +27,10 @@ const STORAGE_HANDLE_KEY = "lunarquest_leaderboard_handle";
 export function isLeaderboardOptedIn(): boolean {
   try {
     const val = localStorage.getItem(STORAGE_OPTIN_KEY);
-    // Enabled by default (returns true unless explicitly set to 'false' by user)
-    return val !== "false";
+    // Strict Opt-In under GDPR Art. 6(1)(a): Must default to false until user explicitly opts in
+    return val === "true";
   } catch {
-    return true;
+    return false;
   }
 }
 
