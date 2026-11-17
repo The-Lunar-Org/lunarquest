@@ -36,6 +36,12 @@ for (const entry of fs.readdirSync(targetAssets)) {
 
 fs.writeFileSync(path.join(publicRoot, "index.html"), landingHtmlContent);
 
+// Copy static public assets (install.sh, install.ps1, etc.) into the site root.
+const publicDir = path.join(root, "cloudflare-web", "public");
+if (fs.existsSync(publicDir)) {
+  fs.cpSync(publicDir, publicRoot, { recursive: true });
+}
+
 const fontSource = path.join(root, "public", "fonts");
 const fontTarget = path.join(publicRoot, "fonts");
 if (fs.existsSync(fontSource)) {

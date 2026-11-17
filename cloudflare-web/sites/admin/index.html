@@ -112,7 +112,7 @@
           <header class="ad-topbar">
             <div>
               <div class="ad-topbar-kicker" id="section-kicker">Overview</div>
-              <h2 id="section-title">Mission overview.</h2>
+              <h1 id="section-title">Mission overview.</h1>
             </div>
             <div class="ad-topbar-actions">
               <button type="button" class="ad-command-btn" id="palette-trigger">
@@ -128,6 +128,7 @@
 
           <div class="ad-content">
             <section class="ad-panel" data-panel="overview" aria-labelledby="overview-heading">
+              <h2 class="sr-only" id="overview-heading">Mission overview</h2>
               <div class="ad-kpis">
                 <article class="ad-kpi" data-spotlight><div class="ad-kpi-head"><span>Verified runners</span><span>01</span></div><div class="ad-kpi-value" id="stat-users">—</div><div class="ad-kpi-foot">Opt-in public records</div></article>
                 <article class="ad-kpi" data-spotlight><div class="ad-kpi-head"><span>Quests completed</span><span>02</span></div><div class="ad-kpi-value" id="stat-quests">—</div><div class="ad-kpi-foot">Verified completions</div></article>
@@ -246,7 +247,7 @@
               </div>
               <form class="ad-release-form" id="release-form">
                 <label>App version<input id="release-app" name="appVersion" inputmode="numeric" pattern="\d+\.\d+\.\d+" placeholder="1.4.0" required /></label>
-                <label>Installer build<input id="release-installer" name="installerVersion" inputmode="numeric" pattern="\d+\.\d+\.\d+" placeholder="1.3.1" required /></label>
+                <label>Installer build<input id="release-installer" name="installerVersion" inputmode="numeric" pattern="\d+\.\d+\.\d+" placeholder="1.4.0" required /></label>
                 <label>Channel<select id="release-channel" name="channel"><option value="stable">Stable</option><option value="beta">Beta</option></select></label>
                 <button type="submit" class="ad-btn ad-btn--primary" id="release-save">Save config</button>
               </form>

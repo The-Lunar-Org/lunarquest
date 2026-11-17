@@ -118,7 +118,7 @@ function setStatus(status) {
   state.status = status;
   const label = statusLabel(status);
   elements.headerStatus.dataset.state = status;
-  elements.headerStatusText.textContent = label;
+  elements.headerStatusText.textContent = `Edge ledger / ${label}`;
   elements.ledgerState.dataset.state = status;
   const ledgerText = elements.ledgerState.querySelector("span:last-child");
   if (ledgerText) ledgerText.textContent = label;
