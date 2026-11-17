@@ -4,6 +4,7 @@ import { Hero } from "./components/Hero";
 import { CommunitySignal } from "./components/CommunitySignal";
 import { ProductShowcase } from "./components/ProductShowcase";
 import { BentoGrid } from "./components/BentoGrid";
+import { FaqSection } from "./components/FaqSection";
 import { SpecsStrip } from "./components/SpecsStrip";
 import { ClosingCTA } from "./components/ClosingCTA";
 import { SiteFooter } from "./components/SiteFooter";
@@ -24,6 +25,7 @@ export const LandingPage: React.FC = () => (
       <CommunitySignal />
       <ProductShowcase />
       <BentoGrid />
+      <FaqSection />
       <SpecsStrip />
       <ClosingCTA />
     </main>

@@ -3,20 +3,20 @@ import { motion, useScroll, useSpring } from "framer-motion";
 import { ArrowUpRight, GitBranch } from "lucide-react";
 import { LunarMark, Wordmark } from "./LunarMark";
 import { MagneticLink } from "./MagneticLink";
-import { LEADERBOARD_URL, NAV_ITEMS, RELEASE } from "../content";
+import { LEADERBOARD_URL, NAV_ITEMS, PLATFORMS, RELEASE } from "../content";
+import { useDetectedPlatform } from "../lib/platform";
 
 export const SiteHeader: React.FC = () => {
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 30, restDelta: 0.001 });
+  const platform = useDetectedPlatform();
+  const platformInfo = platform === "unknown" ? null : PLATFORMS[platform];
+  const downloadHref = platformInfo?.href ?? RELEASE.releasePage;
 
   return (
     <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-black/95">
       <div className="mx-auto flex h-14 max-w-[1520px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
-        <a
-          href="#top"
-          aria-label="LunarQuest home"
-          className="group flex shrink-0 items-center gap-2.5 text-white"
-        >
+        <a href="#top" aria-label="LunarQuest home" className="group flex shrink-0 items-center gap-2.5 text-white">
           <LunarMark size={24} className="text-white" />
           <Wordmark />
           <span className="hidden border border-white/10 px-1.5 py-0.5 font-mono text-[9px] tracking-[0.04em] text-zinc-500 lg:inline">
@@ -24,7 +24,7 @@ export const SiteHeader: React.FC = () => {
           </span>
         </a>
 
-        <nav aria-label="Page sections" className="hidden items-center gap-7 md:flex">
+        <nav aria-label="Page sections" className="hidden items-center gap-6 md:flex">
           {NAV_ITEMS.map((item) => (
             <a
               key={item.href}
@@ -57,12 +57,13 @@ export const SiteHeader: React.FC = () => {
             <GitBranch className="h-4 w-4" strokeWidth={1.5} />
           </a>
           <MagneticLink
-            href={RELEASE.macos}
+            href={downloadHref}
             external
-            ariaLabel="Download LunarQuest for macOS"
+            ariaLabel={platformInfo ? `Download LunarQuest for ${platformInfo.label}` : "Open LunarQuest releases"}
             className="px-4 text-[11px]"
           >
             Download
+            {platformInfo && <span className="hidden lg:inline">for {platformInfo.label}</span>}
             <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
           </MagneticLink>
         </div>

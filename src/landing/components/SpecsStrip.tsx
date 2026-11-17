@@ -7,7 +7,7 @@ import { Crosshair } from "./Crosshair";
 export const SpecsStrip: React.FC = () => (
   <section id="specs" className="relative border-t border-white/[0.06] py-20 lg:py-28">
     <div className="mx-auto max-w-[1520px] px-4 sm:px-6 lg:px-10">
-      <SectionHeading index="04" eyebrow="Specification" title="Measured, not promised." />
+      <SectionHeading index="05" eyebrow="Specification" title="Measured, not promised." />
 
       <Reveal delay={0.06} className="mt-10 overflow-hidden border-y border-white/[0.08] py-3">
         <div className="ticker-track flex w-max" aria-hidden="true">

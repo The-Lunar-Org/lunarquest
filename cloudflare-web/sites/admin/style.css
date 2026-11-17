@@ -623,6 +623,20 @@ tbody tr:last-child td {
   font-size: 7px;
 }
 
+.footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.footer-legal a {
+  transition: color 180ms ease;
+}
+
+.footer-legal a:hover {
+  color: #fff;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

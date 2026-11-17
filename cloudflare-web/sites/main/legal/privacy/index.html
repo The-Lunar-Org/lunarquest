@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="What stays local, what the opt-in leaderboard receives, and how erasure works.">
+<title>Privacy Policy — LunarQuest</title>
+<link rel="icon" href="/lunar-mark.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/legal/legal.css">
+</head>
+<body>
+<div class="legal-grid" aria-hidden="true"></div>
+<header class="legal-header">
+  <a class="legal-brand" href="/" aria-label="LunarQuest home">
+    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="31" height="31" rx="6.5" stroke="currentColor" stroke-opacity="0.16"/><path d="M16 5.25 25.6 10.75v10.5L16 26.75 6.4 21.25v-10.5L16 5.25Z" stroke="currentColor" stroke-opacity="0.32" stroke-width="1.1"/><path d="M20.34 10.12a7.45 7.45 0 1 0 0 11.76 8.3 8.3 0 0 1 0-11.76Z" fill="currentColor"/><path d="M22.7 7.25v3.6M20.9 9.05h3.6" stroke="currentColor" stroke-opacity="0.72" stroke-width="1.1"/></svg>
+    <span>LUNARQUEST</span><span class="legal-badge">LEGAL</span>
+  </a>
+  <nav aria-label="Legal navigation">
+    <a href="/">Main site</a>
+    <a href="/legal/">All documents</a>
+    <a href="/#faq">FAQ</a>
+    <a href="https://lunarquest-leaderboard.pages.dev">Leaderboard</a>
+  </nav>
+</header>
+<main class="legal-shell">
+  <aside class="legal-sidebar">
+    <div class="legal-kicker">Legal / 02</div>
+    <h1>Privacy Policy</h1>
+    <p>What stays local, what the opt-in leaderboard receives, and how erasure works.</p>
+    <div class="legal-meta"><span>Source updated</span><span>November 17, 2026</span></div>
+    <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/" aria-current="page"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/legal/data/"><span>05</span>Data</a><a href="/legal/license/"><span>06</span>License</a></nav>
+  </aside>
+  <article class="legal-content">
+<p><strong>Last Revised: November 16, 2026</strong><br><strong>Effective Date: November 16, 2026</strong></p>
+<hr>
+<h3>PREAMBLE: ZERO-SURVEILLANCE ARCHITECTURAL COMMITMENT</h3>
+<p>Project Lunar and its contributors (&quot;Project Lunar&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) hold the fundamental privacy rights and digital autonomy of software users in the highest regard. LunarQuest (&quot;LunarQuest&quot;, the &quot;Application&quot;, or the &quot;Software&quot;) is fundamentally conceived, engineered, and maintained pursuant to an uncompromising <strong>Privacy-by-Design</strong> and <strong>Local-Execution-First</strong> paradigm.</p>
+<p>This Privacy Policy (&quot;Policy&quot;) provides exhaustive legal disclosure detailing how information is handled, processed, safeguarded, and isolated during the operation of LunarQuest across host operating systems including Apple macOS and Microsoft Windows.</p>
+<hr>
+<h3>1. SUMMARY OF PRIVACY COMMITMENTS</h3>
+<ul>
+<li><strong>Zero Account Credentials Ingested:</strong> We do NOT ask for, read, inspect, store, or transmit your Discord credentials, user authentication tokens, email addresses, passwords, or Multi-Factor Authentication (MFA) secrets.</li>
+<li><strong>Zero Remote Telemetry &amp; Tracking:</strong> We do NOT incorporate tracking cookies, remote analytics beacons, telemetry daemons, crash collectors, or fingerprinting scripts.</li>
+<li><strong>No Centralized Servers:</strong> Project Lunar operates no centralized user database, cloud ingestion infrastructure, or data brokering network.</li>
+<li><strong>100% Local Processing:</strong> Window generation, process orchestration, and IPC socket communications occur strictly on your physical machine.</li>
+<li><strong>Auditable &amp; Transparent Architecture:</strong> All process managers and network interfaces are fully documented for user transparency and verification.</li>
+</ul>
+<hr>
+<h3>2. CATEGORIES OF DATA PROCESSED &amp; SYSTEM ISOLATION</h3>
+<p>LunarQuest performs operations strictly within the perimeter of your local operating system environment. The specific categories of technical variables utilized are detailed below:</p>
+<h4>2.1 Local Process &amp; Window Title Variables</h4>
+<ul>
+<li><strong>Nature of Variable:</strong> Game executable identifiers, process names, and window title strings (e.g., <code>&quot;Warhammer 40,000: Space Marine 2&quot;</code> or <code>&quot;Lethal Company&quot;</code>).</li>
+<li><strong>Purpose &amp; Scope:</strong> Necessary to create lightweight local dummy windows and background processes that trigger the host operating system&#39;s process table and window server.</li>
+<li><strong>Storage &amp; Transmission:</strong> These strings reside transiently in system volatile random-access memory (RAM) and temporary user-space directories. They are never transmitted to any server operated by Project Lunar.</li>
+</ul>
+<h4>2.2 Local Inter-Process Communication (IPC) Socket Payloads</h4>
+<ul>
+<li><strong>Nature of Variable:</strong> Discord Application Identifiers (<code>client_id</code> / <code>app_id</code>), activity presence state descriptions, elapsed Unix epoch timestamps, and asset keys.</li>
+<li><strong>Purpose &amp; Scope:</strong> Formatted JSON payloads dispatched to the official local Discord desktop client through the standard local operating system IPC interface (Unix Domain Sockets on macOS/Linux at <code>/var/folders/.../discord-ipc-0</code> or Named Pipes on Windows at <code>\\.\pipe\discord-ipc-0</code>).</li>
+<li><strong>Storage &amp; Transmission:</strong> Data exchange is strictly intra-device (host machine loopback). No external network hop or proxy routing is executed.</li>
+</ul>
+<h4>2.3 Public API Directory Queries (Direct Client-Side)</h4>
+<ul>
+<li><strong>Nature of Variable:</strong> HTTP GET requests initiated to publicly accessible catalog endpoints (e.g., Discord&#39;s public detectable applications directory at <code>https://discord.com/api/applications/detectable</code> or static mirror endpoints).</li>
+<li><strong>Purpose &amp; Scope:</strong> To retrieve public lists of recognizable game titles, application IDs, and asset strings for user selection within the catalog user interface.</li>
+<li><strong>Storage &amp; Transmission:</strong> Standard client-side HTTPS queries dispatched directly from the user&#39;s network stack to the target CDN/server. No intermediary server owned or operated by Project Lunar captures or logs this transaction.</li>
+</ul>
+<hr>
+<h3>3. EXCLUSION OF THIRD-PARTY TRACKING AND TELEMETRY LIBRARIES</h3>
+<p>The Software does NOT integrate, bundle, or invoke any commercial software development kits (SDKs), advertising libraries, or telemetry instrumentation tools, including but not limited to:</p>
+<ul>
+<li>Google Analytics / Firebase Analytics;</li>
+<li>Sentry / Datadog / Bugsnag crash monitoring;</li>
+<li>Segment / Mixpanel user event telemetry;</li>
+<li>Advertising identifier attribution networks.</li>
+</ul>
+<p>The compiled executable artifacts are strictly limited to the necessary Tauri / Rust backend dependencies, native operating system bindings, and bundled frontend user interface assets.</p>
+<hr>
+<h3>4. LOCAL PERSISTENCE AND ARTIFACT LIFECYCLE</h3>
+<p><strong>4.1 Local User Preferences:</strong> Any configuration settings (such as UI theme selections, recently activated quest profiles, or favorite game templates) are stored exclusively in local user application storage (e.g., <code>localStorage</code> or local JSON configuration files within the operating system&#39;s designated app support directory).</p>
+<p><strong>4.2 Ephemeral Dummy Executable Storage:</strong> When the application generates dummy runner binaries or dummy application bundles to simulate games, these files are written into a dedicated local sandboxed workspace directory. Users maintain absolute control over these files and may delete them manually or utilize the in-app cleanup controls at any time.</p>
+<p><strong>4.3 Total Deletion &amp; Removal:</strong> Complete erasure of the Application and its generated local files can be accomplished at any moment simply by removing the application bundle (<code>LunarQuest.app</code>) from <code>/Applications</code> or deleting the application directory and associated local app data folders. No remote data unlinking or deletion requests are required, as no remote records exist.</p>
+<hr>
+<h3>5. CHILDREN’S PRIVACY AND STATUTORY COMPLIANCE</h3>
+<p><strong>5.1 COPPA Compliance:</strong> LunarQuest does not knowingly collect, harvest, solicit, or store personal information from children under the age of thirteen (13), or under the applicable age of digital consent specified by local jurisdiction (such as sixteen (16) under the European Union General Data Protection Regulation - GDPR).</p>
+<p><strong>5.2 Parental Inquiries:</strong> Because the Software operates purely as a local utility without unauthorized data retention capabilities, Project Lunar holds zero identifiable child data. Parents or legal guardians may inspect documentation or supervise the local computer environment directly.</p>
+<hr>
+<h3>6. INTERNATIONAL COMPLIANCE DISCLOSURES (GDPR, CCPA/CPRA)</h3>
+<p><strong>6.1 General Data Protection Regulation (GDPR - EU/EEA):</strong></p>
+<ul>
+<li>Under default operation, Project Lunar acts neither as a &quot;Data Controller&quot; nor as a &quot;Data Processor&quot; regarding end-user operational data, because no personal data is collected, stored, processed, or transmitted to any server controlled by Project Lunar.</li>
+<li>All operational data remains in the continuous custody and sovereign control of the user on their personal hardware.</li>
+<li>Where a user voluntarily chooses to participate in the public Community Leaderboard (Section 7), Project Lunar processes strictly non-sensitive telemetry pursuant to explicit opt-in consent under GDPR Article 6(1)(a).</li>
+</ul>
+<p><strong>6.2 California Consumer Privacy Act (CCPA) / California Privacy Rights Act (CPRA):</strong></p>
+<ul>
+<li>Project Lunar does NOT &quot;sell&quot;, &quot;share&quot;, or &quot;monetize&quot; consumer personal information as defined under the CCPA/CPRA.</li>
+<li>Project Lunar does not maintain behavioral advertising profiles or cross-context tracking databases.</li>
+</ul>
+<hr>
+<h3>7. PUBLIC GAMEPLAY TELEMETRY &amp; COMMUNITY LEADERBOARD (CLOUDFLARE EDGE SERVICE)</h3>
+<p><strong>7.1 Nature and Default Activation of Public Gameplay Telemetry:</strong>
+To coordinate community quest rewards and verify cross-platform runner stability, LunarQuest initiates basic, non-sensitive public gameplay telemetry by default upon launching quest emulation. <strong>No sensitive credentials, passwords, or personal communications are ever transmitted.</strong> Users retain absolute control and may opt out of telemetry at any time by toggling off &quot;Community Telemetry&quot; in the application settings or submitting a self-service data erasure request.</p>
+<p><strong>7.2 Permitted Telemetry Categories (Strictly Public &amp; Non-Sensitive):</strong>
+Pursuant to the principle of <strong>Data Minimization (GDPR Article 5(1)(c))</strong>, only the following non-sensitive attributes are collected:</p>
+<ol>
+<li><strong>Public Pseudonym / Handle:</strong> User-selected display alias (e.g., <code>AstroRunner#4021</code>) or public Discord username.</li>
+<li><strong>Public Discord Identifier:</strong> Public Discord snowflake ID for verified profile badge linking (e.g., <code>discord.com/users/&lt;snowflake&gt;</code>).</li>
+<li><strong>Avatar Glyph:</strong> Non-identifying visual vector glyph (e.g., Crown, Bolt, Rocket, Visor).</li>
+<li><strong>Operating System Platform:</strong> High-level platform architecture classification (<code>macOS arm64</code>, <code>Windows x64</code>, <code>Linux ELF</code>).</li>
+<li><strong>Quest Completion Statistics:</strong> The Discord Application ID, game title (e.g., <code>Delta Force</code>), quest campaign name, emulated duration in minutes, and estimated Orbs earned.</li>
+<li><strong>Cumulative Counters:</strong> Total count of completed quests, total minutes emulated, and ISO 8601 timestamps of quest completions.</li>
+<li><strong>Client Version:</strong> Semantic application version string (e.g., <code>1.1.0</code>).</li>
+</ol>
+<p><strong>7.3 Strictly Prohibited &amp; Protected Secrets (NEVER COLLECTED / ZERO SURVEILLANCE):</strong>
+Under NO circumstance does Project Lunar, LunarQuest, or the Cloudflare API request, intercept, inspect, ingest, or store:</p>
+<ul>
+<li><strong>Zero Discord Authentication Credentials:</strong> No user tokens, bot tokens, session cookies, OAuth tokens, or passwords. Attempting to harvest Discord tokens is strictly prohibited by our architecture.</li>
+<li><strong>Zero Discord Account Messages or Private Graphs:</strong> No direct messages (DMs), guild/server memberships, chat histories, friend lists, or email addresses.</li>
+<li><strong>Zero Personally Identifiable Information (PII):</strong> No real legal names, physical addresses, telephone numbers, or financial details.</li>
+<li><strong>Zero Local Filesystem Probing:</strong> No directory listings, username paths, or hardware serial numbers are collected.</li>
+</ul>
+<p><strong>7.4 Administrative Moderation &amp; Network Abuse Mitigation (IP Blacklisting):</strong>
+To safeguard the community network against DDoS attacks, automated scraping, bot spamming, and fraudulent quest spoofing, Cloudflare edge nodes monitor traffic anomalies. Project Lunar administrators reserve the right to enforce administrative actions against malicious actors, including:</p>
+<ul>
+<li>Immediate disqualification and removal from the public community leaderboard;</li>
+<li>Temporary or permanent IP address blacklisting (<code>IP Ban</code>);</li>
+<li>Forwarding abuse incident reports to designated security channels (<code>1572149879281688636</code>).</li>
+</ul>
+<p><strong>7.5 Data Retention and Right to be Forgotten (GDPR Article 17 / CCPA):</strong>
+Any user may exercise their <strong>Right to Erasure</strong> at any time:</p>
+<ul>
+<li>Users may submit a self-service purge request via the automated endpoint <code>POST /api/user/delete</code> or via the &quot;Request Data Erasure&quot; interface on the Cloudflare website.</li>
+<li>Upon receipt of the request, all records, handles, cumulative counters, and quest logs associated with the identifier are permanently and irreversibly expunged from the database within sixty (60) seconds.</li>
+</ul>
+<hr>
+<h3>8. SECURITY ARCHITECTURE &amp; LOCAL INTEGRITY</h3>
+<p>While LunarQuest transmits no data to Project Lunar, the security of the local machine remains of paramount importance:</p>
+<ul>
+<li><strong>Zero Privilege Escalation:</strong> LunarQuest executes entirely within standard user-space privileges and does not require administrative (<code>sudo</code> / root) elevation for normal operation.</li>
+<li><strong>Input Sanitization:</strong> Process arguments and window titles are sanitized prior to dispatching to operating system process management routines to prevent command injection vulnerabilities.</li>
+<li><strong>Secure Native IPC:</strong> Communications with the local Discord desktop client utilize standard operating system IPC socket access controls, preventing unauthorized cross-user interference on multi-user systems.</li>
+</ul>
+<hr>
+<h3>9. AMENDMENTS AND MODIFICATIONS TO THIS POLICY</h3>
+<p>Project Lunar reserves the prerogative to amend, revise, or refine this Privacy Policy at intervals to reflect architectural updates, regulatory requirements, or platform modifications. When changes are made, the revised Policy will be published within the repository and packaged with subsequent releases of the Software, bearing an updated &quot;Last Revised&quot; date. Users are encouraged to inspect this document periodically.</p>
+<hr>
+<h3>10. CONTACT INFORMATION</h3>
+<p>For formal legal, security, privacy, or data-handling inquiries regarding this Policy or the architectural safeguards of LunarQuest, you may contact the development and compliance team directly:</p>
+<ul>
+<li><strong>Email:</strong> <code>contact.theraj01@gmail.com</code></li>
+<li><strong>Issue Tracker:</strong> Official Project Lunar repository issue tracker.</li>
+</ul>
+</article>
+</main>
+<footer class="legal-footer">
+  <span>Project Lunar / independent software</span>
+  <div><a href="/legal/">Legal center</a><a href="mailto:contact.theraj01@gmail.com">Contact</a><a href="/">Back to LunarQuest</a></div>
+</footer>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { buildLegalDocs } from "./build-legal.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -35,5 +36,7 @@ const markSource = path.join(root, "public", "lunar-mark.svg");
 if (fs.existsSync(markSource)) {
   fs.copyFileSync(markSource, path.join(publicRoot, "lunar-mark.svg"));
 }
+
+buildLegalDocs(publicRoot);
 
 console.log("Cloudflare Pages output prepared in cloudflare-web/sites/main.");
