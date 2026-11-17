@@ -1,6 +1,18 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { X, RefreshCw, Download, CheckCircle2, AlertCircle, Sparkles, ExternalLink, History } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  DownloadCloud,
+  ExternalLink,
+  History,
+  RefreshCw,
+} from "lucide-react";
+import { toErrorMessage } from "../lib/errors";
+import { Button } from "./ui/Button";
+import { Dialog, DialogActions } from "./ui/Dialog";
 
 interface ReleaseInfo {
   tag_name: string;
@@ -40,212 +52,159 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       let rawJson = "";
       try {
         rawJson = await invoke<string>("fetch_latest_github_release");
-      } catch (backendErr) {
-        // Fallback to direct fetch if running in browser dev
+      } catch {
         const response = await fetch(
           "https://api.github.com/repos/The-Lunar-Org/lunarquest/releases/latest",
-          {
-            headers: {
-              Accept: "application/vnd.github.v3+json",
-            },
-          }
+          { headers: { Accept: "application/vnd.github.v3+json" } }
         );
-        if (!response.ok) {
-          throw new Error(`GitHub API responded with status ${response.status}`);
-        }
+        if (!response.ok) throw new Error(`GitHub API responded with status ${response.status}`);
         rawJson = await response.text();
       }
 
-      const data: ReleaseInfo = JSON.parse(rawJson);
+      const data = JSON.parse(rawJson) as ReleaseInfo;
       setRelease(data);
-
-      const latestVer = data.tag_name.replace(/^v/, "").trim();
-      const currentVer = currentVersion.replace(/^v/, "").trim();
-      setHasUpdate(latestVer !== currentVer);
-    } catch (err: any) {
-      console.error("Update check failed:", err);
-      setError(err?.message || "Failed to check for updates");
+      setHasUpdate(
+        data.tag_name.replace(/^v/, "").trim() !== currentVersion.replace(/^v/, "").trim()
+      );
+    } catch (nextError) {
+      setError(toErrorMessage(nextError, "Failed to check for updates"));
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (isOpen) {
-      checkForUpdates();
-    }
+    if (isOpen) void checkForUpdates();
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
-  const dmgAsset = release?.assets.find((a) => a.name.endsWith(".dmg"));
-  const exeAsset = release?.assets.find((a) => a.name.endsWith(".exe"));
-  const linuxAsset = release?.assets.find((a) => a.name.includes("linux"));
+  const dmgAsset = release?.assets.find((asset) => asset.name.endsWith(".dmg"));
+  const exeAsset = release?.assets.find((asset) => asset.name.endsWith(".exe"));
+  const linuxAsset = release?.assets.find((asset) => asset.name.includes("linux"));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200">
-      <div className="bg-[#0a0d16] border border-white/[0.08] rounded-2xl max-w-lg w-full flex flex-col shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between bg-black/40">
-          <div className="flex items-center space-x-2.5">
-            <div className="p-2 rounded-xl bg-sky-500/10 border border-sky-400/20 text-sky-400">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-white tracking-tight">
-                LunarQuest Auto-Updater
-              </h3>
-              <p className="text-[11px] text-zinc-400 font-mono">
-                Current installed build: v{currentVersion.replace(/^v/, "")}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-zinc-400 hover:text-white transition-all border border-white/[0.06]"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 space-y-4">
-          {loading && (
-            <div className="py-8 flex flex-col items-center justify-center space-y-3">
-              <RefreshCw className="w-6 h-6 text-sky-400 animate-spin" />
-              <p className="text-xs text-zinc-400 font-mono">Querying GitHub release channel...</p>
-            </div>
-          )}
-
-          {error && (
-            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-start space-x-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold">Unable to fetch latest release</p>
-                <p className="text-[11px] text-rose-400 mt-0.5">{error}</p>
-              </div>
-            </div>
-          )}
-
-          {!loading && release && !hasUpdate && (
-            <div className="py-6 flex flex-col items-center justify-center text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shadow-inner">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <div>
-                <h4 className="text-sm font-semibold text-white">You're on the latest version!</h4>
-                <p className="text-xs text-zinc-400 mt-1">
-                  LunarQuest {release.tag_name} is the most recent release. No updates required.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {!loading && release && hasUpdate && (
-            <div className="space-y-4">
-              <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-400/20 flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] font-mono uppercase text-sky-400 font-bold tracking-wider">
-                    New Version Available
-                  </span>
-                  <h4 className="text-sm font-bold text-white mt-0.5">
-                    LunarQuest {release.tag_name}
-                  </h4>
-                </div>
-                <a
-                  href={release.html_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-black text-xs font-semibold flex items-center space-x-1.5 shadow-md shadow-sky-500/20"
-                >
-                  <span>View Release</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-
-              {/* Release Notes */}
-              <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-3.5 max-h-48 overflow-y-auto">
-                <span className="text-[11px] font-semibold text-zinc-300 block mb-1">
-                  Release Highlights:
-                </span>
-                <p className="text-xs text-zinc-400 whitespace-pre-wrap font-sans leading-relaxed">
-                  {release.body || "Performance enhancements, game profiles update, and bug fixes."}
-                </p>
-              </div>
-
-              {/* Download Assets */}
-              <div className="space-y-2">
-                <span className="text-[11px] font-semibold text-zinc-300 block">
-                  Quick Install Downloads:
-                </span>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  {dmgAsset && (
-                    <a
-                      href={dmgAsset.browser_download_url}
-                      className="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] text-zinc-200"
-                    >
-                      <span className="truncate">macOS (.dmg)</span>
-                      <Download className="w-3.5 h-3.5 text-sky-400 shrink-0 ml-1.5" />
-                    </a>
-                  )}
-                  {exeAsset && (
-                    <a
-                      href={exeAsset.browser_download_url}
-                      className="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] text-zinc-200"
-                    >
-                      <span className="truncate">Windows (.exe)</span>
-                      <Download className="w-3.5 h-3.5 text-sky-400 shrink-0 ml-1.5" />
-                    </a>
-                  )}
-                  {linuxAsset && (
-                    <a
-                      href={linuxAsset.browser_download_url}
-                      className="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] text-zinc-200 col-span-2"
-                    >
-                      <span className="truncate">Linux (x86_64 ELF)</span>
-                      <Download className="w-3.5 h-3.5 text-sky-400 shrink-0 ml-1.5" />
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="px-5 py-3 border-t border-white/[0.06] bg-black/40 flex items-center justify-between text-xs">
-          <div className="flex items-center space-x-3">
-            <button
-              onClick={checkForUpdates}
-              disabled={loading}
-              className="flex items-center space-x-1.5 text-zinc-400 hover:text-white transition-all disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-sky-400" : ""}`} />
-              <span>Check Again</span>
-            </button>
-
-            {openChangelog && (
-              <button
-                onClick={() => {
-                  onClose();
-                  openChangelog();
-                }}
-                className="flex items-center space-x-1 text-zinc-400 hover:text-white transition-all"
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title="Software update"
+      description={`Installed build v${currentVersion.replace(/^v/, "")}.`}
+      icon={<DownloadCloud className="h-4 w-4" />}
+      size="md"
+      footer={
+        <DialogActions
+          leading={
+            <div className="flex items-center gap-3">
+              <Button
+                compact
+                variant="ghost"
+                icon={<RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />}
+                disabled={loading}
+                onClick={() => void checkForUpdates()}
               >
-                <History className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Full Changelog</span>
-              </button>
-            )}
+                Check again
+              </Button>
+              {openChangelog && (
+                <Button
+                  compact
+                  variant="ghost"
+                  icon={<History className="h-3.5 w-3.5" />}
+                  onClick={() => {
+                    onClose();
+                    openChangelog();
+                  }}
+                >
+                  Changelog
+                </Button>
+              )}
+            </div>
+          }
+          primary={<Button onClick={onClose}>Close</Button>}
+        />
+      }
+    >
+      {loading && (
+        <div className="flex flex-col items-center justify-center gap-3 py-12">
+          <RefreshCw className="h-5 w-5 animate-spin text-[var(--text-tertiary)]" />
+          <p className="font-mono text-[10px] text-[var(--text-tertiary)]">Querying GitHub release channel</p>
+        </div>
+      )}
+
+      {error && (
+        <div className="flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[color-mix(in_srgb,var(--danger)_30%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--danger)_7%,transparent)] p-3 text-[var(--danger)]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <p className="text-[11px] font-medium">Unable to fetch the latest release</p>
+            <p className="mt-0.5 font-mono text-[9.5px] opacity-80">{error}</p>
+          </div>
+        </div>
+      )}
+
+      {!loading && release && !hasUpdate && (
+        <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+          <div className="flex h-10 w-10 items-center justify-center rounded-[var(--control-radius)] border border-[color-mix(in_srgb,var(--success)_30%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_8%,transparent)] text-[var(--success)]">
+            <CheckCircle2 className="h-5 w-5" />
+          </div>
+          <div>
+            <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">You are current</h3>
+            <p className="mt-1 text-[10.5px] text-[var(--text-secondary)]">
+              {release.tag_name} is the latest release.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {!loading && release && hasUpdate && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3 rounded-[var(--control-radius)] border border-[var(--border-strong)] bg-[var(--surface-sunken)] p-3.5">
+            <div>
+              <div className="section-label">New version</div>
+              <div className="mt-1 text-[14px] font-semibold text-[var(--text-primary)]">
+                LunarQuest {release.tag_name}
+              </div>
+            </div>
+            <Button
+              compact
+              variant="primary"
+              trailingIcon={<ExternalLink className="h-3 w-3" />}
+              onClick={() => {
+                openUrl(release.html_url).catch(() => window.open(release.html_url, "_blank"));
+              }}
+            >
+              Release
+            </Button>
           </div>
 
-          <button
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 hover:text-white border border-white/[0.06] transition-all"
-          >
-            Close
-          </button>
+          <div className="max-h-52 overflow-y-auto rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+            <div className="section-label">Release highlights</div>
+            <p className="mt-1.5 whitespace-pre-wrap text-[10.5px] leading-5 text-[var(--text-secondary)] select-text">
+              {release.body || "Performance updates and bug fixes."}
+            </p>
+          </div>
+
+          <div>
+            <div className="section-label mb-1.5">Install packages</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { asset: dmgAsset, label: "macOS DMG" },
+                { asset: exeAsset, label: "Windows EXE" },
+                { asset: linuxAsset, label: "Linux package" },
+              ]
+                .filter((entry) => entry.asset)
+                .map((entry) => (
+                  <a
+                    key={entry.label}
+                    href={entry.asset?.browser_download_url}
+                    className="flex items-center justify-between gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] px-2.5 py-2 text-[10px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                  >
+                    <span className="truncate">{entry.label}</span>
+                    <Download className="h-3.5 w-3.5 shrink-0" />
+                  </a>
+                ))}
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+    </Dialog>
   );
 };

@@ -1,6 +1,10 @@
-import React, { useState, useEffect } from "react";
-import { Radio, Power, CheckCircle2, AlertCircle, Info, Sparkles } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { CheckCircle2, Info, Power, Radio, Sparkles } from "lucide-react";
 import { DiscordIpcStatus } from "../types";
+import { usePlatform } from "../platform/PlatformProvider";
+import { Button } from "./ui/Button";
+import { Field, Input } from "./ui/Input";
+import { Switch } from "./ui/Switch";
 
 interface DirectIpcControllerProps {
   ipcStatus: DiscordIpcStatus | null;
@@ -64,6 +68,7 @@ export const DirectIpcController: React.FC<DirectIpcControllerProps> = ({
   prefillClientId,
   prefillGameName,
 }) => {
+  const { actualOs } = usePlatform();
   const [clientId, setClientId] = useState(prefillClientId || "1261405904797044819");
   const [details, setDetails] = useState("Playing Quest Session");
   const [state, setState] = useState("In-Game");
@@ -72,9 +77,7 @@ export const DirectIpcController: React.FC<DirectIpcControllerProps> = ({
   const [includeTimestamp, setIncludeTimestamp] = useState(true);
 
   useEffect(() => {
-    if (prefillClientId) {
-      setClientId(prefillClientId);
-    }
+    if (prefillClientId) setClientId(prefillClientId);
     if (prefillGameName) {
       setLargeImageText(prefillGameName);
       setDetails(`Playing ${prefillGameName}`);
@@ -83,193 +86,188 @@ export const DirectIpcController: React.FC<DirectIpcControllerProps> = ({
 
   const isConnected = ipcStatus?.is_connected ?? false;
 
-  const handleApplyPreset = (preset: typeof PRESET_QUESTS[0]) => {
-    setClientId(preset.id);
-    setDetails(preset.details);
-    setState(preset.state);
-    setLargeImageKey(preset.imageKey);
-    setLargeImageText(preset.name);
-  };
-
-  const handleConnect = () => {
+  const connect = () => {
     if (!clientId.trim()) return;
-    const now = Math.floor(Date.now() / 1000);
-    onConnectIpc(
+    void onConnectIpc(
       clientId.trim(),
       details.trim() || undefined,
       state.trim() || undefined,
       largeImageKey.trim() || undefined,
       largeImageText.trim() || undefined,
-      includeTimestamp ? now : undefined
+      includeTimestamp ? Math.floor(Date.now() / 1000) : undefined
     );
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-5">
-      {/* Sleek Minimal Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+    <div className="space-y-4">
+      <header className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-3">
         <div>
-          <h2 className="text-base font-semibold text-white tracking-tight flex items-center gap-2">
-            <Radio className="w-4 h-4 text-sky-400" />
-            <span>Direct Discord IPC Bridge</span>
-          </h2>
-          <p className="text-xs text-zinc-400 mt-0.5">
-            Set real-time Rich Presence via your local Discord client socket without running external windows.
+          <h1 className="text-[18px] font-semibold tracking-tight text-[var(--text-primary)]">Direct Discord IPC</h1>
+          <p className="mt-0.5 max-w-xl text-[11px] leading-5 text-[var(--text-secondary)]">
+            Write Rich Presence activity directly to the local Discord client without spawning a runner window.
           </p>
         </div>
+        <span className="flex shrink-0 items-center gap-1.5 rounded border border-[var(--border-subtle)] px-2 py-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+          <span className={`h-1.5 w-1.5 rounded-full ${isConnected ? "bg-[var(--success)]" : "bg-[var(--text-tertiary)]"}`} />
+          {isConnected ? "Connected" : "Ready"}
+        </span>
+      </header>
 
-        {/* Live Status Badge */}
-        <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-white/[0.03] border border-white/[0.08] text-xs font-mono">
-          <span
-            className={`w-2 h-2 rounded-full ${
-              isConnected ? "bg-emerald-400 animate-pulse" : "bg-zinc-600"
-            }`}
-          />
-          <span className={isConnected ? "text-emerald-300 font-semibold" : "text-zinc-400"}>
-            {isConnected ? "Connected" : "Disconnected"}
-          </span>
-        </div>
-      </div>
-
-      {/* Preset Quick-Fill Pills */}
-      <div>
-        <div className="text-[11px] font-mono text-zinc-400 mb-2 flex items-center gap-1.5">
-          <Sparkles className="w-3 h-3 text-sky-400" />
-          <span>Quick Quest Presets:</span>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {PRESET_QUESTS.map((preset) => (
-            <button
-              key={preset.id}
-              onClick={() => handleApplyPreset(preset)}
-              disabled={isConnected}
-              className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all ${
-                clientId === preset.id
-                  ? "bg-sky-500/15 text-sky-300 border-sky-500/30"
-                  : "bg-white/[0.02] hover:bg-white/[0.05] text-zinc-400 hover:text-zinc-200 border-white/[0.06]"
-              } disabled:opacity-50`}
-            >
-              {preset.name}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Parameters Form Card */}
-      <div className="rounded-xl p-5 bg-white/[0.02] border border-white/[0.07] space-y-4">
-        <div>
-          <label className="block text-xs font-medium text-zinc-300 mb-1">
-            Discord Application ID (Client ID) <span className="text-rose-400">*</span>
-          </label>
-          <input
-            type="text"
-            disabled={isConnected}
-            value={clientId}
-            onChange={(e) => setClientId(e.target.value)}
-            placeholder="e.g., 1261405904797044819"
-            className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/[0.08] font-mono text-xs text-white focus:outline-none focus:border-sky-500/50 disabled:opacity-60"
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1">
-              Details (State Line 1)
-            </label>
-            <input
-              type="text"
-              disabled={isConnected}
-              value={details}
-              onChange={(e) => setDetails(e.target.value)}
-              placeholder="e.g., Campaign Mode"
-              className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/[0.08] text-xs text-white focus:outline-none focus:border-sky-500/50 disabled:opacity-60"
-            />
+            <div className="mb-2 flex items-center gap-1.5 section-label">
+              <Sparkles className="h-3 w-3" />
+              Quick presets
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {PRESET_QUESTS.map((preset) => (
+                <Button
+                  key={preset.id}
+                  compact
+                  variant={clientId === preset.id ? "primary" : "secondary"}
+                  disabled={isConnected}
+                  onClick={() => {
+                    setClientId(preset.id);
+                    setDetails(preset.details);
+                    setState(preset.state);
+                    setLargeImageKey(preset.imageKey);
+                    setLargeImageText(preset.name);
+                  }}
+                >
+                  {preset.name}
+                </Button>
+              ))}
+            </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1">
-              State (State Line 2)
-            </label>
-            <input
-              type="text"
-              disabled={isConnected}
-              value={state}
-              onChange={(e) => setState(e.target.value)}
-              placeholder="e.g., In Battle"
-              className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/[0.08] text-xs text-white focus:outline-none focus:border-sky-500/50 disabled:opacity-60"
-            />
-          </div>
+          <div className="rounded-[var(--window-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-4">
+            <div className="space-y-4">
+              <Field label="Discord application ID" required hint="Numeric snowflake">
+                <Input
+                  value={clientId}
+                  onChange={(event) => setClientId(event.target.value)}
+                  disabled={isConnected}
+                  placeholder="1261405904797044819"
+                  className="font-mono"
+                />
+              </Field>
 
-          <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1">
-              Large Image Asset Key
-            </label>
-            <input
-              type="text"
-              disabled={isConnected}
-              value={largeImageKey}
-              onChange={(e) => setLargeImageKey(e.target.value)}
-              placeholder="e.g., space_marine_2"
-              className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/[0.08] font-mono text-xs text-white focus:outline-none focus:border-sky-500/50 disabled:opacity-60"
-            />
-          </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Details">
+                  <Input
+                    value={details}
+                    onChange={(event) => setDetails(event.target.value)}
+                    disabled={isConnected}
+                    placeholder="Campaign mode"
+                  />
+                </Field>
+                <Field label="State">
+                  <Input
+                    value={state}
+                    onChange={(event) => setState(event.target.value)}
+                    disabled={isConnected}
+                    placeholder="In battle"
+                  />
+                </Field>
+                <Field label="Large image key">
+                  <Input
+                    value={largeImageKey}
+                    onChange={(event) => setLargeImageKey(event.target.value)}
+                    disabled={isConnected}
+                    placeholder="game_icon"
+                    className="font-mono"
+                  />
+                </Field>
+                <Field label="Hover tooltip">
+                  <Input
+                    value={largeImageText}
+                    onChange={(event) => setLargeImageText(event.target.value)}
+                    disabled={isConnected}
+                    placeholder="Space Marine 2"
+                  />
+                </Field>
+              </div>
 
-          <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1">
-              Hover Tooltip Text
-            </label>
-            <input
-              type="text"
-              disabled={isConnected}
-              value={largeImageText}
-              onChange={(e) => setLargeImageText(e.target.value)}
-              placeholder="e.g., Space Marine 2"
-              className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/[0.08] text-xs text-white focus:outline-none focus:border-sky-500/50 disabled:opacity-60"
-            />
+              <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-3.5">
+                <div>
+                  <div className="text-[11px] font-medium text-[var(--text-primary)]">Elapsed timer</div>
+                  <div className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">
+                    Include the current session start time in presence.
+                  </div>
+                </div>
+                <Switch
+                  checked={includeTimestamp}
+                  onCheckedChange={setIncludeTimestamp}
+                  label="Include elapsed timer"
+                  disabled={isConnected}
+                />
+              </div>
+
+              <div className="flex justify-end border-t border-[var(--border-subtle)] pt-3.5">
+                {isConnected ? (
+                  <Button
+                    variant="danger"
+                    icon={<Power className="h-3.5 w-3.5" />}
+                    onClick={() => void onDisconnectIpc()}
+                  >
+                    Disconnect IPC
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
+                    icon={<Radio className="h-3.5 w-3.5" />}
+                    loading={isConnecting}
+                    disabled={!clientId.trim()}
+                    onClick={connect}
+                  >
+                    {isConnecting ? "Connecting" : "Connect Discord IPC"}
+                  </Button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Timestamp Option */}
-        <label className="flex items-center space-x-2 text-xs text-zinc-400 cursor-pointer pt-1">
-          <input
-            type="checkbox"
-            disabled={isConnected}
-            checked={includeTimestamp}
-            onChange={(e) => setIncludeTimestamp(e.target.checked)}
-            className="rounded border-white/20 bg-black/40 text-sky-500 focus:ring-0"
-          />
-          <span>Include live elapsed timer in Presence status (recommended for quest tracking)</span>
-        </label>
+        <aside className="space-y-3">
+          <div className="rounded-[var(--window-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-4">
+            <div className="section-label">Transport</div>
+            <div className="mt-2 space-y-2.5 text-[10.5px]">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[var(--text-tertiary)]">Protocol</span>
+                <span className="font-mono text-[var(--text-secondary)]">Discord IPC</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[var(--text-tertiary)]">Socket</span>
+                <span className="truncate font-mono text-[var(--text-secondary)] select-text">
+                  {actualOs === "windows" ? "\\\\.\\pipe\\discord-ipc-0" : "discord-ipc-0"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[var(--text-tertiary)]">State</span>
+                <span className={`flex items-center gap-1 font-mono ${isConnected ? "text-[var(--success)]" : "text-[var(--text-secondary)]"}`}>
+                  {isConnected && <CheckCircle2 className="h-3 w-3" />}
+                  {isConnected ? "active" : "idle"}
+                </span>
+              </div>
+              {ipcStatus?.active_client_id && (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[var(--text-tertiary)]">Client</span>
+                  <span className="truncate font-mono text-[var(--text-secondary)]">{ipcStatus.active_client_id}</span>
+                </div>
+              )}
+            </div>
+          </div>
 
-        {/* Action Controls */}
-        <div className="flex items-center justify-end space-x-2 pt-3 border-t border-white/[0.06]">
-          {isConnected ? (
-            <button
-              onClick={onDisconnectIpc}
-              className="flex items-center space-x-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 transition-all"
-            >
-              <Power className="w-3.5 h-3.5" />
-              <span>Disconnect IPC Session</span>
-            </button>
-          ) : (
-            <button
-              onClick={handleConnect}
-              disabled={isConnecting || !clientId.trim()}
-              className="flex items-center space-x-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-black transition-all disabled:opacity-50 active:scale-98"
-            >
-              <Radio className="w-3.5 h-3.5" />
-              <span>{isConnecting ? "Connecting to Discord..." : "Connect Discord IPC"}</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* IPC Socket Discovery Note */}
-      <div className="flex items-start space-x-2.5 p-3 rounded-xl bg-white/[0.02] border border-white/[0.05] text-xs text-zinc-400">
-        <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
-        <p className="leading-relaxed text-[11px]">
-          Direct IPC writes packet frames (Opcode 0 handshake & Opcode 1 SET_ACTIVITY) directly to Discord's local Unix Domain Socket or Windows Named Pipe. Ensure the official Discord desktop client is open on your machine.
-        </p>
+          <div className="flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3 text-[10px] leading-5 text-[var(--text-secondary)]">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
+            <span>
+              {actualOs === "windows"
+                ? "Direct named-pipe IPC is unavailable on Windows. Use a runner session for presence detection."
+                : "Local Unix socket frames are sent only to the Discord desktop client on this device."}
+            </span>
+          </div>
+        </aside>
       </div>
     </div>
   );

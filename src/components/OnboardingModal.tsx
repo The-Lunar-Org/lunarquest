@@ -1,20 +1,19 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  X,
-  CheckCircle2,
-  Video,
-  ShieldCheck,
-  Volume2,
-  Heart,
   ArrowRight,
-  Scale,
-  FileText,
-  AlertTriangle,
+  CheckCircle2,
+  Heart,
   Info,
+  Scale,
+  ShieldCheck,
+  Video,
+  Volume2,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import { questAudio } from "../utils/audioChime";
+import { Button } from "./ui/Button";
+import { Dialog } from "./ui/Dialog";
 
 interface OnboardingModalProps {
   isOpen: boolean;
@@ -30,184 +29,179 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   onOpenLegal,
 }) => {
   const [currentStep, setCurrentStep] = useState(0);
-  const [hasPreviouslyAccepted, setHasPreviouslyAccepted] = useState(false);
+  const [hasPreviouslyAccepted, setHasPreviouslyAccepted] = useState(
+    () => localStorage.getItem("lunarquest_eula_accepted_v1") === "true"
+  );
   const [agreeEula, setAgreeEula] = useState(false);
   const [agreeDisclaimer, setAgreeDisclaimer] = useState(false);
 
   useEffect(() => {
-    if (isOpen) {
-      invoke<boolean>("check_onboarding_accepted")
-        .then((accepted) => {
-          if (accepted) {
-            setHasPreviouslyAccepted(true);
-            setAgreeEula(true);
-            setAgreeDisclaimer(true);
-          } else {
-            const local = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
-            setHasPreviouslyAccepted(local);
-            if (local) {
-              setAgreeEula(true);
-              setAgreeDisclaimer(true);
-            }
-          }
-        })
-        .catch(() => {
-          const accepted = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
-          setHasPreviouslyAccepted(accepted);
-          if (accepted) {
-            setAgreeEula(true);
-            setAgreeDisclaimer(true);
-          }
-        });
-    }
+    if (!isOpen) return;
+    setCurrentStep(0);
+    invoke<boolean>("check_onboarding_accepted")
+      .then((accepted) => {
+        const localAccepted = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
+        const nextAccepted = accepted || localAccepted;
+        setHasPreviouslyAccepted(nextAccepted);
+        if (nextAccepted) {
+          setAgreeEula(true);
+          setAgreeDisclaimer(true);
+        }
+      })
+      .catch(() => {
+        const accepted = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
+        setHasPreviouslyAccepted(accepted);
+        if (accepted) {
+          setAgreeEula(true);
+          setAgreeDisclaimer(true);
+        }
+      });
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  const detected = detectedOs.toLowerCase();
+  const osName =
+    detected.includes("mac") || detected.includes("darwin")
+      ? "macOS"
+      : detected.includes("win")
+        ? "Windows"
+        : "Linux";
 
-  const osName = detectedOs.toLowerCase().includes("win")
-    ? "Windows"
-    : detectedOs.toLowerCase().includes("linux")
-    ? "Linux"
-    : "macOS";
-
-  const handleOpenKofi = () => {
+  const openKofi = () => {
     const url = "https://ko-fi.com/1tslunar";
     openUrl(url).catch(() => window.open(url, "_blank"));
   };
 
   const steps = [
     {
-      title: "Zero-Ban Architecture",
-      subtitle: `Tailored for ${osName}`,
+      title: "Local-only architecture",
+      subtitle: `Configured for ${osName}`,
       icon: ShieldCheck,
       content: (
-        <div className="space-y-3 text-xs text-zinc-300">
-          <p className="leading-relaxed">
-            LunarQuest emulates legitimate game activity without ever accessing, requesting, or copying your private Discord authorization token.
+        <div className="space-y-3">
+          <p className="text-[10.5px] leading-5 text-[var(--text-secondary)]">
+            LunarQuest emulates game activity without reading, requesting, or copying your Discord authorization token.
           </p>
-          <div className="bg-black/60 border border-white/10 rounded-xl p-3 space-y-2">
-            <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
-              <span>HOST ARCHITECTURE</span>
-              <span className="text-white font-semibold">{osName} Native Runner</span>
+          <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] py-1.5 font-mono text-[9.5px]">
+              <span className="text-[var(--text-tertiary)]">HOST ARCHITECTURE</span>
+              <span className="text-[var(--text-primary)]">{osName} native runner</span>
             </div>
-            <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
-              <span>DISCORD IPC BRIDGE</span>
-              <span className="text-emerald-400 font-semibold">Active Socket Connected</span>
+            <div className="flex items-center justify-between py-1.5 font-mono text-[9.5px]">
+              <span className="text-[var(--text-tertiary)]">DISCORD IPC</span>
+              <span className="text-[var(--success)]">Local socket</span>
             </div>
           </div>
-          <p className="text-[11px] text-zinc-500">
-            Discord validates the spawned window title against its official detectable game database. Keep the window open in the background to progress quests.
+          <p className="text-[10px] leading-5 text-[var(--text-tertiary)]">
+            Discord validates the spawned process and window title against its detectable game list. Keep the runner
+            window open in the background while a quest is active.
           </p>
         </div>
       ),
     },
     {
-      title: "Simultaneous Quests & Sound",
-      subtitle: "15-Minute Countdown Alert",
+      title: "Concurrent quests and sound",
+      subtitle: "Fifteen-minute completion",
       icon: Volume2,
       content: (
-        <div className="space-y-3 text-xs text-zinc-300">
-          <p className="leading-relaxed">
-            Run all active Discord quests in parallel with 1 click. You don't have to wait 15 minutes per game one by one.
+        <div className="space-y-3">
+          <p className="text-[10.5px] leading-5 text-[var(--text-secondary)]">
+            Run active campaigns in parallel instead of waiting fifteen minutes per game.
           </p>
-          <div className="bg-black/60 border border-white/10 rounded-xl p-3 flex items-center justify-between">
+          <div className="flex items-center justify-between rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
             <div>
-              <div className="font-semibold text-white">Audio Claim Alert</div>
-              <div className="text-[11px] text-zinc-500">Chimes when quest threshold is reached</div>
+              <div className="text-[11px] font-medium text-[var(--text-primary)]">Quest claim chime</div>
+              <div className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">Four-note alert at completion</div>
             </div>
-            <button
-              onClick={() => questAudio.playClaimChime()}
-              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/10 text-white font-mono text-[11px] transition-all"
-            >
-              Test Chime
-            </button>
+            <Button compact onClick={() => questAudio.playClaimChime()}>
+              Test chime
+            </Button>
           </div>
-          <p className="text-[11px] text-zinc-500">
-            When the timer hits 15:00, you will hear the Lunar Claim Chime alerting you that your 700+ Orbs are ready to claim in Discord.
+          <p className="text-[10px] leading-5 text-[var(--text-tertiary)]">
+            The chime fires once when a session reaches 15:00, indicating that the reward can be claimed in Discord.
           </p>
         </div>
       ),
     },
     {
-      title: "Video Quests & Browser Setup",
-      subtitle: `${osName} Browser Companion`,
+      title: "Video quest setup",
+      subtitle: `${osName} browser companion`,
       icon: Video,
       content: (
-        <div className="space-y-3 text-xs text-zinc-300">
-          <p className="leading-relaxed">
-            Discord video quests enforce 15 minutes of watching and pause when you switch tabs or mute audio.
+        <div className="space-y-3">
+          <p className="text-[10.5px] leading-5 text-[var(--text-secondary)]">
+            Discord video quests pause when the tab loses focus or audio is muted. The companion keeps playback at
+            normal speed while preventing that pause.
           </p>
-          <div className="bg-black/60 border border-white/10 rounded-xl p-3 space-y-2 text-[11px]">
-            <div className="flex items-center space-x-2 text-white">
-              <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
-              <span><strong>1-Click Bookmarklet:</strong> Drag to your bookmarks bar and click on any quest video.</span>
-            </div>
-            <div className="flex items-center space-x-2 text-white">
-              <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
-              <span><strong>Tab-Focus Spoofing:</strong> Keeps videos playing in background while muted.</span>
-            </div>
+          <div className="space-y-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+            {[
+              "One-click bookmarklet for occasional quests.",
+              "Persistent extension for automatic playback.",
+              "Normal 1.0× pacing with muted audio.",
+            ].map((line) => (
+              <div key={line} className="flex items-start gap-2 text-[10px] text-[var(--text-secondary)]">
+                <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[var(--text-tertiary)]" />
+                <span>{line}</span>
+              </div>
+            ))}
           </div>
-          <p className="text-[11px] text-zinc-500">
-            Access the Video Quests tab anytime from the top navigation bar.
+          <p className="text-[10px] leading-5 text-[var(--text-tertiary)]">
+            Both options are available in the Video Quests view.
           </p>
         </div>
       ),
     },
     {
-      title: "EULA & Legal Compliance",
-      subtitle: "Mandatory User Agreement",
+      title: "Terms and compliance",
+      subtitle: "Mandatory user agreement",
       icon: Scale,
       content: (
-        <div className="space-y-3 text-xs text-zinc-300">
-          <div className="bg-black/60 border border-white/10 rounded-xl p-3 space-y-2 text-[11px] font-mono">
-            <div className="flex items-center space-x-2 text-emerald-400">
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-              <span>100% Zero-Token & CFAA Safe Architecture</span>
-            </div>
-            <div className="flex items-center space-x-2 text-emerald-400">
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-              <span>Independent Open-Source Activity Simulator</span>
-            </div>
-            <div className="flex items-center space-x-2 text-zinc-400">
-              <Info className="w-3.5 h-3.5 shrink-0 text-sky-400" />
-              <span>Emblem illustration credited to original Pinterest artist</span>
+        <div className="space-y-3">
+          <div className="space-y-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+            {[
+              "No Discord tokens, credentials, or cookies are read.",
+              "Quest emulation runs entirely on this device.",
+              "Independent tool, unaffiliated with platform vendors.",
+            ].map((line) => (
+              <div key={line} className="flex items-start gap-2 text-[10px] text-[var(--text-secondary)]">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]" />
+                <span>{line}</span>
+              </div>
+            ))}
+            <div className="flex items-start gap-2 border-t border-[var(--border-subtle)] pt-2 text-[9.5px] text-[var(--text-tertiary)]">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>Emblem illustration credited to its original artist.</span>
             </div>
           </div>
 
-          <p className="text-[11px] text-zinc-400 leading-relaxed">
-            By proceeding, you acknowledge that you are responsible for using this utility in compliance with applicable platform rules.
-          </p>
-
-          <div className="space-y-2.5 pt-1 border-t border-white/5">
-            <label className="flex items-start space-x-2.5 cursor-pointer select-none">
+          <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3">
+            <label className="flex cursor-pointer items-start gap-2.5">
               <input
                 type="checkbox"
                 checked={agreeEula}
-                onChange={(e) => setAgreeEula(e.target.checked)}
-                className="mt-0.5 rounded border-white/20 bg-black/60 text-white focus:ring-0 cursor-pointer accent-white"
+                onChange={(event) => setAgreeEula(event.target.checked)}
+                className="ui-check mt-0.5"
               />
-              <span className="text-[11px] text-zinc-300 leading-tight">
+              <span className="text-[10px] leading-4 text-[var(--text-secondary)]">
                 I accept the{" "}
                 <button
                   type="button"
                   onClick={() => onOpenLegal?.()}
-                  className="text-white underline hover:text-zinc-200 font-semibold"
+                  className="font-medium text-[var(--text-primary)] underline underline-offset-2"
                 >
-                  End-User License Agreement (EULA)
+                  End-User License Agreement
                 </button>{" "}
                 and Terms of Service.
               </span>
             </label>
-
-            <label className="flex items-start space-x-2.5 cursor-pointer select-none">
+            <label className="flex cursor-pointer items-start gap-2.5">
               <input
                 type="checkbox"
                 checked={agreeDisclaimer}
-                onChange={(e) => setAgreeDisclaimer(e.target.checked)}
-                className="mt-0.5 rounded border-white/20 bg-black/60 text-white focus:ring-0 cursor-pointer accent-white"
+                onChange={(event) => setAgreeDisclaimer(event.target.checked)}
+                className="ui-check mt-0.5"
               />
-              <span className="text-[11px] text-zinc-300 leading-tight">
-                I understand LunarQuest is an independent tool unaffiliated with Discord Inc., Microsoft Corporation, or game publishers.
+              <span className="text-[10px] leading-4 text-[var(--text-secondary)]">
+                I understand this tool is independent and unaffiliated with Discord Inc., Microsoft, or game publishers.
               </span>
             </label>
           </div>
@@ -218,100 +212,75 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
   const isLastStep = currentStep === steps.length - 1;
   const canProceed = !isLastStep || (agreeEula && agreeDisclaimer);
+  const StepIcon = steps[currentStep].icon;
 
   const handleNext = () => {
     if (!isLastStep) {
       setCurrentStep(currentStep + 1);
-    } else {
-      if (agreeEula && agreeDisclaimer) {
-        localStorage.setItem("lunarquest_eula_accepted_v1", "true");
-        localStorage.setItem("lunarquest_eula_accepted_timestamp", new Date().toISOString());
-        localStorage.setItem("lunarquest_onboarding_completed", "true");
-        invoke("save_onboarding_accepted", { accepted: true }).catch(() => {});
-        onClose();
-      }
+      return;
     }
-  };
+    if (!agreeEula || !agreeDisclaimer) return;
 
-  const handleDismiss = () => {
     localStorage.setItem("lunarquest_eula_accepted_v1", "true");
-    invoke("save_onboarding_accepted", { accepted: true }).catch(() => {});
+    localStorage.setItem("lunarquest_eula_accepted_timestamp", new Date().toISOString());
+    localStorage.setItem("lunarquest_onboarding_completed", "true");
+    invoke("save_onboarding_accepted", { accepted: true }).catch(() => undefined);
+    setHasPreviouslyAccepted(true);
     onClose();
   };
 
-  const StepIcon = steps[currentStep].icon;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-200">
-      <div className="bg-[#09090b] border border-white/15 rounded-2xl max-w-md w-full flex flex-col shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div className="px-6 pt-6 pb-4 flex items-center justify-between border-b border-white/10 bg-black/40">
-          <div className="flex items-center space-x-3">
-            <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/10 flex items-center justify-center text-white">
-              <StepIcon className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-white tracking-tight">
-                {steps[currentStep].title}
-              </h3>
-              <p className="text-[11px] text-zinc-400 font-mono">
-                {steps[currentStep].subtitle}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={handleDismiss}
-            className="p-1 rounded-lg text-zinc-500 hover:text-white transition-all hover:bg-white/5"
-            title="Close Guide"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="p-6 space-y-5">
-          {steps[currentStep].content}
-
-          {/* Stepper Dots */}
-          <div className="flex items-center justify-between pt-2 border-t border-white/5">
-            <div className="flex items-center space-x-1.5">
-              {steps.map((_, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => setCurrentStep(idx)}
-                  className={`h-1.5 rounded-full transition-all ${
-                    idx === currentStep ? "w-6 bg-white" : "w-1.5 bg-zinc-700"
-                  }`}
-                />
-              ))}
-            </div>
-
-            <div className="flex items-center space-x-2">
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && hasPreviouslyAccepted) onClose();
+      }}
+      title={steps[currentStep].title}
+      description={steps[currentStep].subtitle}
+      icon={<StepIcon className="h-4 w-4" />}
+      size="sm"
+      dismissible={hasPreviouslyAccepted}
+      footer={
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-1.5">
+            {steps.map((_, index) => (
               <button
-                onClick={handleOpenKofi}
-                className="flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-white hover:bg-white/5 transition-all"
-                title="Support Project Lunar on Ko-fi"
-              >
-                <Heart className="w-3 h-3 text-red-400" />
-                <span>Support</span>
-              </button>
-
-              <button
-                onClick={handleNext}
-                disabled={!canProceed}
-                className={`flex items-center space-x-1.5 px-4 py-2 rounded-xl font-semibold text-xs transition-all active:scale-98 ${
-                  canProceed
-                    ? "bg-white hover:bg-zinc-200 text-black cursor-pointer shadow-lg"
-                    : "bg-white/10 text-zinc-500 cursor-not-allowed border border-white/5"
+                key={index}
+                type="button"
+                aria-label={`Open onboarding step ${index + 1}`}
+                onClick={() => setCurrentStep(index)}
+                className={`h-1.5 rounded-full transition-[width,background-color] ${
+                  index === currentStep
+                    ? "w-5 bg-[var(--text-primary)]"
+                    : "w-1.5 bg-[var(--border-strong)] hover:bg-[var(--text-tertiary)]"
                 }`}
-              >
-                <span>{isLastStep ? "Accept & Enter LunarQuest" : "Continue"}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+              />
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              compact
+              variant="ghost"
+              icon={<Heart className="h-3.5 w-3.5" />}
+              onClick={openKofi}
+            >
+              Support
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!canProceed}
+              trailingIcon={<ArrowRight className="h-3.5 w-3.5" />}
+              onClick={handleNext}
+            >
+              {isLastStep ? "Accept and enter" : "Continue"}
+            </Button>
           </div>
         </div>
+      }
+    >
+      <div key={currentStep} className="panel-enter">
+        {steps[currentStep].content}
       </div>
-    </div>
+    </Dialog>
   );
 };

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <title>LunarQuest — Admin</title>
+    <link rel="icon" href="/lunar-mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="page-grid" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="LunarQuest admin">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect x="0.5" y="0.5" width="31" height="31" rx="6.5" stroke="currentColor" stroke-opacity="0.16" />
+          <path d="M16 5.25 25.6 10.75v10.5L16 26.75 6.4 21.25v-10.5L16 5.25Z" stroke="currentColor" stroke-opacity="0.32" stroke-width="1.1" />
+          <path d="M20.34 10.12a7.45 7.45 0 1 0 0 11.76 8.3 8.3 0 0 1 0-11.76Z" fill="currentColor" />
+          <path d="M22.7 7.25v3.6M20.9 9.05h3.6" stroke="currentColor" stroke-opacity="0.72" stroke-width="1.1" />
+        </svg>
+        <span class="brand-word">LUNARQUEST</span>
+        <span class="brand-meta">ADMIN</span>
+      </a>
+      <div class="header-state" id="header-state">RESTRICTED</div>
+    </header>
+
+    <main>
+      <section class="login-view" id="login-view" aria-labelledby="login-title">
+        <div class="login-grid">
+          <div>
+            <div class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Edge control / authentication required</div>
+            <h1 id="login-title">Restricted<br /><span>surface.</span></h1>
+          </div>
+          <div class="login-panel">
+            <div class="panel-label"><span>Admin access</span><span>01</span></div>
+            <form id="login-form" autocomplete="on">
+              <label for="password">Password</label>
+              <input id="password" name="password" type="password" autocomplete="current-password" required minlength="1" maxlength="200" />
+              <button type="submit" id="login-btn">Authenticate</button>
+              <p class="form-status" id="login-status" role="status" aria-live="polite"></p>
+            </form>
+            <div class="login-meta">
+              <span>HMAC verification</span>
+              <span>HttpOnly session</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="admin-view" id="admin-view" hidden>
+        <div class="section-head">
+          <div class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Admin control</div>
+          <div class="head-actions">
+            <button type="button" class="text-btn" id="refresh-btn">Refresh</button>
+            <button type="button" class="text-btn" id="logout-btn">Lock session</button>
+          </div>
+        </div>
+
+        <div class="admin-title">
+          <h1>Community<br /><span>control.</span></h1>
+          <div class="state-panel">
+            <div class="panel-label"><span>Leaderboard state</span><span>02</span></div>
+            <div class="state-toggle" role="group" aria-label="Leaderboard state">
+              <button type="button" data-state="in_build">In build</button>
+              <button type="button" data-state="live">Live</button>
+            </div>
+            <p class="state-note" id="state-note" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div class="metrics" aria-label="Community totals">
+          <div class="metric-cell"><div class="metric-label"><span>Runners</span><span>01</span></div><div class="metric-value" id="stat-users">—</div></div>
+          <div class="metric-cell"><div class="metric-label"><span>Orbs</span><span>02</span></div><div class="metric-value" id="stat-orbs">—</div></div>
+          <div class="metric-cell"><div class="metric-label"><span>Quests</span><span>03</span></div><div class="metric-value" id="stat-quests">—</div></div>
+          <div class="metric-cell"><div class="metric-label"><span>Hours</span><span>04</span></div><div class="metric-value" id="stat-hours">—</div></div>
+        </div>
+
+        <section class="records" aria-labelledby="records-title">
+          <div class="section-label"><span>03</span><span>Verified records</span></div>
+          <div class="records-head">
+            <h2 id="records-title">Community records.</h2>
+            <div class="record-tools">
+              <label class="search">
+                <span class="sr-only">Search records</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+                <input id="record-search" type="search" placeholder="Filter handle or game" autocomplete="off" />
+              </label>
+              <span class="record-count" id="record-count">0 records</span>
+            </div>
+          </div>
+          <div class="empty-state" id="empty-state">
+            <div class="empty-orbit" aria-hidden="true"></div>
+            <div>
+              <div class="empty-kicker">D1 ledger / zero rows</div>
+              <h3>No records yet.</h3>
+              <p>Only verified opt-in records from the edge ingestion endpoint appear here.</p>
+            </div>
+          </div>
+          <div class="table-wrap" id="table-wrap" hidden>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Runner</th>
+                  <th scope="col">Platform</th>
+                  <th scope="col">Quests</th>
+                  <th scope="col">Time</th>
+                  <th scope="col">Orbs</th>
+                  <th scope="col">Last active</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="records-body"></tbody>
+            </table>
+          </div>
+          <div class="records-foot">
+            <span id="last-updated">Awaiting edge response</span>
+            <span>No IP addresses / no Discord IDs</span>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>LunarQuest admin / isolated host</span>
+      <span>Cloudflare Pages + D1</span>
+    </footer>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

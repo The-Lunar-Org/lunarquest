@@ -1,0 +1,147 @@
+import React, { useEffect, useRef, useState } from "react";
+import { HelpCircle, History, Search, Settings2 } from "lucide-react";
+import { VIEW_GROUPS, VIEW_MAP, VIEWS } from "../../app/views";
+import { CURRENT_VERSION } from "../../data/changelog";
+import { usePlatform } from "../../platform/PlatformProvider";
+import { formatShortcut } from "../../platform/shortcuts";
+import type { ViewId } from "../../types";
+import { LunarMark } from "../brand/LunarMark";
+import { Kbd } from "../ui/Kbd";
+
+interface SidebarProps {
+  activeView: ViewId;
+  onNavigate: (view: ViewId) => void;
+  onOpenPalette: () => void;
+  onOpenSettings: () => void;
+  onOpenHelp: () => void;
+  onOpenChangelog: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({
+  activeView,
+  onNavigate,
+  onOpenPalette,
+  onOpenSettings,
+  onOpenHelp,
+  onOpenChangelog,
+}) => {
+  const { os } = usePlatform();
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [focusIndex, setFocusIndex] = useState(() => VIEWS.findIndex((view) => view.id === activeView));
+
+  useEffect(() => {
+    setFocusIndex(VIEWS.findIndex((view) => view.id === activeView));
+  }, [activeView]);
+
+  const focusView = (index: number) => {
+    const next = (index + VIEWS.length) % VIEWS.length;
+    setFocusIndex(next);
+    refs.current[next]?.focus();
+  };
+
+  return (
+    <aside className="sidebar" aria-label="Application navigation">
+      <div className="flex h-[58px] shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-3.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <LunarMark size={22} className="shrink-0 text-[var(--text-primary)]" />
+          <div className="min-w-0">
+            <div className="truncate text-[13px] font-semibold tracking-tight text-[var(--text-primary)]">
+              LunarQuest
+            </div>
+            <div className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+              Quest companion
+            </div>
+          </div>
+        </div>
+        <span className="rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-tertiary)]">
+          v{CURRENT_VERSION}
+        </span>
+      </div>
+
+      <div className="p-2">
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          className="flex h-[var(--control-height)] w-full items-center gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 text-left text-[11px] text-[var(--text-tertiary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
+        >
+          <Search className="h-3.5 w-3.5" />
+          <span className="min-w-0 flex-1 truncate">Search or run a command</span>
+          <Kbd shortcut="commandPalette" />
+        </button>
+      </div>
+
+      <nav
+        className="sidebar-nav"
+        role="navigation"
+        aria-label="Primary"
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            focusView(focusIndex + 1);
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            focusView(focusIndex - 1);
+          } else if (event.key === "Home") {
+            event.preventDefault();
+            focusView(0);
+          } else if (event.key === "End") {
+            event.preventDefault();
+            focusView(VIEWS.length - 1);
+          }
+        }}
+      >
+        {VIEW_GROUPS.map((group) => (
+          <div key={group.label}>
+            <div className="sidebar-label">{group.label}</div>
+            <div className="space-y-0.5">
+              {group.ids.map((id) => {
+                const view = VIEW_MAP[id];
+                const index = VIEWS.findIndex((entry) => entry.id === id);
+                return (
+                  <button
+                    key={id}
+                    ref={(element) => {
+                      refs.current[index] = element;
+                    }}
+                    type="button"
+                    tabIndex={index === focusIndex ? 0 : -1}
+                    data-active={activeView === id}
+                    aria-current={activeView === id ? "page" : undefined}
+                    className="sidebar-item"
+                    onClick={() => onNavigate(id)}
+                    onFocus={() => setFocusIndex(index)}
+                  >
+                    <view.icon className="h-4 w-4 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{view.label}</span>
+                    <span className="font-mono text-[9px] text-[var(--text-tertiary)]">
+                      {formatShortcut(view.shortcut, os)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      <div className="shrink-0 border-t border-[var(--border-subtle)] p-2">
+        <button type="button" className="sidebar-item" onClick={onOpenSettings}>
+          <Settings2 className="h-4 w-4" />
+          <span className="min-w-0 flex-1 truncate">Settings</span>
+          <span className="font-mono text-[9px] text-[var(--text-tertiary)]">
+            {formatShortcut("settings", os)}
+          </span>
+        </button>
+        <button type="button" className="sidebar-item" onClick={onOpenHelp}>
+          <HelpCircle className="h-4 w-4" />
+          <span className="min-w-0 flex-1 truncate">Setup guide</span>
+        </button>
+        <button type="button" className="sidebar-item" onClick={onOpenChangelog}>
+          <History className="h-4 w-4" />
+          <span className="min-w-0 flex-1 truncate">Changelog</span>
+          <span className="font-mono text-[9px] text-[var(--text-tertiary)]">v{CURRENT_VERSION}</span>
+        </button>
+      </div>
+    </aside>
+  );
+};

@@ -4,7 +4,9 @@ mod process_manager;
 use discord_ipc::{ActivityPayload, DiscordIpcStatus, DISCORD_SESSION};
 use process_manager::{ActiveGameRecord, GameLaunchConfig};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
+#[cfg(target_os = "macos")]
+use tauri::menu::{Menu, MenuItem, SubmenuBuilder};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SystemDiagnosticInfo {
@@ -13,6 +15,218 @@ pub struct SystemDiagnosticInfo {
     pub app_version: String,
     pub active_processes_count: usize,
     pub discord_running: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformEnvironment {
+    pub os: String,
+    pub arch: String,
+    pub desktop_environment: Option<String>,
+    pub session_type: Option<String>,
+    pub is_tiling_wm: bool,
+    pub tiling_wm: Option<String>,
+}
+
+#[tauri::command]
+fn get_platform_environment() -> PlatformEnvironment {
+    #[allow(unused_mut)]
+    let mut desktop_environment = None;
+    #[allow(unused_mut)]
+    let mut session_type = None;
+    #[allow(unused_mut)]
+    let mut is_tiling_wm = false;
+    #[allow(unused_mut)]
+    let mut tiling_wm = None;
+
+    #[cfg(target_os = "linux")]
+    {
+        let raw_desktop = std::env::var("XDG_CURRENT_DESKTOP")
+            .or_else(|_| std::env::var("DESKTOP_SESSION"))
+            .unwrap_or_default()
+            .to_lowercase();
+
+        desktop_environment = if raw_desktop.contains("gnome") {
+            Some("gnome".to_string())
+        } else if raw_desktop.contains("kde") || raw_desktop.contains("plasma") {
+            Some("kde".to_string())
+        } else if raw_desktop.contains("hyprland") {
+            Some("hyprland".to_string())
+        } else if raw_desktop.contains("sway") {
+            Some("sway".to_string())
+        } else if raw_desktop.contains("i3") {
+            Some("i3".to_string())
+        } else if raw_desktop.trim().is_empty() {
+            None
+        } else {
+            Some(raw_desktop.clone())
+        };
+
+        let session = std::env::var("XDG_SESSION_TYPE")
+            .unwrap_or_default()
+            .to_lowercase();
+        session_type = if session.contains("wayland") || std::env::var("WAYLAND_DISPLAY").is_ok() {
+            Some("wayland".to_string())
+        } else if session.contains("x11") || std::env::var("DISPLAY").is_ok() {
+            Some("x11".to_string())
+        } else {
+            None
+        };
+
+        let detected_tiling = if std::env::var("HYPRLAND_INSTANCE_SIGNATURE").is_ok() {
+            Some("hyprland".to_string())
+        } else if std::env::var("SWAYSOCK").is_ok() {
+            Some("sway".to_string())
+        } else if std::env::var("I3SOCK").is_ok() {
+            Some("i3".to_string())
+        } else if raw_desktop.contains("river") {
+            Some("river".to_string())
+        } else {
+            None
+        };
+
+        if detected_tiling.is_some() {
+            is_tiling_wm = true;
+            tiling_wm = detected_tiling;
+        }
+    }
+
+    PlatformEnvironment {
+        os: std::env::consts::OS.to_string(),
+        arch: std::env::consts::ARCH.to_string(),
+        desktop_environment,
+        session_type,
+        is_tiling_wm,
+        tiling_wm,
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn build_macos_menu<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+    let app_menu = SubmenuBuilder::new(handle, "LunarQuest")
+        .about(None)
+        .separator()
+        .item(&MenuItem::with_id(
+            handle,
+            "settings",
+            "Settings...",
+            true,
+            Some("CmdOrCtrl+,"),
+        )?)
+        .item(&MenuItem::with_id(
+            handle,
+            "command-palette",
+            "Command Palette",
+            true,
+            Some("CmdOrCtrl+K"),
+        )?)
+        .separator()
+        .item(&MenuItem::with_id(
+            handle,
+            "update",
+            "Check for Updates...",
+            true,
+            None::<&str>,
+        )?)
+        .item(&MenuItem::with_id(
+            handle,
+            "changelog",
+            "Changelog",
+            true,
+            None::<&str>,
+        )?)
+        .separator()
+        .services()
+        .separator()
+        .hide()
+        .hide_others()
+        .show_all()
+        .separator()
+        .quit()
+        .build()?;
+
+    let edit_menu = SubmenuBuilder::new(handle, "Edit")
+        .undo()
+        .redo()
+        .separator()
+        .cut()
+        .copy()
+        .paste()
+        .select_all()
+        .build()?;
+
+    let view_menu = SubmenuBuilder::new(handle, "View")
+        .item(&MenuItem::with_id(
+            handle,
+            "view-catalog",
+            "Quests",
+            true,
+            Some("CmdOrCtrl+1"),
+        )?)
+        .item(&MenuItem::with_id(
+            handle,
+            "view-video",
+            "Video Quests",
+            true,
+            Some("CmdOrCtrl+2"),
+        )?)
+        .item(&MenuItem::with_id(
+            handle,
+            "view-leaderboard",
+            "Leaderboard",
+            true,
+            Some("CmdOrCtrl+3"),
+        )?)
+        .item(&MenuItem::with_id(
+            handle,
+            "view-ipc",
+            "Direct IPC",
+            true,
+            Some("CmdOrCtrl+4"),
+        )?)
+        .item(&MenuItem::with_id(
+            handle,
+            "view-runners",
+            "Runners",
+            true,
+            Some("CmdOrCtrl+5"),
+        )?)
+        .item(&MenuItem::with_id(
+            handle,
+            "view-diagnostics",
+            "Diagnostics",
+            true,
+            Some("CmdOrCtrl+6"),
+        )?)
+        .separator()
+        .fullscreen()
+        .build()?;
+
+    let help_menu = SubmenuBuilder::new(handle, "Help")
+        .item(&MenuItem::with_id(
+            handle,
+            "onboarding",
+            "Setup Guide",
+            true,
+            None::<&str>,
+        )?)
+        .item(&MenuItem::with_id(
+            handle,
+            "support",
+            "Report or Request",
+            true,
+            None::<&str>,
+        )?)
+        .item(&MenuItem::with_id(
+            handle,
+            "legal",
+            "Legal Documentation",
+            true,
+            None::<&str>,
+        )?)
+        .build()?;
+
+    Menu::with_items(handle, &[&app_menu, &edit_menu, &view_menu, &help_menu])
 }
 
 #[tauri::command]
@@ -212,7 +426,7 @@ async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
     let urls = [
-        "https://lunar.pages.dev/api/active-quests",
+        "https://lunarquest.pages.dev/api/active-quests",
         "https://raw.githubusercontent.com/The-Lunar-Org/lunarquest/main/data/active-quests.json",
         "https://raw.githubusercontent.com/Its-Lunar/lunarquest/main/data/active-quests.json",
     ];
@@ -362,12 +576,12 @@ async fn submit_in_app_report(
     let _ = std::fs::write(&log_file, serde_json::to_string_pretty(&reports).unwrap_or_default());
 
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.2.0")
+        .user_agent("LunarQuest-Desktop-App/1.3.0")
         .timeout(std::time::Duration::from_secs(6))
         .build()
     {
         let _ = client
-            .post("https://lunar.pages.dev/api/reports")
+            .post("https://lunarquest.pages.dev/api/reports")
             .json(&report_payload)
             .send()
             .await;
@@ -534,7 +748,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.2.1"
+        "version": "v1.3.0"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());
@@ -551,7 +765,20 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            #[cfg(target_os = "macos")]
+            {
+                let menu = build_macos_menu(app.handle())?;
+                app.set_menu(menu)?;
+            }
+            let _ = app;
+            Ok(())
+        })
+        .on_menu_event(|app, event| {
+            let _ = app.emit("lunarquest://menu", event.id().as_ref().to_string());
+        })
         .invoke_handler(tauri::generate_handler![
+            get_platform_environment,
             launch_emulated_game,
             terminate_emulated_game,
             get_active_emulated_games,

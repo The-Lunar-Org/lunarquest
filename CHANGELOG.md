@@ -6,16 +6,40 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.0.0` through `1.0.9` (Stability, process emulation, and IPC foundation)
 * `1.1.0` through `1.1.9` (25,000+ Game library integration, multi-executable engine, CDN assets, and cloud feeds)
 * `1.2.0` through `1.2.9` (Cyber-Lunar monochrome overhaul, responsive UX, community hub, and sequential release tracking)
+* `1.3.0` through `1.3.9` (Platform-native desktop architecture, adaptive window chrome, and premium motion)
 
 ---
 
-## [1.2.1] - 2026-11-17 (Current Release)
+## [1.3.0] - 2026-11-17 (Current Release)
 ### Where It Is Now
+Platform-native desktop redesign with adaptive macOS, Windows 11, and Linux window treatments, a command-first workspace, native dialogs, and a unified motion and design-token system.
+
+### Added
+- **Adaptive Platform Runtime**: Reactive OS, desktop environment, theme, accent, contrast, motion, and density detection with a persisted appearance inspector.
+- **Native Window Shells**: macOS overlay traffic lights and vibrancy, Windows 11 caption controls and Mica fallback, and Linux CSD/SSD detection with tiling-WM integration.
+- **Command-First Desktop UX**: Global command palette, platform-aware shortcuts, roving sidebar navigation, settings, and a native macOS application menu.
+- **Unified Design Tokens**: Semantic per-OS surfaces, typography, radii, spacing, window chrome, scrollbars, and light/dark themes.
+- **Premium Motion System**: Staggered catalog entries, view and panel transitions, tactile controls, glass dialogs, and reduced-motion equivalents.
+
+### Changed
+- Rebuilt the application shell around a sidebar, adaptive titlebar, workspace canvas, session rail, and status bar.
+- Migrated all feature views and modals to shared accessible primitives and native dialog behavior.
+- Moved sound, appearance, privacy, and about controls into a consolidated Settings surface.
+
+### Fixed
+- Corrected macOS `darwin` strings being classified as Windows.
+- Removed synthetic zero-value leaderboard metrics while ingestion is in build.
+- Resolved modal focus order, dialog action ordering, and WCAG AA contrast issues.
+
+---
+
+## [1.2.1] - 2026-11-17
+### Release
 Strict sequential semantic versioning engine with zero skipped releases, an interactive in-app Changelog modal showing where LunarQuest started, where it is now, and detailed recent update logs.
 
 ### Added
 - **Interactive Changelog Hub**: Built dedicated in-app modal (`ChangelogModal.tsx`) accessible from the top Navbar, footer, and update dialogs.
-- **Milestone Evolution Timeline**: Visual progression displaying every single release from Genesis origin (`v1.0.0`) to current (`v1.2.1`) without skipping.
+- **Milestone Evolution Timeline**: Visual progression displaying every single release from Genesis origin (`v1.0.0`) to release (`v1.2.1`) without skipping.
 - **Version Bump Protection**: Enforced strict non-skipping version increments across `package.json`, `Cargo.toml`, `tauri.conf.json`, and UI components.
 
 ### Changed

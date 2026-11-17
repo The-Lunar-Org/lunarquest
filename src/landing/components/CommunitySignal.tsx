@@ -5,6 +5,7 @@ import { AnimatedNumber } from "./AnimatedNumber";
 import { Crosshair } from "./Crosshair";
 import { Reveal } from "./Reveal";
 import { useCommunityStats } from "../lib/community";
+import { LEADERBOARD_URL } from "../content";
 
 const STATUS_COPY = {
   loading: "Connecting",
@@ -149,7 +150,7 @@ export const CommunitySignal: React.FC = () => {
             </div>
 
             <div className="absolute inset-x-5 bottom-4 flex items-center justify-between font-mono text-[8px] uppercase tracking-[0.12em] text-zinc-500 sm:inset-x-8">
-              <a href="/leaderboard/" className="flex items-center gap-2 transition-colors hover:text-white">
+              <a href={LEADERBOARD_URL} className="flex items-center gap-2 transition-colors hover:text-white">
                 Leaderboard
                 <ArrowUpRight className="h-3 w-3" strokeWidth={1.5} />
               </a>

@@ -11,23 +11,23 @@
 [![Stack](https://img.shields.io/badge/Stack-Tauri%202%20%2B%20Rust%20%2B%20React%2019-white?style=flat-square&logo=tauri&logoColor=black)](https://tauri.app)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-white?style=flat-square)](#privacy)
 [![License](https://img.shields.io/badge/License-Proprietary-white?style=flat-square)](LICENSE)
-[![Status](https://img.shields.io/badge/Release-v1.2.1-white?style=flat-square)](#)
+[![Status](https://img.shields.io/badge/Release-v1.3.0-white?style=flat-square)](#)
 [![Runners](https://img.shields.io/badge/Runners-Active-white?style=flat-square&logo=cloudflare&logoColor=white)](#)
 
 </div>
 
 ---
 
-## 📥 Downloads (v1.2.1 Release)
+## 📥 Downloads (v1.3.0 Release)
 
-Download pre-compiled production binaries directly from our [v1.2.1 Release](https://github.com/The-Lunar-Org/lunarquest/releases/tag/v1.2.1):
+Download pre-compiled production binaries directly from our [v1.3.0 Release](https://github.com/The-Lunar-Org/lunarquest/releases/tag/v1.3.0):
 
 | Platform | Download Link | Description |
 |:---|:---|:---|
-| 🍏 **macOS (Installer)** | [**Download .dmg**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.2.1/LunarQuest_1.2.1_aarch64.dmg) | Full GUI Desktop App (`Apple Silicon arm64`) |
-| 🪟 **Windows (Runner)** | [**Download .exe**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.2.1/lunarquest-runner.exe) | Standalone Win32 GUI executable (`x86-64`) |
-| 🐧 **Linux (Binary)** | [**Download Linux ELF**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.2.1/lunarquest-runner-linux) | Static-pie binary for any Linux distro |
-| 💻 **macOS (CLI Runner)** | [**Download Darwin CLI**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.2.1/lunarquest-runner-darwin) | Standalone command-line runner binary |
+| 🍏 **macOS (Installer)** | [**Download .dmg**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.0/LunarQuest_1.3.0_aarch64.dmg) | Full GUI Desktop App (`Apple Silicon arm64`) |
+| 🪟 **Windows (Runner)** | [**Download .exe**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.0/lunarquest-runner.exe) | Standalone Win32 GUI executable (`x86-64`) |
+| 🐧 **Linux (Binary)** | [**Download Linux ELF**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.0/lunarquest-runner-linux) | Static-pie binary for any Linux distro |
+| 💻 **macOS (CLI Runner)** | [**Download Darwin CLI**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.0/lunarquest-runner-darwin) | Standalone command-line runner binary |
 
 ---
 
@@ -38,6 +38,7 @@ LunarQuest strictly adheres to **Semantic Versioning (`MAJOR.MINOR.PATCH`) witho
 * **v1.0.0 → v1.0.9**: Core foundation, dual-engine process & IPC emulation, stability, and diagnostics.
 * **v1.1.0 → v1.1.9**: 25,296-title detectable games library integration, multi-binary selector, CDN assets, and cloud feeds.
 * **v1.2.0 → v1.2.1**: Cyber-Lunar monochrome overhaul, mandatory EULA onboarding, community hub, and interactive in-app changelog.
+* **v1.3.0**: Platform-native desktop shell, adaptive macOS/Windows/Linux window chrome, command palette, settings inspector, premium motion, and accessibility pass.
 
 View the full timeline from origin to current release in [CHANGELOG.md](CHANGELOG.md) or open the **Changelog** modal directly inside the app.
 
@@ -118,10 +119,10 @@ LunarQuest ships with 46+ verified Quest games out of the box, with instant sear
 
 | Platform | File | Notes |
 |---|---|---|
-| **macOS** (Apple Silicon) | `LunarQuest_1.2.1_aarch64.dmg` | Drag-and-drop installer, macOS 11.0+ |
-| **macOS** (Intel) | `LunarQuest_1.2.1_x86_64.dmg` | macOS 10.15+ |
-| **Windows** | `LunarQuest_1.2.1_x64-setup.exe` | Windows 10 / 11 |
-| **Linux** | `lunarquest_1.2.1_amd64.AppImage` | Ubuntu, Debian, Arch, Fedora |
+| **macOS** (Apple Silicon) | `LunarQuest_1.3.0_aarch64.dmg` | Drag-and-drop installer, macOS 11.0+ |
+| **macOS** (Intel) | `LunarQuest_1.3.0_x86_64.dmg` | macOS 10.15+ |
+| **Windows** | `LunarQuest_1.3.0_x64-setup.exe` | Windows 10 / 11 |
+| **Linux** | `lunarquest_1.3.0_amd64.AppImage` | Ubuntu, Debian, Arch, Fedora |
 | **Runner (macOS)** | `lunarquest-runner-darwin` | Standalone CLI runner binary |
 | **Runner (Windows)** | `lunarquest-runner.exe` | Standalone CLI runner binary |
 | **Runner (Linux)** | `lunarquest-runner-linux` | Static Musl, no deps |

@@ -21,7 +21,7 @@ export interface SafeQuestReportPayload {
   deviceId?: string;
 }
 
-const DEFAULT_EDGE_API_URL = "https://lunar.pages.dev/api/telemetry/quest-complete";
+const DEFAULT_EDGE_API_URL = "https://lunarquest-leaderboard.pages.dev/api/telemetry/quest-complete";
 const STORAGE_OPTIN_KEY = "lunarquest_leaderboard_optin";
 const STORAGE_HANDLE_KEY = "lunarquest_leaderboard_handle";
 const STORAGE_DEVICE_KEY = "lunarquest_device_id";
