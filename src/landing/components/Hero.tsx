@@ -1,12 +1,4 @@
-import React, { useRef } from "react";
-import {
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "framer-motion";
+import React from "react";
 import { ArrowDown, Download } from "lucide-react";
 import { ProductFrame } from "./ProductFrame";
 import { CatalogScene } from "./scenes/CatalogScene";
@@ -18,39 +10,9 @@ import { PLATFORMS, RELEASE } from "../content";
 import { useDetectedPlatform } from "../lib/platform";
 
 export const Hero: React.FC = () => {
-  const frameRef = useRef<HTMLDivElement>(null);
-  const reduceMotion = useReducedMotion();
   const platform = useDetectedPlatform();
   const platformInfo = platform === "unknown" ? null : PLATFORMS[platform];
   const downloadHref = platformInfo?.href ?? RELEASE.releasePage;
-  const rawTiltX = useMotionValue(0);
-  const rawTiltY = useMotionValue(0);
-  const tiltX = useSpring(rawTiltX, { stiffness: 90, damping: 20, mass: 0.45 });
-  const tiltY = useSpring(rawTiltY, { stiffness: 90, damping: 20, mass: 0.45 });
-
-  const { scrollYProgress } = useScroll({
-    target: frameRef,
-    offset: ["start 96%", "start 43%"],
-  });
-
-  const rotateXRaw = useTransform(scrollYProgress, [0, 1], [6, 0]);
-  const translateYRaw = useTransform(scrollYProgress, [0, 1], [28, 0]);
-  const scaleRaw = useTransform(scrollYProgress, [0, 1], [0.98, 1]);
-  const rotateX = useSpring(rotateXRaw, { stiffness: 92, damping: 25, mass: 0.55 });
-  const translateY = useSpring(translateYRaw, { stiffness: 92, damping: 25, mass: 0.55 });
-  const scale = useSpring(scaleRaw, { stiffness: 92, damping: 25, mass: 0.55 });
-
-  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (reduceMotion || event.pointerType !== "mouse") return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    rawTiltY.set(((event.clientX - bounds.left) / bounds.width - 0.5) * 2.2);
-    rawTiltX.set(((event.clientY - bounds.top) / bounds.height - 0.5) * -1.6);
-  };
-
-  const resetTilt = () => {
-    rawTiltX.set(0);
-    rawTiltY.set(0);
-  };
 
   return (
     <section id="top" className="relative overflow-hidden pb-16 pt-16 sm:pt-24 lg:pb-24 lg:pt-28">
@@ -95,8 +57,8 @@ export const Hero: React.FC = () => {
             <div className="mt-7 flex flex-wrap gap-2.5">
               <MagneticLink
                 href={downloadHref}
-                external
-                ariaLabel={platformInfo ? `Download LunarQuest for ${platformInfo.label}` : "Open LunarQuest releases"}
+                external={downloadHref.startsWith("http")}
+                ariaLabel={platformInfo ? `Download LunarQuest for ${platformInfo.label}` : "Open LunarQuest downloads"}
               >
                 <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
                 {platformInfo ? `Download for ${platformInfo.label}` : "Download latest release"}
@@ -140,8 +102,8 @@ export const Hero: React.FC = () => {
           </Reveal>
         </div>
 
-        <div ref={frameRef} className="relative mt-16 sm:mt-20 lg:mt-24 [perspective:1700px]">
-          <div className="mb-3 flex items-end justify-between gap-4 font-mono text-[8px] uppercase tracking-[0.14em] text-zinc-500">
+        <div className="relative mt-16 sm:mt-20 lg:mt-24">
+          <div className="mb-3 flex min-w-0 items-end justify-between gap-4 font-mono text-[8px] uppercase tracking-[0.14em] text-zinc-500">
             <div className="flex flex-wrap items-center gap-2">
               <span className="flex items-center gap-2 text-zinc-400">
                 <span className="pulse-dot relative h-1 w-1 rounded-full bg-white" />
@@ -151,40 +113,20 @@ export const Hero: React.FC = () => {
               <span>Catalog</span>
             </div>
             <div className="hidden items-center gap-2 sm:flex">
-              <span>Scroll to settle</span>
+              <span>Rendered at native scale</span>
               <span className="h-px w-8 bg-white/15" />
               <span className="text-zinc-500">01</span>
             </div>
           </div>
 
-          <motion.div
-            style={
-              reduceMotion
-                ? undefined
-                : { rotateX, y: translateY, scale, transformOrigin: "50% 0%" }
-            }
-            className="origin-top will-change-transform"
+          <ProductFrame
+            ariaLabel="LunarQuest catalog interface showing live quest campaigns, search, filters, and monochrome game cards."
+            title="LunarQuest / Catalog"
+            status="Local"
+            bodyClassName="h-[360px] sm:h-[640px]"
           >
-            <motion.div
-              onPointerMove={handlePointerMove}
-              onPointerLeave={resetTilt}
-              style={
-                reduceMotion
-                  ? undefined
-                  : { rotateX: tiltX, rotateY: tiltY, transformStyle: "preserve-3d" }
-              }
-            >
-              <ProductFrame
-                ariaLabel="LunarQuest catalog interface showing live quest campaigns, search, filters, and monochrome game cards."
-                title="LunarQuest / Catalog"
-                status="Local"
-                className="group/frame transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.003]"
-                bodyClassName="h-[292px] sm:h-[580px]"
-              >
-                <CatalogScene />
-              </ProductFrame>
-            </motion.div>
-          </motion.div>
+            <CatalogScene />
+          </ProductFrame>
 
           <Crosshair className="-left-3 top-1/2 hidden lg:block" />
           <Crosshair className="-right-3 top-1/2 hidden lg:block" />

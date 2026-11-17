@@ -15,5 +15,21 @@
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 
+/downloads/*.dmg
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Disposition: attachment
+
+/downloads/*.exe
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Disposition: attachment
+
+/downloads/lunarquest-runner-linux
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Disposition: attachment
+
+/downloads/lunarquest-runner-darwin
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Disposition: attachment
+
 /api/*
   Cache-Control: no-store

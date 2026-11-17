@@ -516,6 +516,33 @@ input {
   color: #fff;
 }
 
+.legal-badge,
+.legal-header nav,
+.legal-kicker,
+.legal-meta,
+.legal-sidebar nav a,
+.legal-card-index,
+.legal-card-meta,
+.legal-footer {
+  font-size: 10px;
+}
+
+.legal-content {
+  font-size: 15px;
+}
+
+.legal-content th {
+  font-size: 9px;
+}
+
+.legal-content table {
+  font-size: 13px;
+}
+
+.legal-card-copy span {
+  font-size: 12px;
+}
+
 @media (max-width: 900px) {
   .legal-header {
     align-items: flex-start;
@@ -565,7 +592,7 @@ input {
   }
 
   .legal-content {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .legal-content h2 {

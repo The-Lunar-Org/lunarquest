@@ -163,18 +163,18 @@ export const ProductShowcase: React.FC = () => {
             })}
           </div>
 
-          <div className="mt-3 grid">
+          <div className="mt-3 grid min-w-0">
             <AnimatePresence initial={false}>
               <motion.div
                 key={activeFeature.id}
                 id={`feature-panel-${activeFeature.id}`}
                 role="tabpanel"
                 aria-labelledby={`feature-tab-${activeFeature.id}`}
-                className="col-start-1 row-start-1"
-                initial={reduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.988, y: 8 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={reduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.992, y: -4 }}
-                transition={{ duration: reduceMotion ? 0.01 : 0.58, ease: [0.16, 1, 0.3, 1] }}
+                className="col-start-1 row-start-1 min-w-0"
+                initial={reduceMotion ? { opacity: 1 } : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={reduceMotion ? { opacity: 1 } : { opacity: 0 }}
+                transition={{ duration: reduceMotion ? 0.01 : 0.42, ease: [0.16, 1, 0.3, 1] }}
               >
                 <ProductFrame
                   ariaLabel={activePanel.aria}
@@ -182,7 +182,7 @@ export const ProductShowcase: React.FC = () => {
                   status={activePanel.status}
                   variant={activePanel.browser ? "browser" : "app"}
                   url={activePanel.url}
-                  bodyClassName="h-[340px] sm:h-[580px]"
+                  bodyClassName="h-[390px] sm:h-[640px]"
                 >
                   {SCENES[activeFeature.id]}
                 </ProductFrame>
