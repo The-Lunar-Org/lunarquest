@@ -22,6 +22,7 @@ node_modules/
 *.toml
 *.json
 !package.json
+!lunarquest-extension/manifest.json
 !data/*.json
 vite.config.*
 tsconfig*.json
