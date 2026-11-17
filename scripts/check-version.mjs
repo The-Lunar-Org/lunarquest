@@ -91,24 +91,33 @@ assert(!/LunarQuest_\d+\.\d+\.\d+/.test(buildDmg), "build-dmg.sh contains a hard
 if (!sourceOnly) {
   const downloadsDirectory = "cloudflare-web/sites/main/downloads";
   const downloadsPage = `${downloadsDirectory}/index.html`;
+  const dmgName = `LunarQuest_${version}_aarch64.dmg`;
   const installerNames = [
-    `LunarQuest_${version}_aarch64.dmg`,
+    dmgName,
     `LunarQuest_${version}_x64-setup.exe`,
     `LunarQuest_${version}_x64_en-US.msi`,
     `LunarQuest_${version}_amd64.deb`,
     `LunarQuest-${version}-1.x86_64.rpm`,
   ];
+  const dmgPath = `${downloadsDirectory}/${dmgName}`;
 
   assertVersion(downloadsPage, `v${version}`);
-  // Versioned installers are produced by the release workflow on native runners and served
-  // from the GitHub Release, so the downloads page must reference those release assets.
-  const releaseAssetPath = `/releases/download/v${version}/`;
-  assertVersion(downloadsPage, releaseAssetPath);
+  assert(fs.existsSync(path.join(root, dmgPath)), `missing hosted installer ${dmgPath}`);
   for (const installerName of installerNames) {
     assertVersion(downloadsPage, installerName);
+    assert(
+      fs.existsSync(path.join(root, downloadsDirectory, installerName)),
+      `missing hosted installer ${downloadsDirectory}/${installerName}`
+    );
   }
 
-  // Committed standalone runner binaries are still hosted in-repo and checksummed here.
+  if (fs.existsSync(path.join(root, dmgPath))) {
+    const dmgHash = sha256(dmgPath);
+    const checksums = read(`${downloadsDirectory}/SHA256SUMS.txt`);
+    assert(checksums.includes(`${dmgHash}  ${dmgName}`), `SHA256SUMS.txt does not match ${dmgName}`);
+    assertVersion(downloadsPage, dmgHash);
+  }
+
   for (const line of read(`${downloadsDirectory}/SHA256SUMS.txt`)
     .split("\n")
     .map((entry) => entry.trim())
