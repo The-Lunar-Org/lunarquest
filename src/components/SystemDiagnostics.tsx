@@ -83,7 +83,7 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
             {ipcStatus?.is_connected ? "Connected" : "Ready"}
           </div>
           <span className="text-[11px] text-zinc-500 mt-1 block truncate">
-            {ipcStatus?.socket_path || "Scanning $TMPDIR/discord-ipc-0"}
+            {ipcStatus?.is_connected ? "Unix Domain Socket Active" : "Scanning local IPC sockets"}
           </span>
         </div>
 

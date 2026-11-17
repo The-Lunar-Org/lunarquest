@@ -57,7 +57,7 @@ fn resolve_runner_resource(handle: &AppHandle) -> Result<PathBuf, String> {
 /// Strip characters that are unsafe for filesystem paths but keep the characters that
 /// appear in real game executable names (spaces, dots, hyphens, underscores, commas, parentheses).
 pub fn sanitize_filename(name: &str) -> String {
-    name.chars()
+    let sanitized: String = name.chars()
         .map(|c| {
             if c.is_alphanumeric()
                 || c == '.'
@@ -73,7 +73,15 @@ pub fn sanitize_filename(name: &str) -> String {
                 '_'
             }
         })
-        .collect()
+        .collect();
+
+    // Prevent directory traversal or empty/hidden filenames
+    let trimmed = sanitized.trim_matches(['.', ' ']).to_string();
+    if trimmed.is_empty() || trimmed.contains("..") {
+        "game_binary".to_string()
+    } else {
+        trimmed
+    }
 }
 
 /// Separates subpath and sanitized filename from executable path.
@@ -120,6 +128,23 @@ pub fn spawn_game_emulation(handle: &AppHandle, config: GameLaunchConfig) -> Res
         .map_err(|e| format!("Failed to create app folder: {}", e))?;
 
     let (subpath, clean_exec) = parse_executable_path(&config.exec_name);
+
+    // CRIT-05: Path traversal prevention & sandbox boundary validation
+    let proposed_subpath = PathBuf::from(config.app_id.to_string()).join(&subpath);
+    let proposed_str = proposed_subpath.to_string_lossy();
+    if proposed_str.contains("..") || proposed_str.starts_with('/') || proposed_str.starts_with('\\') {
+        return Err(format!(
+            "Security Policy Violation: Executable path contains illegal traversal elements: {:?}",
+            config.exec_name
+        ));
+    }
+    if clean_exec.contains("..") || clean_exec.starts_with('/') || clean_exec.starts_with('\\') {
+        return Err(format!(
+            "Security Policy Violation: Executable filename contains illegal traversal elements: {:?}",
+            clean_exec
+        ));
+    }
+
     let target_dir = if subpath.as_os_str().is_empty() {
         app_folder.clone()
     } else {
@@ -345,6 +370,8 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
                     {
                         unsafe {
                             let _ = libc::kill(g.runner_pid as i32, libc::SIGTERM);
+                            // Graceful termination window before force kill
+                            std::thread::sleep(std::time::Duration::from_millis(200));
                             let _ = libc::kill(g.runner_pid as i32, libc::SIGKILL);
                         }
                     }

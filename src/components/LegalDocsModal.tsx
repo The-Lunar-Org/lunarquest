@@ -213,10 +213,21 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
               <p>
                 All company, product, and service names used in this application are for identification purposes only. All trademarks and registered trademarks are the property of their respective owners.
               </p>
-              <h4 className="text-sm font-semibold text-cyan-300">Compliance with Online Platform Rules</h4>
+              <h4 className="text-sm font-semibold text-white">Compliance with Online Platform Rules</h4>
               <p>
                 Users are solely responsible for ensuring that their use of presence emulation tools complies with the Terms of Service and Community Guidelines of any online service or platform they utilize.
               </p>
+
+              <h4 className="text-sm font-semibold text-white">Artwork & Logo Attribution</h4>
+              <div className="p-3.5 rounded-xl bg-black/60 border border-white/10 text-xs text-zinc-300 space-y-1.5">
+                <span className="font-semibold text-white block">Visual Media & Logo Attribution</span>
+                <p>
+                  The LunarQuest emblem illustration (celestial hand and starlight visual) is sourced from Pinterest. All copyrights, moral rights, and intellectual property belong entirely to their original author and creator. LunarQuest claims no proprietary ownership over the original artwork.
+                </p>
+                <p className="text-[11px] text-zinc-500 font-mono">
+                  Original copyright remains with the original artist. If you are the creator and request attribution adjustments or removal, contact <a href="mailto:contact.theraj01@gmail.com" className="text-white underline">contact.theraj01@gmail.com</a>.
+                </p>
+              </div>
             </div>
           )}
 
