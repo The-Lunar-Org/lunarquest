@@ -110,20 +110,21 @@ export const Hero: React.FC = () => {
                 Live interface
               </span>
               <span className="text-zinc-500">/</span>
-              <span>Catalog</span>
+              <span>Interactive catalog</span>
             </div>
             <div className="hidden items-center gap-2 sm:flex">
-              <span>Rendered at native scale</span>
+              <span>Search, filter, and start a local session</span>
               <span className="h-px w-8 bg-white/15" />
               <span className="text-zinc-500">01</span>
             </div>
           </div>
 
           <ProductFrame
-            ariaLabel="LunarQuest catalog interface showing live quest campaigns, search, filters, and monochrome game cards."
+            ariaLabel="Interactive LunarQuest catalog demo. Search games, filter campaigns, select a title, and start or stop a local quest session."
             title="LunarQuest / Catalog"
-            status="Local"
-            bodyClassName="h-[360px] sm:h-[640px]"
+            status="Live demo"
+            bodyClassName="h-[420px] sm:h-[640px]"
+            interactive
           >
             <CatalogScene />
           </ProductFrame>
@@ -132,7 +133,7 @@ export const Hero: React.FC = () => {
           <Crosshair className="-right-3 top-1/2 hidden lg:block" />
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2 font-mono text-[8px] uppercase tracking-[0.12em] text-zinc-500">
-            <span>Native window / source accurate</span>
+            <span>Native window / interactive state</span>
             <span>App v{RELEASE.version}</span>
           </div>
         </div>

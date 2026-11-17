@@ -18,7 +18,11 @@ fs.rmSync(targetAssets, { recursive: true, force: true });
 fs.cpSync(sourceAssets, targetAssets, { recursive: true });
 
 for (const entry of fs.readdirSync(targetAssets)) {
-  if (!entry.startsWith("landing-") && !entry.startsWith("volume-x-")) {
+  if (
+    !entry.startsWith("landing-") &&
+    !entry.startsWith("volume-x-") &&
+    !entry.startsWith("x-")
+  ) {
     fs.rmSync(path.join(targetAssets, entry), { force: true });
   }
 }

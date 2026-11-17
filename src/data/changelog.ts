@@ -52,6 +52,11 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
           "Added structural workspace lighting, staggered catalog motion, tactile controls, glass surfaces, and reduced-motion equivalents.",
       },
       {
+        type: "ui",
+        description:
+          "Replaced static marketing mocks with a live interactive four-scene demo: searchable catalog, IPC fields, video controls, and runner state.",
+      },
+      {
         type: "fix",
         description:
           "Corrected macOS platform classification, removed synthetic zero-value leaderboard metrics, and resolved WCAG AA contrast and focus issues.",
