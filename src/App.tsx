@@ -386,7 +386,7 @@ export const App: React.FC = () => {
       <UpdateModal
         isOpen={isUpdateModalOpen}
         onClose={() => setIsUpdateModalOpen(false)}
-        currentVersion="1.0.0"
+        currentVersion="1.1.0"
       />
     </div>
   );
