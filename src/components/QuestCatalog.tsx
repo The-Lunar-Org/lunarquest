@@ -32,6 +32,7 @@ interface QuestCatalogProps {
   onFetchRemoteList: () => Promise<void>;
   isFetchingRemote: boolean;
   onAddCustomGame: (game: GameEntry) => void;
+  openDiscordModal?: () => void;
   currentOs?: string;
 }
 
@@ -58,6 +59,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   onFetchRemoteList,
   isFetchingRemote,
   onAddCustomGame,
+  openDiscordModal,
   currentOs,
 }) => {
   const userPlatform = normalizeUserPlatform(currentOs);
@@ -290,16 +292,16 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           </button>
 
           <button
-            onClick={async () => {
-              const url = "https://discord.com/channels/1571178119367491625";
-              try {
-                await openUrl(url);
-              } catch {
-                window.open(url, "_blank");
+            onClick={() => {
+              if (openDiscordModal) {
+                openDiscordModal();
+              } else {
+                const url = "https://discord.com/users/1571213717633237003";
+                openUrl(url).catch(() => window.open(url, "_blank"));
               }
             }}
             className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-400/25 text-indigo-300 hover:text-white transition-all shadow-sm"
-            title="Request a missing game or report an issue on Discord Server 1571178119367491625"
+            title="Request a missing game or report an issue via Lunar Core Bot (ID: 1571213717633237003)"
           >
             <MessageSquarePlus className="w-3.5 h-3.5 text-indigo-400" />
             <span>Missing Game?</span>
