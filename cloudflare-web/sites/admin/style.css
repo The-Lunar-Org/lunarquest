@@ -1605,15 +1605,22 @@ button {
   }
 
   .ad-nav {
-    flex-direction: row;
-    overflow-x: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+    overflow: visible;
     padding: 7px;
   }
 
   .ad-nav-item {
-    flex: 0 0 auto;
     min-height: 36px;
-    white-space: nowrap;
+    white-space: normal;
+  }
+
+  .ad-nav-item span:nth-child(2) {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
   }
 
   .ad-nav-item kbd {
