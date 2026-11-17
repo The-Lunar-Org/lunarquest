@@ -1,35 +1,33 @@
-# 🌙 LunarQuest
-
 <div align="center">
 
-<img src="https://img.shields.io/badge/LunarQuest-v1.1.0-6366f1?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0yMSAxMi4yOUE5IDkgMCAxIDEgMTEuNzEgM2E3IDcgMCAxIDAgOS4yOSA5LjI5eiIvPjwvc3ZnPg==" alt="LunarQuest v1.1.0"/>
+<img src="public/logo.png" width="120" height="120" alt="LunarQuest Emblem" style="border-radius: 26px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);" />
+
+# 🌙 LunarQuest
 
 **Cross-Platform Discord Quest Companion**  
 *Native Tauri 2 · Rust · React 19 · macOS · Windows · Linux*
 
-[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-6366f1?style=flat-square)](https://github.com/topics/cross-platform)
-[![Stack](https://img.shields.io/badge/Stack-Tauri%202%20%2B%20Rust%20%2B%20React%2019-06b6d4?style=flat-square)](https://tauri.app)
-[![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-10b981?style=flat-square)](#privacy)
-[![License](https://img.shields.io/badge/License-Proprietary-ef4444?style=flat-square)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Active-22c55e?style=flat-square)](#)
-[![Runners](https://img.shields.io/badge/Runners-15-black?style=flat-square&logo=cloudflare&logoColor=white)](#)
-[![Quests](https://img.shields.io/badge/Quests%20Done-396-black?style=flat-square)](#)
-[![Orbs](https://img.shields.io/badge/Orbs%20Claimed-277.2K-black?style=flat-square)](#)
+[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-white?style=flat-square&logo=apple&logoColor=white)](https://github.com/topics/cross-platform)
+[![Stack](https://img.shields.io/badge/Stack-Tauri%202%20%2B%20Rust%20%2B%20React%2019-white?style=flat-square&logo=tauri&logoColor=black)](https://tauri.app)
+[![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-white?style=flat-square)](#privacy)
+[![License](https://img.shields.io/badge/License-Proprietary-white?style=flat-square)](LICENSE)
+[![Status](https://img.shields.io/badge/Release-v1.2.0-white?style=flat-square)](#)
+[![Runners](https://img.shields.io/badge/Runners-Active-white?style=flat-square&logo=cloudflare&logoColor=white)](#)
 
 </div>
 
 ---
 
-## 📥 Downloads (v1.1.0 Release)
+## 📥 Downloads (v1.2.0 Release)
 
-Download pre-compiled production binaries directly from our [v1.1.0 Release](https://github.com/The-Lunar-Org/lunarquest/releases/tag/v1.1.0):
+Download pre-compiled production binaries directly from our [v1.2.0 Release](https://github.com/The-Lunar-Org/lunarquest/releases/tag/v1.2.0):
 
 | Platform | Download Link | Description |
 |:---|:---|:---|
-| 🍏 **macOS (Installer)** | [**Download .dmg**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.1.0/LunarQuest_1.1.0_aarch64.dmg) | Full GUI Desktop App (`Apple Silicon arm64`) |
-| 🪟 **Windows (Runner)** | [**Download .exe**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.1.0/lunarquest-runner.exe) | Standalone Win32 GUI executable (`x86-64`) |
-| 🐧 **Linux (Binary)** | [**Download Linux ELF**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.1.0/lunarquest-runner-linux) | Static-pie binary for any Linux distro |
-| 💻 **macOS (CLI Runner)** | [**Download Darwin CLI**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.1.0/lunarquest-runner-darwin) | Standalone command-line runner binary |
+| 🍏 **macOS (Installer)** | [**Download .dmg**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.2.0/LunarQuest_1.2.0_aarch64.dmg) | Full GUI Desktop App (`Apple Silicon arm64`) |
+| 🪟 **Windows (Runner)** | [**Download .exe**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.2.0/lunarquest-runner.exe) | Standalone Win32 GUI executable (`x86-64`) |
+| 🐧 **Linux (Binary)** | [**Download Linux ELF**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.2.0/lunarquest-runner-linux) | Static-pie binary for any Linux distro |
+| 💻 **macOS (CLI Runner)** | [**Download Darwin CLI**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.2.0/lunarquest-runner-darwin) | Standalone command-line runner binary |
 
 ---
 
@@ -155,14 +153,16 @@ Full policy: [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
 
 ---
 
-## ⚖️ Legal
+## ⚖️ Legal & Artwork Attribution
 
 - [Terms of Service](TERMS_OF_SERVICE.md)
 - [Privacy Policy](PRIVACY_POLICY.md)
 - [End-User License Agreement](EULA.md)
 - [Disclaimer & Non-Affiliation Notice](DISCLAIMER.md)
 
-> LunarQuest is an **independent tool** and is in no way affiliated with, sponsored by, or endorsed by Discord Inc., Microsoft Corporation, Valve Corporation, or any game developer or publisher. All trademarks belong to their respective owners.
+> **Non-Affiliation Notice:** LunarQuest is an **independent tool** and is in no way affiliated with, sponsored by, or endorsed by Discord Inc., Microsoft Corporation, Valve Corporation, or any game developer or publisher. All trademarks belong to their respective owners.
+>
+> **Artwork Attribution:** The LunarQuest emblem illustration (celestial hand and starlight visual) is sourced from Pinterest. All copyrights and intellectual property in the original illustration belong entirely to the original author/creator. Project Lunar claims no ownership over the original artwork. Direct inquiries: `contact.theraj01@gmail.com`.
 
 ---
 

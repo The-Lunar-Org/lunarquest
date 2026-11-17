@@ -18,9 +18,10 @@ import os from "node:os";
 
 const homeDir = os.homedir();
 const defaultCargoBin = path.join(homeDir, ".cargo", "bin");
+const rustupBin = path.join(homeDir, ".rustup", "toolchains", "stable-aarch64-apple-darwin", "bin");
 const env = {
   ...process.env,
-  PATH: `${defaultCargoBin}:${process.env.PATH || ""}`,
+  PATH: `${rustupBin}:${defaultCargoBin}:${process.env.PATH || ""}`,
 };
 
 console.log("🔨 [LunarQuest] 1/3: Building macOS Game Runner (ARM64)...");

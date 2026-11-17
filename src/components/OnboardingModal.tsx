@@ -1,17 +1,16 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   X,
   CheckCircle2,
-  Terminal,
   Video,
   ShieldCheck,
   Volume2,
-  ExternalLink,
   Heart,
   ArrowRight,
-  Sparkles,
-  Layers,
-  Laptop,
+  Scale,
+  FileText,
+  AlertTriangle,
+  Info,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { questAudio } from "../utils/audioChime";
@@ -20,14 +19,30 @@ interface OnboardingModalProps {
   isOpen: boolean;
   onClose: () => void;
   detectedOs?: string;
+  onOpenLegal?: () => void;
 }
 
 export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   isOpen,
   onClose,
   detectedOs = "macos",
+  onOpenLegal,
 }) => {
   const [currentStep, setCurrentStep] = useState(0);
+  const [hasPreviouslyAccepted, setHasPreviouslyAccepted] = useState(false);
+  const [agreeEula, setAgreeEula] = useState(false);
+  const [agreeDisclaimer, setAgreeDisclaimer] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      const accepted = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
+      setHasPreviouslyAccepted(accepted);
+      if (accepted) {
+        setAgreeEula(true);
+        setAgreeDisclaimer(true);
+      }
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -120,14 +135,82 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         </div>
       ),
     },
+    {
+      title: "EULA & Legal Compliance",
+      subtitle: "Mandatory User Agreement",
+      icon: Scale,
+      content: (
+        <div className="space-y-3 text-xs text-zinc-300">
+          <div className="bg-black/60 border border-white/10 rounded-xl p-3 space-y-2 text-[11px] font-mono">
+            <div className="flex items-center space-x-2 text-emerald-400">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>100% Zero-Token & CFAA Safe Architecture</span>
+            </div>
+            <div className="flex items-center space-x-2 text-emerald-400">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Independent Open-Source Activity Simulator</span>
+            </div>
+            <div className="flex items-center space-x-2 text-zinc-400">
+              <Info className="w-3.5 h-3.5 shrink-0 text-sky-400" />
+              <span>Emblem illustration credited to original Pinterest artist</span>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-zinc-400 leading-relaxed">
+            By proceeding, you acknowledge that you are responsible for using this utility in compliance with applicable platform rules.
+          </p>
+
+          <div className="space-y-2.5 pt-1 border-t border-white/5">
+            <label className="flex items-start space-x-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={agreeEula}
+                onChange={(e) => setAgreeEula(e.target.checked)}
+                className="mt-0.5 rounded border-white/20 bg-black/60 text-white focus:ring-0 cursor-pointer accent-white"
+              />
+              <span className="text-[11px] text-zinc-300 leading-tight">
+                I accept the{" "}
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal?.()}
+                  className="text-white underline hover:text-zinc-200 font-semibold"
+                >
+                  End-User License Agreement (EULA)
+                </button>{" "}
+                and Terms of Service.
+              </span>
+            </label>
+
+            <label className="flex items-start space-x-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={agreeDisclaimer}
+                onChange={(e) => setAgreeDisclaimer(e.target.checked)}
+                className="mt-0.5 rounded border-white/20 bg-black/60 text-white focus:ring-0 cursor-pointer accent-white"
+              />
+              <span className="text-[11px] text-zinc-300 leading-tight">
+                I understand LunarQuest is an independent tool unaffiliated with Discord Inc., Microsoft Corporation, or game publishers.
+              </span>
+            </label>
+          </div>
+        </div>
+      ),
+    },
   ];
 
+  const isLastStep = currentStep === steps.length - 1;
+  const canProceed = !isLastStep || (agreeEula && agreeDisclaimer);
+
   const handleNext = () => {
-    if (currentStep < steps.length - 1) {
+    if (!isLastStep) {
       setCurrentStep(currentStep + 1);
     } else {
-      localStorage.setItem("lunarquest_onboarding_completed", "true");
-      onClose();
+      if (agreeEula && agreeDisclaimer) {
+        localStorage.setItem("lunarquest_eula_accepted_v1", "true");
+        localStorage.setItem("lunarquest_eula_accepted_timestamp", new Date().toISOString());
+        localStorage.setItem("lunarquest_onboarding_completed", "true");
+        onClose();
+      }
     }
   };
 
@@ -151,12 +234,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-lg text-zinc-500 hover:text-white transition-all hover:bg-white/5"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          {hasPreviouslyAccepted && (
+            <button
+              onClick={onClose}
+              className="p-1 rounded-lg text-zinc-500 hover:text-white transition-all hover:bg-white/5"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         {/* Body */}
@@ -189,9 +274,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
               <button
                 onClick={handleNext}
-                className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold text-xs transition-all active:scale-98"
+                disabled={!canProceed}
+                className={`flex items-center space-x-1.5 px-4 py-2 rounded-xl font-semibold text-xs transition-all active:scale-98 ${
+                  canProceed
+                    ? "bg-white hover:bg-zinc-200 text-black cursor-pointer shadow-lg"
+                    : "bg-white/10 text-zinc-500 cursor-not-allowed border border-white/5"
+                }`}
               >
-                <span>{currentStep === steps.length - 1 ? "Get Started" : "Continue"}</span>
+                <span>{isLastStep ? "Accept & Enter LunarQuest" : "Continue"}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
