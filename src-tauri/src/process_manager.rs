@@ -9,6 +9,9 @@ pub struct GameLaunchConfig {
     pub app_id: u64,
     pub game_name: String,
     pub exec_name: String,
+    /// 0 means "continuous until stopped"; otherwise the configured session length in seconds.
+    #[serde(default)]
+    pub duration_seconds: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -22,6 +25,9 @@ pub struct ActiveGameRecord {
     /// Discord cross-checks this PID when validating a Quest activity — it must be a real
     /// running process whose executable name matches what Discord's detectable list expects.
     pub runner_pid: u32,
+    /// Configured session length in seconds; 0 means continuous until stopped.
+    #[serde(default)]
+    pub duration_seconds: u32,
     /// Absolute path to the per-application sandbox folder. Kept out of the JSON payload sent to
     /// the frontend; it exists so we can delete the temporary binary copies when the session ends.
     #[serde(skip)]
@@ -500,6 +506,7 @@ pub fn spawn_game_emulation(
             bundle_path: final_bundle_path.to_string_lossy().to_string(),
             launched_at: chrono_timestamp_now(),
             runner_pid,
+            duration_seconds: config.duration_seconds,
             sandbox_dir: app_folder.clone(),
         };
 
@@ -536,6 +543,7 @@ pub fn spawn_game_emulation(
             bundle_path: target_exe.to_string_lossy().to_string(),
             launched_at: chrono_timestamp_now(),
             runner_pid,
+            duration_seconds: config.duration_seconds,
             sandbox_dir: app_folder.clone(),
         };
 
@@ -573,6 +581,7 @@ pub fn spawn_game_emulation(
             bundle_path: target_bin.to_string_lossy().to_string(),
             launched_at: chrono_timestamp_now(),
             runner_pid,
+            duration_seconds: config.duration_seconds,
             sandbox_dir: app_folder.clone(),
         };
 

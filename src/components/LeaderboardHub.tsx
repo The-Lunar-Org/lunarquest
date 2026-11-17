@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import {
   Award,
   CheckCircle2,
   Clock,
+  HardDrive,
   Laptop,
   Layers,
   Lock,
@@ -13,7 +15,7 @@ import {
   Sparkles,
   Trophy,
 } from "lucide-react";
-import { CommunityLeaderboardStats, LeaderboardUser } from "../types";
+import { CommunityLeaderboardStats, LeaderboardUser, LedgerSummary } from "../types";
 import { getSavedHandle, isLeaderboardOptedIn, setLeaderboardOptIn } from "../lib/telemetry";
 import { Button } from "./ui/Button";
 import { Input, Select } from "./ui/Input";
@@ -144,6 +146,8 @@ export const LeaderboardHub: React.FC = () => {
   const [optedIn, setOptedIn] = useState(isLeaderboardOptedIn);
   const [handle, setHandle] = useState(getSavedHandle);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [localLedger, setLocalLedger] = useState<LedgerSummary | null>(null);
+  const [localLedgerError, setLocalLedgerError] = useState(false);
 
   const flashSaved = () => {
     setSaveSuccess(true);
@@ -165,7 +169,7 @@ export const LeaderboardHub: React.FC = () => {
   const fetchEdgeLeaderboard = async () => {
     setIsLoading(true);
     try {
-      const hosts = ["https://lunarquest-leaderboard.pages.dev", "http://localhost:8787"];
+      const hosts = ["https://lunarquest-leaderboard.pages.dev"];
       let loaded = false;
 
       for (const host of hosts) {
@@ -223,8 +227,19 @@ export const LeaderboardHub: React.FC = () => {
     }
   };
 
+  const refreshLocalLedger = async () => {
+    try {
+      const summary = await invoke<LedgerSummary>("get_local_ledger");
+      setLocalLedger(summary);
+      setLocalLedgerError(false);
+    } catch {
+      setLocalLedgerError(true);
+    }
+  };
+
   useEffect(() => {
     void fetchEdgeLeaderboard();
+    void refreshLocalLedger();
   }, []);
 
   const filteredUsers = useMemo(() => {
@@ -248,21 +263,17 @@ export const LeaderboardHub: React.FC = () => {
     return result.map((user, index) => ({ ...user, rank: index + 1 }));
   }, [platformFilter, searchQuery, sortBy, users]);
 
+  const localMode = leaderboardStatus === "offline" || leaderboardStatus === "building";
   const hasStats = leaderboardStatus === "live";
-  const metricFallback =
-    leaderboardStatus === "building"
-      ? "Ingestion in build"
-      : leaderboardStatus === "offline"
-        ? "Edge ledger offline"
-        : "Awaiting verified records";
-  const statusLabel =
-    leaderboardStatus === "building"
-      ? "In build"
-      : leaderboardStatus === "live"
-        ? "Live"
-        : leaderboardStatus === "loading"
-          ? "Connecting"
-          : "Offline";
+  const local = localLedger ?? { totalQuests: 0, totalMinutes: 0, totalOrbs: 0, entries: [] };
+  const metricFallback = localMode ? "Local ledger" : "Awaiting verified records";
+  const statusLabel = localMode
+    ? "Local vault"
+    : leaderboardStatus === "live"
+      ? "Live"
+      : leaderboardStatus === "loading"
+        ? "Connecting"
+        : "Offline";
 
   return (
     <div className="space-y-4">
@@ -271,20 +282,31 @@ export const LeaderboardHub: React.FC = () => {
           <div className="flex items-center gap-2">
             <h1 className="flex items-center gap-2 text-[18px] font-semibold tracking-tight text-[var(--text-primary)]">
               <Trophy className="h-4 w-4 text-[var(--text-tertiary)]" />
-              Community leaderboard
+              {localMode ? "Personal local vault" : "Community leaderboard"}
             </h1>
             <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--text-tertiary)]">
               {statusLabel}
             </span>
+            {localMode && (
+              <span className="flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--success)_40%,var(--border-subtle))] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--success)]">
+                <HardDrive className="h-3 w-3" />
+                Local Ledger Active
+              </span>
+            )}
           </div>
           <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-            Verified aggregate quest records. No synthetic entries are displayed.
+            {localMode
+              ? "The cloud board is unreachable. Lifetime stats below come from this device and never need a server."
+              : "Verified aggregate quest records. No synthetic entries are displayed."}
           </p>
         </div>
         <Button
           icon={<RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />}
           disabled={isLoading}
-          onClick={() => void fetchEdgeLeaderboard()}
+          onClick={() => {
+            void fetchEdgeLeaderboard();
+            void refreshLocalLedger();
+          }}
         >
           {isLoading ? "Refreshing" : "Refresh"}
         </Button>
@@ -342,17 +364,62 @@ export const LeaderboardHub: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        {[
-          { label: "Total quests", value: hasStats ? stats.totalQuests.toLocaleString() : "—", icon: Award, detail: hasStats ? "Verified completions" : metricFallback },
-          { label: "Orbs claimed", value: hasStats ? stats.totalOrbs.toLocaleString() : "—", icon: Sparkles, detail: hasStats ? "Community rewards" : metricFallback },
-          {
-            label: "Active runners",
-            value: hasStats ? stats.totalUsers.toLocaleString() : "—",
-            icon: Layers,
-            detail: hasStats ? `${stats.desktopRunners} desktop / ${stats.extensionUsers} extension` : metricFallback,
-          },
-          { label: "Emulated time", value: hasStats ? `${stats.totalHours}h` : "—", icon: Clock, detail: hasStats ? "Cumulative sessions" : metricFallback },
-        ].map((metric) => (
+        {(localMode
+          ? [
+              {
+                label: "Total quests",
+                value: local.totalQuests.toLocaleString(),
+                icon: Award,
+                detail: "Local completions",
+              },
+              {
+                label: "Orbs claimed",
+                value: local.totalOrbs.toLocaleString(),
+                icon: Sparkles,
+                detail: "Local rewards",
+              },
+              {
+                label: "Emulated time",
+                value: `${Math.floor(local.totalMinutes / 60)}h ${local.totalMinutes % 60}m`,
+                icon: Clock,
+                detail: "Lifetime sessions",
+              },
+              {
+                label: "Vault entries",
+                value: local.entries.length.toLocaleString(),
+                icon: HardDrive,
+                detail: localLedgerError ? "Ledger unavailable" : "Stored on this device",
+              },
+            ]
+          : [
+              {
+                label: "Total quests",
+                value: hasStats ? stats.totalQuests.toLocaleString() : "—",
+                icon: Award,
+                detail: hasStats ? "Verified completions" : metricFallback,
+              },
+              {
+                label: "Orbs claimed",
+                value: hasStats ? stats.totalOrbs.toLocaleString() : "—",
+                icon: Sparkles,
+                detail: hasStats ? "Community rewards" : metricFallback,
+              },
+              {
+                label: "Active runners",
+                value: hasStats ? stats.totalUsers.toLocaleString() : "—",
+                icon: Layers,
+                detail: hasStats
+                  ? `${stats.desktopRunners} desktop / ${stats.extensionUsers} extension`
+                  : metricFallback,
+              },
+              {
+                label: "Emulated time",
+                value: hasStats ? `${stats.totalHours}h` : "—",
+                icon: Clock,
+                detail: hasStats ? "Cumulative sessions" : metricFallback,
+              },
+            ]
+        ).map((metric) => (
           <div key={metric.label} className="kpi-card surface-card rounded-[var(--control-radius)] p-3.5" data-spotlight>
             <div className="relative z-10 flex items-start justify-between gap-2">
               <span className="section-label">{metric.label}</span>
@@ -368,42 +435,91 @@ export const LeaderboardHub: React.FC = () => {
         ))}
       </div>
 
-      <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
-        <SegmentedControl
-          ariaLabel="Platform filter"
-          value={platformFilter}
-          onChange={setPlatformFilter}
-          options={[
-            { value: "all", label: "All platforms" },
-            { value: "Desktop", label: "Desktop", icon: <Laptop className="h-3.5 w-3.5" /> },
-            { value: "Extension", label: "Extension", icon: <Puzzle className="h-3.5 w-3.5" /> },
-          ]}
-        />
-        <div className="flex w-full items-center gap-2 xl:w-auto">
-          <SearchInput
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="Search name or game"
-            ariaLabel="Search leaderboard"
-            wrapperClassName="min-w-0 flex-1 sm:w-56 sm:flex-none"
+      {!localMode && (
+        <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+          <SegmentedControl
+            ariaLabel="Platform filter"
+            value={platformFilter}
+            onChange={setPlatformFilter}
+            options={[
+              { value: "all", label: "All platforms" },
+              { value: "Desktop", label: "Desktop", icon: <Laptop className="h-3.5 w-3.5" /> },
+              { value: "Extension", label: "Extension", icon: <Puzzle className="h-3.5 w-3.5" /> },
+            ]}
           />
-          <div className="w-[132px] shrink-0">
-            <Select
-              value={sortBy}
-              onChange={(event) => setSortBy(event.target.value as SortBy)}
-              aria-label="Sort leaderboard"
-              className="w-full"
-            >
-              <option value="quests">Most quests</option>
-              <option value="orbs">Most orbs</option>
-              <option value="minutes">Most time</option>
-            </Select>
+          <div className="flex w-full items-center gap-2 xl:w-auto">
+            <SearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search name or game"
+              ariaLabel="Search leaderboard"
+              wrapperClassName="min-w-0 flex-1 sm:w-56 sm:flex-none"
+            />
+            <div className="w-[132px] shrink-0">
+              <Select
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value as SortBy)}
+                aria-label="Sort leaderboard"
+                className="w-full"
+              >
+                <option value="quests">Most quests</option>
+                <option value="orbs">Most orbs</option>
+                <option value="minutes">Most time</option>
+              </Select>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       <div className="surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
-        {filteredUsers.length === 0 ? (
+        {localMode ? (
+          local.entries.length === 0 ? (
+            <div className="px-4 py-10 text-center">
+              <HardDrive className="mx-auto h-5 w-5 text-[var(--text-tertiary)]" />
+              <div className="mt-2 text-[12px] font-medium text-[var(--text-primary)]">Local vault ready</div>
+              <p className="mx-auto mt-1 max-w-md text-[10.5px] leading-5 text-[var(--text-secondary)]">
+                Completed quests are recorded on this device. Run a quest session and it will appear here —
+                no server or sign-in required.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[10.5px]">
+                <thead>
+                  <tr className="border-b border-[var(--border-subtle)] bg-[var(--surface-sunken)] font-mono text-[8.5px] uppercase tracking-[0.09em] text-[var(--text-tertiary)]">
+                    <th className="px-3 py-2.5">Game</th>
+                    <th className="px-3 py-2.5">Completed</th>
+                    <th className="px-3 py-2.5 text-center">Duration</th>
+                    <th className="px-3 py-2.5 text-right">Orbs</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {local.entries.map((entry) => (
+                    <tr key={entry.key} className="transition-colors hover:bg-[var(--surface-hover)]">
+                      <td className="px-3 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)]">
+                            <HardDrive className="h-3 w-3 text-[var(--text-secondary)]" />
+                          </span>
+                          <span className="truncate font-medium text-[var(--text-primary)]">{entry.gameName}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-[var(--text-secondary)]">
+                        {new Date(entry.completedAt * 1000).toLocaleDateString()}
+                      </td>
+                      <td className="px-3 py-2.5 text-center font-mono text-[var(--text-secondary)]">
+                        {entry.durationMinutes}m
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono text-[var(--text-secondary)]">
+                        {entry.orbs.toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : filteredUsers.length === 0 ? (
           <LedgerEmptyState
             status={leaderboardStatus}
             isLoading={isLoading}
@@ -471,11 +587,13 @@ export const LeaderboardHub: React.FC = () => {
         )}
         <div className="flex flex-col gap-1 border-t border-[var(--border-subtle)] px-3 py-2 font-mono text-[9px] text-[var(--text-tertiary)] sm:flex-row sm:items-center sm:justify-between">
           <span>
-            {filteredUsers.length} of {users.length} verified records
+            {localMode
+              ? `${local.entries.length} local completions`
+              : `${filteredUsers.length} of ${users.length} verified records`}
           </span>
-          <span className={leaderboardStatus === "offline" ? "text-[var(--warning)]" : ""}>
-            {leaderboardStatus === "offline"
-              ? "Edge sync offline"
+          <span>
+            {localMode
+              ? "Local ledger · no server dependency"
               : `Synced ${lastRefreshed.toLocaleTimeString()}`}
           </span>
         </div>

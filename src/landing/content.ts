@@ -1,7 +1,7 @@
 import { CURRENT_VERSION } from "../data/changelog";
 
 export const APP_VERSION = CURRENT_VERSION;
-export const INSTALLER_VERSION = "1.4.1";
+export const INSTALLER_VERSION = "1.5.0";
 /**
  * Base URL for hosted release artifacts. Point this at your CDN/release host if installers live
  * somewhere other than `/downloads`. Never point it at a private GitHub releases URL.
@@ -179,7 +179,7 @@ export const HOW_IT_WORKS = [
     index: "01",
     title: "Pick an active quest",
     detail:
-      "Choose from the synced Discord detectable games catalog or current live quests. Every entry is matched to the exact game ID Discord expects.",
+      "Choose from the synced Discord detectable games catalog and pin any title into your queue. Every entry is matched to the exact game ID Discord expects.",
     meta: "Synced catalog",
   },
   {
@@ -293,6 +293,18 @@ export interface ChangelogPreviewEntry {
 }
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
+  {
+    version: "1.5.0",
+    title: "Evergreen Autonomy & Self-Healing Architecture",
+    date: "November 18, 2026",
+    summary:
+      "Zero-maintenance release: an eight-step registry cascade ending in a compressed baseline inside the binary, user-pinned quest queues, per-game timers, offline JSON catalogs, a local achievements vault, and automatic state repair.",
+    highlights: [
+      { type: "arch", description: "Game discovery falls back through a custom HTTPS registry, Discord v10, v9, the unversioned API, a mirror, the last-known-good cache, and a bundled gzip baseline." },
+      { type: "feat", description: "Pin any title into a persistent Active Quest Queue with 10/15/30/60-minute, custom, or continuous timers and offline custom-game import/export." },
+      { type: "security", description: "Corrupted state files repair themselves into clean defaults, production CSP drops localhost dev URLs, and the extension relies only on semantic APIs." },
+    ],
+  },
   {
     version: "1.4.1",
     title: "macOS Signature Fix & Clean-Download Hardening",

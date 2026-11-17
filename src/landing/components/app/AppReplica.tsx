@@ -415,7 +415,7 @@ export const AppReplica: React.FC<AppReplicaProps> = ({ os, className = "" }) =>
             <div className="lq-toolbar-actions">
               <span className="lq-live-pill">
                 <span className="lq-status-dot" aria-hidden="true" />
-                6 live campaigns
+                6 pinned
               </span>
               <button
                 type="button"
@@ -433,12 +433,12 @@ export const AppReplica: React.FC<AppReplicaProps> = ({ os, className = "" }) =>
             <header className="lq-app-content-head">
               <div className="lq-app-eyebrow">
                 <span className="lq-status-dot" aria-hidden="true" />
-                Live Discord campaigns
-                <span className="lq-app-count">6 verified</span>
+                Pinned quest queue
+                <span className="lq-app-count">6 pinned</span>
               </div>
-              <h2 className="lq-app-heading">Delta Force / Asphalt Legends Unite / Roblox / +3</h2>
+              <h2 className="lq-app-heading">Your pinned quest queue</h2>
               <p className="lq-app-subhead">
-                Sequential queue runs one quest at a time — 15:00 each, then the next automatically.
+                Pin any title. Each plays for its own timer, then the next — no server required.
               </p>
             </header>
 

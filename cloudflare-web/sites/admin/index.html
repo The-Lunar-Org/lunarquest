@@ -69,12 +69,12 @@
         <div class="ad-gate-panel">
           <div class="ad-panel-label"><span>Operator sign-in</span><span>01</span></div>
           <form id="login-form" class="ad-login-form" autocomplete="on">
-            <label for="password">Admin password</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" required minlength="1" maxlength="200" />
+            <label for="password">Administrator key</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter administrator key" required minlength="1" maxlength="200" />
             <button type="submit" id="login-btn" class="ad-btn ad-btn--primary">Authenticate</button>
             <p class="ad-form-status" id="login-status" role="status" aria-live="polite"></p>
           </form>
-          <div class="ad-gate-foot"><span>HMAC verification</span><span>CSRF required for writes</span></div>
+          <div class="ad-gate-foot"><span>Server-side verification</span><span>CSRF required for writes</span></div>
         </div>
       </section>
 

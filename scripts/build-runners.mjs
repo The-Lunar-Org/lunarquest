@@ -34,6 +34,20 @@ execSync("cargo build --release", {
 const macosSrcBin = path.join(runnerMacosDir, "target", "release", "lunarquest-runner-macos");
 const macosDstBin = path.join(tauriResourcesDir, "lunarquest-runner-darwin");
 const macosDistStandalone = path.join(distRunnersDir, "lunarquest-runner-darwin");
+
+// Ad-hoc sign the macOS runner AFTER strip and BEFORE it is copied/hashed. Apple Silicon
+// refuses to run unsigned Mach-O code, and build.rs hashes this exact file, so signing here
+// keeps the bundle seal valid and the runtime SHA-256 integrity check exact.
+if (process.platform === "darwin") {
+  try {
+    execSync(`codesign --force --sign - "${macosSrcBin}"`, { stdio: "inherit" });
+    execSync(`codesign --verify --strict --verbose=2 "${macosSrcBin}"`, { stdio: "inherit" });
+  } catch (error) {
+    console.error("Failed to ad-hoc sign the macOS runner:", error.message);
+    process.exit(1);
+  }
+}
+
 fs.copyFileSync(macosSrcBin, macosDstBin);
 fs.copyFileSync(macosSrcBin, macosDistStandalone);
 fs.chmodSync(macosDstBin, 0o755);

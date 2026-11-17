@@ -53,7 +53,9 @@ fn indexed_haystack(game: &DetectableGame) -> String {
 }
 
 fn build(app_data_dir: &Path) -> CatalogIndex {
-    let games = crate::detectable_games::read_cached_games(app_data_dir).unwrap_or_default();
+    let games = crate::detectable_games::read_cached_games(app_data_dir)
+        .filter(|games| !games.is_empty())
+        .unwrap_or_else(crate::detectable_games::bundled_baseline);
     let mut indexed: Vec<(DetectableGame, String, u8)> = games
         .into_iter()
         .map(|game| {

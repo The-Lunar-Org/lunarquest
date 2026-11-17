@@ -11,6 +11,12 @@ const ALLOWED_ORIGINS = [
 
 const ADMIN_SESSION_COOKIE = "lunar_admin";
 const ADMIN_CSRF_COOKIE = "lunar_admin_csrf";
+const ADMIN_SESSION_VERSION = 1;
+const ADMIN_SESSION_TTL_SECONDS = 12 * 60 * 60;
+const ADMIN_LOGIN_WINDOW_SECONDS = 15 * 60;
+const ADMIN_LOGIN_MAX_FAILURES = 5;
+const ADMIN_LOGIN_FAILURE_DELAY_MS = 400;
+const ADMIN_PBKDF2_ITERATIONS = 100000;
 const SUPPORT_STATUSES = new Set(["open", "triaged", "resolved", "spam"]);
 const ALLOWED_ORIGIN_SUFFIXES = [
   ".lunarquest.pages.dev",
@@ -134,10 +140,10 @@ function isAdminHost(hostname, env) {
   return hostname === adminHost || hostname.endsWith(`.${adminHost}`);
 }
 
-function isSameOriginRequest(request, url) {
+function isStrictSameOriginRequest(request, url) {
   const origin = request.headers.get("Origin");
   const fetchSite = request.headers.get("Sec-Fetch-Site");
-  if (origin && origin !== url.origin) return false;
+  if (!origin || origin !== url.origin) return false;
   if (fetchSite && fetchSite !== "same-origin") return false;
   return true;
 }
@@ -157,8 +163,12 @@ function corsHeaders(origin) {
 function jsonResponse(payload, status, origin, extraHeaders = {}) {
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store",
+    "Cache-Control": "no-store, max-age=0",
+    "Pragma": "no-cache",
     "X-Content-Type-Options": "nosniff",
+    "X-Robots-Tag": "noindex, nofollow",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
     ...corsHeaders(origin),
   });
   for (const [key, value] of Object.entries(extraHeaders)) {
@@ -242,6 +252,19 @@ function timingSafeEqual(a, b) {
   return difference === 0;
 }
 
+function constantTimeEqualBytes(a, b) {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let index = 0; index < a.length; index += 1) {
+    difference |= a[index] ^ b[index];
+  }
+  return difference === 0;
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function requireCsrf(request) {
   const cookie = getCookie(request, ADMIN_CSRF_COOKIE);
   const header = request.headers.get("x-csrf-token") || "";
@@ -270,40 +293,58 @@ function getCookie(request, name) {
   return "";
 }
 
-async function verifyAdminPassword(password, encodedHash, sessionSecret) {
-  const [algorithm, saltHex, expectedHash] = String(encodedHash || "").split("$");
-  if (algorithm !== "hmac_sha256" || !saltHex || !expectedHash || !sessionSecret) {
-    return false;
-  }
+async function verifyAdminPassword(password, encodedHash, saltHex) {
+  const expectedHash = hexToBytes(String(encodedHash || ""));
+  const salt = hexToBytes(String(saltHex || ""));
+  if (expectedHash.length !== 32 || salt.length !== 32) return false;
 
   const key = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(sessionSecret),
-    { name: "HMAC", hash: "SHA-256" },
+    new TextEncoder().encode(password),
+    "PBKDF2",
     false,
-    ["sign"]
+    ["deriveBits"]
   );
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(`${saltHex}:${password}`)
+  const derived = new Uint8Array(
+    await crypto.subtle.deriveBits(
+      {
+        name: "PBKDF2",
+        salt,
+        iterations: ADMIN_PBKDF2_ITERATIONS,
+        hash: "SHA-256",
+      },
+      key,
+      256
+    )
   );
-
-  return timingSafeEqual(bytesToHex(new Uint8Array(signature)), expectedHash.toLowerCase());
+  return constantTimeEqualBytes(derived, expectedHash);
 }
 
-async function createAdminSession(secret) {
+function adminConfigReady(env) {
+  return Boolean(
+    env.ADMIN_PASSWORD_HASH &&
+      env.ADMIN_PASSWORD_SALT &&
+      env.ADMIN_SESSION_SIGNING_KEY &&
+      env.HASH_PEPPER &&
+      hexToBytes(env.ADMIN_PASSWORD_HASH).length === 32 &&
+      hexToBytes(env.ADMIN_PASSWORD_SALT).length === 32 &&
+      hexToBytes(env.ADMIN_SESSION_SIGNING_KEY).length === 32
+  );
+}
+
+async function createAdminSession(signingKey) {
   const payload = bytesToBase64Url(
     new TextEncoder().encode(
       JSON.stringify({
-        exp: Math.floor(Date.now() / 1000) + 3600,
+        v: ADMIN_SESSION_VERSION,
+        exp: Math.floor(Date.now() / 1000) + ADMIN_SESSION_TTL_SECONDS,
         nonce: crypto.randomUUID(),
       })
     )
   );
   const key = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(secret),
+    hexToBytes(signingKey),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"]
@@ -312,14 +353,14 @@ async function createAdminSession(secret) {
   return `${payload}.${bytesToBase64Url(new Uint8Array(signature))}`;
 }
 
-async function verifyAdminSession(token, secret) {
-  if (!token || !secret) return false;
+async function verifyAdminSession(token, signingKey) {
+  if (!token || !signingKey || token.length > 2048) return false;
   const [payload, providedSignature] = token.split(".");
   if (!payload || !providedSignature) return false;
 
   const key = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(secret),
+    hexToBytes(signingKey),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["verify"]
@@ -342,10 +383,42 @@ async function verifyAdminSession(token, secret) {
     const parsed = JSON.parse(
       atob(payload.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (payload.length % 4)) % 4))
     );
-    return Number(parsed.exp) > Math.floor(Date.now() / 1000);
+    return (
+      parsed.v === ADMIN_SESSION_VERSION &&
+      Number.isFinite(parsed.exp) &&
+      parsed.exp > Math.floor(Date.now() / 1000)
+    );
   } catch {
     return false;
   }
+}
+
+function adminLoginRateKey(ipHash) {
+  const bucket = Math.floor(Date.now() / 1000 / ADMIN_LOGIN_WINDOW_SECONDS);
+  return `${ipHash}:admin_login:${bucket}`;
+}
+
+async function countAdminLoginFailures(db, ipHash) {
+  const row = await db
+    .prepare("SELECT count FROM rate_limits WHERE rate_key = ?")
+    .bind(adminLoginRateKey(ipHash))
+    .first();
+  return Number(row?.count || 0);
+}
+
+async function recordAdminLoginFailure(db, ipHash) {
+  const bucket = Math.floor(Date.now() / 1000 / ADMIN_LOGIN_WINDOW_SECONDS);
+  const row = await db
+    .prepare(
+      "INSERT INTO rate_limits (rate_key, window_start, count) VALUES (?, ?, 1) ON CONFLICT(rate_key) DO UPDATE SET count = count + 1 RETURNING count"
+    )
+    .bind(adminLoginRateKey(ipHash), bucket)
+    .first();
+  return Number(row?.count || 0);
+}
+
+async function clearAdminLoginFailures(db, ipHash) {
+  await db.prepare("DELETE FROM rate_limits WHERE rate_key = ?").bind(adminLoginRateKey(ipHash)).run();
 }
 
 async function forwardReport(env, payload) {
@@ -400,6 +473,14 @@ export async function onRequest(context) {
   }
 
   const db = env.DB;
+  const needsPepper =
+    path === "admin/login" ||
+    path === "telemetry/quest-complete" ||
+    path === "user/delete" ||
+    path === "reports";
+  if (needsPepper && !env.HASH_PEPPER) {
+    return jsonResponse({ success: false, error: "Service unavailable." }, 503, origin);
+  }
   const needsDatabase = ["stats", "leaderboard", "telemetry/quest-complete", "user/delete", "reports"].includes(path);
   if (needsDatabase && !db) {
     return jsonResponse({ success: false, error: "Leaderboard database is not configured." }, 503, origin);
@@ -416,12 +497,12 @@ export async function onRequest(context) {
     if (!db) {
       return jsonResponse({ success: false, error: "Admin database is unavailable." }, 503, origin);
     }
-    if (!env.ADMIN_PASSWORD_HASH || !env.ADMIN_SESSION_SECRET) {
+    if (!adminConfigReady(env)) {
       return jsonResponse({ success: false, error: "Admin access is not configured." }, 503, origin);
     }
 
     const sessionValue = getCookie(request, ADMIN_SESSION_COOKIE);
-    const authenticated = await verifyAdminSession(sessionValue, env.ADMIN_SESSION_SECRET);
+    const authenticated = await verifyAdminSession(sessionValue, env.ADMIN_SESSION_SIGNING_KEY);
     const secureCookie = url.protocol === "https:";
     const sessionCookie = (value, maxAge) =>
       makeCookie(ADMIN_SESSION_COOKIE, value, { maxAge, path: "/api/admin", httpOnly: true, secure: secureCookie });
@@ -433,7 +514,7 @@ export async function onRequest(context) {
     }
 
     if (path === "admin/login" && request.method === "POST") {
-      if (!isSameOriginRequest(request, url)) {
+      if (!isStrictSameOriginRequest(request, url)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
 
@@ -443,34 +524,41 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Invalid request." }, 400, origin);
       }
 
-      const ipHash = await sha256Hex(`${getClientIp(request)}:${env.HASH_PEPPER || "lunar-edge"}`);
-      if (!(await checkRateLimit(db, ipHash, "admin_login", 5, 900))) {
+      const ipHash = await sha256Hex(`${getClientIp(request)}:${env.HASH_PEPPER}`);
+      if ((await countAdminLoginFailures(db, ipHash)) >= ADMIN_LOGIN_MAX_FAILURES) {
         return jsonResponse({ success: false, error: "Too many attempts. Try again later." }, 429, origin);
       }
 
       const body = await request.json();
       const password = String(body?.password || "");
-      if (!password || password.length > 200) {
-        return jsonResponse({ success: false, error: "Invalid credentials." }, 401, origin);
-      }
-
-      const valid = await verifyAdminPassword(password, env.ADMIN_PASSWORD_HASH, env.ADMIN_SESSION_SECRET);
+      const valid =
+        password.length > 0 &&
+        password.length <= 200 &&
+        (await verifyAdminPassword(password, env.ADMIN_PASSWORD_HASH, env.ADMIN_PASSWORD_SALT));
       if (!valid) {
-        return jsonResponse({ success: false, error: "Invalid credentials." }, 401, origin);
+        await recordAdminLoginFailure(db, ipHash);
+        await delay(ADMIN_LOGIN_FAILURE_DELAY_MS);
+        return jsonResponse({ success: false, error: "Invalid credentials" }, 401, origin);
       }
 
-      const token = await createAdminSession(env.ADMIN_SESSION_SECRET);
+      await clearAdminLoginFailures(db, ipHash);
+      const token = await createAdminSession(env.ADMIN_SESSION_SIGNING_KEY);
       const csrfToken = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
       return jsonResponse(
         { success: true },
         200,
         origin,
-        { "Set-Cookie": [sessionCookie(token, 3600), csrfCookie(csrfToken, 3600)] }
+        {
+          "Set-Cookie": [
+            sessionCookie(token, ADMIN_SESSION_TTL_SECONDS),
+            csrfCookie(csrfToken, ADMIN_SESSION_TTL_SECONDS),
+          ],
+        }
       );
     }
 
     if (path === "admin/logout" && request.method === "POST") {
-      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
+      if (!isStrictSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
       return jsonResponse(
@@ -551,7 +639,7 @@ export async function onRequest(context) {
     }
 
     if (path === "admin/status" && request.method === "POST") {
-      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
+      if (!isStrictSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
 
@@ -577,7 +665,7 @@ export async function onRequest(context) {
     }
 
     if (path === "admin/erase" && request.method === "POST") {
-      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
+      if (!isStrictSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
 
@@ -613,7 +701,7 @@ export async function onRequest(context) {
     }
 
     if (path === "admin/support" && request.method === "POST") {
-      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
+      if (!isStrictSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
       const contentType = request.headers.get("content-type") || "";
@@ -642,7 +730,7 @@ export async function onRequest(context) {
     }
 
     if (path === "admin/support/delete" && request.method === "POST") {
-      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
+      if (!isStrictSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
       const contentType = request.headers.get("content-type") || "";
@@ -685,7 +773,7 @@ export async function onRequest(context) {
     }
 
     if (path === "admin/moderation" && request.method === "POST") {
-      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
+      if (!isStrictSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
       const contentType = request.headers.get("content-type") || "";
@@ -749,7 +837,7 @@ export async function onRequest(context) {
     }
 
     if (path === "admin/catalog/sync" && request.method === "POST") {
-      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
+      if (!isStrictSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
       const now = new Date().toISOString();
@@ -780,7 +868,7 @@ export async function onRequest(context) {
     }
 
     if (path === "admin/release" && request.method === "POST") {
-      if (!isSameOriginRequest(request, url) || !requireCsrf(request)) {
+      if (!isStrictSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
       const contentType = request.headers.get("content-type") || "";
@@ -955,7 +1043,7 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Invalid request body." }, 413, origin);
       }
 
-      const ipHash = await sha256Hex(`${getClientIp(request)}:${env.HASH_PEPPER || "lunar-edge"}`);
+      const ipHash = await sha256Hex(`${getClientIp(request)}:${env.HASH_PEPPER}`);
       if (!(await checkRateLimit(db, ipHash, "telemetry", 8, 600))) {
         return jsonResponse({ success: false, error: "Rate limit exceeded." }, 429, origin);
       }
@@ -980,7 +1068,7 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Required public fields are missing." }, 400, origin);
       }
 
-      const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER || "lunar-edge"}`);
+      const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
       const day = new Date().toISOString().slice(0, 10);
       const dedupKey = await sha256Hex(`${deviceHash}:${gameId}:${day}`);
       const userId = `usr_${deviceHash.slice(0, 24)}`;
@@ -1054,7 +1142,7 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Invalid request body." }, 413, origin);
       }
 
-      const ipHash = await sha256Hex(`${getClientIp(request)}:${env.HASH_PEPPER || "lunar-edge"}`);
+      const ipHash = await sha256Hex(`${getClientIp(request)}:${env.HASH_PEPPER}`);
       if (!(await checkRateLimit(db, ipHash, "user_delete", 5, 3600))) {
         return jsonResponse({ success: false, error: "Too many erasure attempts. Try again later." }, 429, origin);
       }
@@ -1065,7 +1153,7 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Device identifier required." }, 400, origin);
       }
 
-      const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER || "lunar-edge"}`);
+      const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
       const user = await db
         .prepare("SELECT id FROM community_users WHERE device_hash = ?")
         .bind(deviceHash)
@@ -1111,7 +1199,7 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Invalid request body." }, 413, origin);
       }
 
-      const ipHash = await sha256Hex(`${getClientIp(request)}:${env.HASH_PEPPER || "lunar-edge"}`);
+      const ipHash = await sha256Hex(`${getClientIp(request)}:${env.HASH_PEPPER}`);
       if (!(await checkRateLimit(db, ipHash, "reports", 5, 3600))) {
         return jsonResponse({ success: false, error: "Rate limit exceeded." }, 429, origin);
       }

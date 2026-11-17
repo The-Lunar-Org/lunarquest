@@ -1,6 +1,6 @@
 {
   "name": "lunarquest",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "LunarQuest Companion - Game Bridge & Activity Simulator",
   "author": "Project Lunar Contributors <contact.theraj01@gmail.com>",
   "private": true,
@@ -12,6 +12,8 @@
     "generate:legal": "node scripts/generate-legal.mjs",
     "build": "node scripts/generate-legal.mjs && tsc && vite build",
     "check:version": "node scripts/check-version.mjs",
+    "release:patch": "node scripts/bump-version.mjs patch",
+    "release:major": "node scripts/bump-version.mjs major",
     "preview": "vite preview",
     "tauri": "tauri",
     "build:runners": "node scripts/build-runners.mjs",

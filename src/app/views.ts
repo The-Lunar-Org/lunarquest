@@ -48,7 +48,7 @@ export const VIEWS: ViewDefinition[] = [
     id: "leaderboard",
     label: "Leaderboard",
     shortLabel: "Board",
-    description: "Verified community quest totals.",
+    description: "Community totals, or your local vault when offline.",
     icon: Trophy,
     shortcut: "view4",
   },

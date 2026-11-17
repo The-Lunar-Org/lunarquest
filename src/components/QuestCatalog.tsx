@@ -1,7 +1,10 @@
 import React, { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import {
   Activity,
   AlertTriangle,
+  Bookmark,
+  BookmarkCheck,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -14,12 +17,14 @@ import {
   Plus,
   Radio,
   RefreshCw,
+  ScanLine,
   Square,
   Terminal,
+  Timer,
   X,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ActiveGameRecord, GameConflict, GameEntry, IpcFallbackRecord } from "../types";
+import { ActiveGameRecord, GameConflict, GameEntry, InstalledGameCandidate, IpcFallbackRecord } from "../types";
 import {
   displayExecName,
   nativeExecutables,
@@ -28,10 +33,12 @@ import {
   resolveLaunch,
   validExecutables,
 } from "../lib/executables";
+import { durationFor, formatDuration, gameKey } from "../lib/games";
+import { toErrorMessage } from "../lib/errors";
 import { GameBadge } from "./GameBadge";
 import { Button } from "./ui/Button";
 import { Dialog, DialogActions } from "./ui/Dialog";
-import { Field, Input } from "./ui/Input";
+import { Field, Input, Select } from "./ui/Input";
 import { IconButton } from "./ui/IconButton";
 import { SearchInput } from "./ui/SearchInput";
 import { SegmentedControl } from "./ui/SegmentedControl";
@@ -67,18 +74,12 @@ interface QuestCatalogProps {
   queue: QueueState | null;
   catalogLoaded?: boolean;
   onRequestFullCatalog?: () => Promise<void> | void;
+  pinnedGameIds?: Set<string>;
+  onTogglePin?: (game: GameEntry) => void;
+  questDurationSeconds?: number;
 }
 
 type CatalogFilter = "active" | "all" | "popular" | "darwin" | "win32" | "linux";
-
-const ACTIVE_QUEST_IDS = [
-  "1314682894106497096",
-  "1124351901702570034",
-  "363445589247131668",
-  "1461154307171811401",
-  "1565580212664795249",
-  "1256193574228496465",
-];
 
 function cleanExecName(raw: string): string {
   return displayExecName(raw);
@@ -127,7 +128,7 @@ const SessionRing: React.FC<{ progress: number }> = ({ progress }) => {
 };
 
 /** Leaf timer: a 1s tick only re-renders this badge, never the catalog grid. */
-const SessionTimer = memo(({ startedAt }: { startedAt: number }) => {
+const SessionTimer = memo(({ startedAt, durationSeconds }: { startedAt: number; durationSeconds: number }) => {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 1000);
@@ -135,17 +136,20 @@ const SessionTimer = memo(({ startedAt }: { startedAt: number }) => {
   }, []);
 
   const elapsed = Math.max(0, Math.floor(now / 1000) - startedAt);
-  const remaining = Math.max(0, 900 - elapsed);
-  const progress = Math.min(100, Math.round((elapsed / 900) * 100));
+  const total = Math.max(0, durationSeconds);
+  const remaining = total > 0 ? Math.max(0, total - elapsed) : 0;
+  const progress = total > 0 ? Math.min(100, Math.round((elapsed / total) * 100)) : 0;
 
   return (
     <div className="mb-2 flex items-center justify-between gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[color-mix(in_srgb,var(--success)_28%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_5%,var(--surface-sunken))] px-2 py-1.5">
       <span className="flex items-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.05em] text-[var(--success)]">
         <SessionRing progress={progress} />
-        {formatSessionTime(remaining)} / 15:00
+        {total > 0
+          ? `${formatSessionTime(remaining)} / ${formatSessionTime(total)}`
+          : `${formatSessionTime(elapsed)} / continuous`}
       </span>
       <span className="font-mono text-[8.5px] tabular-nums text-[var(--text-tertiary)]">
-        {progress}%
+        {total > 0 ? `${progress}%` : "manual"}
       </span>
     </div>
   );
@@ -153,7 +157,7 @@ const SessionTimer = memo(({ startedAt }: { startedAt: number }) => {
 SessionTimer.displayName = "SessionTimer";
 
 /** Bottom hairline progress, isolated so its tick cannot re-render the card. */
-const SessionProgressBar = memo(({ startedAt }: { startedAt: number }) => {
+const SessionProgressBar = memo(({ startedAt, durationSeconds }: { startedAt: number; durationSeconds: number }) => {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 1000);
@@ -161,7 +165,8 @@ const SessionProgressBar = memo(({ startedAt }: { startedAt: number }) => {
   }, []);
 
   const elapsed = Math.max(0, Math.floor(now / 1000) - startedAt);
-  const progress = Math.min(100, Math.round((elapsed / 900) * 100));
+  const total = Math.max(0, durationSeconds);
+  const progress = total > 0 ? Math.min(100, Math.round((elapsed / total) * 100)) : 0;
 
   return (
     <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden rounded-b-[var(--control-radius)] bg-[var(--surface-active)]">
@@ -198,10 +203,13 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   queue,
   catalogLoaded = true,
   onRequestFullCatalog,
+  pinnedGameIds,
+  onTogglePin,
+  questDurationSeconds = 15 * 60,
 }) => {
   const userPlatform = normalizePlatform(currentOs);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>("active");
+  const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>("popular");
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 24;
   const [selectedExecs, setSelectedExecs] = useState<Record<string, string>>({});
@@ -255,17 +263,26 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const [customName, setCustomName] = useState("");
   const [customId, setCustomId] = useState("");
   const [customExec, setCustomExec] = useState("");
+  const [customDuration, setCustomDuration] = useState("default");
+  const [scanState, setScanState] = useState<"idle" | "scanning" | "ready" | "error">("idle");
+  const [scanCandidates, setScanCandidates] = useState<InstalledGameCandidate[]>([]);
+  const [scanError, setScanError] = useState("");
   const [selectedGameForExecModal, setSelectedGameForExecModal] = useState<GameEntry | null>(null);
 
-  const activeQuestGames = useMemo(() => {
+  const pinnedGames = useMemo(() => {
+    const byKey = new Map(games.map((game) => [gameKey(game), game]));
     const seen = new Set<string>();
-    return games.filter((game) => {
-      const isQuest = game.isLiveQuest || ACTIVE_QUEST_IDS.includes(game.id);
-      if (!isQuest || seen.has(game.id)) return false;
-      seen.add(game.id);
-      return true;
-    });
-  }, [games]);
+    const result: GameEntry[] = [];
+    for (const key of pinnedGameIds ?? []) {
+      const game = byKey.get(key);
+      if (!game) continue;
+      const resolvedKey = gameKey(game);
+      if (seen.has(resolvedKey)) continue;
+      seen.add(resolvedKey);
+      result.push(game);
+    }
+    return result;
+  }, [games, pinnedGameIds]);
 
   // Defer the expensive 10k-entry filter so keystrokes never block the main thread.
   const deferredQuery = useDeferredValue(searchQuery);
@@ -274,7 +291,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     const query = deferredQuery.toLowerCase().trim();
     const seen = new Set<string>();
     const result = games.filter((game) => {
-      if (seen.has(game.id)) return false;
+      const key = gameKey(game);
+      if (seen.has(key)) return false;
 
       const matchesSearch =
         !query ||
@@ -288,7 +306,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 
       let matchesFilter = true;
       if (selectedFilter === "active") {
-        matchesFilter = Boolean(game.isLiveQuest || ACTIVE_QUEST_IDS.includes(game.id));
+        matchesFilter = Boolean(pinnedGameIds?.has(key));
       } else if (selectedFilter === "popular") {
         matchesFilter = Boolean(game.isPopular);
       } else if (selectedFilter === "darwin") {
@@ -300,7 +318,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       }
 
       if (matchesFilter) {
-        seen.add(game.id);
+        seen.add(key);
         return true;
       }
       return false;
@@ -308,8 +326,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 
     if (query) {
       result.sort((a, b) => {
-        const aQuest = a.isLiveQuest || ACTIVE_QUEST_IDS.includes(a.id);
-        const bQuest = b.isLiveQuest || ACTIVE_QUEST_IDS.includes(b.id);
+        const aQuest = Boolean(pinnedGameIds?.has(gameKey(a)));
+        const bQuest = Boolean(pinnedGameIds?.has(gameKey(b)));
         if (aQuest && !bQuest) return -1;
         if (!aQuest && bQuest) return 1;
         if (a.isPopular && !b.isPopular) return -1;
@@ -323,7 +341,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     }
 
     return result;
-  }, [games, deferredQuery, selectedFilter]);
+  }, [games, deferredQuery, selectedFilter, pinnedGameIds]);
 
   const totalPages = Math.max(1, Math.ceil(filteredGames.length / pageSize));
   const validPage = Math.min(currentPage, totalPages);
@@ -342,20 +360,36 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 
   const handleCustomSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!customName || !customId) return;
+    if (!customName.trim()) return;
 
-    const exec = customExec.trim() || `${customName.replace(/[^a-zA-Z0-9]/g, "")}.app`;
+    const slug = customName
+      .trim()
+      .replace(/[^a-zA-Z0-9._-]+/g, "_")
+      .replace(/^[._]+|[._]+$/g, "") || "game";
+    const defaultExec =
+      userPlatform === "darwin" ? `${customName.trim()}.app` : userPlatform === "win32" ? `${slug}.exe` : slug;
+    const exec = customExec.trim() || defaultExec;
+    const lowerExec = exec.toLowerCase();
+    const execOs = lowerExec.endsWith(".app")
+      ? "darwin"
+      : lowerExec.endsWith(".exe")
+        ? "win32"
+        : userPlatform === "win32"
+          ? "win32"
+          : userPlatform === "darwin"
+            ? "darwin"
+            : "linux";
+    const durationSeconds =
+      customDuration === "default" ? undefined : Number(customDuration);
     const newGame: GameEntry = {
-      id: customId.trim(),
+      id: customId.trim() || `custom:${slug.toLowerCase()}`,
       name: customName.trim(),
       category: "Custom Entry",
-      questDurationMinutes: 15,
+      questDurationSeconds: durationSeconds,
+      questDurationMinutes: durationSeconds ? durationSeconds / 60 : undefined,
       isPopular: false,
-      executables: [
-        { name: exec, os: "darwin", is_launcher: false },
-        { name: `${customName}.exe`, os: "win32", is_launcher: false },
-        { name: customName.toLowerCase().replace(/\s+/g, "_"), os: "linux", is_launcher: false },
-      ],
+      isCustom: true,
+      executables: [{ name: exec, os: execOs, is_launcher: false }],
     };
 
     onAddCustomGame(newGame);
@@ -363,10 +397,30 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     setCustomName("");
     setCustomId("");
     setCustomExec("");
+    setCustomDuration("default");
+    setScanCandidates([]);
+    setScanState("idle");
+    setScanError("");
+  };
+
+  const handleScanInstalled = async () => {
+    setScanState("scanning");
+    setScanError("");
+    try {
+      const candidates = await invoke<InstalledGameCandidate[]>("scan_installed_games");
+      setScanCandidates(candidates);
+      setScanState("ready");
+      if (candidates.length === 0) {
+        setScanError("No installed applications were found. Enter a path manually.");
+      }
+    } catch (error) {
+      setScanState("error");
+      setScanError(toErrorMessage(error));
+    }
   };
 
   const handleStartAllActive = () => {
-    onStartQueue(activeQuestGames);
+    onStartQueue(pinnedGames);
   };
 
   const coverage = [
@@ -376,6 +430,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   ];
   const coverageMax = Math.max(1, ...coverage.map((entry) => entry.count));
   const activeExecs = Array.from(activeExecNames);
+  const queuedGame = queue ? games.find((game) => game.name === queue.currentName) ?? null : null;
+  const queueDurationLabel = formatDuration(durationFor(queuedGame, questDurationSeconds));
 
   return (
     <div className="flex flex-1 flex-col gap-4">
@@ -383,25 +439,31 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
-              <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--success)]" />
-              Live Discord campaigns
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  pinnedGames.length > 0 ? "bg-[var(--success)]" : "bg-[var(--text-tertiary)]"
+                }`}
+              />
+              Active quest queue
             </span>
             <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-tertiary)]">
-              {activeQuestGames.length} verified
+              {pinnedGames.length} pinned
             </span>
           </div>
           <h1 className="mt-2 max-w-3xl text-[20px] font-semibold leading-tight tracking-tight text-[var(--text-primary)]">
-            {activeQuestGames.length > 0
-              ? activeQuestGames
+            {pinnedGames.length > 0
+              ? pinnedGames
                   .slice(0, 4)
                   .map((game) => game.name)
-                  .join(" / ") + (activeQuestGames.length > 4 ? ` / +${activeQuestGames.length - 4}` : "")
+                  .join(" / ") + (pinnedGames.length > 4 ? ` / +${pinnedGames.length - 4}` : "")
               : "Quest catalog"}
           </h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">
-            {forceParallel
-              ? "Parallel mode launches every native quest at once (advanced testing)."
-              : "Sequential queue runs one quest at a time — 15:30 each, then the next automatically."}
+            {pinnedGames.length === 0
+              ? "Pin any title to build a timeless local queue. Nothing here expires when the servers go away."
+              : forceParallel
+                ? "Parallel mode launches every pinned quest at once (advanced testing)."
+                : "Sequential queue runs one pinned quest at a time — each for its own timer, then the next."}
           </p>
         </div>
         {queue ? (
@@ -416,12 +478,12 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           <Button
             variant="primary"
             icon={<Play className="h-3.5 w-3.5 fill-current" />}
-            disabled={activeQuestGames.length === 0}
+            disabled={pinnedGames.length === 0}
             onClick={handleStartAllActive}
           >
             {forceParallel
-              ? `Start all (${activeQuestGames.length})`
-              : `Start queue (${activeQuestGames.length})`}
+              ? `Start all (${pinnedGames.length})`
+              : `Start queue (${pinnedGames.length})`}
           </Button>
         )}
       </header>
@@ -436,7 +498,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             <span className="truncate text-[var(--text-tertiary)]">{queue.currentName}</span>
           </span>
           <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-            {queue.phase === "resting" ? "waiting for next" : "running 15:30"}
+            {queue.phase === "resting" ? "waiting for next" : `running ${queueDurationLabel}`}
           </span>
         </div>
       )}
@@ -554,7 +616,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             value={selectedFilter}
             onChange={handleFilterChange}
             options={[
-              { value: "active", label: `Active (${activeQuestGames.length})` },
+              { value: "active", label: `Queue (${pinnedGames.length})` },
               { value: "all", label: "All" },
               { value: "popular", label: "Popular" },
               { value: "darwin", label: "macOS" },
@@ -603,7 +665,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             const isCurrentlyActive = isIpcFallback
               ? isIpcActive
               : activeExecNames.has(targetExec) || activeExecNames.has(displayExec);
-            const isQuest = game.isLiveQuest || ACTIVE_QUEST_IDS.includes(game.id);
+            const isQuest = Boolean(pinnedGameIds?.has(gameKey(game)));
+            const isPinned = isQuest;
             const activeRecord = activeRecords.find(
               (record) =>
                 record.exec_name === targetExec ||
@@ -615,11 +678,14 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 ? activeIpcFallback?.started_at
                 : undefined
               : activeRecord?.launched_at;
+            const sessionDurationSeconds = isIpcFallback
+              ? activeIpcFallback?.duration_seconds ?? questDurationSeconds
+              : activeRecord?.duration_seconds ?? durationFor(game, questDurationSeconds);
             const pickerOpen = execPickerGameId === game.id;
 
             return (
               <article
-                key={game.id}
+                key={gameKey(game)}
                 style={{ animationDelay: `${Math.min(index, 8) * 22}ms` }}
                 data-spotlight
                 className={`catalog-card quest-card relative flex min-w-0 flex-col justify-between rounded-[var(--control-radius)] border p-3 ${
@@ -652,7 +718,12 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                       </h2>
                       <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--text-secondary)]">
                         <QuestOrb className="h-2.5 w-2.5 text-[var(--text-tertiary)]" />
-                        {game.questReward || (isQuest ? "700 Orbs" : game.isPopular ? "15 min" : "Catalog")}
+                        {game.questReward ||
+                          (isQuest
+                            ? formatDuration(durationFor(game, questDurationSeconds))
+                            : game.isPopular
+                              ? "Catalog"
+                              : "Custom")}
                       </span>
                     </div>
                     <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[9.5px] text-[var(--text-tertiary)]">
@@ -782,7 +853,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                   )}
                 </div>
 
-                {sessionStartedAt && <SessionTimer startedAt={sessionStartedAt} />}
+                {sessionStartedAt && (
+                  <SessionTimer startedAt={sessionStartedAt} durationSeconds={sessionDurationSeconds} />
+                )}
 
                 <div className="flex items-center gap-1.5">
                   {isIpcFallback ? (
@@ -823,6 +896,14 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     </Button>
                   )}
                   <IconButton
+                    label={isPinned ? `Remove ${game.name} from the queue` : `Pin ${game.name} to the queue`}
+                    tooltip={isPinned ? "Remove from queue" : "Pin to queue"}
+                    onClick={() => onTogglePin?.(game)}
+                    className={isPinned ? "text-[var(--text-primary)]" : undefined}
+                  >
+                    {isPinned ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
+                  </IconButton>
+                  <IconButton
                     label={`Inspect ${totalCount} executables for ${game.name}`}
                     tooltip={`${totalCount} registered executables`}
                     onClick={() => setSelectedGameForExecModal(game)}
@@ -844,7 +925,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                   </IconButton>
                 </div>
 
-                {sessionStartedAt && <SessionProgressBar startedAt={sessionStartedAt} />}
+                {sessionStartedAt && (
+                  <SessionProgressBar startedAt={sessionStartedAt} durationSeconds={sessionDurationSeconds} />
+                )}
               </article>
             );
           })}
@@ -927,7 +1010,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               Detectable entries available to this host
             </div>
             <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-              <span>{activeQuestGames.length} live campaigns</span>
+              <span>{pinnedGames.length} pinned</span>
               <span>{validPage} / {totalPages}</span>
             </div>
           </div>
@@ -1080,7 +1163,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         title="Add custom game"
         description="Create a local catalog entry for a game missing from the Discord directory."
         icon={<Plus className="h-4 w-4" />}
-        size="sm"
+        size="md"
         footer={
           <DialogActions
             secondary={
@@ -1106,23 +1189,83 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               placeholder="Destiny 2"
             />
           </Field>
-          <Field label="Discord application ID" required hint="Numeric snowflake">
+          <Field label="Discord application ID" hint="Optional — needed for Direct IPC">
             <Input
-              required
               value={customId}
               onChange={(event) => setCustomId(event.target.value)}
               placeholder="432980957394370572"
               className="font-mono"
             />
           </Field>
-          <Field label="Executable" hint="Optional">
+          <Field label="Executable path" hint="Relative path or file name">
             <Input
               value={customExec}
               onChange={(event) => setCustomExec(event.target.value)}
-              placeholder="destiny2.exe"
+              placeholder="GTA6/Binaries/Win64/GTA6.exe"
               className="font-mono"
             />
           </Field>
+          <Field label="Quest duration" hint="Per-game override">
+            <Select value={customDuration} onChange={(event) => setCustomDuration(event.target.value)}>
+              <option value="default">Use app setting</option>
+              <option value="600">10 minutes</option>
+              <option value="900">15 minutes</option>
+              <option value="1800">30 minutes</option>
+              <option value="3600">60 minutes</option>
+              <option value="0">Unlimited until stopped</option>
+            </Select>
+          </Field>
+
+          <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[10.5px] font-medium text-[var(--text-primary)]">Scan installed games</div>
+                <p className="mt-0.5 text-[9.5px] text-[var(--text-tertiary)]">
+                  Pick a local application to fill the executable name.
+                </p>
+              </div>
+              <Button
+                compact
+                type="button"
+                icon={<ScanLine className={`h-3.5 w-3.5 ${scanState === "scanning" ? "animate-spin" : ""}`} />}
+                disabled={scanState === "scanning"}
+                onClick={() => void handleScanInstalled()}
+              >
+                {scanState === "scanning" ? "Scanning" : "Scan"}
+              </Button>
+            </div>
+
+            {scanError && (
+              <p className="mt-2 text-[9.5px] leading-4 text-[var(--text-tertiary)]">{scanError}</p>
+            )}
+
+            {scanCandidates.length > 0 && (
+              <div className="mt-2 max-h-36 overflow-y-auto rounded border border-[var(--border-subtle)] bg-[var(--surface-raised)]">
+                {scanCandidates.slice(0, 40).map((candidate) => (
+                  <button
+                    key={`${candidate.path}-${candidate.name}`}
+                    type="button"
+                    onClick={() => {
+                      const fileName = candidate.path.split(/[\\/]/).filter(Boolean).pop() || candidate.name;
+                      setCustomExec(fileName);
+                      if (!customName.trim()) setCustomName(candidate.name);
+                    }}
+                    className="flex w-full items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-2 py-1.5 text-left last:border-b-0 hover:bg-[var(--surface-hover)]"
+                  >
+                    <span className="min-w-0 truncate text-[10px] text-[var(--text-primary)]">{candidate.name}</span>
+                    <span className="min-w-0 max-w-[55%] truncate font-mono text-[8px] text-[var(--text-tertiary)]">
+                      {candidate.path}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <p className="text-[9.5px] leading-4 text-[var(--text-tertiary)]">
+            Importing a full catalog file lives in Settings → Advanced. Custom entries and pins are stored locally and
+            survive server shutdowns.
+          </p>
         </form>
       </Dialog>
     </div>

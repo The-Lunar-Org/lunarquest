@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   DownloadCloud,
@@ -74,15 +74,52 @@ import { LAST_VIEW_STORAGE_KEY } from "./platform/preferences";
 import { useHotkeys } from "./platform/useHotkeys";
 import {
   ActiveGameRecord,
+  AppSettings,
+  CustomGameRecord,
   DetectableGame,
   DiscordIpcStatus,
   GameConflict,
   GameEntry,
   IpcFallbackRecord,
   SystemDiagnosticInfo,
+  UserState,
   ViewId,
 } from "./types";
 import { questAudio } from "./utils/audioChime";
+import { durationFor, gameKey, orbsFromReward } from "./lib/games";
+import { recordLocalCompletion } from "./lib/ledger";
+
+const DEFAULT_SETTINGS: AppSettings = {
+  questDurationSeconds: 15 * 60,
+  customRegistryUrl: null,
+  autoSyncRegistry: true,
+};
+
+const EMPTY_USER_STATE: UserState = {
+  schemaVersion: 1,
+  pinnedGameIds: [],
+  customGames: [],
+  ledger: [],
+};
+
+function customGameToEntry(game: CustomGameRecord): GameEntry {
+  return {
+    id: game.id || gameKey({ id: "", name: game.name }),
+    name: game.name,
+    category: game.category || "Custom Entry",
+    executables: game.executables,
+    questDurationSeconds: game.questDurationSeconds ?? undefined,
+    isPopular: false,
+    isCustom: true,
+  };
+}
+
+function mergeCustomGames(previous: GameEntry[], customs: CustomGameRecord[]): GameEntry[] {
+  if (customs.length === 0) return previous;
+  const entries = customs.map(customGameToEntry);
+  const existing = new Set(previous.map((game) => game.name.toLowerCase().trim()));
+  return [...entries.filter((entry) => !existing.has(entry.name.toLowerCase().trim())), ...previous];
+}
 
 function loadLastView(): ViewId {
   try {
@@ -93,10 +130,14 @@ function loadLastView(): ViewId {
   }
 }
 
-/** Each sequential slot runs 15:30, then the next starts after a short clean-up gap. */
-const QUEUE_DWELL_MS = (15 * 60 + 30) * 1000;
+/** A slot runs its configured duration plus a short clean-up margin before the next starts. */
 const QUEUE_GAP_MS = 5_000;
 const FORCE_PARALLEL_KEY = "lunarquest_force_parallel";
+
+function queueDwellMs(durationSeconds: number): number {
+  // 0 = continuous: hold this slot until the user stops the queue.
+  return durationSeconds > 0 ? (durationSeconds + 30) * 1000 : 0;
+}
 
 function loadForceParallel(): boolean {
   try {
@@ -155,8 +196,11 @@ export const App: React.FC = () => {
   const [discordOnline, setDiscordOnline] = useState(false);
   const [queue, setQueue] = useState<QueueState | null>(null);
   const [forceParallel, setForceParallelState] = useState<boolean>(loadForceParallel);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [userState, setUserState] = useState<UserState>(EMPTY_USER_STATE);
   const queueControl = useRef<QueueControl | null>(null);
   const audioEnabled = questAudio.isEnabled();
+  const pinnedKeySet = useMemo(() => new Set(userState.pinnedGameIds), [userState.pinnedGameIds]);
 
   const { toasts, push: showToast, dismiss: dismissToast } = useToasts();
 
@@ -175,6 +219,50 @@ export const App: React.FC = () => {
   }, []);
 
   const openPalette = useCallback(() => setIsPaletteOpen(true), []);
+
+  const persistUserState = useCallback(
+    async (next: UserState) => {
+      setUserState(next);
+      try {
+        const saved = await invoke<UserState>("save_user_state", { state: next });
+        setUserState(saved);
+      } catch (error) {
+        showToast(`Could not save local library: ${toErrorMessage(error)}`, "error");
+      }
+    },
+    [showToast]
+  );
+
+  const handleSaveSettings = useCallback(
+    async (next: AppSettings) => {
+      const saved = await invoke<AppSettings>("save_app_settings", { settings: next });
+      setSettings(saved);
+      return saved;
+    },
+    []
+  );
+
+  const refreshUserState = useCallback(async () => {
+    try {
+      const state = await invoke<UserState>("get_user_state");
+      setUserState(state);
+      setGames((previous) => mergeCustomGames(previous, state.customGames));
+    } catch (error) {
+      console.warn("Could not reload the local library:", error);
+    }
+  }, []);
+
+  const handleTogglePin = useCallback(
+    (game: GameEntry) => {
+      const key = gameKey(game);
+      const pinned = userState.pinnedGameIds.includes(key);
+      const nextIds = pinned
+        ? userState.pinnedGameIds.filter((id) => id !== key)
+        : [...userState.pinnedGameIds, key];
+      void persistUserState({ ...userState, pinnedGameIds: nextIds });
+    },
+    [persistUserState, userState]
+  );
 
   const refreshActiveGames = useCallback(async () => {
     try {
@@ -347,6 +435,25 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    void invoke<AppSettings>("get_app_settings")
+      .then((loaded) => {
+        if (!cancelled) setSettings(loaded);
+      })
+      .catch(() => undefined);
+    void invoke<UserState>("get_user_state")
+      .then((loaded) => {
+        if (cancelled) return;
+        setUserState(loaded);
+        setGames((previous) => mergeCustomGames(previous, loaded.customGames));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     // First paint only: cheap local/cached state. Everything OS- or network-bound is deferred.
     void refreshActiveGames();
     void refreshIpcStatus();
@@ -424,13 +531,37 @@ export const App: React.FC = () => {
     refreshConflicts,
   ]);
 
+  // Local vault: Direct IPC sessions also complete into the on-disk ledger, entirely offline.
+  useEffect(() => {
+    const session = ipcFallback;
+    if (!session || !session.duration_seconds) return;
+    const durationSeconds = session.duration_seconds;
+    const orbs = orbsFromReward(games.find((game) => game.id === session.app_id)?.questReward);
+    const tick = () => {
+      const elapsed = Math.floor(Date.now() / 1000) - session.started_at;
+      if (elapsed < durationSeconds) return;
+      void recordLocalCompletion({
+        key: `ipc:${session.app_id}:${session.started_at}`,
+        appId: session.app_id,
+        gameName: session.game_name,
+        durationMinutes: durationSeconds / 60,
+        orbs,
+      });
+    };
+    tick();
+    const interval = window.setInterval(tick, 5_000);
+    return () => window.clearInterval(interval);
+  }, [games, ipcFallback]);
+
   const handleLaunchGame = async (game: GameEntry, execName: string) => {
     try {
       const appIdNum = Number.parseInt(game.id, 10) || 0;
+      const durationSeconds = durationFor(game, settings.questDurationSeconds);
       const result = await invoke<ActiveGameRecord>("launch_emulated_game", {
         appId: appIdNum,
         gameName: game.name,
         execName,
+        durationSeconds,
       });
       showToast(`Emulation launched for "${game.name}".`, "success");
 
@@ -501,6 +632,7 @@ export const App: React.FC = () => {
       const record = await invoke<IpcFallbackRecord>("start_ipc_fallback", {
         appId: game.id,
         gameName: game.name,
+        durationSeconds: durationFor(game, settings.questDurationSeconds),
       });
       setIpcFallback(record);
       showToast(`IPC fallback active for "${game.name}" (Win32-only title).`, "info");
@@ -527,6 +659,7 @@ export const App: React.FC = () => {
       appId: Number.parseInt(game.id, 10) || 0,
       gameName: game.name,
       execName,
+      durationSeconds: durationFor(game, settings.questDurationSeconds),
     });
     try {
       await invoke<string>("connect_discord_ipc", {
@@ -550,6 +683,7 @@ export const App: React.FC = () => {
     const record = await invoke<IpcFallbackRecord>("start_ipc_fallback", {
       appId: game.id,
       gameName: game.name,
+      durationSeconds: durationFor(game, settings.questDurationSeconds),
     });
     setIpcFallback(record);
     return { kind: "ipc" };
@@ -567,10 +701,6 @@ export const App: React.FC = () => {
 
   const waitQueue = (ms: number, control: QueueControl) =>
     new Promise<void>((resolve) => {
-      control.timer = window.setTimeout(() => {
-        control.timer = null;
-        resolve();
-      }, ms);
       control.wake = () => {
         if (control.timer !== null) {
           window.clearTimeout(control.timer);
@@ -578,6 +708,14 @@ export const App: React.FC = () => {
         }
         resolve();
       };
+      if (ms <= 0) {
+        // Continuous session: no timer, the slot only ends when the queue is stopped.
+        return;
+      }
+      control.timer = window.setTimeout(() => {
+        control.timer = null;
+        resolve();
+      }, ms);
     });
 
   const cancelQueueInternal = async (stopSessions: boolean) => {
@@ -663,7 +801,10 @@ export const App: React.FC = () => {
         break;
       }
 
-      await waitQueue(QUEUE_DWELL_MS, control);
+      await waitQueue(
+        queueDwellMs(durationFor(game, settings.questDurationSeconds)),
+        control
+      );
 
       if (control.cancelled || queueControl.current !== control) {
         if (session) await stopQueueSlot(session);
@@ -764,8 +905,26 @@ export const App: React.FC = () => {
   };
 
   const handleAddCustomGame = (newGame: GameEntry) => {
+    const record: CustomGameRecord = {
+      id: newGame.id.startsWith("custom:") ? "" : newGame.id,
+      name: newGame.name,
+      executables: newGame.executables,
+      questDurationSeconds:
+        typeof newGame.questDurationSeconds === "number" ? newGame.questDurationSeconds : null,
+      category: newGame.category || "Custom Entry",
+    };
+    const nextState: UserState = {
+      ...userState,
+      customGames: [
+        ...userState.customGames.filter(
+          (game) => game.name.toLowerCase().trim() !== record.name.toLowerCase().trim()
+        ),
+        record,
+      ],
+    };
+    void persistUserState(nextState);
     setGames((previous) => [newGame, ...previous]);
-    showToast(`Added custom game "${newGame.name}" to the catalog.`, "success");
+    showToast(`Added custom game "${newGame.name}" to your local catalog.`, "success");
   };
 
   const toggleAudio = () => {
@@ -977,6 +1136,9 @@ export const App: React.FC = () => {
             queue={queue}
             catalogLoaded={catalogLoaded}
             onRequestFullCatalog={loadFullCatalog}
+            pinnedGameIds={pinnedKeySet}
+            onTogglePin={handleTogglePin}
+            questDurationSeconds={settings.questDurationSeconds}
           />
         );
       case "video":
@@ -1046,6 +1208,10 @@ export const App: React.FC = () => {
                     onStop={handleStopGame}
                     onStopAll={handleStopAll}
                     isStopping={isStopping}
+                    questDurationSeconds={settings.questDurationSeconds}
+                    orbsFor={(appId) =>
+                      orbsFromReward(games.find((game) => String(game.id) === String(appId))?.questReward)
+                    }
                   />
                 </Suspense>
               )}
@@ -1105,6 +1271,9 @@ export const App: React.FC = () => {
             onOpenOnboarding={() => setIsOnboardingModalOpen(true)}
             forceParallel={forceParallel}
             onForceParallelChange={setForceParallel}
+            settings={settings}
+            onSaveSettings={handleSaveSettings}
+            onRefreshUserState={refreshUserState}
           />
         </Suspense>
       )}
@@ -1131,7 +1300,15 @@ export const App: React.FC = () => {
       )}
       {isDiscordModalOpen && (
         <Suspense fallback={null}>
-          <DiscordSupportModal isOpen onClose={() => setIsDiscordModalOpen(false)} />
+          <DiscordSupportModal
+            isOpen
+            onClose={() => setIsDiscordModalOpen(false)}
+            onAddCustomGame={() => {
+              setIsDiscordModalOpen(false);
+              navigate("catalog");
+              setAddGameOpen(true);
+            }}
+          />
         </Suspense>
       )}
       {isOnboardingModalOpen && (

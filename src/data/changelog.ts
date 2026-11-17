@@ -14,15 +14,110 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.4.0";
+export const CURRENT_VERSION = "1.5.0";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.5.0",
+    title: "Evergreen Autonomy & Self-Healing Architecture",
+    date: "November 18, 2026",
+    releaseType: "major",
+    isLatest: true,
+    summary:
+      "A zero-maintenance release: LunarQuest now discovers games through a resilient multi-endpoint registry cascade with a compressed baseline compiled into the binary, lets you pin and queue anything with per-game timers and offline JSON catalogs, keeps a personal achievements vault when the cloud is gone, and repairs its own corrupted state without crashing.",
+    highlights: [
+      {
+        type: "arch",
+        description:
+          "Registry sync now cascades through an optional user-hosted HTTPS endpoint, Discord's v10, v9, and unversioned APIs, a mirror, the last-known-good cache, and a gzip baseline embedded in the binary — so game discovery survives every API bump or shutdown.",
+      },
+      {
+        type: "arch",
+        description:
+          "Replaced the hardcoded campaign hero with a user-pinned Active Quest Queue stored in user_state.json; any of the 10,000+ catalog entries or a custom game can be queued and persists across restarts.",
+      },
+      {
+        type: "feat",
+        description:
+          "Added per-game quest timers (10/15/30/60 minutes, custom, or continuous) in Settings → General and inside the custom game importer, so future Discord threshold changes need two clicks, not an app update.",
+      },
+      {
+        type: "feat",
+        description:
+          "Expanded the custom game escape hatch: title, executable path, optional Discord application ID, app/process scanning, and JSON catalog import/export from disk — no server or release required.",
+      },
+      {
+        type: "arch",
+        description:
+          "Direct IPC socket discovery now wraps Flatpak, Snap, XDG, TMPDIR, /run/user, and Windows named pipes 0–9, with tolerant serde defaults that ignore unknown fields from future Discord builds.",
+      },
+      {
+        type: "feat",
+        description:
+          "Update checks now fail in four seconds and show a calm standalone local build notice; the leaderboard switches to a Local Ledger vault with lifetime quests, time, and orbs when the edge API is unreachable.",
+      },
+      {
+        type: "feat",
+        description:
+          "Support reports that cannot reach the desk are saved locally and fall back to in-modal self-service: add the game directly or export a sanitized diagnostics JSON.",
+      },
+      {
+        type: "security",
+        description:
+          "Added automatic corruption recovery: user_state.json, settings.json, and the detectable cache are backed up to a timestamped .bak and re-initialised instead of crashing on launch.",
+      },
+      {
+        type: "ext",
+        description:
+          "Removed every obfuscated React class selector from the MV3 extension and bookmarklet; video quest handling now relies only on the quest route, semantic dialog roles, and standard media APIs.",
+      },
+      {
+        type: "security",
+        description:
+          "Production CSP no longer permits localhost dev URLs, browser sourcemaps stay disabled outside debug builds, and the bundled extension exports its full MV3 folder from inside the installer.",
+      },
+    ],
+  },
+  {
+    version: "1.4.1",
+    title: "macOS Signature Fix & Clean-Download Hardening",
+    date: "November 18, 2026",
+    releaseType: "patch",
+    summary:
+      "A packaging and trust release: the macOS bundle is ad-hoc signed end to end (with a nested-runner signature baked in before hashing) to eliminate the \"is damaged and can't be opened\" error, Windows binaries carry complete publisher VERSIONINFO, download responses use clean binary headers, and a zero-quarantine terminal installer ships alongside the app.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "The macOS app and its embedded runner are now ad-hoc signed before bundling, and CI verifies the seal with codesign --verify --deep --strict, ending the \"damaged\" launch error on Apple Silicon.",
+      },
+      {
+        type: "security",
+        description:
+          "Windows app and runner embed complete VERSIONINFO (CompanyName, FileDescription, ProductName, OriginalFilename, LegalCopyright) to avoid unsigned-binary heuristics.",
+      },
+      {
+        type: "security",
+        description:
+          "Every release artifact is served with explicit content-type, attachment disposition, nosniff, and immutable caching, alongside a transparent SHA256SUMS manifest.",
+      },
+      {
+        type: "feat",
+        description:
+          "Added zero-quarantine CLI installers (install.sh / install.ps1) that verify SHA-256 before installing, plus a copyable quick-install panel on the website.",
+      },
+      {
+        type: "arch",
+        description:
+          "Standardized release profiles to opt-level 3 with no packers, and added a strict version governor (release:patch / release:major) that keeps every surface in lock-step.",
+      },
+    ],
+  },
   {
     version: "1.4.0",
     title: "Zero-Trust Hardening & Unified Web Suite",
     date: "November 18, 2026",
     releaseType: "minor",
-    isLatest: true,
     summary:
       "A security-first release: locked-down Tauri capabilities and CSP, compile-time runner integrity, a symlink-safe sandbox jail, a hardened MV3 extension, and a server-gated Admin console, alongside accurate macOS detection, a sequential quest queue, and a rebuilt Swiss-monochrome web suite.",
     highlights: [

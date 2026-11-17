@@ -1,8 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import {
+  Activity,
   Bell,
   Check,
   Cpu,
+  Download,
+  FileJson,
+  Globe,
   Info,
   Keyboard,
   Laptop,
@@ -16,20 +21,26 @@ import {
   SlidersHorizontal,
   Sun,
   Terminal,
+  Timer,
+  Upload,
   Volume2,
 } from "lucide-react";
 import { CURRENT_VERSION } from "../../data/changelog";
 import { isLeaderboardOptedIn } from "../../lib/telemetry";
+import { toErrorMessage } from "../../lib/errors";
+import { formatDuration } from "../../lib/games";
 import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
 import { usePlatform } from "../../platform/PlatformProvider";
 import type { OSProfile, ThemePreference } from "../../platform/types";
+import type { AppSettings, CatalogImportReport } from "../../types";
 import { questAudio } from "../../utils/audioChime";
 import { Button } from "../ui/Button";
 import { Dialog, DialogActions } from "../ui/Dialog";
+import { Input, Select } from "../ui/Input";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Switch } from "../ui/Switch";
 
-export type SettingsSection = "appearance" | "general" | "privacy" | "about";
+export type SettingsSection = "appearance" | "general" | "privacy" | "advanced" | "about";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -43,6 +54,9 @@ interface SettingsDialogProps {
   onOpenOnboarding: () => void;
   forceParallel: boolean;
   onForceParallelChange: (value: boolean) => void;
+  settings: AppSettings;
+  onSaveSettings: (settings: AppSettings) => Promise<AppSettings>;
+  onRefreshUserState: () => Promise<void>;
 }
 
 const SECTIONS: Array<{
@@ -53,6 +67,7 @@ const SECTIONS: Array<{
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "general", label: "General", icon: SlidersHorizontal },
   { id: "privacy", label: "Privacy", icon: Shield },
+  { id: "advanced", label: "Advanced", icon: Globe },
   { id: "about", label: "About", icon: Info },
 ];
 
@@ -239,6 +254,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onOpenOnboarding,
   forceParallel,
   onForceParallelChange,
+  settings,
+  onSaveSettings,
+  onRefreshUserState,
 }) => {
   const platform = usePlatform();
   const [section, setSection] = useState<SettingsSection>(initialSection);
@@ -246,13 +264,86 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const navIndicator = useSlidingIndicator(navRef, open ? section : "closed");
   const [audioEnabled, setAudioEnabled] = useState(() => questAudio.isEnabled());
   const [telemetryEnabled, setTelemetryEnabled] = useState(() => isLeaderboardOptedIn());
+  const [settingsError, setSettingsError] = useState("");
+  const [settingsSaved, setSettingsSaved] = useState(false);
+  const [registryUrl, setRegistryUrl] = useState(settings.customRegistryUrl ?? "");
+  const [customMinutes, setCustomMinutes] = useState(
+    String(Math.max(1, Math.round((settings.questDurationSeconds || 900) / 60)))
+  );
+  const [timerMode, setTimerMode] = useState("900");
+  const [importPath, setImportPath] = useState("");
+  const [advancedStatus, setAdvancedStatus] = useState("");
+  const [busyAction, setBusyAction] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setSection(initialSection);
     setAudioEnabled(questAudio.isEnabled());
     setTelemetryEnabled(isLeaderboardOptedIn());
-  }, [initialSection, open]);
+    setRegistryUrl(settings.customRegistryUrl ?? "");
+    setCustomMinutes(String(Math.max(1, Math.round((settings.questDurationSeconds || 900) / 60))));
+    setTimerMode(
+      settings.questDurationSeconds === 0
+        ? "continuous"
+        : ["600", "900", "1800", "3600"].includes(String(settings.questDurationSeconds))
+          ? String(settings.questDurationSeconds)
+          : "custom"
+    );
+    setSettingsError("");
+    setAdvancedStatus("");
+  }, [initialSection, open, settings.customRegistryUrl, settings.questDurationSeconds]);
+
+  const persistSettings = async (patch: Partial<AppSettings>) => {
+    setSettingsError("");
+    setBusyAction("settings");
+    try {
+      await onSaveSettings({ ...settings, ...patch });
+      setSettingsSaved(true);
+      window.setTimeout(() => setSettingsSaved(false), 1800);
+    } catch (error) {
+      setSettingsError(toErrorMessage(error));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const runAdvanced = async (label: string, action: () => Promise<string>) => {
+    setBusyAction(label);
+    setAdvancedStatus("");
+    setSettingsError("");
+    try {
+      setAdvancedStatus(await action());
+    } catch (error) {
+      setSettingsError(toErrorMessage(error));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const importCatalog = () =>
+    runAdvanced("import", async () => {
+      const report = await invoke<CatalogImportReport>("import_catalog_file", { path: importPath });
+      await onRefreshUserState();
+      return `Imported ${report.imported} entries (${report.custom} custom) into the local catalog.`;
+    });
+
+  const exportCustom = () =>
+    runAdvanced("export-custom", async () => {
+      const path = await invoke<string>("export_custom_games");
+      return `Custom games saved to ${path}`;
+    });
+
+  const exportCatalog = () =>
+    runAdvanced("export-catalog", async () => {
+      const path = await invoke<string>("export_catalog_snapshot");
+      return `Catalog snapshot saved to ${path}`;
+    });
+
+  const exportDiagnostics = () =>
+    runAdvanced("diagnostics", async () => {
+      const path = await invoke<string>("export_diagnostics_bundle");
+      return `Diagnostics saved to ${path}`;
+    });
 
   const toggleAudio = (enabled: boolean) => {
     setAudioEnabled(enabled);
@@ -474,13 +565,83 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 </p>
               </header>
 
+              <div className="space-y-3 border-b border-[var(--border-subtle)] pb-4">
+                <div className="flex items-start gap-3">
+                  <Timer className="mt-0.5 h-4 w-4 text-[var(--text-tertiary)]" />
+                  <div>
+                    <div className="text-[11px] font-medium text-[var(--text-primary)]">Quest session timer</div>
+                    <div className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">
+                      Default {formatDuration(settings.questDurationSeconds)}. If Discord changes its quest
+                      thresholds later, adjust it here — no update required.
+                    </div>
+                  </div>
+                </div>
+                <SegmentedControl
+                  ariaLabel="Quest session timer"
+                  value={timerMode}
+                  onChange={(value) => {
+                    setTimerMode(value);
+                    if (value === "custom") return;
+                    void persistSettings({
+                      questDurationSeconds: value === "continuous" ? 0 : Number(value),
+                    });
+                  }}
+                  options={[
+                    { value: "600", label: "10 min" },
+                    { value: "900", label: "15 min" },
+                    { value: "1800", label: "30 min" },
+                    { value: "3600", label: "60 min" },
+                    { value: "custom", label: "Custom" },
+                    { value: "continuous", label: "Continuous" },
+                  ]}
+                />
+                {timerMode === "custom" && (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      min={1}
+                      max={1440}
+                      value={customMinutes}
+                      onChange={(event) => setCustomMinutes(event.target.value)}
+                      aria-label="Custom quest minutes"
+                      className="w-24 font-mono"
+                    />
+                    <span className="font-mono text-[9px] uppercase text-[var(--text-tertiary)]">minutes</span>
+                    <Button
+                      compact
+                      disabled={busyAction === "settings"}
+                      onClick={() => {
+                        const minutes = Number(customMinutes);
+                        if (!Number.isFinite(minutes) || minutes < 1 || minutes > 1440) {
+                          setSettingsError("Enter between 1 and 1440 minutes.");
+                          return;
+                        }
+                        void persistSettings({ questDurationSeconds: Math.round(minutes * 60) });
+                      }}
+                    >
+                      Apply
+                    </Button>
+                  </div>
+                )}
+                {(settingsError || settingsSaved) && (
+                  <p
+                    role="status"
+                    className={`text-[9.5px] ${
+                      settingsError ? "text-[var(--warning)]" : "text-[var(--success)]"
+                    }`}
+                  >
+                    {settingsError || "Timer saved locally."}
+                  </p>
+                )}
+              </div>
+
               <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
                 <div className="flex items-start gap-3">
                   <Volume2 className="mt-0.5 h-4 w-4 text-[var(--text-tertiary)]" />
                   <div>
                     <div className="text-[11px] font-medium text-[var(--text-primary)]">Quest claim chime</div>
                     <div className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">
-                      Play the four-note chime when a session reaches fifteen minutes.
+                      Play the four-note chime when a session reaches its configured duration.
                     </div>
                   </div>
                 </div>
@@ -552,6 +713,133 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               <Button variant="ghost" className="justify-start" icon={<Scale className="h-4 w-4" />} onClick={() => runAndClose(onOpenLegal)}>
                 Open legal, EULA, and data charter
               </Button>
+            </div>
+          )}
+
+          {section === "advanced" && (
+            <div className="space-y-6">
+              <header>
+                <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Advanced</h3>
+                <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
+                  Offline escape hatches. Every option here works without LunarQuest servers.
+                </p>
+              </header>
+
+              <div className="space-y-2 border-b border-[var(--border-subtle)] pb-4">
+                <div className="flex items-start gap-3">
+                  <Globe className="mt-0.5 h-4 w-4 text-[var(--text-tertiary)]" />
+                  <div>
+                    <div className="text-[11px] font-medium text-[var(--text-primary)]">Custom registry URL</div>
+                    <div className="mt-0.5 text-[10px] leading-5 text-[var(--text-tertiary)]">
+                      Optional HTTPS endpoint tried before Discord's v10, v9, and unversioned APIs. If every
+                      endpoint disappears, the last-known-good cache and the bundled baseline still work.
+                    </div>
+                  </div>
+                </div>
+                <Input
+                  value={registryUrl}
+                  onChange={(event) => setRegistryUrl(event.target.value)}
+                  placeholder="https://example.com/detectable.json"
+                  className="font-mono"
+                  aria-label="Custom registry URL"
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    compact
+                    icon={<Check className="h-3.5 w-3.5" />}
+                    disabled={busyAction === "settings"}
+                    onClick={() =>
+                      void persistSettings({
+                        customRegistryUrl: registryUrl.trim() ? registryUrl.trim() : null,
+                      })
+                    }
+                  >
+                    Save registry
+                  </Button>
+                  <Button
+                    compact
+                    variant="ghost"
+                    onClick={() => {
+                      setRegistryUrl("");
+                      void persistSettings({ customRegistryUrl: null });
+                    }}
+                  >
+                    Use defaults
+                  </Button>
+                </div>
+              </div>
+
+              <div className="space-y-2 border-b border-[var(--border-subtle)] pb-4">
+                <div className="flex items-start gap-3">
+                  <FileJson className="mt-0.5 h-4 w-4 text-[var(--text-tertiary)]" />
+                  <div>
+                    <div className="text-[11px] font-medium text-[var(--text-primary)]">Import JSON catalog</div>
+                    <div className="mt-0.5 text-[10px] leading-5 text-[var(--text-tertiary)]">
+                      Load a local detectable.json or custom_games.json file and merge it into your library.
+                    </div>
+                  </div>
+                </div>
+                <Input
+                  value={importPath}
+                  onChange={(event) => setImportPath(event.target.value)}
+                  placeholder="/Users/you/Downloads/LunarQuest-detectable.json"
+                  className="font-mono"
+                  aria-label="Catalog file path"
+                />
+                <Button
+                  compact
+                  icon={<Upload className="h-3.5 w-3.5" />}
+                  disabled={busyAction === "import" || !importPath.trim()}
+                  onClick={() => void importCatalog()}
+                >
+                  {busyAction === "import" ? "Importing" : "Import catalog"}
+                </Button>
+              </div>
+
+              <div className="space-y-2">
+                <div className="section-label">Export</div>
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  <Button
+                    compact
+                    icon={<Download className="h-3.5 w-3.5" />}
+                    disabled={busyAction !== null}
+                    onClick={() => void exportCustom()}
+                  >
+                    Custom games JSON
+                  </Button>
+                  <Button
+                    compact
+                    icon={<Download className="h-3.5 w-3.5" />}
+                    disabled={busyAction !== null}
+                    onClick={() => void exportCatalog()}
+                  >
+                    Catalog snapshot
+                  </Button>
+                  <Button
+                    compact
+                    icon={<Activity className="h-3.5 w-3.5" />}
+                    disabled={busyAction !== null}
+                    onClick={() => void exportDiagnostics()}
+                  >
+                    Local diagnostics JSON
+                  </Button>
+                </div>
+                <p className="text-[9.5px] leading-4 text-[var(--text-tertiary)]">
+                  Exports land in your Downloads folder. Diagnostics never include Discord tokens, credentials,
+                  sandbox paths, or filesystem contents.
+                </p>
+              </div>
+
+              {(settingsError || advancedStatus) && (
+                <p
+                  role="status"
+                  className={`break-words text-[9.5px] leading-4 ${
+                    settingsError ? "text-[var(--warning)]" : "text-[var(--success)]"
+                  }`}
+                >
+                  {settingsError || advancedStatus}
+                </p>
+              )}
             </div>
           )}
 
