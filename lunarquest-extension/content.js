@@ -1,11 +1,14 @@
 // LunarQuest Chrome Companion — Zero-Effort Background Video Quest Completer
 // Runs in the MAIN world (Chrome Manifest V3) with zero CSP violations.
-// Features complete 9-layer anti-away, anti-pause, and keep-alive defense.
+// Features 9-layer anti-away shield, non-looping end detection & auto-claim.
 
 (function () {
   'use strict';
 
   console.log('%c[LunarQuest]%c Shielding Discord Video Quest...', 'color:#38bdf8;font-weight:bold;', 'color:#22c55e;');
+
+  let questCompleted = false;
+  let rewardClaimed = false;
 
   // =========================================================================
   // LAYER 1: Prevent Discord from attaching blur & visibilitychange listeners
@@ -15,13 +18,11 @@
 
   EventTarget.prototype.addEventListener = function (type, listener, options) {
     if ((this === window || this === document) && blockedEvents.has(type)) {
-      // Silently drop Discord's blur/visibility listeners so its away-detector never wakes up
       return;
     }
     return origAddEventListener.call(this, type, listener, options);
   };
 
-  // Prevent Discord from setting onblur / onvisibilitychange directly
   try {
     Object.defineProperty(window, 'onblur', {
       get: () => null,
@@ -56,7 +57,6 @@
   document.hasFocus = () => true;
   Document.prototype.hasFocus = () => true;
 
-  // Intercept any events that slip through
   const stopEvent = (e) => e.stopImmediatePropagation();
   window.addEventListener('visibilitychange', stopEvent, true);
   window.addEventListener('blur', stopEvent, true);
@@ -64,8 +64,7 @@
   document.addEventListener('blur', stopEvent, true);
 
   // =========================================================================
-  // LAYER 3: Spoof IntersectionObserver (Bypass Background Tab Throttling)
-  // Forces all observed elements to report isIntersecting: true.
+  // LAYER 3: Spoof IntersectionObserver
   // =========================================================================
   if (typeof window.IntersectionObserver !== 'undefined') {
     const OrigIntersectionObserver = window.IntersectionObserver;
@@ -88,13 +87,12 @@
   }
 
   // =========================================================================
-  // LAYER 4: Block Programmatic Video Pauses Triggered by Away State
-  // Allows user manual pauses, but blocks auto-pauses when switching tabs.
+  // LAYER 4: Block Programmatic Video Pauses When Away
   // =========================================================================
   let isUserClicking = false;
   document.addEventListener(
     'click',
-    (e) => {
+    () => {
       isUserClicking = true;
       setTimeout(() => {
         isUserClicking = false;
@@ -105,8 +103,8 @@
 
   const origPause = HTMLMediaElement.prototype.pause;
   HTMLMediaElement.prototype.pause = function () {
-    // If Discord tries to auto-pause while user is away (not actively clicking controls):
-    if (!isUserClicking && location.href.includes('discord.com')) {
+    // Only block pause if quest video is in-flight and NOT completed
+    if (!isUserClicking && !questCompleted && location.href.includes('discord.com')) {
       console.log('[LunarQuest] Blocked Discord away-pause on video element.');
       return Promise.resolve();
     }
@@ -115,14 +113,12 @@
 
   // =========================================================================
   // LAYER 5: Intercept DOM 'pause' Events from Reaching Discord React State
-  // If the browser fires a pause event when not user-clicked, kill it and resume.
   // =========================================================================
   document.addEventListener(
     'pause',
     (e) => {
-      if (e.target instanceof HTMLMediaElement && !isUserClicking) {
+      if (e.target instanceof HTMLMediaElement && !isUserClicking && !questCompleted) {
         e.stopImmediatePropagation();
-        console.log('[LunarQuest] Caught video pause event — auto-resuming playback.');
         e.target.play().catch(() => {});
       }
     },
@@ -130,8 +126,7 @@
   );
 
   // =========================================================================
-  // LAYER 6: Hijack Discord's Internal IdleStore via Webpack Chunk
-  // Forces IdleStore.isIdle() => false, preventing the away state entirely.
+  // LAYER 6: Hijack Discord's Internal IdleStore
   // =========================================================================
   function patchDiscordIdleStore() {
     if (typeof window.webpackChunkdiscord_app === 'undefined') return;
@@ -166,12 +161,10 @@
     } catch (e) {}
   }
 
-  // Poll for Webpack chunks as Discord loads
   setInterval(patchDiscordIdleStore, 2000);
 
   // =========================================================================
   // LAYER 7: Continuous Synthetic User Activity Heartbeat
-  // Dispatches mouse & focus events so Discord's input monitor stays fresh.
   // =========================================================================
   function dispatchSyntheticActivity() {
     try {
@@ -192,54 +185,101 @@
   setInterval(dispatchSyntheticActivity, 1500);
 
   // =========================================================================
-  // LAYER 8: Active Video Playback Keep-Alive & Auto-Dismiss of Away Overlay
+  // LAYER 8: Auto-Claim Reward When Video Ends
   // =========================================================================
-  function maintainPlayback() {
-    const videos = document.querySelectorAll('video');
-    videos.forEach((v) => {
-      v.muted = true;
-      if (v.playbackRate !== 1.0) {
-        v.playbackRate = 1.0;
-      }
-      if (v.paused) {
-        v.play().catch(() => {});
-      }
-    });
+  function tryAutoClaim() {
+    if (rewardClaimed) return;
 
-    // Check for "We paused the video while you are away" modal or text
-    const allElements = document.querySelectorAll('div, p, span, h2, h3, button');
-    for (let i = 0; i < allElements.length; i++) {
-      const el = allElements[i];
-      const text = el.textContent || '';
-      if (
-        text.includes('while you are away') ||
-        text.includes('Resume to continue progress')
-      ) {
-        // Hide the away overlay card immediately
-        el.style.display = 'none';
-        if (el.parentElement) {
-          el.parentElement.style.display = 'none';
-        }
+    const buttons = document.querySelectorAll('button, [role="button"]');
+    for (let i = 0; i < buttons.length; i++) {
+      const btn = buttons[i];
+      const text = (btn.textContent || '').trim().toLowerCase();
+      if (text.includes('claim reward') || text === 'claim') {
+        const isDisabled =
+          btn.disabled ||
+          btn.getAttribute('aria-disabled') === 'true' ||
+          btn.classList.contains('disabled');
 
-        // Trigger resume by clicking video or play button
-        const video = document.querySelector('video');
-        if (video) {
-          video.play().catch(() => {});
-          video.click();
+        if (!isDisabled) {
+          rewardClaimed = true;
+          console.log('%c[LunarQuest]%c Video completed! Auto-clicking Claim Reward...', 'color:#38bdf8;font-weight:bold;', 'color:#22c55e;');
+          btn.click();
+          showNotification(
+            'Quest Finished & Claimed! 🎉',
+            'If Discord shows a human verification puzzle, please complete it on screen.'
+          );
+          return;
         }
-
-        const playBtn = document.querySelector(
-          'button[aria-label*="Play" i], [class*="playButton"]'
-        );
-        if (playBtn) {
-          playBtn.click();
-        }
-        break;
       }
     }
   }
 
-  // Run maintain loop at high frequency (300ms) for instant recovery
+  // =========================================================================
+  // LAYER 9: Active Video Playback Keep-Alive (Does NOT loop when finished)
+  // =========================================================================
+  function maintainPlayback() {
+    const videos = document.querySelectorAll('video');
+    videos.forEach((v) => {
+      // If a new video started, reset completion flags
+      if (v.currentTime < 2 && !v.ended && questCompleted) {
+        questCompleted = false;
+        rewardClaimed = false;
+      }
+
+      // Detect if video has finished playing
+      const isFinished = v.ended || (v.duration > 0 && v.currentTime >= v.duration - 0.5);
+
+      if (isFinished) {
+        questCompleted = true;
+        // Video has finished: DO NOT restart or replay!
+        tryAutoClaim();
+        return;
+      }
+
+      // While video is still in progress:
+      v.muted = true;
+      if (v.playbackRate !== 1.0) {
+        v.playbackRate = 1.0;
+      }
+      if (v.paused && !questCompleted) {
+        v.play().catch(() => {});
+      }
+    });
+
+    // If away overlay ever appears, auto-dismiss and resume
+    if (!questCompleted) {
+      const allElements = document.querySelectorAll('div, p, span, h2, h3, button');
+      for (let i = 0; i < allElements.length; i++) {
+        const el = allElements[i];
+        const text = el.textContent || '';
+        if (
+          text.includes('while you are away') ||
+          text.includes('Resume to continue progress')
+        ) {
+          el.style.display = 'none';
+          if (el.parentElement) {
+            el.parentElement.style.display = 'none';
+          }
+          const video = document.querySelector('video');
+          if (video && !video.ended) {
+            video.play().catch(() => {});
+            video.click();
+          }
+          const playBtn = document.querySelector(
+            'button[aria-label*="Play" i], [class*="playButton"]'
+          );
+          if (playBtn) {
+            playBtn.click();
+          }
+          break;
+        }
+      }
+    } else {
+      // Video completed, keep trying to claim until button clicked
+      tryAutoClaim();
+    }
+  }
+
   setInterval(maintainPlayback, 300);
 
   function setupObserver() {
@@ -253,28 +293,39 @@
   setupObserver();
 
   // =========================================================================
-  // LAYER 9: Subtle Status Toast in Top-Right
+  // LAYER 10: On-Screen Status Notification Toast
   // =========================================================================
-  let bannerShown = false;
-  function showBanner() {
-    if (bannerShown || window.self !== window.top || !document.body) return;
-    const videos = document.querySelectorAll('video');
-    if (videos.length === 0) return;
+  function showNotification(title, subtitle) {
+    if (window.self !== window.top || !document.body) return;
 
-    bannerShown = true;
+    const existing = document.getElementById('lunarquest-pill');
+    if (existing) existing.remove();
+
     const banner = document.createElement('div');
     banner.id = 'lunarquest-pill';
     banner.style.cssText =
-      'position:fixed;top:16px;right:16px;z-index:9999999;background:rgba(15,23,42,0.95);border:1px solid rgba(56,189,248,0.4);color:#f8fafc;padding:10px 14px;border-radius:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:12px;display:flex;align-items:center;gap:8px;box-shadow:0 10px 25px -5px rgba(0,0,0,0.5);backdrop-filter:blur(8px);pointer-events:none;transition:opacity 0.5s ease;';
-    banner.innerHTML =
-      '<span style="color:#38bdf8;font-size:16px;">🌙</span><div><strong style="color:#ffffff;">LunarQuest Active</strong> &bull; <span style="color:#38bdf8;">Away-Shield Engaged</span><br><span style="color:#94a3b8;font-size:11px;">Muted &bull; Real-time 1.0x &bull; Background Mode</span></div>';
+      'position:fixed;top:16px;right:16px;z-index:9999999;background:rgba(15,23,42,0.96);border:1px solid rgba(56,189,248,0.5);color:#f8fafc;padding:12px 16px;border-radius:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:12px;display:flex;align-items:center;gap:10px;box-shadow:0 12px 30px -5px rgba(0,0,0,0.6);backdrop-filter:blur(10px);pointer-events:none;transition:opacity 0.5s ease;max-width:360px;';
+    banner.innerHTML = `<span style="color:#38bdf8;font-size:18px;">🌙</span><div><strong style="color:#ffffff;">${title}</strong><br><span style="color:#94a3b8;font-size:11px;">${subtitle}</span></div>`;
     document.body.appendChild(banner);
 
     setTimeout(() => {
       banner.style.opacity = '0';
       setTimeout(() => banner.remove(), 600);
-    }, 8000);
+    }, 7000);
   }
 
-  setInterval(showBanner, 1500);
+  let welcomeBannerShown = false;
+  function showWelcomeBanner() {
+    if (welcomeBannerShown || window.self !== window.top || !document.body) return;
+    const videos = document.querySelectorAll('video');
+    if (videos.length === 0) return;
+
+    welcomeBannerShown = true;
+    showNotification(
+      'LunarQuest Active • Background Mode',
+      'Muted &bull; Real-time 1.0x &bull; Auto-Claim on Finish'
+    );
+  }
+
+  setInterval(showWelcomeBanner, 1500);
 })();
