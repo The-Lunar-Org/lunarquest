@@ -36,8 +36,9 @@ windows-sys = { version = "0.52", features = [
 ] }
 
 [profile.release]
-strip = "symbols"
+strip = true
 lto = true
 codegen-units = 1
 panic = "abort"
+opt-level = "s"
 overflow-checks = true

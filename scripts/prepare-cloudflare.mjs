@@ -6,7 +6,7 @@ import { buildLegalDocs } from "./build-legal.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
 const publicRoot = path.join(root, "cloudflare-web", "sites", "main");
-const landingHtml = path.join(dist, "landing.html");
+const landingHtml = path.join(dist, "cloudflare-web", "landing.html");
 const sourceAssets = path.join(dist, "assets");
 const targetAssets = path.join(publicRoot, "assets");
 
@@ -19,7 +19,12 @@ fs.cpSync(sourceAssets, targetAssets, { recursive: true });
 
 // Keep exactly the asset files the landing page references, so shared chunks
 // (e.g. the changelog chunk imported by landing content) are never deleted.
-const landingHtmlContent = fs.readFileSync(landingHtml, "utf8");
+// The entry lives in a nested folder, so normalize `../assets/` to the site root.
+const landingHtmlContent = fs
+  .readFileSync(landingHtml, "utf8")
+  .replace(/(?:\.\.\/)+assets\//g, "./assets/")
+  .replace(/(?:\.\.\/)+fonts\//g, "./fonts/")
+  .replace(/(?:\.\.\/)+lunar-mark\.svg/g, "./lunar-mark.svg");
 const referencedAssets = new Set(
   [...landingHtmlContent.matchAll(/(?:src|href)="\.\/assets\/([^"]+)"/g)].map((match) => match[1])
 );
@@ -29,7 +34,7 @@ for (const entry of fs.readdirSync(targetAssets)) {
   }
 }
 
-fs.copyFileSync(landingHtml, path.join(publicRoot, "index.html"));
+fs.writeFileSync(path.join(publicRoot, "index.html"), landingHtmlContent);
 
 const fontSource = path.join(root, "public", "fonts");
 const fontTarget = path.join(publicRoot, "fonts");

@@ -1,0 +1,12 @@
+name = "lunarquest"
+compatibility_date = "2025-09-23"
+pages_build_output_dir = "./sites/main"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lunarquest-ledger"
+database_id = "9909b6c2-2517-4d24-8bdb-c60a290bbe6b"
+
+[vars]
+ENVIRONMENT = "production"
+ADMIN_HOST = "lunarquest-admin.pages.dev"

@@ -149,6 +149,8 @@ function showLogin(message = "") {
   elements.password.value = "";
   elements.loginStatus.textContent = message;
   setHeaderState("RESTRICTED", false);
+  elements.paletteOpen.hidden = true;
+  elements.logout.hidden = true;
   elements.footerState.textContent = "Restricted / no data loaded";
   elements.footerSync.textContent = "Awaiting authentication";
   elements.password.focus();
@@ -157,6 +159,8 @@ function showLogin(message = "") {
 function showDashboard() {
   elements.loginView.hidden = true;
   elements.dashboard.hidden = false;
+  elements.paletteOpen.hidden = false;
+  elements.logout.hidden = false;
   setHeaderState("AUTHENTICATED", true);
 }
 
@@ -387,6 +391,16 @@ function renderModeration() {
         () => moderate(user.id, action)
       );
     });
+    const reset = el("button", "ad-action-btn", "Reset");
+    reset.type = "button";
+    reset.addEventListener("click", () => {
+      confirmAction(
+        "Reset record totals",
+        `Reset ${user.display_name}'s public totals and delete every associated quest event? The profile stays in D1.`,
+        "Reset record",
+        () => moderate(user.id, "reset")
+      );
+    });
     const erase = el("button", "ad-action-btn ad-action-btn--danger", "Erase");
     erase.type = "button";
     erase.addEventListener("click", () => {
@@ -397,7 +411,7 @@ function renderModeration() {
         () => moderate(user.id, "erase")
       );
     });
-    buttons.append(ban, erase);
+    buttons.append(ban, reset, erase);
     actions.append(buttons);
     row.append(actions);
     elements.moderationBody.append(row);
@@ -540,7 +554,7 @@ async function moderate(userId, action) {
     toast(payload.error || "Moderation action failed.");
     return;
   }
-  toast(action === "erase" ? "Record erased." : action === "ban" ? "Record banned from public standings." : "Record restored.");
+  toast(action === "erase" ? "Record erased." : action === "reset" ? "Record totals reset." : action === "ban" ? "Record banned from public standings." : "Record restored.");
   await loadAll();
 }
 

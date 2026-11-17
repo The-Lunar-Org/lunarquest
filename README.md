@@ -148,10 +148,10 @@ LunarQuest
 │   ├── DirectIpcController ← Manual IPC connection panel
 │   └── SystemDiagnostics   ← Discord & process health view
 │
-└── Cross-Platform Runners (Rust)
-    ├── runner-macos        ← Cocoa / Winit macOS bundle runner
-    ├── runner-windows      ← Win32 GUI runner (.exe)
-    └── runner-linux        ← Static Musl ELF runner
+└── Cross-Platform Runners (Rust) — runners/
+    ├── macos              ← Cocoa / Winit macOS bundle runner
+    ├── windows            ← Win32 GUI runner (.exe)
+    └── linux              ← Static Musl ELF runner
 ```
 
 ---
@@ -166,16 +166,16 @@ LunarQuest is built with a **zero-surveillance guarantee**:
 - ✅ All IPC activity stays 100% on your local machine
 - ✅ Runs entirely offline by default (Community Leaderboard participation is strictly opt-in under GDPR Art. 6(1)(a))
 
-Full policy: [PRIVACY_POLICY.md](PRIVACY_POLICY.md) | [Data Collection Charter](LEGAL_DATA_COLLECTION_CHARTER.md)
+Full policy: [PRIVACY_POLICY.md](docs/legal/PRIVACY_POLICY.md) | [Data Collection Charter](docs/legal/LEGAL_DATA_COLLECTION_CHARTER.md)
 
 ---
 
 ## ⚖️ Legal & Artwork Attribution
 
-- [Terms of Service](TERMS_OF_SERVICE.md)
-- [Privacy Policy](PRIVACY_POLICY.md)
-- [End-User License Agreement](EULA.md)
-- [Disclaimer & Non-Affiliation Notice](DISCLAIMER.md)
+- [Terms of Service](docs/legal/TERMS_OF_SERVICE.md)
+- [Privacy Policy](docs/legal/PRIVACY_POLICY.md)
+- [End-User License Agreement](docs/legal/EULA.md)
+- [Disclaimer & Non-Affiliation Notice](docs/legal/DISCLAIMER.md)
 
 > **Non-Affiliation Notice:** LunarQuest is an **independent tool** and is in no way affiliated with, sponsored by, or endorsed by Discord Inc., Microsoft Corporation, Valve Corporation, or any game developer or publisher. All trademarks belong to their respective owners.
 >

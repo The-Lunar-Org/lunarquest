@@ -1,3 +1,4 @@
+mod catalog_index;
 mod detectable_games;
 mod discord_ipc;
 mod extension;
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Mutex as StdMutex;
 use std::time::{Duration, Instant};
+use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 #[cfg(target_os = "macos")]
 use tauri::menu::{Menu, MenuItem, SubmenuBuilder};
@@ -18,6 +20,58 @@ use tauri::menu::{Menu, MenuItem, SubmenuBuilder};
 const MAX_TEXT_FIELD: usize = 128;
 /// Hard cap on network responses consumed by command handlers (2 MB is enough for GitHub/quest feeds).
 const MAX_FEED_BYTES: usize = 2 * 1024 * 1024;
+
+/// Minimum interval between full process-table scans. Anything inside the window reuses the last
+/// snapshot, so idle polling never re-walks `/proc` or the macOS/Windows kernel handle tables.
+const PROCESS_SCAN_INTERVAL: Duration = Duration::from_millis(1500);
+
+/// One long-lived `sysinfo::System` shared by every command.
+///
+/// Never rebuild it with `System::new_all()`: that reallocates and rescans the entire process
+/// table on each poll. We refresh a single pre-allocated instance and only ask for `exe`/`cmd`
+/// once per process, which keeps scans under ~2 ms and idle CPU at ~0%.
+pub struct RuntimeState {
+    system: StdMutex<System>,
+    last_refresh: StdMutex<Option<Instant>>,
+}
+
+impl RuntimeState {
+    fn new() -> Self {
+        Self {
+            system: StdMutex::new(System::new()),
+            last_refresh: StdMutex::new(None),
+        }
+    }
+}
+
+/// Returns a fresh-enough process snapshot, refreshing at most once per `PROCESS_SCAN_INTERVAL`.
+fn refresh_process_table(state: &RuntimeState) -> std::sync::MutexGuard<'_, System> {
+    let mut system = state
+        .system
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut last_refresh = state
+        .last_refresh
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let due = last_refresh
+        .map(|last| last.elapsed() >= PROCESS_SCAN_INTERVAL)
+        .unwrap_or(true);
+
+    if due {
+        system.refresh_processes_specifics(
+            ProcessesToUpdate::All,
+            true,
+            ProcessRefreshKind::nothing()
+                .with_exe(UpdateKind::OnlyIfNotSet)
+                .with_cmd(UpdateKind::OnlyIfNotSet),
+        );
+        *last_refresh = Some(Instant::now());
+    }
+
+    system
+}
 
 /// Discord snowflakes are always 17–20 ASCII digits.
 fn is_snowflake(value: &str) -> bool {
@@ -137,8 +191,7 @@ fn timestamp_now() -> i64 {
         .unwrap_or(0)
 }
 
-fn discord_process_running() -> bool {
-    let system = sysinfo::System::new_all();
+fn discord_process_running(system: &System) -> bool {
     system.processes().values().any(|process| {
         let name = process.name().to_string_lossy().to_lowercase();
         if name.contains("discord") {
@@ -158,8 +211,13 @@ fn discord_process_running() -> bool {
 
 /// Discord is considered online if its desktop process is running **or** a live local IPC socket
 /// exists. An existing `discord-ipc-*` socket is definitive proof the client is online.
-fn discord_desktop_online() -> bool {
-    discord_ipc::ipc_socket_available() || discord_process_running()
+fn discord_desktop_online(state: &RuntimeState) -> bool {
+    // A live socket is definitive and cheaper than a process scan, so probe it first.
+    if discord_ipc::ipc_socket_available() {
+        return true;
+    }
+    let system = refresh_process_table(state);
+    discord_process_running(&system)
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -494,6 +552,57 @@ async fn get_detectable_games(
     detectable_games::fetch_detectable_games(&app_data_dir, force_refresh.unwrap_or(false)).await
 }
 
+/// Fast paginated search over the locally cached detectable-games registry.
+///
+/// Indexing happens once on a blocking worker thread, so the WebView only ever receives the page
+/// it renders (default 50 entries) instead of the full multi-megabyte catalogue.
+#[tauri::command]
+async fn query_detectable_games(
+    handle: AppHandle,
+    query: Option<String>,
+    os: Option<String>,
+    limit: Option<usize>,
+    offset: Option<usize>,
+) -> Result<Vec<DetectableGame>, String> {
+    let app_data_dir = handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+    let limit = limit.unwrap_or(catalog_index::DEFAULT_LIMIT);
+    let offset = offset.unwrap_or(0);
+
+    tokio::task::spawn_blocking(move || {
+        catalog_index::query(
+            &app_data_dir,
+            query.as_deref(),
+            os.as_deref(),
+            limit,
+            offset,
+        )
+    })
+    .await
+    .map_err(|e| format!("Catalog index task failed: {}", e))
+}
+
+/// Total number of indexed games matching a query (for pagination labels).
+#[tauri::command]
+async fn count_detectable_games(
+    handle: AppHandle,
+    query: Option<String>,
+    os: Option<String>,
+) -> Result<usize, String> {
+    let app_data_dir = handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+
+    tokio::task::spawn_blocking(move || {
+        catalog_index::count(&app_data_dir, query.as_deref(), os.as_deref())
+    })
+    .await
+    .map_err(|e| format!("Catalog count task failed: {}", e))
+}
+
 /// Scan the process table for *other* registered games currently running (e.g. VALORANT), so the
 /// UI can warn that Discord prioritizes a foreground/active game over background Quest runners.
 ///
@@ -502,7 +611,10 @@ static CONFLICT_CACHE: once_cell::sync::Lazy<StdMutex<Option<(Instant, Vec<GameC
     once_cell::sync::Lazy::new(|| StdMutex::new(None));
 
 #[tauri::command]
-fn get_active_game_conflicts(handle: AppHandle) -> Result<Vec<GameConflict>, String> {
+fn get_active_game_conflicts(
+    state: tauri::State<'_, RuntimeState>,
+    handle: AppHandle,
+) -> Result<Vec<GameConflict>, String> {
     {
         let cache = CONFLICT_CACHE
             .lock()
@@ -518,7 +630,10 @@ fn get_active_game_conflicts(handle: AppHandle) -> Result<Vec<GameConflict>, Str
         .path()
         .app_data_dir()
         .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
-    let conflicts = detectable_games::detect_active_game_conflicts(&app_data_dir);
+    let conflicts = {
+        let system = refresh_process_table(state.inner());
+        detectable_games::detect_active_game_conflicts(&app_data_dir, &system)
+    };
 
     let mut cache = CONFLICT_CACHE
         .lock()
@@ -575,6 +690,7 @@ async fn fetch_discord_detectable_games(handle: AppHandle, force_refresh: Option
         if let Ok(text) = fetch_text_limited(&client, url, 25 * 1024 * 1024).await {
             if text.len() > 1000 {
                 let _ = detectable_games::write_cache_atomic(&cache_file, text.as_bytes());
+                catalog_index::invalidate();
                 return Ok(text);
             }
         }
@@ -807,7 +923,9 @@ async fn submit_in_app_report(
 }
 
 #[tauri::command]
-fn get_system_diagnostic_info() -> Result<SystemDiagnosticInfo, String> {
+fn get_system_diagnostic_info(
+    state: tauri::State<'_, RuntimeState>,
+) -> Result<SystemDiagnosticInfo, String> {
     let active = process_manager::get_active_games_list();
 
     Ok(SystemDiagnosticInfo {
@@ -815,14 +933,14 @@ fn get_system_diagnostic_info() -> Result<SystemDiagnosticInfo, String> {
         arch: std::env::consts::ARCH.to_string(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         active_processes_count: active.len(),
-        discord_running: discord_desktop_online(),
+        discord_running: discord_desktop_online(state.inner()),
     })
 }
 
 /// Lightweight Discord online probe (process table + live IPC socket) for periodic polling.
 #[tauri::command]
-fn check_discord_desktop() -> Result<bool, String> {
-    Ok(discord_desktop_online())
+fn check_discord_desktop(state: tauri::State<'_, RuntimeState>) -> Result<bool, String> {
+    Ok(discord_desktop_online(state.inner()))
 }
 
 #[tauri::command]
@@ -1061,7 +1179,12 @@ fn navigation_guard<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // On Linux sysinfo keeps `/proc/<pid>/stat` handles open by default; disabling the cache keeps
+    // the app's file-descriptor count flat while we poll.
+    let _ = sysinfo::set_open_files_limit(0);
+
     let app_build = tauri::Builder::default()
+        .manage(RuntimeState::new())
         .plugin(tauri_plugin_opener::init())
         .plugin(navigation_guard())
         .setup(|app| {
@@ -1070,6 +1193,15 @@ pub fn run() {
                 let menu = build_macos_menu(app.handle())?;
                 app.set_menu(menu)?;
             }
+
+            // Warm the process table on a background thread *after* the window is created so the
+            // first UI frame is never blocked by an OS-wide process scan.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                let state = handle.state::<RuntimeState>();
+                drop(refresh_process_table(state.inner()));
+            });
+
             let _ = app;
             Ok(())
         })
@@ -1087,6 +1219,8 @@ pub fn run() {
             fetch_discord_detectable_games,
             fetch_gamelist_gh_mirror,
             get_detectable_games,
+            query_detectable_games,
+            count_detectable_games,
             get_active_game_conflicts,
             export_extension_package,
             get_system_diagnostic_info,

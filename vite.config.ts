@@ -14,13 +14,14 @@ export default defineConfig({
   },
   envPrefix: ["VITE_", "TAURI_"],
   build: {
-    target: ["es2021", "chrome105", "safari13"],
+    target: "esnext",
+    cssCodeSplit: true,
     minify: !process.env.TAURI_DEBUG ? "esbuild" : false,
     sourcemap: !!process.env.TAURI_DEBUG,
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL("./index.html", import.meta.url)),
-        landing: fileURLToPath(new URL("./landing.html", import.meta.url)),
+        landing: fileURLToPath(new URL("./cloudflare-web/landing.html", import.meta.url)),
       },
     },
   },

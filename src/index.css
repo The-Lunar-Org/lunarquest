@@ -20,3 +20,83 @@
 
 @source "../index.html";
 @source "./**/*.{js,ts,jsx,tsx}";
+
+/* Windowed rendering: offscreen catalog/changelog content skips layout & paint.
+   Keeps long grids scrolling at 60fps without a virtualization dependency. */
+.quest-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 220px;
+}
+
+.changelog-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 180px;
+}
+
+/* Typography for legal markdown rendered into the desktop modal. */
+.legal-rendered h2,
+.legal-rendered h3,
+.legal-rendered h4 {
+  color: var(--text-primary);
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 1.15rem 0 0.45rem;
+}
+.legal-rendered h2 { font-size: 14px; }
+.legal-rendered h3 { font-size: 12.5px; }
+.legal-rendered h4 { font-size: 11.5px; }
+.legal-rendered p { margin: 0.5rem 0; }
+.legal-rendered ul,
+.legal-rendered ol {
+  margin: 0.5rem 0 0.75rem 1.15rem;
+}
+.legal-rendered ul { list-style: disc; }
+.legal-rendered ol { list-style: decimal; }
+.legal-rendered li { margin: 0.2rem 0; }
+.legal-rendered a {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.legal-rendered strong { color: var(--text-primary); }
+.legal-rendered code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 0.05rem 0.3rem;
+}
+.legal-rendered pre {
+  overflow-x: auto;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--control-radius);
+  padding: 0.75rem;
+  margin: 0.75rem 0;
+}
+.legal-rendered pre code { border: 0; background: transparent; padding: 0; }
+.legal-rendered .legal-table { overflow-x: auto; margin: 0.75rem 0; }
+.legal-rendered table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+}
+.legal-rendered th,
+.legal-rendered td {
+  border: 1px solid var(--border-subtle);
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+.legal-rendered blockquote {
+  border-left: 2px solid var(--border-strong);
+  padding-left: 0.75rem;
+  margin: 0.75rem 0;
+  color: var(--text-tertiary);
+}
+.legal-rendered hr {
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  margin: 1rem 0;
+}

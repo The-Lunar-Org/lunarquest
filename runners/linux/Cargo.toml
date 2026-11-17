@@ -6,3 +6,10 @@ authors = ["Project Lunar Contributors <contact.theraj01@gmail.com>"]
 
 [dependencies]
 libc = "0.2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+opt-level = "z"

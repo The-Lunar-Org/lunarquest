@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   DownloadCloud,
@@ -18,22 +18,51 @@ import {
 } from "lucide-react";
 import type { AppCommand } from "./app/commands";
 import { isViewId, VIEWS } from "./app/views";
-import { ActiveQuestBar } from "./components/ActiveQuestBar";
-import { ChangelogModal } from "./components/ChangelogModal";
-import { DirectIpcController } from "./components/DirectIpcController";
-import { DiscordSupportModal } from "./components/DiscordSupportModal";
-import { LeaderboardHub } from "./components/LeaderboardHub";
-import { LegalDocsModal } from "./components/LegalDocsModal";
-import { OnboardingModal } from "./components/OnboardingModal";
 import { QuestCatalog, type QueueState } from "./components/QuestCatalog";
-import { RunnersHub } from "./components/RunnersHub";
-import { SystemDiagnostics } from "./components/SystemDiagnostics";
-import { UpdateModal } from "./components/UpdateModal";
-import { VideoQuestHub } from "./components/VideoQuestHub";
 import { AppShell } from "./components/shell/AppShell";
-import { CommandPalette } from "./components/shell/CommandPalette";
-import { SettingsDialog, type SettingsSection } from "./components/shell/SettingsDialog";
+import type { SettingsSection } from "./components/shell/SettingsDialog";
 import { ToastViewport, useToasts } from "./components/ui/Toast";
+
+// Secondary views and heavy dialogs are split into their own chunks and fetched on demand.
+const ActiveQuestBar = lazy(() =>
+  import("./components/ActiveQuestBar").then((module) => ({ default: module.ActiveQuestBar }))
+);
+const ChangelogModal = lazy(() =>
+  import("./components/ChangelogModal").then((module) => ({ default: module.ChangelogModal }))
+);
+const DirectIpcController = lazy(() =>
+  import("./components/DirectIpcController").then((module) => ({ default: module.DirectIpcController }))
+);
+const DiscordSupportModal = lazy(() =>
+  import("./components/DiscordSupportModal").then((module) => ({ default: module.DiscordSupportModal }))
+);
+const LeaderboardHub = lazy(() =>
+  import("./components/LeaderboardHub").then((module) => ({ default: module.LeaderboardHub }))
+);
+const LegalDocsModal = lazy(() =>
+  import("./components/LegalDocsModal").then((module) => ({ default: module.LegalDocsModal }))
+);
+const OnboardingModal = lazy(() =>
+  import("./components/OnboardingModal").then((module) => ({ default: module.OnboardingModal }))
+);
+const RunnersHub = lazy(() =>
+  import("./components/RunnersHub").then((module) => ({ default: module.RunnersHub }))
+);
+const SystemDiagnostics = lazy(() =>
+  import("./components/SystemDiagnostics").then((module) => ({ default: module.SystemDiagnostics }))
+);
+const UpdateModal = lazy(() =>
+  import("./components/UpdateModal").then((module) => ({ default: module.UpdateModal }))
+);
+const VideoQuestHub = lazy(() =>
+  import("./components/VideoQuestHub").then((module) => ({ default: module.VideoQuestHub }))
+);
+const CommandPalette = lazy(() =>
+  import("./components/shell/CommandPalette").then((module) => ({ default: module.CommandPalette }))
+);
+const SettingsDialog = lazy(() =>
+  import("./components/shell/SettingsDialog").then((module) => ({ default: module.SettingsDialog }))
+);
 import { Button } from "./components/ui/Button";
 import { CURRENT_VERSION } from "./data/changelog";
 import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
@@ -77,6 +106,18 @@ function loadForceParallel(): boolean {
   }
 }
 
+/** Run non-critical work only after the first frame has painted. */
+function runAfterFirstPaint(task: () => void) {
+  const idle = (window as Window & {
+    requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+  }).requestIdleCallback;
+  if (typeof idle === "function") {
+    idle(task, { timeout: 1500 });
+  } else {
+    window.setTimeout(task, 180);
+  }
+}
+
 interface QueueControl {
   cancelled: boolean;
   timer: number | null;
@@ -89,6 +130,8 @@ export const App: React.FC = () => {
   const platform = usePlatform();
   const [activeView, setActiveView] = useState<ViewId>(loadLastView);
   const [games, setGames] = useState<GameEntry[]>(POPULAR_QUEST_GAMES);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const catalogLoadingRef = useRef(false);
   const [activeGames, setActiveGames] = useState<ActiveGameRecord[]>([]);
   const [ipcStatus, setIpcStatus] = useState<DiscordIpcStatus | null>(null);
   const [systemInfo, setSystemInfo] = useState<SystemDiagnosticInfo | null>(null);
@@ -247,6 +290,25 @@ export const App: React.FC = () => {
     return [...updated, ...newlyAdded];
   };
 
+  // The full Discord registry can be several megabytes. Load it only when the user actually
+  // browses the complete catalogue or searches, never during cold startup.
+  const loadFullCatalog = useCallback(async () => {
+    if (catalogLoadingRef.current || catalogLoaded) return;
+    catalogLoadingRef.current = true;
+    try {
+      const parsed = await invoke<DetectableGame[]>("get_detectable_games", { forceRefresh: false });
+      const mapped = mapDetectableGames(parsed);
+      if (mapped.length > 0) {
+        setGames((previous) => mergeLiveGames(previous, mapped));
+      }
+      setCatalogLoaded(true);
+    } catch (error) {
+      console.debug("Catalog load skipped:", error);
+    } finally {
+      catalogLoadingRef.current = false;
+    }
+  }, [catalogLoaded]);
+
   const fetchActiveQuestsFeed = useCallback(async () => {
     try {
       const jsonStr = await invoke<string>("fetch_active_quests_feed");
@@ -285,13 +347,11 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    // First paint only: cheap local/cached state. Everything OS- or network-bound is deferred.
     void refreshActiveGames();
     void refreshIpcStatus();
-    void refreshSystemInfo();
-    void refreshConflicts();
     void refreshIpcFallback();
     void refreshDiscordStatus();
-    void fetchActiveQuestsFeed();
 
     invoke<boolean>("check_onboarding_accepted")
       .then((accepted) => {
@@ -312,36 +372,56 @@ export const App: React.FC = () => {
         setIsOnboardingModalOpen(localStorage.getItem("lunarquest_eula_accepted_v1") !== "true");
       });
 
-    invoke<DetectableGame[]>("get_detectable_games", { forceRefresh: false })
-      .then((parsed) => {
-        try {
-          const mapped = mapDetectableGames(parsed);
-          if (mapped.length > 50) {
-            setGames((previous) => mergeLiveGames(previous, mapped));
-          }
-        } catch (error) {
-          console.debug("Silent cache parse skipped:", error);
-        }
-      })
-      .catch(() => undefined);
-
-    const interval = window.setInterval(() => {
-      void refreshActiveGames();
-      void refreshIpcStatus();
+    // Defer process-table scans and remote feeds until the window has painted.
+    runAfterFirstPaint(() => {
+      void fetchActiveQuestsFeed();
+      void refreshSystemInfo();
       void refreshConflicts();
-      void refreshIpcFallback();
-      void refreshDiscordStatus();
-    }, 3000);
-
-    return () => window.clearInterval(interval);
+    });
   }, [
     fetchActiveQuestsFeed,
     refreshActiveGames,
     refreshIpcStatus,
-    refreshConflicts,
     refreshIpcFallback,
     refreshDiscordStatus,
     refreshSystemInfo,
+    refreshConflicts,
+  ]);
+
+  // Adaptive polling: fast only while a quest is running, slow when idle, fully paused when the
+  // window is hidden or minimized. No timers fire while the app is in the background.
+  useEffect(() => {
+    const sessionActive = activeGames.length > 0 || Boolean(ipcFallback) || Boolean(queue);
+    const intervalMs = sessionActive ? 3000 : 15000;
+
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      void refreshActiveGames();
+      void refreshIpcStatus();
+      void refreshIpcFallback();
+      void refreshDiscordStatus();
+      void refreshConflicts();
+    };
+
+    const interval = window.setInterval(tick, intervalMs);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [
+    activeGames.length,
+    ipcFallback,
+    queue,
+    refreshActiveGames,
+    refreshIpcStatus,
+    refreshIpcFallback,
+    refreshDiscordStatus,
+    refreshConflicts,
   ]);
 
   const handleLaunchGame = async (game: GameEntry, execName: string) => {
@@ -673,6 +753,7 @@ export const App: React.FC = () => {
       );
 
       setGames((previous) => mergeLiveGames(previous, parsed));
+      setCatalogLoaded(true);
 
       showToast("Successfully synced live active quests and the Discord directory.", "success");
     } catch (error) {
@@ -864,7 +945,7 @@ export const App: React.FC = () => {
   const currentOs =
     platform.actualOs === "macos" ? "darwin" : platform.actualOs === "windows" ? "win32" : "linux";
 
-  const renderView = () => {
+  const renderViewContent = () => {
     switch (activeView) {
       case "catalog":
         return (
@@ -894,6 +975,8 @@ export const App: React.FC = () => {
             forceParallel={forceParallel}
             activeIpcFallback={ipcFallback}
             queue={queue}
+            catalogLoaded={catalogLoaded}
+            onRequestFullCatalog={loadFullCatalog}
           />
         );
       case "video":
@@ -929,6 +1012,18 @@ export const App: React.FC = () => {
     }
   };
 
+  const renderView = () => (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[240px] items-center justify-center font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+          Loading view
+        </div>
+      }
+    >
+      {renderViewContent()}
+    </Suspense>
+  );
+
   return (
     <>
       <AppShell
@@ -945,12 +1040,14 @@ export const App: React.FC = () => {
           activeGames.length > 0 || ipcFallback ? (
             <div className="shrink-0 space-y-2 border-b border-[var(--border-subtle)] px-3 py-2">
               {activeGames.length > 0 && (
-                <ActiveQuestBar
-                  activeGames={activeGames}
-                  onStop={handleStopGame}
-                  onStopAll={handleStopAll}
-                  isStopping={isStopping}
-                />
+                <Suspense fallback={null}>
+                  <ActiveQuestBar
+                    activeGames={activeGames}
+                    onStop={handleStopGame}
+                    onStopAll={handleStopAll}
+                    isStopping={isStopping}
+                  />
+                </Suspense>
               )}
               {ipcFallback && (
                 <div
@@ -988,41 +1085,65 @@ export const App: React.FC = () => {
         {renderView()}
       </AppShell>
 
-      <CommandPalette
-        open={isPaletteOpen}
-        onClose={() => setIsPaletteOpen(false)}
-        commands={commands}
-      />
+      {isPaletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette open onClose={() => setIsPaletteOpen(false)} commands={commands} />
+        </Suspense>
+      )}
 
-      <SettingsDialog
-        open={isSettingsOpen}
-        onOpenChange={setIsSettingsOpen}
-        initialSection={settingsSection}
-        onOpenLeaderboard={() => navigate("leaderboard")}
-        onOpenChangelog={() => setIsChangelogModalOpen(true)}
-        onOpenUpdate={() => setIsUpdateModalOpen(true)}
-        onOpenSupport={() => setIsDiscordModalOpen(true)}
-        onOpenLegal={() => setIsLegalModalOpen(true)}
-        onOpenOnboarding={() => setIsOnboardingModalOpen(true)}
-        forceParallel={forceParallel}
-        onForceParallelChange={setForceParallel}
-      />
+      {isSettingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsDialog
+            open
+            onOpenChange={setIsSettingsOpen}
+            initialSection={settingsSection}
+            onOpenLeaderboard={() => navigate("leaderboard")}
+            onOpenChangelog={() => setIsChangelogModalOpen(true)}
+            onOpenUpdate={() => setIsUpdateModalOpen(true)}
+            onOpenSupport={() => setIsDiscordModalOpen(true)}
+            onOpenLegal={() => setIsLegalModalOpen(true)}
+            onOpenOnboarding={() => setIsOnboardingModalOpen(true)}
+            forceParallel={forceParallel}
+            onForceParallelChange={setForceParallel}
+          />
+        </Suspense>
+      )}
 
-      <ChangelogModal isOpen={isChangelogModalOpen} onClose={() => setIsChangelogModalOpen(false)} />
-      <LegalDocsModal isOpen={isLegalModalOpen} onClose={() => setIsLegalModalOpen(false)} />
-      <UpdateModal
-        isOpen={isUpdateModalOpen}
-        onClose={() => setIsUpdateModalOpen(false)}
-        currentVersion={CURRENT_VERSION}
-        openChangelog={() => setIsChangelogModalOpen(true)}
-      />
-      <DiscordSupportModal isOpen={isDiscordModalOpen} onClose={() => setIsDiscordModalOpen(false)} />
-      <OnboardingModal
-        isOpen={isOnboardingModalOpen}
-        onClose={() => setIsOnboardingModalOpen(false)}
-        detectedOs={systemInfo?.os}
-        onOpenLegal={() => setIsLegalModalOpen(true)}
-      />
+      {isChangelogModalOpen && (
+        <Suspense fallback={null}>
+          <ChangelogModal isOpen onClose={() => setIsChangelogModalOpen(false)} />
+        </Suspense>
+      )}
+      {isLegalModalOpen && (
+        <Suspense fallback={null}>
+          <LegalDocsModal isOpen onClose={() => setIsLegalModalOpen(false)} />
+        </Suspense>
+      )}
+      {isUpdateModalOpen && (
+        <Suspense fallback={null}>
+          <UpdateModal
+            isOpen
+            onClose={() => setIsUpdateModalOpen(false)}
+            currentVersion={CURRENT_VERSION}
+            openChangelog={() => setIsChangelogModalOpen(true)}
+          />
+        </Suspense>
+      )}
+      {isDiscordModalOpen && (
+        <Suspense fallback={null}>
+          <DiscordSupportModal isOpen onClose={() => setIsDiscordModalOpen(false)} />
+        </Suspense>
+      )}
+      {isOnboardingModalOpen && (
+        <Suspense fallback={null}>
+          <OnboardingModal
+            isOpen
+            onClose={() => setIsOnboardingModalOpen(false)}
+            detectedOs={systemInfo?.os}
+            onOpenLegal={() => setIsLegalModalOpen(true)}
+          />
+        </Suspense>
+      )}
 
       <ToastViewport toasts={toasts} onDismiss={dismissToast} />
     </>

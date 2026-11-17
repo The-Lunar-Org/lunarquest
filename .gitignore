@@ -20,6 +20,9 @@ node_modules/
 
 # --- Config & Tooling ---
 *.toml
+!src-tauri/Cargo.toml
+!runners/*/Cargo.toml
+!cloudflare-web/wrangler.toml
 *.json
 !package.json
 !lunarquest-extension/manifest.json
