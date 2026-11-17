@@ -3,28 +3,41 @@ name: "Release & Multi-Platform Build"
 on:
   push:
     tags:
-      - 'v*'
+      - "v*"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build-tauri:
+  build-installers:
+    name: Build ${{ matrix.name }}
     permissions:
-      contents: write
+      contents: read
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: 'macos-latest'
-            args: '--target aarch64-apple-darwin'
-          - platform: 'ubuntu-22.04'
-            args: ''
-          - platform: 'windows-latest'
-            args: ''
+          - name: macOS arm64
+            platform: macos-latest
+            args: --target aarch64-apple-darwin
+            artifact: lunarquest-macos-arm64
+            bundles: |
+              src-tauri/target/release/bundle/**/*
+              src-tauri/target/aarch64-apple-darwin/release/bundle/**/*
+          - name: Windows x64
+            platform: windows-latest
+            args: ""
+            artifact: lunarquest-windows-x64
+            bundles: src-tauri/target/release/bundle/**/*
+          - name: Linux x64
+            platform: ubuntu-22.04
+            args: ""
+            artifact: lunarquest-linux-x64
+            bundles: src-tauri/target/release/bundle/**/*
 
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -45,7 +58,7 @@ jobs:
         with:
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin' || '' }}
 
-      - name: Install Linux dependencies (Ubuntu only)
+      - name: Install Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
@@ -54,14 +67,39 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build Tauri app
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build desktop app
+        run: pnpm tauri build ${{ matrix.args }}
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
         with:
-          tagName: v__VERSION__
-          releaseName: 'LunarQuest v__VERSION__'
-          releaseBody: 'See release notes and prebuilt binaries for macOS (.dmg), Windows (.exe/.msi), and Linux (.deb/.AppImage).'
-          releaseDraft: false
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.bundles }}
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-release:
+    name: Publish installers
+    needs: build-installers
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.3.0
+          name: LunarQuest v1.3.0
+          body: |
+            Full LunarQuest desktop installers for macOS, Windows, and Linux.
+
+            Includes the native companion app and embedded game runner resources.
+          draft: false
           prerelease: false
-          args: ${{ matrix.args }}
+          files: release-assets/**/*
