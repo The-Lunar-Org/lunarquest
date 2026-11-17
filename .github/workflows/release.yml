@@ -4,7 +4,6 @@ on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -22,19 +21,22 @@ jobs:
             platform: macos-latest
             args: --target aarch64-apple-darwin
             artifact: lunarquest-macos-arm64
-            bundles: |
-              src-tauri/target/release/bundle/**/*
-              src-tauri/target/aarch64-apple-darwin/release/bundle/**/*
+            bundles: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
           - name: Windows x64
             platform: windows-latest
             args: ""
             artifact: lunarquest-windows-x64
-            bundles: src-tauri/target/release/bundle/**/*
+            bundles: |
+              src-tauri/target/release/bundle/msi/*.msi
+              src-tauri/target/release/bundle/nsis/*.exe
           - name: Linux x64
             platform: ubuntu-22.04
             args: ""
             artifact: lunarquest-linux-x64
-            bundles: src-tauri/target/release/bundle/**/*
+            bundles: |
+              src-tauri/target/release/bundle/deb/*.deb
+              src-tauri/target/release/bundle/rpm/*.rpm
+              src-tauri/target/release/bundle/appimage/*.AppImage
 
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 60
@@ -67,6 +69,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Verify release version
+        shell: bash
+        run: |
+          node scripts/check-version.mjs
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PACKAGE_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$TAG_VERSION" != "$PACKAGE_VERSION" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package version ${PACKAGE_VERSION}."
+            exit 1
+          fi
+
       - name: Build desktop app
         run: pnpm tauri build ${{ matrix.args }}
 
@@ -94,8 +107,8 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.0
-          name: LunarQuest v1.3.0
+          tag_name: ${{ github.ref_name }}
+          name: LunarQuest ${{ github.ref_name }}
           body: |
             Full LunarQuest desktop installers for macOS, Windows, and Linux.
 

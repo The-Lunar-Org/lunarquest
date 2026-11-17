@@ -20,14 +20,14 @@
 
 ## 📥 Downloads (v1.3.0 Release)
 
-Download pre-compiled production binaries directly from our [v1.3.0 Release](https://github.com/The-Lunar-Org/lunarquest/releases/tag/v1.3.0):
+Download verified production binaries from the [LunarQuest downloads page](https://lunarquest.pages.dev/downloads/):
 
 | Platform | Download Link | Description |
 |:---|:---|:---|
-| 🍏 **macOS (Installer)** | [**Download .dmg**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.0/LunarQuest_1.3.0_aarch64.dmg) | Full GUI Desktop App (`Apple Silicon arm64`) |
-| 🪟 **Windows (Runner)** | [**Download .exe**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.0/lunarquest-runner.exe) | Standalone Win32 GUI executable (`x86-64`) |
-| 🐧 **Linux (Binary)** | [**Download Linux ELF**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.0/lunarquest-runner-linux) | Static-pie binary for any Linux distro |
-| 💻 **macOS (CLI Runner)** | [**Download Darwin CLI**](https://github.com/The-Lunar-Org/lunarquest/releases/download/v1.3.0/lunarquest-runner-darwin) | Standalone command-line runner binary |
+| 🍏 **macOS (Installer)** | [**Download .dmg**](https://lunarquest.pages.dev/downloads/LunarQuest_1.3.0_aarch64.dmg) | Full GUI Desktop App (`Apple Silicon arm64`) |
+| 🪟 **Windows (Installer)** | [**Download .exe**](https://lunarquest.pages.dev/downloads/LunarQuest_1.3.0_x64-setup.exe) | Full desktop installer (`x64`, MSI also available) |
+| 🐧 **Linux (Package)** | [**Download .deb**](https://lunarquest.pages.dev/downloads/LunarQuest_1.3.0_amd64.deb) | Full desktop package (`x64`, RPM also available) |
+| 💻 **macOS (CLI Runner)** | [**Download Darwin CLI**](https://lunarquest.pages.dev/downloads/lunarquest-runner-darwin) | Standalone command-line runner binary |
 
 ---
 
@@ -115,14 +115,15 @@ LunarQuest ships with 46+ verified Quest games out of the box, with instant sear
 
 ## 📥 Download
 
-> **Source code is not publicly available.** Pre-compiled release binaries are distributed via [Releases](../../releases).
+> **Source code is not publicly available.** Pre-compiled binaries and SHA-256 checksums are distributed through the [verified downloads page](https://lunarquest.pages.dev/downloads/). Tagged builds also publish full platform installers through GitHub Releases.
 
 | Platform | File | Notes |
 |---|---|---|
 | **macOS** (Apple Silicon) | `LunarQuest_1.3.0_aarch64.dmg` | Drag-and-drop installer, macOS 11.0+ |
-| **macOS** (Intel) | `LunarQuest_1.3.0_x86_64.dmg` | macOS 10.15+ |
-| **Windows** | `LunarQuest_1.3.0_x64-setup.exe` | Windows 10 / 11 |
-| **Linux** | `lunarquest_1.3.0_amd64.AppImage` | Ubuntu, Debian, Arch, Fedora |
+| **Windows** (x64) | `LunarQuest_1.3.0_x64-setup.exe` | NSIS desktop installer |
+| **Windows** (x64 MSI) | `LunarQuest_1.3.0_x64_en-US.msi` | Managed deployment package |
+| **Linux** (x64 DEB) | `LunarQuest_1.3.0_amd64.deb` | Debian / Ubuntu desktop package |
+| **Linux** (x64 RPM) | `LunarQuest-1.3.0-1.x86_64.rpm` | Fedora / RPM desktop package |
 | **Runner (macOS)** | `lunarquest-runner-darwin` | Standalone CLI runner binary |
 | **Runner (Windows)** | `lunarquest-runner.exe` | Standalone CLI runner binary |
 | **Runner (Linux)** | `lunarquest-runner-linux` | Static Musl, no deps |
