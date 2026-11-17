@@ -1,12 +1,17 @@
 use serde::{Deserialize, Serialize};
+#[cfg(unix)]
 use serde_json::Value;
+#[cfg(unix)]
 use std::env;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+#[cfg(unix)]
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+#[cfg(unix)]
 use tokio::net::UnixStream;
 use tokio::sync::Mutex;
+#[cfg(unix)]
 use uuid::Uuid;
 
 const OPCODE_HANDSHAKE: u32 = 0;
