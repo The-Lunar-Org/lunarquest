@@ -47,6 +47,7 @@ jobs:
       - name: Frontend Build Verification
         run: |
           pnpm install --frozen-lockfile
+          pnpm check:version
           pnpm build
 
       - name: Rust Core Compilation & Check
