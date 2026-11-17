@@ -82,13 +82,22 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const activeQuestIds = useMemo(() => ["1314682894106497096", "1124351901702570034", "363445589247131668", "1461154307171811401"], []);
 
   const activeQuestGames = useMemo(() => {
-    return games.filter((g) => g.isLiveQuest || activeQuestIds.includes(g.id));
+    const seen = new Set<string>();
+    return games.filter((g) => {
+      const isQuest = g.isLiveQuest || activeQuestIds.includes(g.id);
+      if (!isQuest || seen.has(g.id)) return false;
+      seen.add(g.id);
+      return true;
+    });
   }, [games, activeQuestIds]);
 
   // Filter games based on search & category
   const filteredGames = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
+    const seen = new Set<string>();
     const result = games.filter((game) => {
+      if (seen.has(game.id)) return false;
+
       const matchesSearch =
         !q ||
         game.name.toLowerCase().includes(q) ||
@@ -99,12 +108,18 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 
       if (!matchesSearch) return false;
 
-      if (selectedFilter === "active") return game.isLiveQuest || activeQuestIds.includes(game.id);
-      if (selectedFilter === "popular") return game.isPopular;
-      if (selectedFilter === "darwin") return game.executables.some((e) => e.os === "darwin");
-      if (selectedFilter === "win32") return game.executables.some((e) => e.os === "win32");
-      if (selectedFilter === "linux") return game.executables.some((e) => e.os === "linux");
-      return true;
+      let matchesFilter = true;
+      if (selectedFilter === "active") matchesFilter = Boolean(game.isLiveQuest || activeQuestIds.includes(game.id));
+      else if (selectedFilter === "popular") matchesFilter = Boolean(game.isPopular);
+      else if (selectedFilter === "darwin") matchesFilter = game.executables.some((e) => e.os === "darwin");
+      else if (selectedFilter === "win32") matchesFilter = game.executables.some((e) => e.os === "win32");
+      else if (selectedFilter === "linux") matchesFilter = game.executables.some((e) => e.os === "linux");
+
+      if (matchesFilter) {
+        seen.add(game.id);
+        return true;
+      }
+      return false;
     });
 
     if (q) {

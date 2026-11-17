@@ -67,6 +67,11 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
     "icon_hash": "f2b60e350a2097289b3b0b877495e55f",
     "executables": [
       {
+        "name": "roblox.app",
+        "os": "darwin",
+        "is_launcher": false
+      },
+      {
         "name": "robloxplayerbeta.exe",
         "os": "win32",
         "is_launcher": false
@@ -74,6 +79,11 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
       {
         "name": "roblox.exe",
         "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "robloxplayerbeta",
+        "os": "linux",
         "is_launcher": false
       }
     ]
@@ -1051,37 +1061,6 @@ export const POPULAR_QUEST_GAMES: GameEntry[] = [
       },
       {
         "name": "pathofexile_x64",
-        "os": "linux",
-        "is_launcher": false
-      }
-    ]
-  },
-  {
-    "id": "363445589247131668",
-    "name": "Roblox",
-    "category": "Sandbox / MMO",
-    "questDurationMinutes": 15,
-    "isPopular": true,
-    "iconUrl": "https://cdn.discordapp.com/app-icons/363445589247131668/f2b60e350a2097289b3b0b877495e55f.png",
-    "icon_hash": "f2b60e350a2097289b3b0b877495e55f",
-    "executables": [
-      {
-        "name": "robloxplayerbeta.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "roblox.app",
-        "os": "darwin",
-        "is_launcher": false
-      },
-      {
-        "name": "roblox.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "robloxplayerbeta",
         "os": "linux",
         "is_launcher": false
       }
