@@ -24,10 +24,8 @@ const OPCODE_CLOSE: u32 = 2;
 /// malicious/broken local socket must never be able to OOM or panic the Rust runtime.
 const MAX_IPC_PACKET_LEN: u32 = 64 * 1024;
 /// Bound every socket operation so a hung peer cannot stall the app.
-#[cfg(unix)]
 const IPC_IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
 /// Minimum interval between full socket-scan probes (prevents scan-based CPU/FD exhaustion).
-#[cfg(unix)]
 const SOCKET_SCAN_COOLDOWN: std::time::Duration = std::time::Duration::from_millis(1000);
 /// Maximum length of a Rich Presence text field.
 const MAX_RICH_PRESENCE_TEXT: usize = 128;
