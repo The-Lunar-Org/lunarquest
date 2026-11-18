@@ -477,7 +477,7 @@ fn parse_feed_item(item: &Value, now: i64) -> Option<ActiveQuest> {
     })
 }
 
-fn find_arrays<'a>(root: &'a Value) -> Vec<&'a Vec<Value>> {
+fn find_arrays(root: &Value) -> Vec<&Vec<Value>> {
     let mut arrays = Vec::new();
     let mut stack = vec![root];
     while let Some(value) = stack.pop() {

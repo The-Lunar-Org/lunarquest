@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.5.7";
+export const CURRENT_VERSION = "1.5.8";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.5.8",
+    title: "Safe Pace Mode & Natural Footprint Hygiene",
+    date: "November 18, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Sessions now behave like ordinary desktop gameplay: one active game at a time by default, a natural randomized completion tail, and a human transition pause between queued games. Launch paths and process command lines are clean and neutral, runners read their metadata from the environment, and a new Settings → General indicator explains the recommended posture.",
+    highlights: [
+      {
+        type: "security",
+        description:
+          "Materialises launchers in a neutral user-local GameLaunchers folder and spawns them with an empty command line (title and duration via environment), so a local process scan sees a normal game launch.",
+      },
+      {
+        type: "security",
+        description:
+          "Windows runners register a standard engine window class (UnrealWindow / UnityWndClass / GodotWindowClass) and keep DLL loads restricted to System32.",
+      },
+      {
+        type: "fix",
+        description:
+          "Safe Pace Mode (default on) enforces a single active session, adds a +15s to +75s natural completion tail, and inserts a 45s to 95s transition cooldown with a visible Skip wait control.",
+      },
+      {
+        type: "ui",
+        description:
+          "Added a Safe Pace Mode toggle and a DevTools-console warning in Settings → General; the extension and bookmarklet remain strictly passive at genuine 1.0× playback with zero network calls.",
+      },
+    ],
+  },
   {
     version: "1.5.7",
     title: "First-Class Custom Client Support, arRPC Bridge & Client Advisor",
     date: "November 18, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "LunarQuest now speaks to every popular custom Discord client — Vesktop, BetterDiscord, Vencord, Equibop/Equicord, Legcord, Dorion, ArmCord, WebCord, and GoofCord — through read-only process detection and the standard discord-ipc-0..9 / arRPC transport. The status bar and Diagnostics show the exact running client, arRPC bridge state, and a choosable socket slot, while a smart advisor explains how to get 100% quest credit on web wrappers.",
     highlights: [
