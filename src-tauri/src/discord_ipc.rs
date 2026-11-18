@@ -76,6 +76,60 @@ pub fn is_secure_discord_socket(path: &std::path::Path) -> bool {
     metadata.uid() == current_uid
 }
 
+/// Flatpak application IDs that expose an arRPC/Discord socket under `$XDG_RUNTIME_DIR/app/`.
+#[cfg(unix)]
+const FLATPAK_APP_IDS: &[&str] = &[
+    "com.discordapp.Discord",
+    "com.discordapp.DiscordPTB",
+    "com.discordapp.DiscordCanary",
+    "dev.vencord.Vesktop",
+    "dev.equibop.Equibop",
+    "com.equibop.Equibop",
+    "dev.equicord.Equicord",
+    "app.legcord.Legcord",
+    "io.github.spacingbat3.webcord",
+];
+
+/// Subdirectories every runtime base may contain: native, Flatpak, and Snap layouts.
+#[cfg(unix)]
+const SOCKET_SUBDIRS: &[&str] = &[
+    "",
+    "app/com.discordapp.Discord",
+    "app/com.discordapp.DiscordPTB",
+    "app/com.discordapp.DiscordCanary",
+    "app/dev.vencord.Vesktop",
+    "app/dev.equibop.Equibop",
+    "app/com.equibop.Equibop",
+    "app/dev.equicord.Equicord",
+    "app/app.legcord.Legcord",
+    "app/io.github.spacingbat3.webcord",
+    "snap.discord",
+    "snap.discord-ptb",
+    "snap.discord-canary",
+    "snap.vesktop",
+    "snap.legcord",
+    "snap.equibop",
+];
+
+#[cfg(unix)]
+fn add_socket_candidate(candidates: &mut Vec<PathBuf>, path: PathBuf) {
+    if !candidates.contains(&path) {
+        candidates.push(path);
+    }
+}
+
+#[cfg(unix)]
+fn add_socket_base(candidates: &mut Vec<PathBuf>, base: PathBuf) {
+    for subdir in SOCKET_SUBDIRS {
+        let path = if subdir.is_empty() {
+            base.clone()
+        } else {
+            base.join(subdir)
+        };
+        add_socket_candidate(candidates, path);
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ActivityPayload {
     pub client_id: String,
@@ -88,6 +142,10 @@ pub struct ActivityPayload {
     /// Discord validates this PID exists in the OS process table.
     /// When None the IPC falls back to our own process PID (direct IPC mode).
     pub runner_pid: Option<u32>,
+    /// Optional explicit `discord-ipc-N` slot (0–9). When set, that transport is used instead of
+    /// auto-discovery, so stock Discord and a wrapper client can be targeted independently.
+    #[serde(default)]
+    pub socket_slot: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -133,45 +191,34 @@ impl DiscordIpcSession {
     #[cfg(unix)]
     fn socket_candidates() -> Vec<PathBuf> {
         let mut candidates: Vec<PathBuf> = Vec::new();
-        let mut push = |path: PathBuf| {
-            if !candidates.contains(&path) {
-                candidates.push(path);
-            }
-        };
 
         // Native packages, Flatpak, and Snap each place discord-ipc-* in a different runtime dir.
         if let Ok(tmpdir) = env::var("TMPDIR") {
-            let base = PathBuf::from(tmpdir);
-            push(base.join("app/com.discordapp.Discord"));
-            push(base.join("snap.discord"));
-            push(base);
+            add_socket_base(&mut candidates, PathBuf::from(tmpdir));
         }
         if let Ok(xdg) = env::var("XDG_RUNTIME_DIR") {
-            let base = PathBuf::from(xdg);
-            push(base.join("app/com.discordapp.Discord"));
-            push(base.join("snap.discord"));
-            push(base);
+            add_socket_base(&mut candidates, PathBuf::from(xdg));
         }
         #[cfg(target_os = "linux")]
         {
             let uid = unsafe { libc::getuid() };
-            let user_runtime = PathBuf::from(format!("/run/user/{}", uid));
-            push(user_runtime.join("app/com.discordapp.Discord"));
-            push(user_runtime.join("snap.discord"));
-            push(user_runtime);
+            add_socket_base(&mut candidates, PathBuf::from(format!("/run/user/{}", uid)));
         }
         if let Ok(home) = env::var("HOME") {
             // Flatpak's persistent per-app directory, used by some Discord builds.
-            push(PathBuf::from(home).join(".var/app/com.discordapp.Discord"));
+            let flatpak = PathBuf::from(&home).join(".var/app");
+            for id in FLATPAK_APP_IDS {
+                add_socket_candidate(&mut candidates, flatpak.join(id));
+            }
         }
         if let Ok(tmp) = env::var("TMP") {
-            push(PathBuf::from(tmp));
+            add_socket_base(&mut candidates, PathBuf::from(tmp));
         }
         if let Ok(temp) = env::var("TEMP") {
-            push(PathBuf::from(temp));
+            add_socket_base(&mut candidates, PathBuf::from(temp));
         }
-        push(PathBuf::from("/tmp"));
-        push(PathBuf::from("/var/tmp"));
+        add_socket_base(&mut candidates, PathBuf::from("/tmp"));
+        add_socket_base(&mut candidates, PathBuf::from("/var/tmp"));
         candidates
     }
 
@@ -187,25 +234,57 @@ impl DiscordIpcSession {
                     }
                 }
             }
-            Err("No active Discord local IPC socket found. Please verify Discord desktop is running.".to_string())
+            Err("No active Discord local IPC socket found. Please verify Discord desktop or an arRPC client is running.".to_string())
         }
 
         #[cfg(windows)]
         {
             // Windows Named Pipes: \\.\pipe\discord-ipc-0 through 9
             for index in 0..10 {
-                let path = format!(r"\\.\pipe\discord-ipc-{}", index);
-                if std::fs::OpenOptions::new()
-                    .read(true)
-                    .write(true)
-                    .open(&path)
-                    .is_ok()
-                {
-                    return Ok(PathBuf::from(path));
+                if let Ok(path) = Self::find_socket_slot(index) {
+                    return Ok(path);
                 }
             }
-            Err("No active Discord named pipe found. Please verify Discord desktop is running."
+            Err("No active Discord named pipe found. Please verify Discord desktop or an arRPC client is running."
                 .to_string())
+        }
+    }
+
+    /// Open a specific `discord-ipc-<slot>` socket/pipe so the user can choose between stock
+    /// Discord and a wrapper client when both expose a transport at the same time.
+    pub fn find_socket_slot(slot: u32) -> Result<PathBuf, String> {
+        if slot > 9 {
+            return Err("Security Policy Violation: IPC slot must be between 0 and 9.".to_string());
+        }
+
+        #[cfg(unix)]
+        {
+            for base in Self::socket_candidates() {
+                let path = base.join(format!("discord-ipc-{}", slot));
+                if is_secure_discord_socket(&path) {
+                    return Ok(path);
+                }
+            }
+            Err(format!(
+                "discord-ipc-{} is not available. Choose another slot or start the client.",
+                slot
+            ))
+        }
+
+        #[cfg(windows)]
+        {
+            let path = format!(r"\\.\pipe\discord-ipc-{}", slot);
+            std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(&path)
+                .map(|_| PathBuf::from(&path))
+                .map_err(|_| {
+                    format!(
+                        "discord-ipc-{} is not available. Choose another slot or start the client.",
+                        slot
+                    )
+                })
         }
     }
 
@@ -243,7 +322,10 @@ impl DiscordIpcSession {
         // processes to confirm the game is actually running. Fall back to our own PID for IPC-only.
         let pid = payload.runner_pid.unwrap_or_else(std::process::id);
 
-        let socket_path = Self::find_socket_path()?;
+        let socket_path = match payload.socket_slot {
+            Some(slot) => Self::find_socket_slot(slot)?,
+            None => Self::find_socket_path()?,
+        };
         let handshake = serde_json::json!({ "v": 1, "client_id": &client_id }).to_string();
         let frame = build_activity_frame(pid, &activity);
 
@@ -651,6 +733,7 @@ mod tests {
             large_image_text: Some("My Game".to_string()),
             start_timestamp: Some(1700000000),
             runner_pid: Some(4242),
+            socket_slot: None,
         };
         let encoded = serde_json::to_string(&payload).expect("serialization works");
         assert!(encoded.contains("Chapter 1"));

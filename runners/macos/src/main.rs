@@ -41,6 +41,35 @@ impl Default for RunnerConfig {
 fn parse_cli_args() -> RunnerConfig {
     let args: Vec<String> = env::args().collect();
     let mut config = RunnerConfig::default();
+
+    // Neutral launch metadata delivered through the environment. Production launches pass no
+    // custom CLI flags, so the command line is simply the executable path.
+    let fallback_name = args
+        .first()
+        .and_then(|path| std::path::Path::new(path).file_stem())
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("Game")
+        .to_string();
+    config.title = fallback_name.clone();
+    config.exec_name = fallback_name;
+    if let Ok(value) = env::var("GAME_WINDOW_TITLE") {
+        let value = value.trim();
+        if !value.is_empty() {
+            config.title = value.to_string();
+        }
+    }
+    if let Ok(value) = env::var("GAME_EXECUTABLE_NAME") {
+        let value = value.trim();
+        if !value.is_empty() {
+            config.exec_name = value.to_string();
+        }
+    }
+    if let Ok(value) = env::var("GAME_SESSION_SECONDS") {
+        if let Ok(seconds) = value.trim().parse::<u32>() {
+            config.duration_secs = if seconds == 0 { 0 } else { seconds.min(86_400) };
+        }
+    }
+
     let mut idx = 1;
 
     while idx < args.len() {

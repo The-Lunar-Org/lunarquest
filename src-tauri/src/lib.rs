@@ -1,6 +1,7 @@
 mod active_quests;
 mod catalog_index;
 mod detectable_games;
+mod discord_clients;
 mod discord_ipc;
 mod extension;
 mod local_store;
@@ -105,6 +106,17 @@ fn normalize_duration(value: Option<u32>) -> u32 {
     }
 }
 
+/// Optional explicit `discord-ipc-N` target (0–9). `None` keeps auto-discovery.
+fn normalize_socket_slot(value: Option<u32>) -> Result<Option<u32>, String> {
+    match value {
+        None => Ok(None),
+        Some(slot) if slot <= 9 => Ok(Some(slot)),
+        Some(_) => {
+            Err("Security Policy Violation: IPC slot must be between 0 and 9.".to_string())
+        }
+    }
+}
+
 /// Sanitize a user-supplied report field: drop control and bidi-override characters, cap length,
 /// and neutralise Discord mention/ping syntax.
 fn sanitize_report_field(text: &str, max_len: usize) -> String {
@@ -185,6 +197,17 @@ pub struct SystemDiagnosticInfo {
     pub app_version: String,
     pub active_processes_count: usize,
     pub discord_running: bool,
+    /// Exact detected client label, e.g. `Discord + BetterDiscord` or `Vesktop (arRPC)`.
+    #[serde(default)]
+    pub discord_client_label: String,
+    #[serde(default)]
+    pub discord_clients: Vec<discord_clients::DiscordClientInfo>,
+    /// Local arRPC / RPC TCP ports that are open (1337, 6463).
+    #[serde(default)]
+    pub arpc_ports: Vec<u16>,
+    /// True when a web-wrapper client is running through an arRPC bridge.
+    #[serde(default)]
+    pub arpc_bridge: bool,
 }
 
 /// A Quest running purely through Direct Discord IPC (no local game process). Used on macOS/Linux
@@ -209,29 +232,21 @@ fn timestamp_now() -> i64 {
         .unwrap_or(0)
 }
 
+/// True when stock Discord **or** any supported wrapper client (Vesktop, Equibop, Legcord,
+/// Dorion, ArmCord, WebCord, GoofCord) is running. Never report the user as offline just because
+/// they use an arRPC bridge instead of stock Discord.
 fn discord_process_running(system: &System) -> bool {
-    system.processes().values().any(|process| {
-        let name = process.name().to_string_lossy().to_lowercase();
-        if name.contains("discord") {
-            return true;
-        }
-        // Match the actual macOS bundle binary even if the display name is unusual.
-        let exe = process
-            .exe()
-            .map(|path| path.to_string_lossy().to_lowercase())
-            .unwrap_or_default();
-        exe.contains("discord.app/contents/macos/")
-            || exe.contains("/discord/discord")
-            || exe.contains("discordptb.app/contents/macos/")
-            || exe.contains("discordcanary.app/contents/macos/")
-    })
+    discord_clients::any_client_running(system)
 }
 
-/// Discord is considered online if its desktop process is running **or** a live local IPC socket
-/// exists. An existing `discord-ipc-*` socket is definitive proof the client is online.
+/// A client is considered online if its process is running, a live `discord-ipc-*` socket exists,
+/// or the local arRPC/RPC bridge ports answer. Any one of those is definitive proof of presence.
 fn discord_desktop_online(state: &RuntimeState) -> bool {
     // A live socket is definitive and cheaper than a process scan, so probe it first.
     if discord_ipc::ipc_socket_available() {
+        return true;
+    }
+    if !discord_clients::probe_arpc_ports().is_empty() {
         return true;
     }
     let system = refresh_process_table(state);
@@ -457,6 +472,7 @@ async fn launch_emulated_game(
     game_name: String,
     exec_name: String,
     duration_seconds: Option<u32>,
+    safe_pace: Option<bool>,
 ) -> Result<ActiveGameRecord, String> {
     let app_id_str = app_id.to_string();
     // app_id 0 is reserved for the built-in "Runner Sandbox" self-test; every real launch must
@@ -477,6 +493,7 @@ async fn launch_emulated_game(
         game_name,
         exec_name,
         duration_seconds: normalize_duration(duration_seconds),
+        safe_pace: safe_pace.unwrap_or(true),
     };
     process_manager::spawn_game_emulation(&handle, config)
 }
@@ -516,9 +533,13 @@ async fn connect_discord_ipc(
     // Optional: pass the runner_pid from an active emulated game record so Discord
     // validates against the actual game-named process rather than the Tauri host.
     runner_pid: Option<u32>,
+    // Optional: target a specific discord-ipc-N transport when both stock Discord and a wrapper
+    // client (Vesktop/Legcord/…) are online at the same time.
+    socket_slot: Option<u32>,
 ) -> Result<String, String> {
     // Validate the client id and clamp the timestamp to a sane window before serialising.
     let client_id = discord_ipc::sanitize_client_id(&client_id)?;
+    let socket_slot = normalize_socket_slot(socket_slot)?;
     let now = timestamp_now();
     let start_timestamp = start_timestamp.filter(|ts| *ts > 0 && *ts <= now + 3600);
 
@@ -530,6 +551,7 @@ async fn connect_discord_ipc(
         large_image_text: discord_ipc::sanitize_presence_text(&large_image_text),
         start_timestamp,
         runner_pid,
+        socket_slot,
     };
 
     {
@@ -668,9 +690,14 @@ fn get_active_game_conflicts(
         .path()
         .app_data_dir()
         .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+    let sandbox_root = handle
+        .path()
+        .local_data_dir()
+        .map(|dir| dir.join("GameLaunchers"))
+        .unwrap_or_default();
     let conflicts = {
         let system = refresh_process_table(state.inner());
-        detectable_games::detect_active_game_conflicts(&app_data_dir, &system)
+        detectable_games::detect_active_game_conflicts(&app_data_dir, &sandbox_root, &system)
     };
 
     let mut cache = CONFLICT_CACHE
@@ -715,7 +742,7 @@ async fn fetch_discord_detectable_games(handle: AppHandle, force_refresh: Option
 #[tauri::command]
 async fn fetch_latest_github_release() -> Result<String, String> {
     let client = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.5.6 (macOS/Darwin)")
+        .user_agent("LunarQuest-Desktop-App/1.5.7 (macOS/Darwin)")
         // A sunset release channel must never stall the UI: fail fast and stay local.
         .timeout(Duration::from_secs(4))
         .build()
@@ -871,7 +898,7 @@ async fn submit_in_app_report(
     let mut dispatched = false;
     let mut remote_ticket: Option<String> = None;
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.5.6")
+        .user_agent("LunarQuest-Desktop-App/1.5.7")
         .timeout(std::time::Duration::from_secs(4))
         .build()
     {
@@ -906,21 +933,49 @@ async fn submit_in_app_report(
 }
 
 #[tauri::command]
-fn get_system_diagnostic_info(
+async fn get_system_diagnostic_info(
     state: tauri::State<'_, RuntimeState>,
 ) -> Result<SystemDiagnosticInfo, String> {
     let active = process_manager::get_active_games_list();
+    let active_client_id = {
+        let session = DISCORD_SESSION.lock().await;
+        session.get_status().active_client_id
+    };
+    let report = {
+        let system = refresh_process_table(state.inner());
+        discord_clients::build_report(&system, active_client_id)
+    };
 
     Ok(SystemDiagnosticInfo {
         os: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         active_processes_count: active.len(),
-        discord_running: discord_desktop_online(state.inner()),
+        discord_running: report.any_running
+            || !report.available_slots.is_empty()
+            || !report.arpc_ports.is_empty(),
+        discord_client_label: report.summary,
+        discord_clients: report.clients,
+        arpc_ports: report.arpc_ports,
+        arpc_bridge: report.wrapper_running,
     })
 }
 
-/// Lightweight Discord online probe (process table + live IPC socket) for periodic polling.
+/// Full multi-client report for the status bar and Diagnostics: exact running client(s), plugin
+/// badges, arRPC bridge state, open ports, and connectable socket slots.
+#[tauri::command]
+async fn get_discord_clients(
+    state: tauri::State<'_, RuntimeState>,
+) -> Result<discord_clients::DiscordClientReport, String> {
+    let active_client_id = {
+        let session = DISCORD_SESSION.lock().await;
+        session.get_status().active_client_id
+    };
+    let system = refresh_process_table(state.inner());
+    Ok(discord_clients::build_report(&system, active_client_id))
+}
+
+/// Lightweight Discord online probe (process table + live IPC socket + arRPC port) for polling.
 #[tauri::command]
 fn check_discord_desktop(state: tauri::State<'_, RuntimeState>) -> Result<bool, String> {
     Ok(discord_desktop_online(state.inner()))
@@ -931,6 +986,7 @@ async fn start_ipc_fallback(
     app_id: String,
     game_name: String,
     duration_seconds: Option<u32>,
+    socket_slot: Option<u32>,
 ) -> Result<IpcFallbackRecord, String> {
     let app_id = discord_ipc::sanitize_client_id(&app_id)?;
     let game_name = sanitize_arg(&game_name, MAX_TEXT_FIELD);
@@ -938,6 +994,7 @@ async fn start_ipc_fallback(
         return Err("Security Policy Violation: game_name must not be empty.".to_string());
     }
     let duration_seconds = normalize_duration(duration_seconds);
+    let socket_slot = normalize_socket_slot(socket_slot)?;
 
     let started_at = timestamp_now();
     let payload = ActivityPayload {
@@ -948,6 +1005,7 @@ async fn start_ipc_fallback(
         large_image_text: None,
         start_timestamp: Some(started_at),
         runner_pid: None,
+        socket_slot,
     };
 
     {
@@ -1126,7 +1184,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.5.6"
+        "version": "v1.5.7"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());
@@ -1700,6 +1758,7 @@ pub fn run() {
             get_active_game_conflicts,
             export_extension_package,
             get_system_diagnostic_info,
+            get_discord_clients,
             check_discord_desktop,
             start_ipc_fallback,
             stop_ipc_fallback,
