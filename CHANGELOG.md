@@ -23,10 +23,41 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.6.1` (Auto-updater CDN resiliency, CJK quest title normalization, and duplicate quest differentiation)
 * `1.6.2` (Card selector clipping fix, extension video auto-advance, and hCaptcha safety hardening)
 * `1.7.0` (LARP Custom Rich Presence Studio, Windows named pipes, live Discord card preview, and vault loadouts)
+* `1.7.1` (Auto-updater multi-tier CDN resiliency and offline false-positive resolution)
+* `1.7.2` (LARP Studio 3-Step Simple Flow UX redesign, 25,296 game search ranking & alias overhaul, external artwork CSP fix, and status bar layout hardening)
 
 ---
 
-## [1.7.0] - 2026-11-19 (Current Release)
+## [1.7.2] - 2026-11-19 (Current Release)
+### Features & Architecture
+- **LARP Studio 3-Step Simple Flow UX**: Redesigned the left composer from 18 overwhelming inputs into a streamlined 4-part flow:
+  1. *Step 1 · Pick Any Game*: Clean search/title input that auto-fills Discord App ID + official CDN icon silently, plus simplified activity selector (Playing, Listening, Watching, Competing).
+  2. *Step 2 · Status Text*: Simplified into *Top Line (What you're doing)* and *Bottom Line (Squad or match status)* with a compact inline squad size pill toggle (`[ + Squad Size ]`).
+  3. *Step 3 · Fake Playtime*: 1-click preset chips (`Live 00:00`, `+2 Hours`, `+12 Hours`, `+100 Hours`, `Custom...`, `Hidden`).
+  4. *Step 4 · Cover Art*: Direct custom image or GIF input with 1-click corner status badge pills (`None`, `LIVE`, `RANKED`, `DEV`). [FEAT]
+- **Collapsible [ + Advanced Options ] Accordion**: Tucked technical controls (Clickable Profile Buttons, custom Discord Application ID, image hover tooltips, small corner badge URLs, and native process spoofing) inside a sleek collapsed drawer with plain-English 1-sentence explanations. [UI]
+- **Interactive "Click-to-Edit" Live Preview Card**: Clicking any element inside the authentic Discord Profile Preview card (Game Title, Top Line, Bottom Line, Playtime Timer, Artwork, or Buttons) smoothly highlights and focuses the matching input on the left with hover outlines. [FEAT]
+
+### Fixes & Hardening
+- **Catalog Search Ranking & Alias Generator**: Upgraded `catalog_index.rs` to generate Roman/Arabic numeral aliases (`"Grand Theft Auto VI"` <-> `"gta vi"`, `"gta 6"`, `"gtavi"`; `"Counter-Strike 2"` <-> `"cs2"`; `"Call of Duty"` <-> `"cod"`). Implemented strict tiered scoring (Exact/acronym 1000 > Word prefix 800 > Whole word 500 > Substring 100) and disabled `.exe` substring matching unless `.exe` is explicitly typed, resolving `"GTA VI"` missing results and eliminating unrelated games ranking above major titles. [FIX]
+- **Custom Game Title Fallback Row**: Added a one-click `+ Use "<query>" as Custom Game Title` row to the catalog search dropdown so users can immediately broadcast unindexed or joke games in one click. [FEAT]
+- **WebView CSP External Artwork Whitelist**: Updated `img-src` in `tauri.conf.json` from specific domains to `'self' asset: http://asset.localhost https: data: blob:`, allowing external HTTPS cover art, animated GIFs, and Discord CDN assets to render cleanly in the preview card. [FIX]
+- **Curated Presets Artwork & Real IDs**: Updated all 5 Curated Presets (GTA VI, Valorant, CS2, Bloodborne PC, Unreal Engine 6) with official verified Discord Application IDs and CDN icons, replacing the Space Marine 2 ID on GTA VI. [FIX]
+- **Status Bar & Workspace Layout Hardening**: Added `shrink-0 whitespace-nowrap` and margin clearance to the right platform/version indicator (`StatusBar.tsx`) to prevent text clipping on constrained windows, and fixed top scroll clipping inside LARP Studio. [UI]
+
+---
+
+## [1.7.1] - 2026-11-19
+### Fixes & Hardening
+- **Native Rust Updater Cloudflare CDN Fallback**: `fetch_latest_github_release` now checks public Cloudflare CDN endpoints (`latest.json` and `manifest.json`) before falling back to GitHub API, preventing 404 errors on private repositories. [FIX]
+- **In-Browser Secondary Fetch Fallback**: Added a secondary web-level HTTPS fetch in `UpdateModal.tsx` to ensure clients in sandboxed or restricted environments always discover releases. [FIX]
+- **Mathematical SemVer Parser**: Replaced string equality comparisons with `semverGt` to ensure reliable version checking without false positives. [FIX]
+- **Direct Downloads Link**: Added an "Open Downloads Page" action directly in the offline update dialog so users can download fresh installers in one click. [UI]
+- **Packaged App Detection**: Standardized `isPackaged()` in `useUpdater.ts` to prevent packaged Windows WebView2 apps from falsely entering development mode. [FIX]
+
+---
+
+## [1.7.0] - 2026-11-19
 ### Features & Architecture
 - **LARP — Custom Rich Presence Studio Workspace**: Built an all-new high-craft studio workspace in the desktop app (`src/components/LarpStudio.tsx`), accessible via sidebar under `DISCORD`, shortcut (`Cmd+Shift+L` / `Ctrl+Shift+L`), and Command Palette (`Cmd+K`). Broadcast ANY game from our 25,296 catalog OR 100% custom-named activities. [FEAT]
 - **Windows Named Pipes Engine (`\\.\pipe\discord-ipc-0..9`)**: Upgraded `src-tauri/src/discord_ipc.rs` with native Win32/Rust named-pipe read/write (`tokio::net::windows::named_pipe::ClientOptions`) alongside Unix domain sockets on macOS/Linux (`$TMPDIR`, `/tmp`, `$XDG_RUNTIME_DIR`), plus automatic Vesktop / arRPC compatibility. [ARCH]

@@ -61,7 +61,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         </span>
       </span>
 
-      <span className="ml-auto flex items-center gap-3">
+      <span className="ml-auto flex shrink-0 whitespace-nowrap items-center gap-3 pr-1.5">
         {isPreviewProfile && (
           <span className="rounded border border-[var(--border-strong)] px-1.5 py-0.5 text-[9px] uppercase tracking-[0.08em] text-[var(--text-secondary)]">
             Preview · {platformName}

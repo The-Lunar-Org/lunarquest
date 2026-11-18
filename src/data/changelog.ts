@@ -14,15 +14,106 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.7.0";
+export const CURRENT_VERSION = "1.7.2";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.7.2",
+    title: "LARP Studio 3-Step Simple Flow, Catalog Search Ranking & CSP Hardening",
+    date: "November 19, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Redesigned LARP Custom Rich Presence Studio into an effortless 3-step simple composer with interactive click-to-edit Discord preview card, overhauled 25,296 game search with Roman/Arabic acronym generator and strict tiered scoring, enabled external HTTPS artwork in WebView CSP, and hardened status bar layout against clipping.",
+    highlights: [
+      {
+        type: "ui",
+        description:
+          "Redesigned LARP Studio composer into a streamlined 4-part flow (Step 1 Pick Any Game, Step 2 Status Text, Step 3 Fake Playtime chips, Step 4 Cover Art & Badges) with simplified activity selector.",
+      },
+      {
+        type: "ui",
+        description:
+          "Tucked technical controls (Clickable Profile Buttons, custom Discord App ID, image hover tooltips, small corner badge URLs, and native process spoofing) inside a sleek collapsible [ + Advanced Options ] drawer.",
+      },
+      {
+        type: "feat",
+        description:
+          "Made elements inside the authentic Discord Profile Preview card interactive: clicking Game Title, Top Line, Bottom Line, Playtime, Artwork, or Buttons smoothly highlights and focuses the matching input on the left.",
+      },
+      {
+        type: "fix",
+        description:
+          "Upgraded catalog search index with Roman/Arabic numeral aliases (Grand Theft Auto VI <-> gta vi, gta 6; Counter-Strike 2 <-> cs2; Call of Duty <-> cod) and tiered scoring (Exact/acronym 1000 > Word prefix 800 > Whole word 500 > Substring 100).",
+      },
+      {
+        type: "fix",
+        description:
+          "Disabled .exe substring matching in game catalog search unless .exe is explicitly typed, preventing unrelated games from ranking above major titles.",
+      },
+      {
+        type: "feat",
+        description:
+          "Added a 1-click '+ Use <query> as Custom Game Title' row in catalog search dropdown so users can immediately broadcast unindexed or joke games without setup.",
+      },
+      {
+        type: "fix",
+        description:
+          "Updated WebView CSP img-src to include 'self' asset: http://asset.localhost https: data: blob:, allowing external HTTPS images, animated GIFs, and Discord CDN assets to render in preview card.",
+      },
+      {
+        type: "fix",
+        description:
+          "Updated all 5 Curated Presets with verified Discord Application IDs and official CDN artwork, replacing the Space Marine 2 ID on GTA VI.",
+      },
+      {
+        type: "ui",
+        description:
+          "Added shrink-0 whitespace-nowrap and margin clearance to bottom status bar to prevent platform/version text clipping on constrained windows, and fixed top scroll clipping in LARP Studio.",
+      },
+    ],
+  },
+  {
+    version: "1.7.1",
+    title: "Auto-Updater Multi-Tier CDN Resiliency & Offline False-Positive Fix",
+    date: "November 19, 2026",
+    releaseType: "patch",
+    summary:
+      "Resolved update channel unreachable false positives for private repository deployments by prioritizing public Cloudflare Pages CDN manifests over GitHub API calls, adding a secondary in-browser HTTPS fetch fallback, integrating strict SemVer comparison, and providing direct 1-click access to the verified downloads page.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Native Rust updater command fetch_latest_github_release now queries Cloudflare CDN manifests (latest.json and manifest.json) first, eliminating 404 failures on private GitHub repositories.",
+      },
+      {
+        type: "fix",
+        description:
+          "Added secondary in-browser HTTPS fetch fallback in UpdateModal.tsx so clients in restricted or sandboxed environments still discover updates reliably.",
+      },
+      {
+        type: "fix",
+        description:
+          "Replaced raw string inequality with mathematical SemVer parser (semverGt) in update check to prevent false positives and version mismatch errors.",
+      },
+      {
+        type: "ui",
+        description:
+          "Added direct 'Open Downloads Page' action button in the update modal so users can immediately grab fresh installers even when offline.",
+      },
+      {
+        type: "fix",
+        description:
+          "Hardened isPackaged() runtime detection in useUpdater.ts to prevent Windows WebView2 packaged apps from falsely entering development mode.",
+      },
+    ],
+  },
   {
     version: "1.7.0",
     title: "LARP — Custom Rich Presence Studio & Cross-Platform Windows Named Pipes",
     date: "November 19, 2026",
     releaseType: "minor",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Introducing LARP (Custom Rich Presence Studio): broadcast any game from our 25,296 catalog or custom activities with external image/GIF URLs, backdated time-machine offsets, party size badges, and clickable profile buttons. Powered by an upgraded cross-platform Rust IPC engine with native Windows Named Pipe support and pixel-accurate live Discord preview.",
     highlights: [

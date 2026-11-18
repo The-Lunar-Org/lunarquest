@@ -762,6 +762,10 @@ fn write_cache(app_data_dir: &Path, quests: &[ActiveQuest]) {
     }
 }
 
+pub(crate) fn active_quest_lineup(app_data_dir: &Path) -> Vec<ActiveQuest> {
+    read_cache(app_data_dir, false).unwrap_or_else(builtin_quests)
+}
+
 /// Resolve live Discord quests with a three-tier cascade:
 /// A) public read-only feed, B) opt-in community recent completions, C) bundled verified lineup.
 /// Results are hydrated with exact executables from the synced detectable registry and cached for 30 minutes.
