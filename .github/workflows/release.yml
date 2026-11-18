@@ -5,6 +5,12 @@ on:
     tags:
       - "v*"
 
+# A newer tag must cancel any older in-flight release build/deploy. Without this, a superseded
+# tag can finish later and overwrite the newest installers on Cloudflare Pages.
+concurrency:
+  group: lunarquest-release
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
