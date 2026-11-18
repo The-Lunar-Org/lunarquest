@@ -33,8 +33,9 @@
     try {
       const response = await fetch(`${BASE}/${encodeURIComponent(name)}`, { method: "HEAD", cache: "no-store" });
       const type = (response.headers.get("content-type") || "").toLowerCase();
-      const length = Number(response.headers.get("content-length") || 0);
-      return { available: response.ok && !type.includes("text/html") && length >= 100000, size: length > 0 ? length : null };
+      const header = response.headers.get("content-length");
+      const length = header ? Number(header) : null;
+      return { available: response.ok && !type.includes("text/html") && (length === null || length >= 100000), size: length && length > 0 ? length : null };
     } catch {
       return { available: false, size: null };
     }
