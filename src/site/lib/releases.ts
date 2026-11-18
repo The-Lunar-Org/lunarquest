@@ -1,4 +1,4 @@
-import { CURRENT_VERSION, RELEASE_FALLBACK_VERSION, RELEASE_BASE_URL, type PlatformKey } from "../content";
+import { APP_VERSION, RELEASE_FALLBACK_VERSION, RELEASE_BASE_URL, type PlatformKey } from "../content";
 
 export interface ReleaseArtifact { id: string; platform: PlatformKey; label: string; detail: string; fileName: string; version: string; href: string; size: number | null; sha256: string | null; available: boolean; fallback: boolean; primary: boolean; }
 export interface ReleaseIndex { version: string; manifestVersion: string | null; releaseDate: string | null; artifacts: ReleaseArtifact[]; totalBytes: number | null; primaryByPlatform: Partial<Record<PlatformKey, ReleaseArtifact>>; }
@@ -47,7 +47,7 @@ export async function loadReleaseIndex(): Promise<ReleaseIndex> {
   const manifest = manifestResult.status === "fulfilled" ? manifestResult.value : null;
   const checksums = checksumResult.status === "fulfilled" ? parseChecksums(checksumResult.value) : new Map<string, string>();
   const manifestVersion = normalizeVersion(manifest?.version);
-  const version = [CURRENT_VERSION, RELEASE_FALLBACK_VERSION, manifestVersion].filter((value): value is string => Boolean(value)).sort(compareVersions).at(-1) ?? RELEASE_FALLBACK_VERSION;
+  const version = [APP_VERSION, RELEASE_FALLBACK_VERSION, manifestVersion].filter((value): value is string => Boolean(value)).sort(compareVersions).at(-1) ?? RELEASE_FALLBACK_VERSION;
   const artifacts = await Promise.all(SPECS.map((spec) => resolveArtifact(spec, version, checksums, manifest)));
   const primaryByPlatform: ReleaseIndex["primaryByPlatform"] = {};
   for (const artifact of artifacts) if (artifact.primary) primaryByPlatform[artifact.platform] = artifact;

@@ -43,7 +43,7 @@ import { Input } from "../ui/Input";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Switch } from "../ui/Switch";
 
-export type SettingsSection = "appearance" | "general" | "privacy" | "advanced" | "about";
+export type SettingsSection = "general" | "appearance" | "automation" | "privacy" | "advanced" | "about";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -68,10 +68,11 @@ const SECTIONS: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: "appearance", label: "Appearance", icon: Palette },
   { id: "general", label: "General", icon: SlidersHorizontal },
+  { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "automation", label: "Automation", icon: Timer },
   { id: "privacy", label: "Privacy", icon: Shield },
-  { id: "advanced", label: "Advanced", icon: Globe },
+  { id: "advanced", label: "Advanced", icon: Terminal },
   { id: "about", label: "About", icon: Info },
 ];
 
@@ -680,12 +681,12 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
             </div>
           )}
 
-          {section === "general" && (
+          {section === "automation" && (
             <div className="space-y-6">
               <header>
-                <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">General</h3>
+                <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Automation</h3>
                 <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
-                  Local behavior for quest sessions and application resources.
+                  How quest sessions run: pacing, queue behavior, and completion feedback.
                 </p>
               </header>
 
@@ -813,6 +814,17 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   label="Force parallel queue"
                 />
               </div>
+            </div>
+          )}
+
+          {section === "general" && (
+            <div className="space-y-6">
+              <header>
+                <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">General</h3>
+                <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
+                  Application resources, local library tools, and data controls. Everything here works offline.
+                </p>
+              </header>
 
               <div className="space-y-2">
                 <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
@@ -831,49 +843,6 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   <span className="flex-1 text-left">Setup guide and keyboard workflow</span>
                 </button>
               </div>
-            </div>
-          )}
-
-          {section === "privacy" && (
-            <div className="space-y-6">
-              <header>
-                <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Privacy</h3>
-                <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
-                  LunarQuest keeps quest presence local. Only the optional community leaderboard uses network telemetry.
-                </p>
-              </header>
-
-              <div className="flex items-start gap-3 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5">
-                <Shield className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success)]" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-[11px] font-medium text-[var(--text-primary)]">
-                    Community leaderboard: {telemetryEnabled ? "opted in" : "off"}
-                  </div>
-                  <p className="mt-1 text-[10.5px] leading-5 text-[var(--text-secondary)]">
-                    Discord tokens, credentials, cookies, messages, and filesystem contents are never read or transmitted.
-                  </p>
-                </div>
-                <Button compact onClick={() => runAndClose(onOpenLeaderboard)}>
-                  Manage
-                </Button>
-              </div>
-
-              <ErasurePanel onErased={() => setTelemetryEnabled(false)} />
-
-              <Button variant="ghost" className="justify-start" icon={<Scale className="h-4 w-4" />} onClick={() => runAndClose(onOpenLegal)}>
-                Open legal, EULA, and data charter
-              </Button>
-            </div>
-          )}
-
-          {section === "advanced" && (
-            <div className="space-y-6">
-              <header>
-                <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Advanced</h3>
-                <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
-                  Offline escape hatches. Every option here works without LunarQuest servers.
-                </p>
-              </header>
 
               <div className="space-y-2 border-b border-[var(--border-subtle)] pb-4">
                 <div className="flex items-start gap-3">
@@ -946,7 +915,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 </Button>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2 border-b border-[var(--border-subtle)] pb-4">
                 <div className="section-label">Export</div>
                 <div className="grid gap-1.5 sm:grid-cols-2">
                   <Button
@@ -978,6 +947,41 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   Exports land in your Downloads folder. Diagnostics never include Discord tokens, credentials,
                   sandbox paths, or filesystem contents.
                 </p>
+              </div>
+
+              <div className="space-y-4">
+                <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+                  Data &amp; privacy
+                </div>
+
+                <div className="flex items-start gap-3 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)]">
+                  <Shield className="mt-3.5 ml-3.5 h-4 w-4 shrink-0 text-[var(--success)]" />
+                  <div className="min-w-0 flex-1 py-3.5 pr-3.5">
+                    <div className="text-[11px] font-medium text-[var(--text-primary)]">
+                      Community leaderboard: {telemetryEnabled ? "opted in" : "off"}
+                    </div>
+                    <p className="mt-1 text-[10.5px] leading-5 text-[var(--text-secondary)]">
+                      Discord tokens, credentials, cookies, messages, and filesystem contents are never read or
+                      transmitted. Only the optional leaderboard posts anonymized quest totals.
+                    </p>
+                    <div className="mt-2">
+                      <Button compact onClick={() => runAndClose(onOpenLeaderboard)}>
+                        Manage telemetry
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <ErasurePanel onErased={() => setTelemetryEnabled(false)} />
+
+                <Button
+                  variant="ghost"
+                  className="justify-start"
+                  icon={<Scale className="h-4 w-4" />}
+                  onClick={() => runAndClose(onOpenLegal)}
+                >
+                  Open legal, EULA, and data charter
+                </Button>
               </div>
 
               {(settingsError || advancedStatus) && (
