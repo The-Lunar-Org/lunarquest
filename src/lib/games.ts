@@ -16,8 +16,15 @@ export function formatDuration(seconds: number): string {
   if (seconds <= 0) return "Continuous";
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  if (hours > 0) return `${hours}h ${minutes.toString().padStart(2, "0")}m`;
-  return `${minutes}:00`;
+  const remainingSeconds = seconds % 60;
+  if (hours > 0) {
+    return remainingSeconds > 0
+      ? `${hours}h ${minutes.toString().padStart(2, "0")}m ${remainingSeconds.toString().padStart(2, "0")}s`
+      : `${hours}h ${minutes.toString().padStart(2, "0")}m`;
+  }
+  return remainingSeconds > 0
+    ? `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`
+    : `${minutes}:00`;
 }
 
 export function orbsFromReward(reward?: string | null): number {

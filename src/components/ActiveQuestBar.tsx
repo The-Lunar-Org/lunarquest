@@ -13,6 +13,7 @@ import { Button } from "./ui/Button";
 interface ActiveQuestBarProps {
   activeGames: ActiveGameRecord[];
   onStop: (execName: string) => Promise<void>;
+  onExtend?: (execName: string, extraSeconds?: number) => Promise<void> | void;
   onStopAll?: () => Promise<void>;
   isStopping: boolean;
   questDurationSeconds?: number;
@@ -22,10 +23,11 @@ interface ActiveQuestBarProps {
 const SingleActiveGameRow: React.FC<{
   game: ActiveGameRecord;
   onStop: (execName: string) => Promise<void>;
+  onExtend?: (execName: string, extraSeconds?: number) => Promise<void> | void;
   isStopping: boolean;
   questDurationSeconds: number;
   orbs: number;
-}> = ({ game, onStop, isStopping, questDurationSeconds, orbs }) => {
+}> = ({ game, onStop, onExtend, isStopping, questDurationSeconds, orbs }) => {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [hasCelebrated, setHasCelebrated] = useState(false);
   const targetSeconds = game.duration_seconds ?? questDurationSeconds;
@@ -126,6 +128,9 @@ const SingleActiveGameRow: React.FC<{
             {progress}%
           </span>
         </div>
+        <div className="mt-1 truncate font-mono text-[8px] leading-3 text-[var(--text-tertiary)]">
+          Includes +2:30 sync buffer · Discord updates quest % in 60–90s batches (first tick ~90s)
+        </div>
       </div>
       {complete && (
         <span
@@ -136,6 +141,18 @@ const SingleActiveGameRow: React.FC<{
           <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
           Ready to claim
         </span>
+      )}
+      {onExtend && !continuous && (
+        <Button
+          compact
+          variant="ghost"
+          disabled={isStopping}
+          onClick={() => void onExtend(game.exec_name, 120)}
+          aria-label={`Extend ${game.game_name} by 2 minutes`}
+          title="Add 2 minutes for a delayed Discord heartbeat"
+        >
+          +2m
+        </Button>
       )}
       <Button
         compact
@@ -154,9 +171,10 @@ const SingleActiveGameRow: React.FC<{
 export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
   activeGames,
   onStop,
+  onExtend,
   onStopAll,
   isStopping,
-  questDurationSeconds = 15 * 60,
+  questDurationSeconds = 17 * 60 + 30,
   orbsFor,
 }) => {
   if (activeGames.length === 0) return null;
@@ -181,6 +199,7 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
           key={game.exec_name || game.app_id}
           game={game}
           onStop={onStop}
+          onExtend={onExtend}
           isStopping={isStopping}
           questDurationSeconds={questDurationSeconds}
           orbs={orbsFor ? orbsFor(game.app_id) : 0}

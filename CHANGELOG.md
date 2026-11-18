@@ -29,6 +29,10 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 ### Fixes
 - **No stale campaigns**: Expired quests are filtered from live results, the 30-minute cache, and the offline lineup, so an old seed can never reappear months later. If every feed is unreachable and the lineup has expired, Active Quests falls back to a clean empty state with `+ Pin from All`. [FIX]
 - **Zero token access**: The discovery service never requests, reads, or transmits a Discord user token, session cookie, or account credential. [SEC]
+- **Windows stays pure-native**: Native `win32` quest launches no longer open an IPC `SET_ACTIVITY` connection, so LunarQuest can never override Discord's process-table quest heartbeat. `IPC only` remains an explicit per-game choice, and automatic IPC fallback is reserved for macOS/Linux titles with no native executable. [FIX]
+- **Full nested executable paths**: Manifests such as `world of warcraft/_forever_/wow.exe` now materialise every parent folder inside `<sandbox>/<app_id>/` using native Windows backslashes and exact filename casing. [FIX]
+- **Mini-HUD runner**: All three runners paint a compact 380x175 monochrome HUD (obsidian surface, dark immersive titlebar on Windows, bottom-right `SW_SHOWNOACTIVATE` placement, title/binary/PID readout, 1s progress bar and timer) instead of a blank white window. [UI]
+- **17:30 quest target**: Defaults to 15 minutes plus a 2m30s heartbeat buffer with a `+2m` extend action, and running session cards stay pinned above every Quests filter so an active quest never disappears into an empty `Queue (0)` view. [FIX]
 
 ---
 
