@@ -15,8 +15,29 @@ const BUILTIN_LINEUP: &str = include_str!("../../data/active-quests.json");
 
 const CACHE_TTL_SECS: u64 = 30 * 60;
 const FEED_TIMEOUT_SECS: u64 = 5;
-const MAX_FEED_BYTES: usize = 4 * 1024 * 1024;
+const MAX_FEED_BYTES: usize = 8 * 1024 * 1024;
 const MAX_ACTIVE_QUESTS: usize = 100;
+const END_KEYS: &[&str] = &[
+    "expires_at",
+    "expiresAt",
+    "ends_at",
+    "endsAt",
+    "end_date",
+    "endDate",
+    "expiration",
+    "expires",
+    "end_time",
+    "endTime",
+];
+const START_KEYS: &[&str] = &[
+    "starts_at",
+    "startsAt",
+    "start_date",
+    "startDate",
+    "starts",
+    "start_time",
+    "startTime",
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -205,6 +226,28 @@ fn pick_date(item: &Value, keys: &[&str]) -> Option<Value> {
 }
 
 fn extract_reward(item: &Value) -> Option<String> {
+    if let Some(config) = item.get("config") {
+        if let Some(rewards) = config
+            .get("rewards_config")
+            .and_then(|value| value.get("rewards"))
+            .and_then(Value::as_array)
+        {
+            for reward in rewards {
+                if let Some(messages) = reward.get("messages") {
+                    if let Some(name) = pick_str(messages, &["name", "name_with_article", "nameWithArticle"]) {
+                        if !name.trim().is_empty() {
+                            return Some(name);
+                        }
+                    }
+                }
+                if let Some(name) = pick_str(reward, &["name", "label", "title"]) {
+                    if !name.trim().is_empty() {
+                        return Some(name);
+                    }
+                }
+            }
+        }
+    }
     if let Some(reward) = item.get("reward") {
         if let Some(text) = reward.as_str() {
             if !text.trim().is_empty() {
@@ -238,51 +281,64 @@ fn extract_reward(item: &Value) -> Option<String> {
     pick_str(item, &["reward_name", "rewardName", "reward_text", "rewardText"])
 }
 
-fn extract_task_type(item: &Value) -> String {
-    let mut haystack = String::new();
+/// Map a quest's task keys to a UI route. Console-only and in-activity-only quests are skipped.
+fn classify_tasks(item: &Value) -> Option<String> {
+    let mut keys: Vec<String> = Vec::new();
+    if let Some(config) = item.get("config") {
+        for key in ["task_config_v2", "task_config"] {
+            if let Some(tasks) = config
+                .get(key)
+                .and_then(|value| value.get("tasks"))
+                .and_then(Value::as_object)
+            {
+                keys.extend(tasks.keys().cloned());
+            }
+        }
+    }
     for key in [
         "task_type",
         "taskType",
         "type",
         "task",
         "action",
-        "category",
         "quest_type",
         "questType",
+        "category",
     ] {
         if let Some(text) = item.get(key).and_then(Value::as_str) {
-            haystack.push_str(text);
-            haystack.push(' ');
+            keys.push(text.to_string());
         }
     }
-    for key in ["requirements", "tasks", "objectives"] {
-        if let Some(list) = item.get(key).and_then(Value::as_array) {
-            for entry in list {
-                if let Some(text) = entry.as_str() {
-                    haystack.push_str(text);
-                    haystack.push(' ');
-                } else if let Some(text) = entry.get("type").and_then(Value::as_str) {
-                    haystack.push_str(text);
-                    haystack.push(' ');
-                } else if let Some(text) = entry.get("name").and_then(Value::as_str) {
-                    haystack.push_str(text);
-                    haystack.push(' ');
+    let joined = keys.join(" ").to_uppercase();
+    if joined.contains("PLAY_ON_DESKTOP") {
+        return Some("desktop".to_string());
+    }
+    if joined.contains("STREAM")
+        || joined.contains("WATCH_VIDEO")
+        || joined.contains("VIDEO")
+    {
+        return Some("video".to_string());
+    }
+    if joined.contains("PLAY_ON_XBOX") || joined.contains("PLAY_ON_PLAYSTATION") {
+        return None;
+    }
+    if joined.contains("ACHIEVEMENT") {
+        return None;
+    }
+    // Tolerant default for feeds that do not publish task metadata.
+    Some("desktop".to_string())
+}
+
+fn pick_application_id(item: &Value) -> Option<String> {
+    if let Some(config) = item.get("config") {
+        if let Some(application) = config.get("application") {
+            if let Some(value) = pick_str(application, &["id", "application_id", "applicationId"]) {
+                if is_snowflake(&value) {
+                    return Some(value);
                 }
             }
         }
     }
-    let lower = haystack.to_lowercase();
-    if ["video", "stream", "watch", "youtube", "twitch"]
-        .iter()
-        .any(|needle| lower.contains(needle))
-    {
-        "video".to_string()
-    } else {
-        "desktop".to_string()
-    }
-}
-
-fn pick_application_id(item: &Value) -> Option<String> {
     const DIRECT: &[&str] = &[
         "application_id",
         "applicationId",
@@ -324,37 +380,17 @@ fn is_active_item(item: &Value, now: i64) -> bool {
             return false;
         }
     }
-    if let Some(end) = pick_date(
-        item,
-        &[
-            "expires_at",
-            "expiresAt",
-            "ends_at",
-            "endsAt",
-            "end_date",
-            "endDate",
-            "expiration",
-            "expires",
-            "end_time",
-            "endTime",
-        ],
-    ) {
+    let config = item.get("config");
+    let ends = pick_date(item, END_KEYS)
+        .or_else(|| config.and_then(|value| pick_date(value, END_KEYS)));
+    if let Some(end) = ends {
         if parse_date_ms(&end).map(|end| end < now).unwrap_or(false) {
             return false;
         }
     }
-    if let Some(start) = pick_date(
-        item,
-        &[
-            "starts_at",
-            "startsAt",
-            "start_date",
-            "startDate",
-            "starts",
-            "start_time",
-            "startTime",
-        ],
-    ) {
+    let starts = pick_date(item, START_KEYS)
+        .or_else(|| config.and_then(|value| pick_date(value, START_KEYS)));
+    if let Some(start) = starts {
         if parse_date_ms(&start).map(|start| start > now).unwrap_or(false) {
             return false;
         }
@@ -367,60 +403,58 @@ fn parse_feed_item(item: &Value, now: i64) -> Option<ActiveQuest> {
     if !is_active_item(item, now) {
         return None;
     }
-    let game = object.get("game");
-    let name = game
-        .and_then(|value| pick_str(value, &["name"]))
+    let config = object.get("config").filter(|value| value.is_object());
+    let application = config.and_then(|value| value.get("application"));
+    let messages = config.and_then(|value| value.get("messages"));
+    let game = application.or_else(|| object.get("game"));
+
+    let name = messages
+        .and_then(|value| pick_str(value, &["game_title", "gameTitle", "game_name", "gameName"]))
+        .or_else(|| game.and_then(|value| pick_str(value, &["name"])))
         .or_else(|| pick_str(item, &["game_name", "gameName", "name", "title"]))?;
     let id = pick_application_id(item).unwrap_or_default();
-    let quest_title = pick_str(item, &["quest_title", "questTitle", "title", "name"])
+    let quest_title = messages
+        .and_then(|value| pick_str(value, &["quest_name", "questName"]))
+        .or_else(|| pick_str(item, &["quest_title", "questTitle", "title", "name"]))
         .filter(|title| !title.eq_ignore_ascii_case(&name))
         .unwrap_or_else(|| format!("{} Quest", name));
     let reward = extract_reward(item).unwrap_or_else(default_reward);
-    let task_type = extract_task_type(item);
-    let ends_at = pick_date(
-        item,
-        &[
-            "expires_at",
-            "expiresAt",
-            "ends_at",
-            "endsAt",
-            "end_date",
-            "endDate",
-            "expiration",
-            "expires",
-            "end_time",
-            "endTime",
-        ],
-    );
-    let starts_at = pick_date(
-        item,
-        &[
-            "starts_at",
-            "startsAt",
-            "start_date",
-            "startDate",
-            "starts",
-            "start_time",
-            "startTime",
-        ],
-    );
+    // Skip console-only and in-activity-only campaigns; keep desktop play and video tasks.
+    let task_type = classify_tasks(item)?;
+    let ends_at = config
+        .and_then(|value| pick_date(value, END_KEYS))
+        .or_else(|| pick_date(item, END_KEYS));
+    let starts_at = config
+        .and_then(|value| pick_date(value, START_KEYS))
+        .or_else(|| pick_date(item, START_KEYS));
     let icon_hash = game
         .and_then(|value| pick_str(value, &["icon_hash", "iconHash"]))
         .or_else(|| pick_str(item, &["icon_hash", "iconHash"]));
     let icon_url = game
         .and_then(|value| pick_str(value, &["icon_url", "iconUrl"]))
         .or_else(|| pick_str(item, &["icon_url", "iconUrl", "image", "image_url"]));
-    let category = game
-        .and_then(|value| value.get("themes"))
-        .and_then(Value::as_array)
-        .map(|themes| {
-            themes
-                .iter()
-                .filter_map(Value::as_str)
-                .collect::<Vec<_>>()
-                .join(" / ")
+    let publisher = messages
+        .and_then(|value| pick_str(value, &["game_publisher", "gamePublisher"]))
+        .filter(|publisher| !publisher.eq_ignore_ascii_case("discord"));
+    let category = publisher
+        .or_else(|| {
+            game.and_then(|value| value.get("themes"))
+                .and_then(Value::as_array)
+                .map(|themes| {
+                    themes
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .collect::<Vec<_>>()
+                        .join(" / ")
+                })
+                .filter(|themes| !themes.is_empty())
         })
-        .filter(|themes| !themes.is_empty());
+        .or_else(|| Some("Discord Quest".to_string()));
+    let duration = config
+        .and_then(|value| pick_str(value, &["duration_minutes", "durationMinutes", "duration", "minutes"]))
+        .or_else(|| pick_str(item, &["duration_minutes", "durationMinutes", "duration", "minutes"]))
+        .and_then(|value| value.parse::<u32>().ok())
+        .unwrap_or(15);
 
     Some(ActiveQuest {
         id,
@@ -429,11 +463,7 @@ fn parse_feed_item(item: &Value, now: i64) -> Option<ActiveQuest> {
         executables: Vec::new(),
         category,
         quest_title,
-        quest_duration_minutes: Some(
-            pick_str(item, &["duration_minutes", "durationMinutes", "duration", "minutes"])
-                .and_then(|value| value.parse::<u32>().ok())
-                .unwrap_or(15),
-        ),
+        quest_duration_minutes: Some(duration),
         quest_reward: reward,
         task_type,
         ends_at,
@@ -512,6 +542,11 @@ async fn fetch_discordquest(client: &reqwest::Client) -> Vec<ActiveQuest> {
             break;
         }
     }
+    quests.sort_by(|left, right| {
+        let left_end = left.ends_at.as_ref().and_then(parse_date_ms).unwrap_or(i64::MAX);
+        let right_end = right.ends_at.as_ref().and_then(parse_date_ms).unwrap_or(i64::MAX);
+        left_end.cmp(&right_end)
+    });
     dedupe(quests)
 }
 
@@ -567,10 +602,13 @@ async fn fetch_community(client: &reqwest::Client) -> Vec<ActiveQuest> {
         .collect()
 }
 
+fn builtin_all() -> Vec<ActiveQuest> {
+    serde_json::from_str(BUILTIN_LINEUP).unwrap_or_default()
+}
+
 fn builtin_quests() -> Vec<ActiveQuest> {
-    let quests: Vec<ActiveQuest> = serde_json::from_str(BUILTIN_LINEUP).unwrap_or_default();
     let now = now_ms();
-    quests
+    builtin_all()
         .into_iter()
         .filter(|quest| {
             quest
@@ -717,10 +755,42 @@ pub async fn fetch_active_quests(app_data_dir: &Path, force_refresh: bool) -> Ve
         quests = builtin_quests();
     }
 
-    let games = detectable_games::read_cached_games(app_data_dir)
+    let mut games = detectable_games::read_cached_games(app_data_dir)
         .unwrap_or_else(detectable_games::bundled_baseline);
+
+    // The bundled lineup doubles as an executable source for live campaigns whose app ID is newer
+    // than the detectable snapshot (for example MapleStory Classic World). Expired seeds never
+    // become active entries; only their verified executable paths are reused.
+    for seed in builtin_all() {
+        if seed.id.is_empty() || seed.executables.is_empty() {
+            continue;
+        }
+        if let Some(existing) = games.iter_mut().find(|game| game.id == seed.id) {
+            if existing.executables.is_empty() {
+                existing.executables = seed.executables;
+            }
+            if existing.icon_hash.is_none() {
+                existing.icon_hash = seed.icon_hash;
+            }
+        } else {
+            games.push(DetectableGame {
+                id: seed.id,
+                name: seed.name,
+                aliases: seed.aliases,
+                executables: seed.executables,
+                icon_hash: seed.icon_hash,
+                cover_image_hash: None,
+                themes: None,
+                quest_duration_seconds: None,
+                category: seed.category,
+            });
+        }
+    }
+
     hydrate(&mut quests, &games);
 
+    // Live-feed rows with no resolvable application ID cannot be launched safely.
+    quests.retain(|quest| !quest.id.is_empty() || quest.source != "discordquest");
     quests.retain(|quest| !quest.name.trim().is_empty());
     quests.sort_by(|left, right| {
         let left_end = left
@@ -801,5 +871,58 @@ mod tests {
     #[test]
     fn builtin_lineup_is_available_offline() {
         assert!(!builtin_quests().is_empty());
+    }
+
+    #[test]
+    fn builtin_seed_carries_exact_executables() {
+        let seeds = builtin_all();
+        let maple = seeds
+            .iter()
+            .find(|quest| quest.id == "1565580212664795249")
+            .expect("MapleStory seed");
+        assert!(!maple.executables.is_empty());
+    }
+
+    #[test]
+    fn parses_discordquest_config_schema() {
+        let item = serde_json::json!({
+            "id": "1193992107035983872",
+            "config": {
+                "starts_at": "2024-01-01T00:00:00+00:00",
+                "expires_at": "2099-06-01T00:00:00+00:00",
+                "application": { "id": "356875570916753438", "name": "Minecraft" },
+                "messages": {
+                    "quest_name": "Sky Runners V2",
+                    "game_title": "Minecraft",
+                    "game_publisher": "Discord"
+                },
+                "task_config_v2": {
+                    "tasks": { "STREAM_ON_DESKTOP": { "type": "STREAM_ON_DESKTOP", "target": 600 } }
+                },
+                "rewards_config": {
+                    "rewards": [{ "messages": { "name": "Orange Buddy Jetpack" } }]
+                }
+            }
+        });
+        let quest = parse_feed_item(&item, now_ms()).expect("config quest should parse");
+        assert_eq!(quest.id, "356875570916753438");
+        assert_eq!(quest.name, "Minecraft");
+        assert_eq!(quest.quest_title, "Sky Runners V2");
+        assert_eq!(quest.quest_reward, "Orange Buddy Jetpack");
+        assert_eq!(quest.task_type, "video");
+    }
+
+    #[test]
+    fn skips_console_only_campaigns() {
+        let item = serde_json::json!({
+            "config": {
+                "expires_at": "2099-01-01T00:00:00Z",
+                "application": { "id": "123456789012345678", "name": "Console Game" },
+                "task_config_v2": {
+                    "tasks": { "PLAY_ON_XBOX": { "type": "PLAY_ON_XBOX" } }
+                }
+            }
+        });
+        assert!(parse_feed_item(&item, now_ms()).is_none());
     }
 }
