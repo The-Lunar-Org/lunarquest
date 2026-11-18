@@ -8,7 +8,10 @@ import {
   Laptop,
   Minus,
   Play,
+  Plus,
+  MessageSquarePlus,
   Radio,
+  RefreshCw,
   Search,
   Settings2,
   Square,
@@ -61,6 +64,18 @@ const SHORTCUT: Record<PlatformKey, string> = {
   linux: "Ctrl",
 };
 
+function formatShortcut(os: PlatformKey, key: string | number): string {
+  return os === "macos" ? `⌘ ${key}` : `Ctrl + ${key}`;
+}
+
+type PreviewTab = "active" | "queue" | "all" | "popular" | "darwin" | "win32" | "linux";
+
+const TAB_PLATFORM: Record<"darwin" | "win32" | "linux", PlatformKey> = {
+  darwin: "macos",
+  win32: "windows",
+  linux: "linux",
+};
+
 function formatSession(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
   const seconds = Math.max(0, totalSeconds % 60).toString().padStart(2, "0");
@@ -79,7 +94,7 @@ const CommandButton: React.FC<{ os: PlatformKey }> = ({ os }) => (
   <span className="lq-command-key" aria-hidden="true">
     <Search className="h-3 w-3" />
     <span>Command</span>
-    <span className="lq-key">{SHORTCUT[os]} K</span>
+    <span className="lq-key">{formatShortcut(os, "K")}</span>
   </span>
 );
 
@@ -155,7 +170,7 @@ const AppSidebar: React.FC<{ os: PlatformKey; onFocusSearch: () => void }> = ({
     <button type="button" className="lq-sidebar-search" onClick={onFocusSearch}>
       <Search className="h-3.5 w-3.5" aria-hidden="true" />
       <span>Search...</span>
-      <span className="lq-key">{SHORTCUT[os]} K</span>
+      <span className="lq-key">{formatShortcut(os, "K")}</span>
     </button>
 
     <nav className="lq-sidebar-nav" aria-label="Preview views">
@@ -175,8 +190,7 @@ const AppSidebar: React.FC<{ os: PlatformKey; onFocusSearch: () => void }> = ({
                 <Icon className="h-4 w-4" aria-hidden="true" />
                 <span>{item.label}</span>
                 <span className="lq-sidebar-shortcut">
-                  {SHORTCUT[os]}
-                  {item.shortcut}
+                  {formatShortcut(os, item.shortcut)}
                 </span>
               </div>
             );
@@ -189,7 +203,7 @@ const AppSidebar: React.FC<{ os: PlatformKey; onFocusSearch: () => void }> = ({
       <div className="lq-sidebar-item">
         <Settings2 className="h-4 w-4" aria-hidden="true" />
         <span>Settings</span>
-        <span className="lq-sidebar-shortcut">{SHORTCUT[os]} ,</span>
+        <span className="lq-sidebar-shortcut">{formatShortcut(os, ",")}</span>
       </div>
       <div className="lq-sidebar-item">
         <HelpCircle className="h-4 w-4" aria-hidden="true" />
@@ -263,7 +277,7 @@ const QuestCard: React.FC<{
             <span className="lq-quest-id">ID {quest.id}</span>
             <span className="lq-quest-support" data-native={quest.support[os] === "native"}>
               <span className="lq-status-dot" aria-hidden="true" />
-              {quest.support[os] === "native" ? "Native" : "IPC fallback"}
+              {quest.support[os] === "native" ? (os === "macos" ? ".app" : ".exe") : "IPC FALLBACK"}
             </span>
           </div>
         </div>
@@ -319,6 +333,7 @@ const QuestCard: React.FC<{
           {isActive ? <Square className="h-3 w-3 fill-current" aria-hidden="true" /> : <Play className="h-3 w-3 fill-current" aria-hidden="true" />}
           {isActive ? "Stop session" : "Start quest"}
         </button>
+        <span className="lq-card-queue" aria-hidden="true">+ Queue</span>
         <span className="lq-card-icon" aria-hidden="true"><Terminal className="h-3.5 w-3.5" /></span>
         <span className="lq-card-icon" aria-hidden="true"><Radio className="h-3.5 w-3.5" /></span>
       </div>
@@ -336,6 +351,7 @@ export const AppReplica: React.FC<AppReplicaProps> = ({ os, className = "" }) =>
   const [search, setSearch] = useState("");
   const [sessions, setSessions] = useState<Record<string, number>>({});
   const [queue, setQueue] = useState(false);
+  const [selectedTab, setSelectedTab] = useState<PreviewTab>("active");
   const [now, setNow] = useState(() => Date.now());
   const searchRef = useRef<HTMLInputElement | null>(null);
   const hasSessions = Object.keys(sessions).length > 0;
@@ -346,17 +362,34 @@ export const AppReplica: React.FC<AppReplicaProps> = ({ os, className = "" }) =>
     return () => window.clearInterval(timer);
   }, [hasSessions]);
 
+  const tabQuests = useMemo(() => {
+    if (selectedTab === "darwin" || selectedTab === "win32" || selectedTab === "linux") {
+      return QUESTS.filter((quest) => quest.support[TAB_PLATFORM[selectedTab]] === "native");
+    }
+    return QUESTS;
+  }, [selectedTab]);
+
   const filteredQuests = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return QUESTS;
-    return QUESTS.filter(
+    return tabQuests.filter(
       (quest) =>
+        !query ||
         quest.name.toLowerCase().includes(query) ||
         quest.category.toLowerCase().includes(query) ||
         quest.id.includes(query) ||
         quest.executables[os].toLowerCase().includes(query)
     );
-  }, [os, search]);
+  }, [os, search, tabQuests]);
+
+  const tabs: Array<{ id: PreviewTab; label: string }> = [
+    { id: "active", label: `Active Quests (${QUESTS.length})` },
+    { id: "queue", label: `Queue (${QUESTS.length})` },
+    { id: "all", label: "All (10,468)" },
+    { id: "popular", label: "Popular" },
+    { id: "darwin", label: "macOS" },
+    { id: "win32", label: "Windows" },
+    { id: "linux", label: "Linux" },
+  ];
 
   const activeCount = Object.keys(sessions).length;
 
@@ -415,8 +448,20 @@ export const AppReplica: React.FC<AppReplicaProps> = ({ os, className = "" }) =>
             <div className="lq-toolbar-actions">
               <span className="lq-live-pill">
                 <span className="lq-status-dot" aria-hidden="true" />
-                6 pinned
+                {QUESTS.length} active
               </span>
+              <button type="button" className="lq-toolbar-btn">
+                <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                Sync library
+              </button>
+              <button type="button" className="lq-toolbar-btn">
+                <MessageSquarePlus className="h-3 w-3" aria-hidden="true" />
+                Missing game
+              </button>
+              <button type="button" className="lq-toolbar-btn">
+                <Plus className="h-3 w-3" aria-hidden="true" />
+                + Custom game
+              </button>
               <button
                 type="button"
                 className="lq-primary-btn"
@@ -424,7 +469,7 @@ export const AppReplica: React.FC<AppReplicaProps> = ({ os, className = "" }) =>
                 onClick={toggleQueue}
               >
                 {queue ? <Square className="h-3 w-3 fill-current" aria-hidden="true" /> : <Play className="h-3 w-3 fill-current" aria-hidden="true" />}
-                {queue ? "Stop queue" : "Start queue (6)"}
+                {queue ? "Stop queue" : `Start queue (${QUESTS.length})`}
               </button>
             </div>
           </div>
@@ -433,20 +478,35 @@ export const AppReplica: React.FC<AppReplicaProps> = ({ os, className = "" }) =>
             <header className="lq-app-content-head">
               <div className="lq-app-eyebrow">
                 <span className="lq-status-dot" aria-hidden="true" />
-                Pinned quest queue
-                <span className="lq-app-count">6 pinned</span>
+                Live Discord quests · zero token
+                <span className="lq-app-count">{QUESTS.length} active</span>
               </div>
-              <h2 className="lq-app-heading">Your pinned quest queue</h2>
+              <h2 className="lq-app-heading">Active quests</h2>
               <p className="lq-app-subhead">
-                Pin any title. Each plays for its own timer, then the next — no server required.
+                Live campaigns matched to verified executables. Nothing here reads, requests, or transmits your Discord token.
               </p>
             </header>
+
+            <div className="lq-app-filters" role="group" aria-label="Filter quests">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className="lq-app-filter"
+                  data-active={selectedTab === tab.id}
+                  aria-pressed={selectedTab === tab.id}
+                  onClick={() => setSelectedTab(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
 
             {queue ? (
               <div className="lq-queue-strip">
                 <span className="lq-queue-strip-left">
                   <span className="lq-status-dot" aria-hidden="true" />
-                  <span className="lq-queue-label">Sequential · 1/6</span>
+                  <span className="lq-queue-label">Sequential · 1/{QUESTS.length}</span>
                   <span className="lq-queue-name">{QUESTS[0].name}</span>
                 </span>
                 <span className="lq-queue-right">running 15:00</span>
@@ -481,16 +541,16 @@ export const AppReplica: React.FC<AppReplicaProps> = ({ os, className = "" }) =>
           <div className="lq-app-statusbar" aria-live="polite">
             <span className="lq-status-item">
               <span className="lq-status-dot" aria-hidden="true" />
-              {activeCount > 0 ? `${activeCount} active` : "Idle"}
+              {activeCount > 0 ? "Running" : "Ready"}
             </span>
             <span className="lq-status-divider" aria-hidden="true" />
             <span className="lq-status-item">
               <span className="lq-status-dot" aria-hidden="true" />
-              IPC connected
+              IPC ready
             </span>
             <span className="lq-status-item lq-status-item--hide-sm">
               <span className="lq-status-dot" aria-hidden="true" />
-              Discord online
+              Discord detected
             </span>
             <span className="lq-status-spacer" />
             <span>{OS_LABEL[os]} · native</span>

@@ -16,7 +16,7 @@ New-Item -ItemType Directory -Path $Work -Force | Out-Null
 try {
   Write-Host "Fetching checksum manifest..."
   $sums = Join-Path $Work "SHA256SUMS.txt"
-  Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/downloads/SHA256SUMS.txt" -OutFile $sums
+  Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/releases/SHA256SUMS.txt" -OutFile $sums
 
   if ($RequestedVersion) {
     $Artifact = "LunarQuest_${RequestedVersion}_x64-setup.exe"
@@ -42,7 +42,7 @@ try {
 
   Write-Host "Downloading $Artifact..."
   $installer = Join-Path $Work $Artifact
-  Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/downloads/$Artifact" -OutFile $installer
+  Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/releases/$Artifact" -OutFile $installer
 
   $actual = (Get-FileHash -Algorithm SHA256 -Path $installer).Hash.ToLower()
   if ($actual -ne $expected.ToLower()) {

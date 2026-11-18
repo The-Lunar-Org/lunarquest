@@ -59,13 +59,13 @@ jobs:
       - name: Build static sites
         run: pnpm cf:build
 
-      - name: Deploy main site
-        working-directory: cloudflare-web
-        run: npx --yes wrangler@4.163.0 pages deploy ./sites/main --project-name lunarquest --branch main --commit-dirty=true
-
       - name: Deploy leaderboard
         working-directory: cloudflare-web
         run: npx --yes wrangler@4.163.0 pages deploy ./sites/leaderboard --project-name lunarquest-leaderboard --branch main --commit-dirty=true
+
+      # The main site is deployed only by release.yml, after the native CI artifacts for the
+      # current version are staged under sites/main/releases and verified. Never deploy
+      # ./sites/main here: a binary-less deploy would overwrite /releases/* with index.html.
 
       - name: Deploy admin
         working-directory: cloudflare-web

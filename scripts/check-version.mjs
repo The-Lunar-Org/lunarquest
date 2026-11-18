@@ -118,10 +118,10 @@ assert(buildDmg.includes('VERSION="$(node -p "require(\'./package.json\').versio
 assert(!/LunarQuest_\d+\.\d+\.\d+/.test(buildDmg), "build-dmg.sh contains a hardcoded DMG version");
 
 if (!sourceOnly) {
-  const downloadsDirectory = "cloudflare-web/sites/main/downloads";
-  const downloadsPage = `${downloadsDirectory}/index.html`;
+  const downloadsPage = "cloudflare-web/sites/main/downloads/index.html";
+  const releasesDirectory = "cloudflare-web/sites/main/releases";
   const pageHtml = read(downloadsPage);
-  const checksumText = read(`${downloadsDirectory}/SHA256SUMS.txt`);
+  const checksumText = read(`${releasesDirectory}/SHA256SUMS.txt`);
 
   // 1. Every checksum line must be well-formed, exist on disk, and match its file.
   const hostedArtifacts = [];
@@ -132,7 +132,7 @@ if (!sourceOnly) {
     const match = line.match(/^([a-f0-9]{64})\s{2}(.+)$/);
     assert(Boolean(match), `invalid checksum line: ${line}`);
     if (!match) continue;
-    const artifactPath = `${downloadsDirectory}/${match[2]}`;
+    const artifactPath = `${releasesDirectory}/${match[2]}`;
     assert(fs.existsSync(path.join(root, artifactPath)), `missing checksummed artifact ${artifactPath}`);
     if (fs.existsSync(path.join(root, artifactPath))) {
       assert(sha256(artifactPath) === match[1], `checksum mismatch for ${artifactPath}`);
@@ -140,14 +140,13 @@ if (!sourceOnly) {
     hostedArtifacts.push(match[2]);
   }
 
-  // 2. Zero dead download links: every artifact link on the page must exist on disk.
-  const linked = [...pageHtml.matchAll(/href="\.\/([^"#?]+)"/g)].map((m) => m[1]);
-  for (const name of linked) {
+  // 2. Zero dead release links: every /releases/ link on the page must exist on disk.
+  const releaseLinks = [...pageHtml.matchAll(/href="\/releases\/([^"#?]+)"/g)].map((m) => m[1]);
+  for (const name of releaseLinks) {
     if (name.includes("/")) continue;
-    if (name === "downloads.css" || name === "downloads.js") continue;
     assert(
-      fs.existsSync(path.join(root, downloadsDirectory, name)),
-      `downloads page links to a missing file: ${name}`
+      fs.existsSync(path.join(root, releasesDirectory, name)),
+      `downloads page links to a missing release artifact: ${name}`
     );
   }
 

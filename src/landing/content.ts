@@ -6,7 +6,7 @@ export const INSTALLER_VERSION = CURRENT_VERSION;
  * Base URL for hosted release artifacts. Point this at your CDN/release host if installers live
  * somewhere other than `/downloads`. Never point it at a private GitHub releases URL.
  */
-export const RELEASE_BASE_URL = "/downloads";
+export const RELEASE_BASE_URL = "/releases";
 
 export const RELEASE = {
   appVersion: APP_VERSION,
@@ -81,6 +81,19 @@ interface RawQuest extends Omit<FeaturedQuest, "executables" | "support"> {
 
 const RAW_QUESTS: RawQuest[] = [
   {
+    id: "1553234742529364018",
+    name: "World of Warcraft: Forever",
+    category: "MMORPG / Blizzard",
+    reward: "700 Orbs",
+    iconUrl: "https://cdn.discordapp.com/app-icons/1553234742529364018/2545836bb433906f74f1fa5785a1342e.png",
+    iconHash: "2545836bb433906f74f1fa5785a1342e",
+    executableOptions: {
+      macos: ["_forever_/world of warcraft.app"],
+      windows: ["wowb.exe", "_forever_/wow.exe"],
+      linux: [],
+    },
+  },
+  {
     id: "1314682894106497096",
     name: "Delta Force",
     category: "Tactical Shooter / Team Jade",
@@ -88,47 +101,60 @@ const RAW_QUESTS: RawQuest[] = [
     iconUrl: "https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.png",
     iconHash: "4bdf24b519467ca45422f7337d093ea1",
     executableOptions: {
-      macos: ["Delta Force.app"],
-      windows: ["deltaforceclient.exe", "deltaforceclient-win64-shipping.exe"],
-      linux: ["deltaforceclient"],
+      macos: [],
+      windows: ["deltaforceclient.exe", "win64/deltaforceclient-win64-shipping.exe"],
+      linux: [],
     },
   },
   {
     id: "1124351901702570034",
-    name: "Asphalt Legends Unite",
+    name: "Asphalt Legends",
     category: "Racing / Gameloft",
     reward: "700 Orbs",
     iconUrl: "https://cdn.discordapp.com/app-icons/1124351901702570034/5ef6801f10b038424d2541b89463df2f.png",
     iconHash: "5ef6801f10b038424d2541b89463df2f",
     executableOptions: {
-      macos: ["Asphalt Legends Unite.app"],
-      windows: ["asphalt9_steam_x64_rtl.exe"],
-      linux: ["asphalt9_steam_x64_rtl"],
+      macos: [],
+      windows: ["asphalt 9 legends/asphalt9_steam_x64_rtl.exe"],
+      linux: [],
     },
   },
   {
     id: "363445589247131668",
-    name: "Roblox",
+    name: "Illegal Soccer on Roblox",
     category: "Metaverse / Roblox Corp",
     reward: "700 Orbs",
     iconUrl: "https://cdn.discordapp.com/app-icons/363445589247131668/f2b60e350a2097289b3b0b877495e55f.png",
     iconHash: "f2b60e350a2097289b3b0b877495e55f",
     executableOptions: {
       macos: ["roblox.app"],
-      windows: ["robloxplayerbeta.exe", "roblox.exe"],
-      linux: ["robloxplayerbeta"],
+      windows: ["roblox.exe", "robloxplayerbeta.exe"],
+      linux: [],
     },
   },
   {
     id: "1461154307171811401",
-    name: "Arknights: Endfield",
+    name: "ARKNIGHTS: ENDFIELD",
     category: "3D RPG / Gryphline",
     reward: "700 Orbs",
     iconUrl: "https://cdn.discordapp.com/app-icons/1461154307171811401/a1c43f46f274856e6fb9edc8afda149d.png",
     iconHash: "a1c43f46f274856e6fb9edc8afda149d",
     executableOptions: {
-      macos: ["Arknights Endfield.app"],
+      macos: [],
       windows: ["endfield.exe"],
+      linux: [],
+    },
+  },
+  {
+    id: "1565580212664795249",
+    name: "MapleStory Classic World",
+    category: "MMORPG / Nexon America",
+    reward: "700 Orbs",
+    iconUrl: "https://cdn.discordapp.com/app-icons/1565580212664795249/fe17ff11b4cb337c3d03185ac8cdd997.png",
+    iconHash: "fe17ff11b4cb337c3d03185ac8cdd997",
+    executableOptions: {
+      macos: ["maplestory classic world.app"],
+      windows: ["maplestorycw/appdata/maplestory.exe", "mscw/maplestory.exe"],
       linux: [],
     },
   },
@@ -140,22 +166,9 @@ const RAW_QUESTS: RawQuest[] = [
     iconUrl: "https://cdn.discordapp.com/app-icons/1437509662303059998/54b48542501564ce5e9837f7fa3171a5.png",
     iconHash: "54b48542501564ce5e9837f7fa3171a5",
     executableOptions: {
-      macos: ["Where Winds Meet.app"],
+      macos: [],
       windows: ["wwm.exe", "where winds meet.exe"],
-      linux: ["wherewindsmeet"],
-    },
-  },
-  {
-    id: "700136079562375258",
-    name: "VALORANT",
-    category: "Tactical Shooter",
-    reward: "700 Orbs",
-    iconUrl: "https://cdn.discordapp.com/app-icons/700136079562375258/11f81959f4fdd76ca6c39c59eac256c1.png",
-    iconHash: "11f81959f4fdd76ca6c39c59eac256c1",
-    executableOptions: {
-      macos: ["VALORANT.app"],
-      windows: ["VALORANT-Win64-Shipping.exe"],
-      linux: ["valorant"],
+      linux: [],
     },
   },
 ];

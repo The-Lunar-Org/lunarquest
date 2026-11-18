@@ -18,10 +18,27 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.5.6` (Active Quests feed, zero-token discovery, and smart task routing)
 * `1.5.7` (Custom client support, arRPC bridge, and compatibility advisor)
 * `1.5.8` (Safe Pace Mode, clean launch footprint, and natural session timing)
+* `1.5.9` (Release integrity, live downloads, and cold-start catalog)
 
 ---
 
-## [1.5.8] - 2026-11-18 (Current Release)
+## [1.5.9] - 2026-11-18 (Current Release)
+### Security
+- **Hard 404 for missing installers**: New Pages Functions under `/releases/*` and legacy binary `/downloads/*` convert any HTML SPA-fallback response into a real `404`, so a missing `.dmg`, `.exe`, or `.deb` can never again masquerade as a 3 KB `index.html` with HTTP 200. [SEC]
+- **Verified CI release gate**: The tag-triggered release workflow downloads every native artifact, rejects anything below 2 MB or lacking `MZ` / DMG `koly` / `!<arch>` / OLE / RPM / ELF magic bytes, stages the verified files under `sites/main/releases`, rebuilds, re-verifies, and only then deploys the main site. [SEC]
+- **No binary-less main deploy**: `deploy-sites.yml` now deploys only leaderboard and admin. The local `cf:deploy:main` command runs a guard that refuses to publish unless the current-version installers are verified. [SEC]
+
+### Fixes
+- **Real multi-MB downloads**: The downloads page, landing download buttons, `install.sh`, and `install.ps1` all use `/releases/`. Stale hardcoded sizes, checksums, and standalone runner links were removed, and the old 1.5.5 binaries were deleted from the source tree. [FIX]
+- **Catalog total is honest**: `Quests` now shows the real `10,468+` indexed total from `count_detectable_games`, separately from the loaded page slice, and silently loads the full detectable catalog after first paint instead of displaying the 50-item seed. [FIX]
+- **No empty default queue**: The Quests view opens on Active Quests whenever the pinned queue is empty; Queue is only selected when the user already has pins. [FIX]
+
+### UI
+- **Website preview parity**: The interactive preview now matches the desktop toolbar, Active Quests / Queue / All / Popular / macOS / Windows / Linux tabs, `Sync library` / `Missing game` / `+ Custom game` / `Start queue` actions, `.app` / `.exe` / `IPC FALLBACK` card badges, `⌘ 1` / `Ctrl + 1` shortcuts, and the `Ready / IPC ready / Discord detected` status bar. [UI]
+
+---
+
+## [1.5.8] - 2026-11-18
 ### Safety
 - **Clean launch footprint**: Game launchers now materialise inside the neutral user-local `GameLaunchers` folder, and each spawned process is started with an empty command line — window title and session length travel through neutral environment variables. A local process scan sees an ordinary game launch. [SEC]
 - **Standard window class**: Windows runners register `UnrealWindow` / `UnityWndClass` / `GodotWindowClass` instead of a tool-derived class, while keeping DLL loads pinned to System32. [SEC]
