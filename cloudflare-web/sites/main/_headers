@@ -21,63 +21,43 @@
 /lunar-mark.svg
   Cache-Control: public, max-age=604800
 
-/downloads/*.dmg
-  Content-Type: application/x-apple-diskimage
+/downloads/*
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff
+
+/releases/*.dmg
   Content-Disposition: attachment
   X-Content-Type-Options: nosniff
   Cache-Control: public, max-age=31536000, immutable
 
-/downloads/*.exe
-  Content-Type: application/vnd.microsoft.portable-executable
+/releases/*.exe
   Content-Disposition: attachment
   X-Content-Type-Options: nosniff
   Cache-Control: public, max-age=31536000, immutable
 
-/downloads/*.msi
-  Content-Type: application/x-msi
+/releases/*.msi
   Content-Disposition: attachment
   X-Content-Type-Options: nosniff
   Cache-Control: public, max-age=31536000, immutable
 
-/downloads/*.deb
-  Content-Type: application/vnd.debian.binary-package
+/releases/*.deb
   Content-Disposition: attachment
   X-Content-Type-Options: nosniff
   Cache-Control: public, max-age=31536000, immutable
 
-/downloads/*.rpm
-  Content-Type: application/x-rpm
+/releases/*.rpm
   Content-Disposition: attachment
   X-Content-Type-Options: nosniff
   Cache-Control: public, max-age=31536000, immutable
 
-/downloads/*.AppImage
-  Content-Type: application/octet-stream
+/releases/*.AppImage
   Content-Disposition: attachment
   X-Content-Type-Options: nosniff
   Cache-Control: public, max-age=31536000, immutable
 
-/downloads/*.zip
-  Content-Type: application/zip
-  Content-Disposition: attachment
-  X-Content-Type-Options: nosniff
-  Cache-Control: public, max-age=31536000, immutable
-
-/downloads/lunarquest-runner-linux
-  Content-Type: application/octet-stream
-  Content-Disposition: attachment
-  X-Content-Type-Options: nosniff
-  Cache-Control: public, max-age=31536000, immutable
-
-/downloads/lunarquest-runner-darwin
-  Content-Type: application/octet-stream
-  Content-Disposition: attachment
-  X-Content-Type-Options: nosniff
-  Cache-Control: public, max-age=31536000, immutable
-
-/downloads/SHA256SUMS.txt
+/releases/SHA256SUMS.txt
   Content-Type: text/plain; charset=utf-8
-  Cache-Control: public, max-age=300
+  Cache-Control: no-store
 
 /install.sh
   Content-Type: text/plain; charset=utf-8
