@@ -11,13 +11,6 @@ interface StatusBarProps {
   onOpenSettings: () => void;
 }
 
-/**
- * Bottom telemetry bar. Layout contract: the left activity cluster, the right
- * platform/version cluster, and every divider are `flex-shrink: 0` with
- * `white-space: nowrap` so they can never compress or clip. The Discord client
- * label is the only flexible lane (min-width: 0) and truncates with an
- * ellipsis when the window is narrower than the full string.
- */
 export const StatusBar: React.FC<StatusBarProps> = ({
   activeCount,
   ipcConnected,
@@ -33,13 +26,13 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   const arpcMatch = /^(.*)\s+\(arRPC\)$/i.exec(detectedLabel);
   const clientStatusText = discordRunning
     ? arpcMatch
-      ? `${arpcMatch[1]} (arRPC)`
-      : `${detectedLabel}${arpcActive && !/arRPC/i.test(detectedLabel) ? " · arRPC" : ""}`
+      ? `${arpcMatch[1]} detected (arRPC)`
+      : `${detectedLabel} detected${arpcActive && !/arRPC/i.test(detectedLabel) ? " · arRPC" : ""}`
     : "Discord offline";
 
   return (
-    <footer className="status-bar" aria-live="polite">
-      <span className="status-bar-cluster">
+    <footer className="status-bar shrink-0 whitespace-nowrap px-5" aria-live="polite">
+      <span className="flex items-center gap-1.5">
         <span
           className={`h-1.5 w-1.5 rounded-full ${
             activeCount > 0 ? "live-dot bg-[var(--success)]" : "bg-[var(--text-tertiary)]"
@@ -47,10 +40,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         />
         {activeCount > 0 ? `${activeCount} active` : "Idle"}
       </span>
-      <span className="status-bar-cluster" aria-hidden="true">
-        <span className="h-3 w-px bg-[var(--divider)]" />
-      </span>
-      <span className="status-bar-cluster">
+      <span className="h-3 w-px bg-[var(--divider)]" />
+      <span className="flex items-center gap-1.5">
         <span
           className={`h-1.5 w-1.5 rounded-full ${
             ipcConnected ? "live-dot bg-[var(--success)]" : "bg-[var(--text-tertiary)]"
@@ -58,29 +49,25 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         />
         IPC {ipcConnected ? "connected" : "ready"}
       </span>
-      <span className="status-bar-flow">
-        <span className="h-3 w-px shrink-0 bg-[var(--divider)]" aria-hidden="true" />
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="h-3 w-px bg-[var(--divider)]" />
         <span
           className={`h-1.5 w-1.5 shrink-0 rounded-full ${
             discordRunning ? "live-dot bg-[var(--success)]" : "bg-[var(--text-tertiary)]"
           }`}
         />
-        <span className="min-w-0 truncate" title={clientStatusText}>
+        <span className="max-w-[240px] truncate" title={clientStatusText}>
           {clientStatusText}
         </span>
       </span>
 
-      <span className="status-bar-cluster ml-auto">
+      <span className="ml-auto flex shrink-0 whitespace-nowrap items-center gap-3 pr-1.5">
         {isPreviewProfile && (
           <span className="rounded border border-[var(--border-strong)] px-1.5 py-0.5 text-[9px] uppercase tracking-[0.08em] text-[var(--text-secondary)]">
             Preview · {platformName}
           </span>
         )}
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className="transition-colors hover:text-[var(--text-primary)]"
-        >
+        <button type="button" onClick={onOpenSettings} className="transition-colors hover:text-[var(--text-primary)]">
           {platformName} · {arch === "unknown" ? "native" : arch}
           {actualName !== platformName ? ` · host ${actualName}` : ""}
         </button>

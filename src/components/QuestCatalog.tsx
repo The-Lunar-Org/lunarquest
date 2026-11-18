@@ -6,6 +6,7 @@ import {
   Bookmark,
   BookmarkCheck,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Database,
@@ -13,12 +14,11 @@ import {
   Info,
   Layers,
   MessageSquarePlus,
-  MonitorSmartphone,
   Play,
   Plus,
   Radio,
   RefreshCw,
-  Sparkles,
+  ScanLine,
   Square,
   Terminal,
   X,
@@ -48,7 +48,6 @@ import { Button } from "./ui/Button";
 import { Dialog, DialogActions } from "./ui/Dialog";
 import { Field, Input, Select } from "./ui/Input";
 import { IconButton } from "./ui/IconButton";
-import { Popover } from "./ui/Popover";
 import { SearchInput } from "./ui/SearchInput";
 import { SegmentedControl } from "./ui/SegmentedControl";
 
@@ -105,7 +104,10 @@ interface QuestCatalogProps {
 type CatalogFilter = "live" | "active" | "all" | "popular" | "darwin" | "win32" | "linux";
 
 const AUTO_PLAYABLE_STORAGE_KEY = "lunarquest_autoplayable_only_v1";
-const VIDEO_ONLY_STORAGE_KEY = "lunarquest_video_only_v1";
+
+function cleanExecName(raw: string): string {
+  return displayExecName(raw);
+}
 
 /** In-app Discord Activities (mini-games) are never surfaced by the desktop play engine. */
 function isInAppActivity(game: GameEntry): boolean {
@@ -115,9 +117,9 @@ function isInAppActivity(game: GameEntry): boolean {
   return (game.executables?.length ?? 0) === 0;
 }
 
-function loadStoredFlag(key: string): boolean {
+function loadAutoPlayableOnly(): boolean {
   try {
-    return localStorage.getItem(key) === "true";
+    return localStorage.getItem(AUTO_PLAYABLE_STORAGE_KEY) === "true";
   } catch {
     return false;
   }
@@ -128,6 +130,20 @@ function formatSessionTime(totalSeconds: number): string {
   const seconds = Math.max(0, totalSeconds % 60).toString().padStart(2, "0");
   return `${minutes}:${seconds}`;
 }
+
+function gameAccent(name: string): string {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) % 360;
+  return `hsla(${hash}, 30%, 48%, 0.38)`;
+}
+
+const QuestOrb: React.FC<{ className?: string }> = ({ className }) => (
+  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className={className}>
+    <path d="M8 1.4 14 4.8v6.4L8 14.6 2 11.2V4.8L8 1.4Z" stroke="currentColor" strokeWidth="1" />
+    <path d="M8 4.4 11.3 6.3v3.4L8 11.6 4.7 9.7V6.3L8 4.4Z" stroke="currentColor" strokeWidth="0.8" />
+    <circle cx="8" cy="8" r="1" fill="currentColor" />
+  </svg>
+);
 
 const SessionRing: React.FC<{ progress: number }> = ({ progress }) => {
   const circumference = 2 * Math.PI * 6;
@@ -165,11 +181,11 @@ const SessionTimer = memo(({ startedAt, durationSeconds }: { startedAt: number; 
   const progress = total > 0 ? Math.min(100, Math.round((elapsed / total) * 100)) : 0;
 
   return (
-    <div className="mb-2.5 flex items-center justify-between gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[color-mix(in_srgb,var(--success)_28%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_5%,var(--surface-sunken))] px-2 py-1.5">
-      <span className="flex items-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.05em] text-[var(--text-primary)]">
+    <div className="mb-2 flex items-center justify-between gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[color-mix(in_srgb,var(--success)_28%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_5%,var(--surface-sunken))] px-2 py-1.5">
+      <span className="flex items-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.05em] text-[var(--success)]">
         <SessionRing progress={progress} />
         {total > 0
-          ? `${formatSessionTime(remaining)} left / ${formatSessionTime(total)}`
+          ? `${formatSessionTime(remaining)} / ${formatSessionTime(total)}`
           : `${formatSessionTime(elapsed)} / continuous`}
       </span>
       <span className="font-mono text-[8.5px] tabular-nums text-[var(--text-tertiary)]">
@@ -202,24 +218,6 @@ const SessionProgressBar = memo(({ startedAt, durationSeconds }: { startedAt: nu
   );
 });
 SessionProgressBar.displayName = "SessionProgressBar";
-
-/** Monochrome architectural badge: [ GAMEPLAY ] / [ VIDEO ] / [ NATIVE ] / [ IPC ]. */
-const TagBadge: React.FC<{ children: React.ReactNode; tone?: "default" | "live" | "fallback" }> = ({
-  children,
-  tone = "default",
-}) => (
-  <span
-    className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 font-mono text-[7.5px] font-medium uppercase tracking-[0.08em] ${
-      tone === "live"
-        ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--text-inverted)]"
-        : tone === "fallback"
-          ? "border-[color-mix(in_srgb,var(--text-primary)_32%,var(--border-subtle))] text-[var(--text-primary)]"
-          : "border-[var(--border-subtle)] text-[var(--text-tertiary)]"
-    }`}
-  >
-    {children}
-  </span>
-);
 
 export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   games,
@@ -259,10 +257,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 }) => {
   const userPlatform = normalizePlatform(currentOs);
   const [searchQuery, setSearchQuery] = useState("");
-  const [autoPlayableOnly, setAutoPlayableOnly] = useState<boolean>(() =>
-    loadStoredFlag(AUTO_PLAYABLE_STORAGE_KEY)
-  );
-  const [videoOnly, setVideoOnly] = useState<boolean>(() => loadStoredFlag(VIDEO_ONLY_STORAGE_KEY));
+  const [autoPlayableOnly, setAutoPlayableOnly] = useState<boolean>(loadAutoPlayableOnly);
   const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>(() =>
     (pinnedGameIds?.size ?? 0) > 0 ? "active" : "live"
   );
@@ -270,9 +265,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const pageSize = 24;
   const [selectedExecs, setSelectedExecs] = useState<Record<string, string>>({});
   const [manualModes, setManualModes] = useState<Record<string, "native" | "ipc">>({});
-  const [pickerGameId, setPickerGameId] = useState<string | null>(null);
-  const pickerAnchorRef = useRef<HTMLElement | null>(null);
-  const conflictAnchorRef = useRef<HTMLDivElement>(null);
+  const [execPickerGameId, setExecPickerGameId] = useState<string | null>(null);
+  const [pickerFlipUp, setPickerFlipUp] = useState(false);
   const [conflictExpanded, setConflictExpanded] = useState(false);
   const [dismissedConflictKey, setDismissedConflictKey] = useState("");
   const conflictKey = conflicts.map((conflict) => conflict.game_name).join("|");
@@ -289,6 +283,27 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       selectedFilter === "linux";
     if (needsFullCatalog) void onRequestFullCatalog();
   }, [catalogLoaded, onRequestFullCatalog, searchQuery, selectedFilter]);
+
+  useEffect(() => {
+    if (!execPickerGameId) return;
+    const closePicker = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const picker = target.closest<HTMLElement>("[data-exec-picker]");
+      if (!picker || picker.dataset.execPicker !== execPickerGameId) {
+        setExecPickerGameId(null);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExecPickerGameId(null);
+    };
+    document.addEventListener("pointerdown", closePicker);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closePicker);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [execPickerGameId]);
 
   const [internalAddGameOpen, setInternalAddGameOpen] = useState(false);
   const addDialogOpen = addGameOpen ?? internalAddGameOpen;
@@ -342,7 +357,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     const unique = Array.from(
       new Set(liveQuests.map((g) => normalizeQuestTitle(g, gamesById).title))
     );
-    if (unique.length === 0) return "No live campaigns";
+    if (unique.length === 0) return "Active quests";
     return unique.slice(0, 4).join(" / ") + (unique.length > 4 ? ` / +${unique.length - 4}` : "");
   }, [liveQuests, gamesById]);
 
@@ -350,7 +365,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     const unique = Array.from(
       new Set(pinnedGames.map((g) => normalizeQuestTitle(g, gamesById).title))
     );
-    if (unique.length === 0) return "Local quest queue";
+    if (unique.length === 0) return "Quest catalog";
     return unique.slice(0, 4).join(" / ") + (unique.length > 4 ? ` / +${unique.length - 4}` : "");
   }, [pinnedGames, gamesById]);
 
@@ -397,11 +412,11 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 
       const isRunning = runningKeySet.has(key);
 
-      // Optional one-click clean-up: hide manual Discord Activity mini-games.
+      // Optional one-click clean-up: hide manual Discord Activity mini-games and keep only games
+      // LunarQuest can automate through the desktop play engine.
       if (autoPlayableOnly && !isRunning && isInAppActivity(game)) return false;
-      // Video-only toggle surfaces stream/watch quests.
-      if (videoOnly && !isRunning && !isVideoQuest(game)) return false;
 
+      // A running session is always visible, no matter which filter tab is selected.
       let matchesFilter = true;
       if (!isRunning) {
         if (selectedFilter === "live") {
@@ -427,6 +442,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     });
 
     result.sort((a, b) => {
+      // Running sessions always lead the list.
       const aRunning = runningKeySet.has(gameKey(a));
       const bRunning = runningKeySet.has(gameKey(b));
       if (aRunning !== bRunning) return aRunning ? -1 : 1;
@@ -447,7 +463,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     });
 
     return result;
-  }, [games, deferredQuery, selectedFilter, pinnedGameIds, liveKeySet, runningKeySet, autoPlayableOnly, videoOnly]);
+  }, [games, deferredQuery, selectedFilter, pinnedGameIds, liveKeySet, runningKeySet, autoPlayableOnly]);
 
   const totalPages = Math.max(1, Math.ceil(filteredGames.length / pageSize));
   const validPage = Math.min(currentPage, totalPages);
@@ -464,15 +480,12 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     setCurrentPage(1);
   };
 
-  const toggleStoredFlag = (
-    key: string,
-    value: boolean,
-    setter: (next: boolean) => void
-  ) => {
-    setter(value);
+  const toggleAutoPlayableOnly = () => {
+    const next = !autoPlayableOnly;
+    setAutoPlayableOnly(next);
     setCurrentPage(1);
     try {
-      localStorage.setItem(key, String(value));
+      localStorage.setItem(AUTO_PLAYABLE_STORAGE_KEY, String(next));
     } catch {
       // Persistence is best-effort.
     }
@@ -553,34 +566,25 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const queuedGame = queue ? games.find((game) => game.name === queue.currentName) ?? null : null;
   const queueDurationLabel = formatDuration(durationFor(queuedGame, questDurationSeconds));
 
-  const closePicker = () => {
-    setPickerGameId(null);
-    pickerAnchorRef.current = null;
-  };
-
-  const pickerGame = pickerGameId ? pageGames.find((game) => gameKey(game) === pickerGameId) ?? null : null;
-  const pickerExplicitExec = pickerGame ? selectedExecs[pickerGame.id] : undefined;
-  const pickerExplicitIpc = pickerGame ? manualModes[pickerGame.id] === "ipc" : false;
-
   return (
-    <div className="flex flex-1 flex-col h-full overflow-hidden">
-      <div className="shrink-0 flex flex-col gap-3 pb-3 border-b border-[var(--border-subtle)]">
-        <header className="flex flex-col gap-4 border-b border-[var(--border-subtle)] pb-4 lg:flex-row lg:items-end lg:justify-between">
+    <div className="flex flex-1 flex-col gap-4">
+      <header className="flex flex-col gap-4 border-b border-[var(--border-subtle)] pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <span className="eyebrow">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                (isLiveView ? liveQuests.length : pinnedGames.length) > 0
-                  ? "bg-[var(--success)]"
-                  : "bg-[var(--text-tertiary)]"
-              }`}
-            />
-            {isLiveView ? "Live Discord quests · zero token" : "Local quest queue"}
-            <span className="eyebrow-rule" aria-hidden="true" />
-            <span className="text-[var(--text-secondary)]">
-              {catalogTotal ? `${catalogTotal.toLocaleString()} indexed` : "indexing…"}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  (isLiveView ? liveQuests.length : pinnedGames.length) > 0
+                    ? "bg-[var(--success)]"
+                    : "bg-[var(--text-tertiary)]"
+                }`}
+              />
+              {isLiveView ? "Live Discord quests · zero token" : "Active quest queue"}
             </span>
-          </span>
+            <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-tertiary)]">
+              {isLiveView ? `${liveQuests.length} active` : `${pinnedGames.length} pinned`}
+            </span>
+          </div>
           <h1 className="mt-2 max-w-3xl text-[20px] font-semibold leading-tight tracking-tight text-[var(--text-primary)]">
             {isLiveView ? liveGameSummary : pinnedGameSummary}
           </h1>
@@ -610,7 +614,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             onClick={handleStartAllActive}
           >
             {isLiveView
-              ? `Queue all (${queueTargets.length})`
+              ? `Queue all active (${queueTargets.length})`
               : forceParallel
                 ? `Start all (${queueTargets.length})`
                 : `Start queue (${queueTargets.length})`}
@@ -629,7 +633,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           </span>
           {queue.phase === "resting" && (queue.cooldownSeconds ?? 0) > 0 ? (
             <span className="flex shrink-0 items-center gap-2 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-              <span>Safe transition cooldown: {queue.cooldownSeconds}s</span>
+              <span>Safe transition cooldown: {queue.cooldownSeconds}s…</span>
               {onSkipCooldown && (
                 <button
                   type="button"
@@ -680,7 +684,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       )}
 
       {showConflictWarning && (
-        <div className="relative" data-conflict-pill ref={conflictAnchorRef}>
+        <div className="relative" data-conflict-pill>
           <div
             className="conflict-pill flex min-w-0 items-center gap-2.5 rounded-[var(--control-radius)] border px-3 py-1.5"
             role="status"
@@ -703,8 +707,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               className="conflict-pill-action"
             >
               Inspect
-              <ChevronRight
-                className={`h-3 w-3 transition-transform ${conflictExpanded ? "rotate-90" : ""}`}
+              <ChevronDown
+                className={`h-3 w-3 transition-transform ${conflictExpanded ? "rotate-180" : ""}`}
               />
             </button>
             <IconButton
@@ -719,35 +723,28 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             </IconButton>
           </div>
           {conflictExpanded && (
-            <Popover
-              anchor={conflictAnchorRef.current}
-              open
-              onClose={() => setConflictExpanded(false)}
-              ariaLabel="Competing processes"
-            >
-              <div className="p-3">
-                <div className="section-label">Competing processes</div>
-                <div className="mt-2 space-y-1.5">
-                  {conflicts.map((conflict) => (
-                    <div
-                      className="flex items-center justify-between gap-3 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 py-1.5"
-                      key={`${conflict.game_name}-${conflict.executable}`}
-                    >
-                      <span className="min-w-0 truncate text-[10px] text-[var(--text-primary)]">
-                        {conflict.game_name}
-                      </span>
-                      <span className="shrink-0 truncate font-mono text-[8.5px] text-[var(--text-tertiary)]">
-                        {conflict.executable}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-2 text-[9.5px] leading-5 text-[var(--text-tertiary)]">
-                  These are verified game install paths, not system or sandbox processes. Close or unfocus the game if
-                  Discord stops counting quest time.
-                </p>
+            <div className="conflict-popover absolute left-0 right-0 top-[calc(100%+6px)] z-30 rounded-[var(--control-radius)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-3 shadow-[0_18px_45px_rgba(0,0,0,0.35)]">
+              <div className="section-label">Competing processes</div>
+              <div className="mt-2 space-y-1.5">
+                {conflicts.map((conflict) => (
+                  <div
+                    key={`${conflict.game_name}-${conflict.executable}`}
+                    className="flex items-center justify-between gap-3 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 py-1.5"
+                  >
+                    <span className="min-w-0 truncate text-[10px] text-[var(--text-primary)]">
+                      {conflict.game_name}
+                    </span>
+                    <span className="shrink-0 truncate font-mono text-[8.5px] text-[var(--text-tertiary)]">
+                      {conflict.executable}
+                    </span>
+                  </div>
+                ))}
               </div>
-            </Popover>
+              <p className="mt-2 text-[9.5px] leading-5 text-[var(--text-tertiary)]">
+                These are verified game install paths, not system or sandbox processes. Close or unfocus the game if
+                Discord stops counting quest time.
+              </p>
+            </div>
           )}
         </div>
       )}
@@ -767,11 +764,11 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         </div>
       )}
 
-      <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
         <SearchInput
           value={searchQuery}
           onChange={handleSearchChange}
-          placeholder="Search live quests, 25,296 titles, or App ID..."
+          placeholder="Search quests, titles, or App ID..."
           wrapperClassName="min-w-[260px] flex-1"
           inputClassName="font-mono"
           ariaLabel="Search games"
@@ -782,7 +779,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             disabled={isRefreshingActive}
             onClick={onRefreshActiveQuests}
           >
-            {isRefreshingActive ? "Refreshing" : "Refresh"}
+            {isRefreshingActive ? "Refreshing active" : "Refresh active"}
           </Button>
           <Button
             icon={<RefreshCw className={`h-3.5 w-3.5 ${isFetchingRemote ? "animate-spin" : ""}`} />}
@@ -821,7 +818,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             value={selectedFilter}
             onChange={handleFilterChange}
             options={[
-              { value: "live", label: `Active (${liveQuests.length})` },
+              { value: "live", label: `Active Quests (${liveQuests.length})` },
               { value: "active", label: `Queue (${pinnedGames.length})` },
               { value: "all", label: `All (${catalogTotal ? catalogTotal.toLocaleString() : "…"})` },
               { value: "popular", label: "Popular" },
@@ -833,33 +830,16 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           <button
             type="button"
             aria-pressed={autoPlayableOnly}
-            onClick={() =>
-              toggleStoredFlag(AUTO_PLAYABLE_STORAGE_KEY, !autoPlayableOnly, setAutoPlayableOnly)
-            }
+            onClick={toggleAutoPlayableOnly}
             title="Hide in-app Discord Activity mini-games; show only quests LunarQuest can automate"
             className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.06em] transition-colors ${
               autoPlayableOnly
-                ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--text-inverted)]"
+                ? "border-[color-mix(in_srgb,var(--success)_45%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_7%,var(--surface-sunken))] text-[var(--success)]"
                 : "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-tertiary)] hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
             }`}
           >
-            <MonitorSmartphone className="h-3 w-3" />
-            <span>Auto-playable</span>
-            {autoPlayableOnly && <Check className="h-3.5 w-3.5 text-current" />}
-          </button>
-          <button
-            type="button"
-            aria-pressed={videoOnly}
-            onClick={() => toggleStoredFlag(VIDEO_ONLY_STORAGE_KEY, !videoOnly, setVideoOnly)}
-            title="Show only video / stream watch quests"
-            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.06em] transition-colors ${
-              videoOnly
-                ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--text-inverted)]"
-                : "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-tertiary)] hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
-            }`}
-          >
-            <Film className="h-3 w-3" />
-            Video
+            <Check className="h-3 w-3" />
+            Auto-playable only
           </button>
         </div>
         <div className="flex shrink-0 items-center gap-2 font-mono text-[10px] text-[var(--text-tertiary)]">
@@ -873,9 +853,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           </span>
         </div>
       </div>
-    </div>
 
-    <div className="flex-1 overflow-y-auto pt-4 pb-8 pr-1 space-y-4">
       {pageGames.length > 0 ? (
         <div className="quest-catalog-grid grid grid-cols-1 gap-2.5 md:grid-cols-2 min-[1500px]:grid-cols-3">
           {pageGames.map((game, index) => {
@@ -902,7 +880,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             const isCurrentlyActive = isIpcFallback
               ? isIpcActive
               : activeExecNames.has(targetExec) || activeExecNames.has(displayExec);
-            const isPinned = Boolean(pinnedGameIds?.has(gameKey(game)));
+            const isQuest = Boolean(pinnedGameIds?.has(gameKey(game)));
+            const isPinned = isQuest;
             const activeRecord = activeRecords.find(
               (record) =>
                 record.exec_name === targetExec ||
@@ -917,7 +896,12 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             const sessionDurationSeconds = isIpcFallback
               ? activeIpcFallback?.duration_seconds ?? questDurationSeconds
               : activeRecord?.duration_seconds ?? durationFor(game, questDurationSeconds);
-            const pickerOpen = pickerGameId === game.id;
+            const pickerOpen = execPickerGameId === game.id;
+            const explicitExec = selectedExecs[game.id];
+            const explicitIpc = manualModes[game.id] === "ipc";
+            const autoMode = !explicitExec && !explicitIpc;
+            const autoTargetLabel =
+              nativeStrategy.kind === "native" ? "Process + IPC" : "IPC only";
             const isVideo = isVideoQuest(game);
             const normalized = normalizeQuestTitle(game, gamesById);
             const taskPill = questTaskTypeLabel(game);
@@ -928,36 +912,48 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 style={{ animationDelay: `${Math.min(index, 8) * 22}ms` }}
                 data-spotlight
                 className={`catalog-card quest-card relative flex min-w-0 flex-col justify-between rounded-[var(--control-radius)] border p-3 ${
+                  pickerOpen ? "z-20" : ""
+                } ${
                   isCurrentlyActive
-                    ? "is-running border-[color-mix(in_srgb,var(--success)_28%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_4%,var(--surface-raised))]"
+                    ? "is-running border-[color-mix(in_srgb,var(--success)_45%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_6%,var(--surface-raised))]"
                     : "border-[var(--border-subtle)] bg-[var(--surface-raised)] hover:border-[var(--border-strong)]"
                 }`}
               >
                 <div className="flex min-w-0 items-start gap-2.5">
-                  <GameBadge
-                    name={normalized.title}
-                    iconUrl={game.iconUrl}
-                    appId={game.id}
-                    size={40}
-                    className="relative shrink-0"
-                  />
+                  <div className="relative shrink-0">
+                    <span
+                      className="pointer-events-none absolute -inset-1.5 rounded-full blur-md"
+                      style={{ background: gameAccent(game.name) }}
+                      aria-hidden="true"
+                    />
+                    <GameBadge
+                      name={normalized.title}
+                      iconUrl={game.iconUrl}
+                      appId={game.id}
+                      size={40}
+                      className="relative"
+                    />
+                  </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                         <h2 className="truncate text-[12px] font-semibold leading-tight text-[var(--text-primary)]">
                           {normalized.title}
                         </h2>
-                        <TagBadge>{taskPill}</TagBadge>
-                        <TagBadge tone={support.tone === "native" ? "live" : "fallback"}>
-                          {isIpcFallback ? "IPC" : "Native"}
-                        </TagBadge>
-                        {normalized.isRegional && <TagBadge>JP / Regional</TagBadge>}
+                        <span className="shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1 py-0.2 font-mono text-[7.5px] font-medium uppercase tracking-wider text-[var(--text-tertiary)]">
+                          {taskPill}
+                        </span>
+                        {normalized.isRegional && (
+                          <span className="shrink-0 rounded border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.04)] px-1 py-0.2 font-mono text-[7px] uppercase tracking-wider text-[var(--text-tertiary)]">
+                            JP / Regional
+                          </span>
+                        )}
                       </div>
-                      <span className="inline-flex min-w-0 max-w-[44%] shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--text-secondary)]">
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--text-tertiary)]" />
+                      <span className="inline-flex min-w-0 max-w-[48%] shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--text-secondary)]">
+                        <QuestOrb className="h-2.5 w-2.5 shrink-0 text-[var(--text-tertiary)]" />
                         <span className="min-w-0 truncate" title={game.questReward || undefined}>
                           {game.questReward ||
-                            (isPinned
+                            (isQuest
                               ? formatDuration(durationFor(game, questDurationSeconds))
                               : game.isPopular
                                 ? "Catalog"
@@ -965,28 +961,53 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                         </span>
                       </span>
                     </div>
-                    {/* Promotional / campaign copy lives here as a muted subtitle. */}
+                    {/* Prominent Reward Subtitle */}
                     <div className="mt-0.5 flex min-w-0 items-center justify-between gap-1 text-[10px]">
-                      <span className="truncate text-[var(--text-secondary)]">
-                        {normalized.subtitle || game.category || "Discord detectable"}
+                      <span className="truncate font-medium text-[var(--text-secondary)]">
+                        {game.questReward || "Reward pending"}
                       </span>
-                      {isVideo && (
-                        <span className="flex shrink-0 items-center gap-1 font-mono text-[8px] uppercase tracking-[0.05em] text-[var(--text-tertiary)]">
-                          <Film className="h-3 w-3" />
-                          Stream task
+                      {normalized.subtitle && (
+                        <span
+                          className="truncate font-mono text-[8px] uppercase tracking-[0.04em] text-[var(--text-tertiary)]"
+                          title={normalized.subtitle}
+                        >
+                          {normalized.subtitle}
                         </span>
                       )}
                     </div>
                     <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[9.5px] text-[var(--text-tertiary)]">
+                      <span className="max-w-[45%] truncate rounded border border-[var(--border-subtle)] px-1.5 py-0.5">
+                        {game.category || "Game"}
+                      </span>
                       <span className="truncate font-mono">ID {game.id}</span>
-                      {formatQuestEnd(game.endsAt) && (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8px] uppercase text-[var(--text-secondary)]">
-                          {formatQuestEnd(game.endsAt)}
-                        </span>
-                      )}
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 font-mono text-[8.5px] uppercase ${
+                          support.tone === "native"
+                            ? "border-[color-mix(in_srgb,var(--success)_45%,var(--border-subtle))] text-[var(--success)]"
+                            : support.tone === "fallback"
+                              ? "border-[color-mix(in_srgb,var(--warning)_45%,var(--border-subtle))] text-[var(--warning)]"
+                              : "border-[var(--border-subtle)] text-[var(--text-tertiary)]"
+                        }`}
+                      >
+                        <span
+                          className={`h-1 w-1 shrink-0 rounded-full ${
+                            support.tone === "native"
+                              ? "bg-[var(--success)]"
+                              : support.tone === "fallback"
+                                ? "bg-[var(--warning)]"
+                                : "bg-[var(--text-tertiary)]"
+                          }`}
+                        />
+                        {support.label}
+                      </span>
                       {isLiveView && (
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[8px] uppercase text-[var(--text-tertiary)]">
                           {questSourceLabel(game.source)}
+                        </span>
+                      )}
+                      {formatQuestEnd(game.endsAt) && (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8px] uppercase text-[var(--text-secondary)]">
+                          {formatQuestEnd(game.endsAt)}
                         </span>
                       )}
                     </div>
@@ -1006,29 +1027,31 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                       icon={<Film className="h-3 w-3" />}
                       onClick={onOpenVideoQuests}
                     >
-                      Open Video Quests
+                      Video Quest → Open Video Shield
                     </Button>
                   </div>
                 )}
 
-                <div className={isVideo ? "hidden" : "relative my-2.5"}>
+                <div className={isVideo ? "hidden" : "relative my-2.5"} data-exec-picker={game.id}>
                   <button
                     type="button"
                     aria-expanded={pickerOpen}
                     aria-haspopup="listbox"
                     onClick={(event) => {
-                      if (pickerOpen) {
-                        closePicker();
-                      } else {
-                        pickerAnchorRef.current = event.currentTarget;
-                        setPickerGameId(game.id);
-                      }
-                    }}
+                       if (pickerOpen) {
+                         setExecPickerGameId(null);
+                       } else {
+                         // Collision-flip: open upward when <260px of space remains below the button.
+                         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+                         setPickerFlipUp(window.innerHeight - rect.bottom < 260);
+                         setExecPickerGameId(game.id);
+                       }
+                     }}
                     className="flex w-full min-w-0 items-center justify-between gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1.5 text-left transition-colors hover:border-[var(--border-strong)]"
                   >
                     <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] text-[var(--text-secondary)]">
                       {isIpcFallback ? (
-                        <Radio className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
+                        <Radio className="h-3 w-3 shrink-0 text-[var(--warning)]" />
                       ) : (
                         <Terminal className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
                       )}
@@ -1036,10 +1059,114 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                         {displayExec}
                       </span>
                     </span>
-                    <span className="shrink-0 font-mono text-[8px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
-                      {selectedExec || manualIpc ? "Manual" : "Auto"} · Change
-                    </span>
+                    <ChevronDown
+                      className={`h-3 w-3 shrink-0 text-[var(--text-tertiary)] transition-transform ${
+                        pickerOpen ? "rotate-180" : ""
+                      }`}
+                    />
                   </button>
+
+                  {pickerOpen && (
+                    <div
+                      role="listbox"
+                      aria-label={`Launch target for ${game.name}`}
+                      className={`quest-exec-popover absolute left-0 right-0 z-30 max-h-64 overflow-y-auto rounded-[var(--control-radius)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-1.5 shadow-[0_18px_45px_rgba(0,0,0,0.38)] ${pickerFlipUp ? 'bottom-[calc(100%+4px)]' : 'top-[calc(100%+4px)]'}`}
+                    >
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={autoMode}
+                        onClick={() => {
+                          setSelectedExecs((previous) => {
+                            const next = { ...previous };
+                            delete next[game.id];
+                            return next;
+                          });
+                          setManualModes((previous) => {
+                            const next = { ...previous };
+                            delete next[game.id];
+                            return next;
+                          });
+                          setExecPickerGameId(null);
+                        }}
+                        className={`flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left font-mono text-[9px] transition-colors hover:bg-[var(--surface-hover)] ${
+                          autoMode ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        <ScanLine className="h-3 w-3 shrink-0" />
+                        <span className="min-w-0 flex-1 truncate">
+                          Auto (smart) <span className="text-[var(--text-tertiary)]">· {autoTargetLabel}</span>
+                        </span>
+                        {autoMode && <Check className="h-3 w-3 shrink-0 text-[var(--success)]" />}
+                      </button>
+                      {nativeOptions.length > 0 && (
+                        <div className="px-1.5 pb-1 pt-1 font-mono text-[7.5px] uppercase tracking-[0.09em] text-[var(--text-tertiary)]">
+                          Discord manifest · process + IPC
+                        </div>
+                      )}
+                      {nativeOptions.map((executable) => {
+                        const active = !manualIpc && explicitExec === executable.name;
+                        return (
+                          <button
+                            key={executable.name}
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            onClick={() => {
+                              setSelectedExecs((previous) => ({ ...previous, [game.id]: executable.name }));
+                              setManualModes((previous) => ({ ...previous, [game.id]: "native" }));
+                              setExecPickerGameId(null);
+                            }}
+                            className={`flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left font-mono text-[9px] transition-colors hover:bg-[var(--surface-hover)] ${
+                              active ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
+                            }`}
+                          >
+                            <span className="min-w-0 flex-1 truncate" title={executable.name}>
+                              {executable.name}
+                            </span>
+                            <span className="shrink-0 font-mono text-[7.5px] uppercase text-[var(--text-tertiary)]">
+                              {executable.is_launcher ? "Launcher" : "Process + IPC"}
+                            </span>
+                            {active && <Check className="h-3 w-3 shrink-0 text-[var(--success)]" />}
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={explicitIpc}
+                        onClick={() => {
+                          setManualModes((previous) => ({ ...previous, [game.id]: "ipc" }));
+                          setSelectedExecs((previous) => {
+                            const next = { ...previous };
+                            delete next[game.id];
+                            return next;
+                          });
+                          setExecPickerGameId(null);
+                        }}
+                        className={`flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left font-mono text-[9px] transition-colors hover:bg-[var(--surface-hover)] ${
+                          explicitIpc ? "text-[var(--warning)]" : "text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        <Radio className="h-3 w-3 shrink-0" />
+                        <span className="min-w-0 flex-1 truncate">
+                          IPC only <span className="text-[var(--text-tertiary)]">· no process</span>
+                        </span>
+                        {explicitIpc && <Check className="h-3 w-3 shrink-0" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedGameForExecModal(game);
+                          setExecPickerGameId(null);
+                        }}
+                        className="mt-1 flex w-full items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-1.5 pb-1 pt-2 text-left font-mono text-[8.5px] text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)]"
+                      >
+                        Inspect all {totalCount} executables
+                        <Layers className="h-3 w-3 shrink-0" />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {sessionStartedAt && (
@@ -1084,21 +1211,25 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                       {isCurrentlyActive ? "Stop session" : "Start quest"}
                     </Button>
                   )}
-                  <Button
-                    compact
-                    variant="ghost"
-                    onClick={() => onTogglePin?.(game)}
-                    className={isPinned ? "text-[var(--text-primary)]" : undefined}
-                    icon={
-                      isPinned ? (
-                        <BookmarkCheck className="h-3.5 w-3.5" />
-                      ) : (
-                        <Bookmark className="h-3.5 w-3.5" />
-                      )
-                    }
-                  >
-                    {isPinned ? "Queued" : "Queue"}
-                  </Button>
+                  {isLiveView ? (
+                    <Button
+                      compact
+                      variant="ghost"
+                      onClick={() => onTogglePin?.(game)}
+                      className={isPinned ? "text-[var(--text-primary)]" : undefined}
+                    >
+                      {isPinned ? "Queued" : "+ Queue"}
+                    </Button>
+                  ) : (
+                    <IconButton
+                      label={isPinned ? `Remove ${game.name} from the queue` : `Pin ${game.name} to the queue`}
+                      tooltip={isPinned ? "Remove from queue" : "Pin to queue"}
+                      onClick={() => onTogglePin?.(game)}
+                      className={isPinned ? "text-[var(--text-primary)]" : undefined}
+                    >
+                      {isPinned ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
+                    </IconButton>
+                  )}
                   <IconButton
                     label={`Inspect ${totalCount} executables for ${game.name}`}
                     tooltip={`${totalCount} registered executables`}
@@ -1113,11 +1244,11 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     )}
                   </IconButton>
                   <IconButton
-                    label={`Open ${game.name} in LARP Studio`}
-                    tooltip="Open in LARP Studio"
+                    label={`Configure ${game.name} in Direct IPC`}
+                    tooltip="Configure Direct IPC"
                     onClick={() => onSelectForIpc(game)}
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Radio className="h-3.5 w-3.5" />
                   </IconButton>
                 </div>
 
@@ -1145,7 +1276,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                   Refresh active quests
                 </Button>
                 <Button variant="primary" onClick={() => handleFilterChange("all")}>
-                  Browse all titles
+                  + Pin from All
                 </Button>
               </>
             ) : (
@@ -1211,11 +1342,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             </div>
           </div>
           <span className="flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isFetchingRemote ? "bg-[var(--text-primary)] animate-pulse" : "live-dot bg-[var(--success)]"
-              }`}
-            />
+            <span className={`h-1.5 w-1.5 rounded-full ${isFetchingRemote ? "bg-[var(--warning)] animate-pulse" : "live-dot bg-[var(--success)]"}`} />
             {isFetchingRemote ? "Synchronizing" : "Library ready"}
           </span>
         </div>
@@ -1284,7 +1411,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                       <span className="live-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--success)]" />
                       <span className="truncate">{execName}</span>
                     </span>
-                    <span className="font-mono text-[7px] uppercase text-[var(--text-primary)]">running</span>
+                    <span className="font-mono text-[7px] uppercase text-[var(--success)]">running</span>
                   </div>
                 ))
               )}
@@ -1292,111 +1419,6 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           </div>
         </div>
       </section>
-    </div>
-
-      <Popover
-        anchor={pickerAnchorRef.current}
-        open={Boolean(pickerGame)}
-        onClose={closePicker}
-        ariaLabel={`Launch target for ${pickerGame?.name ?? ""}`}
-        maxWidth={420}
-      >
-        {pickerGame && (
-          <div role="listbox" aria-label={`Launch target for ${pickerGame.name}`} className="p-1.5">
-            <button
-              type="button"
-              role="option"
-              aria-selected={!pickerExplicitExec && !pickerExplicitIpc}
-              onClick={() => {
-                setSelectedExecs((previous) => {
-                  const next = { ...previous };
-                  delete next[pickerGame.id];
-                  return next;
-                });
-                setManualModes((previous) => {
-                  const next = { ...previous };
-                  delete next[pickerGame.id];
-                  return next;
-                });
-                closePicker();
-              }}
-              className="flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left font-mono text-[9px] transition-colors hover:bg-[var(--surface-hover)] text-[var(--text-primary)]"
-            >
-              <Sparkles className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
-              <span className="min-w-0 flex-1 truncate">
-                Auto (smart)
-                <span className="text-[var(--text-tertiary)]">
-                  {" · "}
-                  {resolveLaunch(pickerGame, userPlatform).kind === "native" ? "Process + IPC" : "IPC only"}
-                </span>
-              </span>
-              {!pickerExplicitExec && !pickerExplicitIpc && <Check className="h-3 w-3 shrink-0" />}
-            </button>
-            {nativeExecutables(pickerGame, userPlatform).length > 0 && (
-              <div className="px-1.5 pb-1 pt-1 font-mono text-[7.5px] uppercase tracking-[0.09em] text-[var(--text-tertiary)]">
-                Discord manifest · process + IPC
-              </div>
-            )}
-            {nativeExecutables(pickerGame, userPlatform).map((executable) => {
-              const active = manualModes[pickerGame.id] !== "ipc" && pickerExplicitExec === executable.name;
-              return (
-                <button
-                  key={executable.name}
-                  type="button"
-                  role="option"
-                  aria-selected={active}
-                  onClick={() => {
-                    setSelectedExecs((previous) => ({ ...previous, [pickerGame.id]: executable.name }));
-                    setManualModes((previous) => ({ ...previous, [pickerGame.id]: "native" }));
-                    closePicker();
-                  }}
-                  className="flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left font-mono text-[9px] transition-colors hover:bg-[var(--surface-hover)] text-[var(--text-secondary)]"
-                >
-                  <span className="min-w-0 flex-1 truncate" title={executable.name}>
-                    {executable.name}
-                  </span>
-                  <span className="shrink-0 font-mono text-[7.5px] uppercase text-[var(--text-tertiary)]">
-                    {executable.is_launcher ? "Launcher" : "Process + IPC"}
-                  </span>
-                  {active && <Check className="h-3 w-3 shrink-0" />}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              role="option"
-              aria-selected={pickerExplicitIpc}
-              onClick={() => {
-                setManualModes((previous) => ({ ...previous, [pickerGame.id]: "ipc" }));
-                setSelectedExecs((previous) => {
-                  const next = { ...previous };
-                  delete next[pickerGame.id];
-                  return next;
-                });
-                closePicker();
-              }}
-              className="flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left font-mono text-[9px] transition-colors hover:bg-[var(--surface-hover)] text-[var(--text-secondary)]"
-            >
-              <Radio className="h-3 w-3 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">
-                IPC only<span className="text-[var(--text-tertiary)]"> · no process</span>
-              </span>
-              {pickerExplicitIpc && <Check className="h-3 w-3 shrink-0" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedGameForExecModal(pickerGame);
-                closePicker();
-              }}
-              className="mt-1 flex w-full items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-1.5 pb-1 pt-2 text-left font-mono text-[8.5px] text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)]"
-            >
-              Inspect all {validExecutables(pickerGame).length} executables
-              <Layers className="h-3 w-3 shrink-0" />
-            </button>
-          </div>
-        )}
-      </Popover>
 
       <Dialog
         open={Boolean(selectedGameForExecModal)}
@@ -1434,10 +1456,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                   !isNative && executable.os === "win32" && userPlatform !== "win32";
                 const ipcActive =
                   canIpcFallback && activeIpcFallback?.app_id === selectedGameForExecModal.id;
-                const execRunning = isNative
-                  ? activeExecNames.has(executable.name) ||
-                    activeExecNames.has(displayExecName(executable.name))
-                  : Boolean(ipcActive);
+                const isRunning = isNative
+                  ? activeExecNames.has(executable.name) || activeExecNames.has(cleanExecName(executable.name))
+                  : ipcActive;
                 return (
                   <div
                     key={`${executable.name}-${index}`}
@@ -1449,9 +1470,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                           {executable.os}
                         </span>
                         {isNative ? (
-                          <span className="font-mono text-[8.5px] uppercase text-[var(--text-primary)]">Native</span>
+                          <span className="font-mono text-[8.5px] uppercase text-[var(--success)]">Native</span>
                         ) : canIpcFallback ? (
-                          <span className="font-mono text-[8.5px] uppercase text-[var(--text-tertiary)]">
+                          <span className="font-mono text-[8.5px] uppercase text-[var(--warning)]">
                             IPC fallback
                           </span>
                         ) : null}
@@ -1465,8 +1486,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     </div>
                     <Button
                       compact
-                      variant={execRunning ? "ghost" : isNative ? "primary" : "secondary"}
-                      disabled={execRunning}
+                      variant={isRunning ? "ghost" : isNative ? "primary" : "secondary"}
+                      disabled={isRunning}
                       onClick={() => {
                         if (isNative) {
                           void onLaunchGame(selectedGameForExecModal, executable.name);
@@ -1476,7 +1497,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                         setSelectedGameForExecModal(null);
                       }}
                     >
-                      {execRunning ? "Running" : isNative ? "Launch" : "Launch via IPC"}
+                      {isRunning ? "Running" : isNative ? "Launch" : "Launch via IPC"}
                     </Button>
                   </div>
                 );
@@ -1518,7 +1539,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               placeholder="Destiny 2"
             />
           </Field>
-          <Field label="Discord application ID" hint="Optional — needed for Rich Presence">
+          <Field label="Discord application ID" hint="Optional — needed for Direct IPC">
             <Input
               value={customId}
               onChange={(event) => setCustomId(event.target.value)}
@@ -1556,7 +1577,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               <Button
                 compact
                 type="button"
-                icon={<RefreshCw className={`h-3.5 w-3.5 ${scanState === "scanning" ? "animate-spin" : ""}`} />}
+                icon={<ScanLine className={`h-3.5 w-3.5 ${scanState === "scanning" ? "animate-spin" : ""}`} />}
                 disabled={scanState === "scanning"}
                 onClick={() => void handleScanInstalled()}
               >
@@ -1592,7 +1613,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           </div>
 
           <p className="text-[9.5px] leading-4 text-[var(--text-tertiary)]">
-            Importing a full catalog file lives in Settings → General. Custom entries and pins are stored locally and
+            Importing a full catalog file lives in Settings → Advanced. Custom entries and pins are stored locally and
             survive server shutdowns.
           </p>
         </form>

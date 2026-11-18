@@ -4,29 +4,28 @@ import {
   Clock,
   Copy,
   Download,
+  Film,
+  Gamepad2,
+  Headphones,
+  Image as ImageIcon,
+  Layers,
   Link2,
   Monitor,
   Plus,
   Radio,
+  RotateCcw,
   Search,
   Sparkles,
   Square,
   Trash2,
+  Trophy,
   Upload,
   Users,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import type {
-  DetectableGame,
-  DiscordIpcStatus,
-  GameEntry,
-  LarpButton,
-  LarpPlatform,
-  LarpProfile,
-} from "../types";
-import { PlayStationIcon, XboxIcon } from "./brand/ConsoleIcons";
+import type { DetectableGame, DiscordIpcStatus, LarpButton, LarpPlatform, LarpProfile } from "../types";
 import { Button } from "./ui/Button";
-import { Popover } from "./ui/Popover";
+import { Field, Input } from "./ui/Input";
 import { SegmentedControl } from "./ui/SegmentedControl";
 import { Switch } from "./ui/Switch";
 
@@ -37,11 +36,22 @@ export interface LarpStudioProps {
   preferredSocketSlot?: number | null;
   onSelectSocketSlot?: (slot: number) => void;
   prefillGame?: { id: string; name: string } | null;
-  /** Live Discord quests surfaced as quick picks in the game search. */
-  activeQuests?: GameEntry[];
 }
 
-// Preset status badges (hosted CDN URLs, rendered inside Discord's image proxy).
+// Crisp Vector Console Brand Icons (Architectural Monochrome System)
+const PlayStationIcon: React.FC<{ className?: string }> = ({ className = "h-3.5 w-3.5" }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M23.67 17.27c-.46-.71-1.34-1.2-2.57-1.42-1.3-.23-2.9-.19-4.52.26l-.16.05v-3.79c1.68-.37 3.33-.42 4.73-.2 1.43.22 2.53.79 3.1 1.63.4.6.43 1.34.09 2.08-.24.52-.72.99-1.37 1.39l.7.09zm-8.83 2.14v-2.31c-.91.22-1.8.48-2.65.77l-.14.05v2.33c.87-.29 1.77-.57 2.7-.8l.09-.04zm-4.32 1.33v-2.32c-.78.26-1.55.53-2.28.81l-.14.05v2.34c.76-.28 1.54-.57 2.33-.84l.09-.04zm12.9-6.3c-.76-1.12-2.14-1.85-3.87-2.12-1.74-.27-3.74-.18-5.71.28V4.24l-3.36.96v15.22c.96-.32 1.96-.61 2.98-.86l.38-.09V7.75l.41-.12c1.78-.51 3.55-.66 5.03-.43 1.44.22 2.53.84 2.97 1.76.3.64.24 1.39-.18 2.12-.4.68-1.13 1.3-2.09 1.76l.78.23c1.07-.53 1.91-1.27 2.4-2.11.51-.9.55-1.92.1-2.83l.25-.13zM.18 19.33c.36.78 1.15 1.33 2.25 1.6 1.17.28 2.65.25 4.19-.1l.16-.04v-2.33c-.93.22-1.86.35-2.73.37-.84.02-1.57-.08-2.06-.32-.43-.2-.6-.52-.61-.91-.02-.45.22-.97.77-1.54l-1.07-.37c-.72.78-1.09 1.56-1.07 2.3.01.52.17.98.47 1.34z" />
+  </svg>
+);
+
+const XboxIcon: React.FC<{ className?: string }> = ({ className = "h-3.5 w-3.5" }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M12 0C5.373 0 0 5.373 0 12c0 3.125 1.196 5.973 3.164 8.118.067-.09.324-.437.49-.664 1.742-2.38 3.59-4.832 6.042-7.512C8.75 10.978 7.42 9.775 6.46 8.78c-1.396-1.446-2.126-2.772-2.126-3.868 0-.498.152-.962.464-1.353C6.38 1.83 8.98 1 12 1s5.62.83 7.202 2.559c.312.39.464.855.464 1.353 0 1.096-.73 2.422-2.126 3.868-.96.995-2.29 2.198-3.236 3.162 2.452 2.68 4.3 5.132 6.042 7.512.166.227.423.574.49.664C22.804 17.973 24 15.125 24 12c0-6.627-5.373-12-12-12zm-3.28 14.614c-1.63 1.954-3.085 3.963-4.323 5.974A11.95 11.95 0 0 0 12 23.95c2.934 0 5.617-1.053 7.603-2.812-1.238-2.01-2.693-4.02-4.323-5.974-1.127 1.258-2.22 2.386-3.28 3.42-1.06-1.034-2.153-2.162-3.28-3.42z" />
+  </svg>
+);
+
+// Preset Badges (Hosted CDN URLs under 256 characters)
 export const PRESET_BADGES = {
   LIVE: {
     label: "LIVE",
@@ -60,7 +70,7 @@ export const PRESET_BADGES = {
   },
 };
 
-// Console platform definitions and hosted corner badges.
+// Console Platform Definitions & Host Badges
 export const CONSOLE_PLATFORMS: Record<
   LarpPlatform,
   {
@@ -109,7 +119,7 @@ export const CONSOLE_PLATFORMS: Record<
   },
 };
 
-// Curated launch-day presets (console and PC LARP).
+// Curated Launch-Day Presets (Console & PC LARP)
 export const CURATED_PRESETS: LarpProfile[] = [
   {
     id: "gta-6-ps5",
@@ -167,7 +177,7 @@ export const CURATED_PRESETS: LarpProfile[] = [
   },
   {
     id: "valorant-radiant-ranked",
-    name: "VALORANT · Radiant",
+    name: "VALORANT · Radiant Ranked",
     platform: "desktop",
     appId: "700136079562375258",
     activityName: "VALORANT",
@@ -194,7 +204,7 @@ export const CURATED_PRESETS: LarpProfile[] = [
   },
   {
     id: "cs2-faceit-lvl10",
-    name: "CS2 · Faceit Lvl 10",
+    name: "Counter-Strike 2 · Faceit Lvl 10",
     platform: "desktop",
     appId: "1158877933042143272",
     activityName: "Counter-Strike 2",
@@ -221,7 +231,7 @@ export const CURATED_PRESETS: LarpProfile[] = [
   },
   {
     id: "hl3-playtest-build",
-    name: "Half-Life 3",
+    name: "Half-Life 3 · Playtest Build",
     platform: "desktop",
     appId: "1440139778141196421",
     activityName: "Half-Life 3",
@@ -252,17 +262,6 @@ const STORAGE_VAULT_KEY = "lunarquest_larp_vault_v2";
 const STORAGE_ACTIVE_KEY = "lunarquest_larp_active_v2";
 const STORAGE_AUTORESUME_KEY = "lunarquest_larp_autoresume";
 
-function pad2(value: number): string {
-  return value.toString().padStart(2, "0");
-}
-
-function formatClock(totalSeconds: number): string {
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = Math.floor(totalSeconds % 60);
-  return `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`;
-}
-
 export const LarpStudio: React.FC<LarpStudioProps> = ({
   ipcStatus,
   onRefreshIpcStatus,
@@ -270,63 +269,35 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   preferredSocketSlot,
   onSelectSocketSlot,
   prefillGame,
-  activeQuests = [],
 }) => {
-  // Vault state — same storage keys so saved loadouts survive the rebuild.
+  // Vault state
   const [vault, setVault] = useState<LarpProfile[]>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_VAULT_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((p: LarpProfile) => {
-            // Requirement 1: NEVER allow Space Marine 2 (1261405904797044819) to stick to GTA VI
-            if (
-              p.appId === "1261405904797044819" ||
-              (p.activityName?.toLowerCase().includes("grand theft auto vi") &&
-                p.appId !== "1445160676522856458")
-            ) {
-              return {
-                ...p,
-                appId: "1445160676522856458",
-                largeImage:
-                  "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
-              };
-            }
-            return p;
-          });
+          const hasGtaPs5 = parsed.some((p: LarpProfile) => p.id === "gta-6-ps5");
+          if (hasGtaPs5) {
+            return parsed;
+          }
         }
       }
-    } catch {
-      // Corrupt vault: fall back to the curated presets.
-    }
+    } catch {}
     return CURATED_PRESETS;
   });
 
+  // Active composer profile
   const [current, setCurrent] = useState<LarpProfile>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_ACTIVE_KEY);
       if (stored) {
         const p = JSON.parse(stored);
         if (p?.id && p?.activityName) {
-          if (
-            p.appId === "1261405904797044819" ||
-            (p.activityName?.toLowerCase().includes("grand theft auto vi") &&
-              p.appId !== "1445160676522856458")
-          ) {
-            return {
-              ...p,
-              appId: "1445160676522856458",
-              largeImage:
-                "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
-            };
-          }
           return p;
         }
       }
-    } catch {
-      // Fall through to the first curated preset.
-    }
+    } catch {}
     return CURATED_PRESETS[0];
   });
 
@@ -334,7 +305,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     return localStorage.getItem(STORAGE_AUTORESUME_KEY) === "true";
   });
 
-  // Prefill when opened via the catalog "Open in LARP Studio" action.
+  // Prefill handling when opened via external game picker
   useEffect(() => {
     if (prefillGame?.name) {
       setCurrent((prev) => ({
@@ -345,33 +316,29 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
       }));
       showToast(`Selected "${prefillGame.name}" in LARP Studio.`, "info");
     }
-  }, [prefillGame, showToast]);
+  }, [prefillGame]);
 
+  // Persist state to local vault
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_VAULT_KEY, JSON.stringify(vault));
-    } catch {
-      // Persistence is best-effort.
-    }
+    } catch {}
   }, [vault]);
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_ACTIVE_KEY, JSON.stringify(current));
-    } catch {
-      // Persistence is best-effort.
-    }
+    } catch {}
   }, [current]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_AUTORESUME_KEY, autoResume ? "true" : "false");
   }, [autoResume]);
 
-  // Custom playtime editor reveal state.
+  // Custom playtime editor reveal state
   const [showCustomTimeInputs, setShowCustomTimeInputs] = useState(false);
-  const [linksOpen, setLinksOpen] = useState(false);
 
-  // Artwork failure trackers (official icon fallback).
+  // Fallback image failure tracker
   const [largeImgFailed, setLargeImgFailed] = useState(false);
   const [smallImgFailed, setSmallImgFailed] = useState(false);
 
@@ -383,15 +350,14 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     setSmallImgFailed(false);
   }, [current.smallImage]);
 
-  // Catalog search state.
+  // Catalog search state
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<DetectableGame[]>([]);
   const [isSearchingCatalog, setIsSearchingCatalog] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const searchAnchorRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
 
-  // Click-to-edit focus refs.
+  // Focus helper refs
   const gameInputRef = useRef<HTMLInputElement>(null);
   const topLineRef = useRef<HTMLInputElement>(null);
   const bottomLineRef = useRef<HTMLInputElement>(null);
@@ -399,30 +365,29 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   const artworkInputRef = useRef<HTMLInputElement>(null);
   const button1LabelRef = useRef<HTMLInputElement>(null);
 
-  // Broadcast execution state.
+  // Broadcast execution state
   const [isBroadcasting, setIsBroadcasting] = useState(false);
   const [activeBroadcastProfileId, setActiveBroadcastProfileId] = useState<string | null>(null);
 
-  // Live clock: re-anchored whenever the time configuration changes, then ticks.
+  // Live timer tick
   const [now, setNow] = useState(() => Date.now());
-  const anchorRef = useRef<number>(Date.now());
-  useEffect(() => {
-    anchorRef.current = Date.now();
-    setNow(Date.now());
-  }, [
-    current.timeMode,
-    current.backdateHours,
-    current.backdateMinutes,
-    current.countdownMinutes,
-  ]);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  const currentPlatform: LarpPlatform = current.platform || "desktop";
+  // Close search dropdown on click outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
+        setIsSearchOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
-  // Debounced 25,296-game catalog search.
+  // Debounced 25,296 game search
   useEffect(() => {
     if (!searchQuery.trim()) {
       setSearchResults([]);
@@ -439,8 +404,8 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
         });
         setSearchResults(results || []);
         setIsSearchOpen(true);
-      } catch {
-        // Offline: live quests and the custom title row still work.
+      } catch (err) {
+        console.warn("Catalog search failed:", err);
       } finally {
         setIsSearchingCatalog(false);
       }
@@ -449,6 +414,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     return () => clearTimeout(timeout);
   }, [searchQuery]);
 
+  // Handle selecting catalog game
   const handleSelectGame = (game: DetectableGame) => {
     const iconUrl = game.icon_hash
       ? `https://cdn.discordapp.com/app-icons/${game.id}/${game.icon_hash}.png`
@@ -465,29 +431,10 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     }));
     setIsSearchOpen(false);
     setSearchQuery("");
-    showToast(`Loaded "${game.name}" from the catalog.`, "success");
+    showToast(`Loaded "${game.name}" from catalog.`, "success");
   };
 
-  const handleSelectLiveQuest = (quest: GameEntry) => {
-    const iconUrl =
-      quest.iconUrl ||
-      (quest.icon_hash
-        ? `https://cdn.discordapp.com/app-icons/${quest.id}/${quest.icon_hash}.png`
-        : "");
-
-    setCurrent((prev) => ({
-      ...prev,
-      activityName: quest.name,
-      appId: quest.id || prev.appId,
-      largeImage: iconUrl || prev.largeImage,
-      largeText: quest.name,
-      execName: quest.executables?.[0]?.name || prev.execName,
-    }));
-    setIsSearchOpen(false);
-    setSearchQuery("");
-    showToast(`Loaded live quest "${quest.name}".`, "success");
-  };
-
+  // Handle setting custom game title
   const handleUseCustomTitle = (title: string) => {
     const matched = searchResults.find((g) => g.name.toLowerCase() === title.toLowerCase());
     const appId = matched ? matched.id : "";
@@ -507,22 +454,30 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     showToast(`Set custom game title: "${title}".`, "info");
   };
 
-  // 1-click platform switcher.
+  // 1-Click Platform Switcher Behavior
   const handleSelectPlatform = (platform: LarpPlatform) => {
     const isConsole = platform === "ps5" || platform === "xbox" || platform === "ps4";
     let smallImage = current.smallImage;
     let smallText = current.smallText;
 
-    if (platform === "ps5" || platform === "xbox" || platform === "ps4") {
-      smallImage = CONSOLE_PLATFORMS[platform].badgeUrl || "";
-      smallText = CONSOLE_PLATFORMS[platform].badgeText || "";
-    } else if (
-      smallText === "PlayStation 5" ||
-      smallText === "Xbox Series X|S" ||
-      smallText === "PlayStation 4"
-    ) {
-      smallImage = "";
-      smallText = "";
+    if (platform === "ps5") {
+      smallImage = CONSOLE_PLATFORMS.ps5.badgeUrl || "";
+      smallText = CONSOLE_PLATFORMS.ps5.badgeText || "";
+    } else if (platform === "xbox") {
+      smallImage = CONSOLE_PLATFORMS.xbox.badgeUrl || "";
+      smallText = CONSOLE_PLATFORMS.xbox.badgeText || "";
+    } else if (platform === "ps4") {
+      smallImage = CONSOLE_PLATFORMS.ps4.badgeUrl || "";
+      smallText = CONSOLE_PLATFORMS.ps4.badgeText || "";
+    } else if (platform === "desktop") {
+      if (
+        smallText === "PlayStation 5" ||
+        smallText === "Xbox Series X|S" ||
+        smallText === "PlayStation 4"
+      ) {
+        smallImage = "";
+        smallText = "";
+      }
     }
 
     setCurrent((prev) => ({
@@ -530,11 +485,12 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
       platform,
       smallImage,
       smallText,
-      // Authentic console look: URL buttons default off on console platforms.
+      // Authentic console look: turn off URL buttons by default when switching to console
       buttonsEnabled: isConsole ? false : prev.buttonsEnabled,
     }));
   };
 
+  // Interactive Click-to-Edit Smooth Focus
   const focusInput = (ref: React.RefObject<HTMLInputElement | HTMLDivElement | null>) => {
     setTimeout(() => {
       if (ref.current) {
@@ -546,15 +502,14 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     }, 60);
   };
 
-  // Timestamps actually broadcast to Discord.
-  const broadcastTimestamps = useMemo(() => {
+  // Compute start/end timestamps
+  const computedTimestamps = useMemo(() => {
     const currentUnix = Math.floor(now / 1000);
     switch (current.timeMode) {
       case "elapsed":
         return { start: currentUnix, end: undefined };
       case "backdated": {
-        const offsetSeconds =
-          (current.backdateHours || 0) * 3600 + (current.backdateMinutes || 0) * 60;
+        const offsetSeconds = (current.backdateHours || 0) * 3600 + (current.backdateMinutes || 0) * 60;
         return { start: currentUnix - offsetSeconds, end: undefined };
       }
       case "countdown": {
@@ -567,28 +522,33 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     }
   }, [current.timeMode, current.backdateHours, current.backdateMinutes, current.countdownMinutes, now]);
 
-  // Ticking preview clock: mirrors what Discord renders, second by second.
-  const previewClock = useMemo(() => {
+  // Formatted timer string for live card
+  const previewTimerString = useMemo(() => {
     if (current.timeMode === "off") return null;
-    const drifted = Math.max(0, Math.floor((now - anchorRef.current) / 1000));
 
     if (current.timeMode === "countdown") {
-      const remaining = Math.max(
-        0,
-        (current.countdownMinutes || 30) * 60 - drifted
-      );
-      return `${formatClock(remaining)} remaining`;
+      const remainingSec = (current.countdownMinutes || 30) * 60;
+      const m = Math.floor(remainingSec / 60);
+      const s = remainingSec % 60;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")} remaining`;
     }
 
-    const offsetSeconds =
-      current.timeMode === "backdated"
-        ? (current.backdateHours || 0) * 3600 + (current.backdateMinutes || 0) * 60
-        : 0;
-    const elapsed = offsetSeconds + drifted;
-    return `${formatClock(elapsed)} elapsed`;
-  }, [current.timeMode, current.backdateHours, current.backdateMinutes, current.countdownMinutes, now]);
+    let elapsedSec = 0;
+    if (current.timeMode === "backdated") {
+      elapsedSec = (current.backdateHours || 0) * 3600 + (current.backdateMinutes || 0) * 60;
+    }
+    const h = Math.floor(elapsedSec / 3600);
+    const m = Math.floor((elapsedSec % 3600) / 60);
+    const s = elapsedSec % 60;
 
-  // Dynamic console / activity header string.
+    if (h > 0) {
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")} elapsed`;
+    }
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")} elapsed`;
+  }, [current.timeMode, current.backdateHours, current.backdateMinutes, current.countdownMinutes]);
+
+  // Dynamic Console / Activity Header String
+  const currentPlatform: LarpPlatform = current.platform || "desktop";
   const activityHeaderLabel = useMemo(() => {
     let action = "PLAYING";
     if (current.activityType === 2) action = "LISTENING TO";
@@ -602,7 +562,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     return action;
   }, [current.activityType, currentPlatform]);
 
-  // Broadcast LARP to Discord via the Rust IPC engine.
+  // Broadcast LARP to Discord via Rust IPC
   const handleBroadcast = async () => {
     setIsBroadcasting(true);
     try {
@@ -619,11 +579,12 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
         buttons.push({ label: current.button2.label.trim(), url: current.button2.url.trim() });
       }
 
-      // Tooltips resolve automatically in the backend; only the game name travels.
+      // Auto-resolve tooltips silently
       const largeText = current.activityName?.trim() || current.largeText?.trim() || "LunarQuest";
       let smallImage = current.smallImage?.trim() || undefined;
       let smallText = current.smallText?.trim() || undefined;
 
+      // Ensure platform badge on console if not customized
       if (currentPlatform !== "desktop") {
         if (!smallImage || smallImage === CONSOLE_PLATFORMS[currentPlatform]?.badgeUrl) {
           smallImage = CONSOLE_PLATFORMS[currentPlatform]?.badgeUrl;
@@ -631,6 +592,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
         }
       }
 
+      // Strip any data: or blob: URIs
       if (smallImage?.startsWith("data:") || smallImage?.startsWith("blob:")) {
         smallImage = undefined;
       }
@@ -639,52 +601,25 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
         largeImage = undefined;
       }
 
-      // Dynamic Real ID lookup first:
-      // a) Check activeQuests (GTA VI has an active campaign with official app id and assets)
-      // b) Check local game catalog / presets
-      let resolvedAppId = current.appId?.trim() || "";
-      const currentName = current.activityName?.trim() || "";
-      let isCatalogMatched = false;
-
-      const questMatch = activeQuests.find(
-        (q) =>
-          q.name.toLowerCase() === currentName.toLowerCase() ||
-          (resolvedAppId && q.id === resolvedAppId)
-      );
-      if (questMatch) {
-        resolvedAppId = questMatch.id;
-        isCatalogMatched = true;
-      } else if (
-        currentName.toLowerCase().includes("grand theft auto vi") ||
-        currentName.toLowerCase() === "gta vi" ||
-        currentName.toLowerCase() === "gta 6"
-      ) {
-        resolvedAppId = "1445160676522856458";
-        isCatalogMatched = true;
-      } else if (resolvedAppId && resolvedAppId !== "1261405904797044819") {
-        isCatalogMatched = true;
-      }
-
-      // Ban Space Marine 2 ID (1261405904797044819) forever from GTA VI or unindexed games
-      if (resolvedAppId === "1261405904797044819") {
-        resolvedAppId = "1445160676522856458";
-      }
-
-      // camelCase payload matching the Rust ActivityPayload aliases 1:1.
+      // 100% Dual-Key Aligned Payload (camelCase + snake_case alias)
       const payload = {
-        clientId: resolvedAppId,
+        clientId: current.appId?.trim() || "",
+        client_id: current.appId?.trim() || "",
         name: current.activityName?.trim() || undefined,
         activityType: current.activityType,
-        statusDisplayType: isCatalogMatched ? 0 : 2,
         platform: currentPlatform !== "desktop" ? currentPlatform : undefined,
         details: current.details?.trim() || undefined,
         state: current.state?.trim() || undefined,
         largeImageKey: largeImage,
+        large_image_key: largeImage,
         largeImageText: largeText,
+        large_image_text: largeText,
         smallImageKey: smallImage,
+        small_image_key: smallImage,
         smallImageText: smallText,
-        startTimestamp: broadcastTimestamps.start,
-        endTimestamp: broadcastTimestamps.end,
+        small_image_text: smallText,
+        startTimestamp: computedTimestamps.start,
+        endTimestamp: computedTimestamps.end,
         partyCurrent: current.partyEnabled ? current.partyCurrent : undefined,
         partyMax: current.partyEnabled ? current.partyMax : undefined,
         buttons: buttons.length > 0 ? buttons : undefined,
@@ -702,6 +637,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     }
   };
 
+  // Stop broadcasting presence
   const handleStop = async () => {
     setIsBroadcasting(true);
     try {
@@ -716,17 +652,17 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     }
   };
 
-  // Vault management.
+  // Profile management helpers
   const handleSaveProfile = () => {
     const existingIndex = vault.findIndex((p) => p.id === current.id);
     if (existingIndex >= 0) {
       const updated = [...vault];
       updated[existingIndex] = current;
       setVault(updated);
-      showToast(`Updated "${current.name}" in the vault.`, "success");
+      showToast(`Updated "${current.name}" in Vault.`, "success");
     } else {
       setVault((prev) => [current, ...prev]);
-      showToast(`Saved "${current.name}" to the vault.`, "success");
+      showToast(`Saved "${current.name}" to Vault.`, "success");
     }
   };
 
@@ -749,7 +685,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     if (current.id === id) {
       setCurrent(filtered[0]);
     }
-    showToast("Profile removed from the vault.", "info");
+    showToast("Profile removed from Vault.", "info");
   };
 
   const handleExportJson = () => {
@@ -762,8 +698,8 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
       link.click();
       URL.revokeObjectURL(url);
       showToast("Exported LARP profiles JSON.", "success");
-    } catch {
-      showToast("Export failed.", "error");
+    } catch (err) {
+      showToast(`Export error: ${String(err)}`, "error");
     }
   };
 
@@ -778,438 +714,422 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
         if (Array.isArray(parsed) && parsed.length > 0) {
           setVault(parsed);
           setCurrent(parsed[0]);
-          showToast(`Imported ${parsed.length} profiles into the vault.`, "success");
+          showToast(`Imported ${parsed.length} profiles into Vault.`, "success");
         } else {
           showToast("Invalid JSON profile list format.", "error");
         }
       } catch {
-        showToast("Failed to parse the JSON file.", "error");
+        showToast("Failed to parse JSON file.", "error");
       }
     };
     reader.readAsText(file);
     e.target.value = "";
   };
 
-  const isBroadcastLive =
-    activeBroadcastProfileId !== null && Boolean(ipcStatus?.is_connected);
-  const activeQuestQuickPicks = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return activeQuests
-      .filter((quest) => {
-        if (!query) return true;
-        return (
-          quest.name.toLowerCase().includes(query) ||
-          quest.id.includes(query) ||
-          (quest.questReward ?? "").toLowerCase().includes(query)
-        );
-      })
-      .slice(0, 4);
-  }, [activeQuests, searchQuery]);
-
-  const isPresetHours = (hours: number) =>
-    current.timeMode === "backdated" &&
-    current.backdateHours === hours &&
-    current.backdateMinutes === 0;
+  const isCurrentActiveBroadcast =
+    (activeBroadcastProfileId === current.id || !!activeBroadcastProfileId) && !!ipcStatus?.is_connected;
 
   return (
-    <div className="flex flex-1 flex-col gap-5 pb-16">
-      {/* View header */}
-      <header className="flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <span className="eyebrow">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                ipcStatus?.is_connected ? "live-dot bg-[var(--success)]" : "bg-[var(--text-tertiary)]"
-              }`}
-            />
-            Rich presence studio
-            <span className="eyebrow-rule" aria-hidden="true" />
-            <span className="text-[var(--text-secondary)]">25,296 games + custom titles</span>
-          </span>
-          <h1 className="mt-2 text-[20px] font-semibold tracking-tight text-[var(--text-primary)]">
-            LARP Studio
-          </h1>
-          <p className="mt-0.5 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">
+    <div className="mx-auto max-w-7xl space-y-6 pt-1 pb-16">
+      {/* View Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[var(--border-subtle)] pb-5">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/5">
+              <Sparkles className="h-4 w-4 text-[var(--text-primary)]" />
+            </div>
+            <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">LARP Studio</h1>
+            <span className="rounded border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
+              Rich Presence Studio
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-[var(--text-tertiary)]">
             Broadcast authentic console or PC presence, custom games, unreleased titles, and playtime to Discord.
           </p>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-1.5">
+        {/* Global Controls & Status */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Socket Indicator Pill */}
+          <div className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-1.5 text-xs">
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                ipcStatus?.is_connected ? "live-dot bg-[var(--success)]" : "bg-[var(--text-tertiary)]"
+              className={`h-2 w-2 rounded-full ${
+                ipcStatus?.is_connected ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]" : "bg-zinc-600"
               }`}
             />
-            <span className="font-mono text-[10.5px] text-[var(--text-secondary)]">
+            <span className="font-mono text-[11px] text-[var(--text-secondary)]">
               {ipcStatus?.is_connected
                 ? ipcStatus.socket_path
                   ? ipcStatus.socket_path.split("/").pop() || "Connected"
                   : "Active"
-                : "Socket ready"}
+                : "Disconnected"}
             </span>
           </div>
-          <Button compact onClick={handleSaveProfile} icon={<Check className="h-3.5 w-3.5" />}>
-            Save
+
+          <Button variant="secondary" compact onClick={handleSaveProfile}>
+            <Check className="h-3.5 w-3.5 mr-1.5 text-emerald-400" />
+            Save Profile
           </Button>
-          <Button compact onClick={handleSaveAsNew} icon={<Copy className="h-3.5 w-3.5" />}>
-            Duplicate
+
+          <Button variant="secondary" compact onClick={handleSaveAsNew}>
+            <Copy className="h-3.5 w-3.5 mr-1.5" />
+            Save As New
           </Button>
-          <Button compact onClick={handleExportJson} icon={<Download className="h-3.5 w-3.5" />} aria-label="Export vault JSON" />
+
+          <Button variant="secondary" compact onClick={handleExportJson} title="Export Vault JSON">
+            <Download className="h-3.5 w-3.5" />
+          </Button>
+
           <label className="cursor-pointer">
             <input type="file" accept=".json" onChange={handleImportJson} className="hidden" />
-            <span
-              className="flex h-[26px] w-[34px] items-center justify-center rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-              title="Import vault JSON"
+            <div
+              className="flex h-8 w-8 items-center justify-center rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              title="Import Vault JSON"
             >
               <Upload className="h-3.5 w-3.5" />
-            </span>
+            </div>
           </label>
         </div>
-      </header>
+      </div>
 
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
-        {/* LEFT: 4-card consumer composer */}
-        <div className="space-y-4 xl:col-span-7">
-          {/* CARD 1 — Game & platform spoofer */}
-          <section className="step-card p-4">
+      {/* Preset Vault Strip */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">
+            Saved Loadouts &amp; Curated Presets
+          </span>
+          <span className="font-mono text-[10px] text-[var(--text-tertiary)]">{vault.length} profiles</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {vault.map((preset) => {
+            const isSelected = preset.id === current.id;
+            const isBroadcastingThis = activeBroadcastProfileId === preset.id && ipcStatus?.is_connected;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => setCurrent(preset)}
+                className={`group relative flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all ${
+                  isSelected
+                    ? "border-white/30 bg-white/10 text-white font-medium shadow-sm"
+                    : "border-white/5 bg-zinc-900/60 text-zinc-400 hover:border-white/15 hover:bg-zinc-900 hover:text-zinc-200"
+                }`}
+              >
+                {isBroadcastingThis ? (
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                ) : (
+                  <span className="h-1.5 w-1.5 rounded-full bg-zinc-600" />
+                )}
+                <span>{preset.name}</span>
+                {vault.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteProfile(preset.id);
+                    }}
+                    className="ml-1 opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-rose-400 transition-opacity"
+                    title="Delete profile"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 2-Column Split Workspace */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
+        {/* LEFT COLUMN: Ultra-Clean 4-Card Consumer Composer (7 Cols) */}
+        <div className="lg:col-span-7 space-y-5">
+          {/* CARD 1: Game & Platform */}
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-base)] p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="step-index">01</span>
-                <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
-                  Game &amp; platform
-                </span>
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                <Gamepad2 className="h-4 w-4 text-cyan-400" />
+                <span>Step 1 · Game &amp; Platform</span>
               </div>
-              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
-                Spoofer
-              </span>
+              <span className="font-mono text-[10px] text-zinc-500">25,296 Games + Custom</span>
             </div>
 
-            <div ref={searchAnchorRef} className="relative mt-3.5">
-              <div className="flex items-center gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 shadow-[inset_0_1px_2px_rgba(0,0,0,0.16)] focus-within:border-[var(--border-strong)]">
-                <Search className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
-                <input
-                  ref={gameInputRef}
-                  value={searchQuery.length > 0 ? searchQuery : current.activityName || ""}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setCurrent((prev) => ({ ...prev, activityName: e.target.value }));
-                  }}
-                  onFocus={() => {
-                    if (searchQuery.trim().length > 0 || activeQuestQuickPicks.length > 0) {
-                      setIsSearchOpen(true);
-                    }
-                  }}
-                  onClick={() => {
-                    if (searchQuery.trim().length > 0 || activeQuestQuickPicks.length > 0) {
-                      setIsSearchOpen(true);
-                    }
-                  }}
-                  placeholder="Search GTA VI, Valorant, Half-Life 3, or any game..."
-                  className="h-[var(--control-height)] min-w-0 flex-1 border-0 bg-transparent font-mono text-[12px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-tertiary)]"
-                  aria-label="Search games or type a custom title"
-                />
-                {isSearchingCatalog && (
-                  <span className="h-3 w-3 shrink-0 animate-spin rounded-full border border-[var(--border-strong)] border-t-[var(--text-primary)]" />
-                )}
-              </div>
-
-              <Popover
-                anchor={searchAnchorRef.current}
-                open={isSearchOpen}
-                onClose={() => setIsSearchOpen(false)}
-                ariaLabel="Game search results"
+            {/* Instant Catalog Search Input */}
+            <div ref={searchContainerRef} className="relative">
+              <Field
+                label="Choose a game or type any custom title"
+                hint="Selecting a game auto-attaches its verified Discord artwork silently"
               >
-                <div className="p-1.5">
-                  {activeQuestQuickPicks.length > 0 && (
-                    <>
-                      <div className="px-2 pb-1 pt-1 font-mono text-[8px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
-                        Live quests
-                      </div>
-                      {activeQuestQuickPicks.map((quest) => (
-                        <button
-                          key={quest.id}
-                          type="button"
-                          onClick={() => handleSelectLiveQuest(quest)}
-                          className="flex w-full items-center justify-between gap-3 rounded px-2 py-2 text-left text-[11px] transition-colors hover:bg-[var(--surface-hover)]"
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--success)]" />
-                            <span className="truncate font-medium text-[var(--text-primary)]">
-                              {quest.name}
-                            </span>
-                          </span>
-                          <span className="shrink-0 font-mono text-[9px] text-[var(--text-tertiary)]">
-                            {quest.questReward ?? "Live"}
-                          </span>
-                        </button>
-                      ))}
-                    </>
+                <div className="relative">
+                  <Input
+                    ref={gameInputRef}
+                    value={searchQuery.length > 0 ? searchQuery : current.activityName || ""}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setCurrent((prev) => ({ ...prev, activityName: e.target.value }));
+                    }}
+                    onFocus={() => {
+                      if (searchQuery.trim().length > 0) setIsSearchOpen(true);
+                    }}
+                    placeholder="Search 25,296 games or type custom title (e.g. GTA VI, Valorant, Half-Life 3)..."
+                    className="pl-9 pr-9"
+                  />
+                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-zinc-500 pointer-events-none" />
+                  {isSearchingCatalog && (
+                    <div className="absolute right-3 top-3 h-3 w-3 rounded-full border-2 border-white/20 border-t-white animate-spin" />
                   )}
+                </div>
+              </Field>
 
-                  {searchResults.length > 0 && (
-                    <div className="px-2 pb-1 pt-1 font-mono text-[8px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
-                      Catalog · {searchResults.length} matches
-                    </div>
-                  )}
+              {/* Dropdown Results */}
+              {isSearchOpen && (
+                <div className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-lg border border-white/10 bg-[#121214] p-1.5 shadow-2xl backdrop-blur-xl">
                   {searchResults.map((game) => (
                     <button
                       key={game.id}
                       type="button"
                       onClick={() => handleSelectGame(game)}
-                      className="flex w-full items-center justify-between gap-3 rounded px-2 py-2 text-left text-[11px] transition-colors hover:bg-[var(--surface-hover)]"
+                      className="flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-xs transition-colors hover:bg-white/10"
                     >
-                      <span className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         {game.icon_hash ? (
                           <img
                             src={`https://cdn.discordapp.com/app-icons/${game.id}/${game.icon_hash}.png`}
                             alt=""
-                            className="h-6 w-6 shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] object-cover"
+                            className="h-6 w-6 rounded bg-zinc-800 object-cover shrink-0"
+                            onError={(e) => {
+                              (e.target as HTMLElement).style.display = "none";
+                            }}
                           />
                         ) : (
-                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] font-mono text-[9px] text-[var(--text-tertiary)]">
+                          <div className="flex h-6 w-6 items-center justify-center rounded bg-zinc-800 font-mono text-[10px] text-zinc-400 shrink-0">
                             {game.name.slice(0, 2).toUpperCase()}
-                          </span>
+                          </div>
                         )}
-                        <span className="truncate font-medium text-[var(--text-primary)]">{game.name}</span>
-                      </span>
-                      <span className="shrink-0 font-mono text-[9px] text-[var(--text-tertiary)]">{game.id}</span>
+                        <span className="truncate font-medium text-white">{game.name}</span>
+                      </div>
+                      <span className="font-mono text-[10px] text-zinc-500 shrink-0">{game.id}</span>
                     </button>
                   ))}
 
+                  {/* Custom Title Option */}
                   {searchQuery.trim().length > 0 && (
                     <button
                       type="button"
                       onClick={() => handleUseCustomTitle(searchQuery.trim())}
-                      className="mt-1 flex w-full items-center gap-2 border-t border-[var(--border-subtle)] px-2 pb-1 pt-2 text-left text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--text-secondary)]"
+                      className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-xs transition-colors hover:bg-white/10 text-cyan-400 font-medium border-t border-white/5"
                     >
                       <Plus className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">
-                        Use &quot;{searchQuery.trim()}&quot; as a custom title
+                        Use <strong>&quot;{searchQuery.trim()}&quot;</strong> as Custom Game Title
                       </span>
                     </button>
                   )}
                 </div>
-              </Popover>
+              )}
             </div>
 
-            <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {(["desktop", "ps5", "xbox", "ps4"] as LarpPlatform[]).map((plt) => {
-                const conf = CONSOLE_PLATFORMS[plt];
-                const Icon = conf.icon;
-                const isSelected = currentPlatform === plt;
-                return (
-                  <button
-                    key={plt}
-                    type="button"
-                    onClick={() => handleSelectPlatform(plt)}
-                    className="larp-chip justify-center"
-                    data-active={isSelected}
-                    aria-pressed={isSelected}
-                    title={conf.label}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    {conf.shortLabel}
-                  </button>
-                );
-              })}
+            {/* 1-Click Platform Selector Pills */}
+            <div className="space-y-1.5 pt-1">
+              <label className="text-xs font-medium text-[var(--text-secondary)]">Platform Spoofer</label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(["desktop", "ps5", "xbox", "ps4"] as LarpPlatform[]).map((plt) => {
+                  const conf = CONSOLE_PLATFORMS[plt];
+                  const Icon = conf.icon;
+                  const isSelected = currentPlatform === plt;
+                  return (
+                    <button
+                      key={plt}
+                      type="button"
+                      onClick={() => handleSelectPlatform(plt)}
+                      className={`flex items-center justify-center gap-2 rounded-lg border py-2 px-3 text-xs font-mono transition-all ${
+                        isSelected
+                          ? "border-cyan-500/50 bg-cyan-500/15 text-white font-medium shadow-sm"
+                          : "border-white/10 bg-white/5 text-zinc-400 hover:text-white hover:bg-white/10"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{conf.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="mt-3.5">
+            {/* Activity Type Selector */}
+            <div className="space-y-1.5 pt-1">
+              <label className="text-xs font-medium text-[var(--text-secondary)]">Activity Status</label>
               <SegmentedControl
-                ariaLabel="Activity type"
+                ariaLabel="Activity Type"
                 value={String(current.activityType) as "0" | "2" | "3" | "5"}
                 onChange={(val) => setCurrent({ ...current, activityType: Number(val) as 0 | 2 | 3 | 5 })}
                 options={[
                   { value: "0", label: "Playing" },
-                  { value: "3", label: "Watching" },
                   { value: "2", label: "Listening" },
+                  { value: "3", label: "Watching" },
                   { value: "5", label: "Competing" },
                 ]}
               />
             </div>
+          </div>
 
-            <div className="mt-3.5 border-t border-[var(--border-subtle)] pt-3">
-              <div className="flex items-center justify-between">
-                <span className="section-label">Launch-day presets</span>
-                <span className="font-mono text-[8.5px] text-[var(--text-tertiary)]">
-                  {CURATED_PRESETS.length} curated
-                </span>
-              </div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {CURATED_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => {
-                      setCurrent(preset);
-                      showToast(`Loaded preset "${preset.name}".`, "info");
-                    }}
-                    className="larp-chip"
-                    data-active={current.id === preset.id}
-                  >
-                    {current.id === preset.id && <Check className="h-3 w-3 shrink-0" />}
-                    {preset.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* CARD 2 — Status lines */}
-          <section className="step-card p-4">
+          {/* CARD 2: Status Text */}
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-base)] p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="step-index">02</span>
-                <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
-                  Status lines
-                </span>
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                <Layers className="h-4 w-4 text-emerald-400" />
+                <span>Step 2 · Status Text</span>
               </div>
-              <button
-                type="button"
-                onClick={() => setCurrent({ ...current, partyEnabled: !current.partyEnabled })}
-                className="larp-chip"
-                data-active={current.partyEnabled}
-                aria-pressed={current.partyEnabled}
-                title="Toggle squad size display"
-              >
-                <Users className="h-3 w-3 shrink-0" />
-                {current.partyEnabled
-                  ? `Squad (${current.partyCurrent}/${current.partyMax})`
-                  : "Squad"}
-              </button>
+
+              {/* Inline Squad Size Toggle Pill */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCurrent({ ...current, partyEnabled: !current.partyEnabled })}
+                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-mono transition-colors ${
+                    current.partyEnabled
+                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                      : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                  }`}
+                  title="Toggle party size display"
+                >
+                  <Users className="h-3 w-3" />
+                  <span>
+                    {current.partyEnabled ? `Squad (${current.partyCurrent}/${current.partyMax})` : "+ Squad Size"}
+                  </span>
+                </button>
+
+                {current.partyEnabled && (
+                  <div className="flex items-center gap-1.5 text-xs font-mono text-zinc-400 bg-zinc-900/80 px-2 py-0.5 rounded border border-white/5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={99}
+                      value={current.partyCurrent}
+                      onChange={(e) =>
+                        setCurrent({
+                          ...current,
+                          partyCurrent: Math.max(1, parseInt(e.target.value) || 1),
+                        })
+                      }
+                      className="w-10 rounded border border-white/10 bg-black px-1 py-0.5 text-center text-white text-xs"
+                      title="Current squad size"
+                    />
+                    <span>/</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={99}
+                      value={current.partyMax}
+                      onChange={(e) =>
+                        setCurrent({
+                          ...current,
+                          partyMax: Math.max(1, parseInt(e.target.value) || 1),
+                        })
+                      }
+                      className="w-10 rounded border border-white/10 bg-black px-1 py-0.5 text-center text-white text-xs"
+                      title="Max squad size"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
-            <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-medium text-[var(--text-secondary)]" htmlFor="larp-top-line">
-                  Top line
-                </label>
-                <input
-                  id="larp-top-line"
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field label="Top Line (Optional)" hint="Leave blank for a pure PSN console look">
+                <Input
                   ref={topLineRef}
                   value={current.details}
                   onChange={(e) => setCurrent({ ...current, details: e.target.value })}
-                  placeholder="Story Mode — Leonida"
+                  placeholder="e.g. Story Mode — Leonida"
                   maxLength={128}
-                  className="ui-input"
                 />
-                <p className="text-[9px] text-[var(--text-tertiary)]">
-                  Leave blank for a pure PSN / Xbox console look.
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-medium text-[var(--text-secondary)]" htmlFor="larp-bottom-line">
-                  Bottom line
-                </label>
-                <input
-                  id="larp-bottom-line"
+              </Field>
+
+              <Field label="Bottom Line (Optional)" hint="e.g. Vice City or In Lobby">
+                <Input
                   ref={bottomLineRef}
                   value={current.state}
                   onChange={(e) => setCurrent({ ...current, state: e.target.value })}
+                  placeholder="e.g. Vice City"
                   maxLength={128}
-                  className="ui-input"
-                  placeholder="Vice City"
                 />
-                <p className="text-[9px] text-[var(--text-tertiary)]">Location, chapter, or lobby.</p>
-              </div>
+              </Field>
             </div>
+          </div>
 
-            {current.partyEnabled && (
-              <div className="mt-3 flex items-center gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-2">
-                <Users className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
-                <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
-                  Squad
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  max={99}
-                  value={current.partyCurrent}
-                  onChange={(e) =>
-                    setCurrent({ ...current, partyCurrent: Math.max(1, parseInt(e.target.value) || 1) })
-                  }
-                  className="ui-input h-7 w-14 text-center"
-                  title="Current squad size"
-                  aria-label="Current squad size"
-                />
-                <span className="font-mono text-[10px] text-[var(--text-tertiary)]">/</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={99}
-                  value={current.partyMax}
-                  onChange={(e) =>
-                    setCurrent({ ...current, partyMax: Math.max(1, parseInt(e.target.value) || 1) })
-                  }
-                  className="ui-input h-7 w-14 text-center"
-                  title="Max squad size"
-                  aria-label="Max squad size"
-                />
-              </div>
-            )}
-          </section>
-
-          {/* CARD 3 — Time machine */}
-          <section ref={timeSectionRef} className="step-card p-4">
+          {/* CARD 3: Fake Playtime */}
+          <div ref={timeSectionRef} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-base)] p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="step-index">03</span>
-                <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
-                  Time machine
-                </span>
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                <Clock className="h-4 w-4 text-purple-400" />
+                <span>Step 3 · Fake Playtime</span>
               </div>
-              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
-                {previewClock ?? "Hidden"}
-              </span>
+              <span className="font-mono text-[10px] text-zinc-500">1-Click Presets</span>
             </div>
 
-            <div className="mt-3.5 flex flex-wrap gap-2">
+            {/* 1-Click Playtime Chips */}
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setCurrent({ ...current, timeMode: "elapsed" });
                   setShowCustomTimeInputs(false);
                 }}
-                className="larp-chip"
-                data-active={current.timeMode === "elapsed"}
+                className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-mono transition-all ${
+                  current.timeMode === "elapsed"
+                    ? "border-purple-500/50 bg-purple-500/15 text-white font-medium shadow-sm"
+                    : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                }`}
               >
-                <Clock className="h-3 w-3 shrink-0" />
-                Live (00:00)
+                <span>Live (00:00)</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => {
                   setCurrent({ ...current, timeMode: "backdated", backdateHours: 2, backdateMinutes: 0 });
                   setShowCustomTimeInputs(false);
                 }}
-                className="larp-chip"
-                data-active={isPresetHours(2)}
+                className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-mono transition-all ${
+                  current.timeMode === "backdated" && current.backdateHours === 2 && current.backdateMinutes === 0
+                    ? "border-purple-500/50 bg-purple-500/15 text-white font-medium shadow-sm"
+                    : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                }`}
               >
-                +2h
+                <span>+2 Hours</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => {
                   setCurrent({ ...current, timeMode: "backdated", backdateHours: 12, backdateMinutes: 0 });
                   setShowCustomTimeInputs(false);
                 }}
-                className="larp-chip"
-                data-active={isPresetHours(12)}
+                className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-mono transition-all ${
+                  current.timeMode === "backdated" && current.backdateHours === 12 && current.backdateMinutes === 0
+                    ? "border-purple-500/50 bg-purple-500/15 text-white font-medium shadow-sm"
+                    : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                }`}
               >
-                +12h
+                <span>+12 Hours</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => {
                   setCurrent({ ...current, timeMode: "backdated", backdateHours: 100, backdateMinutes: 0 });
                   setShowCustomTimeInputs(false);
                 }}
-                className="larp-chip"
-                data-active={isPresetHours(100)}
+                className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-mono transition-all ${
+                  current.timeMode === "backdated" && current.backdateHours === 100 && current.backdateMinutes === 0
+                    ? "border-purple-500/50 bg-purple-500/15 text-white font-medium shadow-sm"
+                    : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                }`}
               >
-                +100h
+                <span>+100 Hours</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => {
@@ -1218,44 +1138,46 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                     setCurrent({ ...current, timeMode: "backdated", backdateHours: 5, backdateMinutes: 0 });
                   }
                 }}
-                className="larp-chip"
-                data-active={
+                className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-mono transition-all ${
                   showCustomTimeInputs ||
                   current.timeMode === "countdown" ||
                   (current.timeMode === "backdated" && ![2, 12, 100].includes(current.backdateHours))
-                }
+                    ? "border-purple-500/50 bg-purple-500/15 text-white font-medium shadow-sm"
+                    : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                }`}
               >
-                Custom
+                <span>Custom...</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => {
                   setCurrent({ ...current, timeMode: "off" });
                   setShowCustomTimeInputs(false);
                 }}
-                className="larp-chip"
-                data-active={current.timeMode === "off"}
+                className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-mono transition-all ${
+                  current.timeMode === "off"
+                    ? "border-purple-500/50 bg-purple-500/15 text-white font-medium shadow-sm"
+                    : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                }`}
               >
-                Hidden
+                <span>Hidden</span>
               </button>
             </div>
 
+            {/* Custom Time Sub-Editor */}
             {(showCustomTimeInputs ||
               (current.timeMode === "backdated" && ![2, 12, 100].includes(current.backdateHours)) ||
               current.timeMode === "countdown") && (
-              <div className="mt-3 space-y-3 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5">
+              <div className="rounded-lg border border-white/5 bg-zinc-900/50 p-3.5 space-y-3 pt-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10.5px] font-medium text-[var(--text-primary)]">
-                    Fine-tune playtime or countdown
-                  </span>
+                  <span className="text-xs text-zinc-300 font-medium">Fine-tune playtime or countdown</span>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => setCurrent({ ...current, timeMode: "backdated" })}
-                      className={`rounded px-2 py-0.5 font-mono text-[10px] transition-colors ${
-                        current.timeMode === "backdated"
-                          ? "bg-[var(--text-primary)] text-[var(--text-inverted)]"
-                          : "text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
+                      className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors ${
+                        current.timeMode === "backdated" ? "bg-white/15 text-white" : "text-zinc-500 hover:text-zinc-300"
                       }`}
                     >
                       Backdate
@@ -1263,10 +1185,8 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                     <button
                       type="button"
                       onClick={() => setCurrent({ ...current, timeMode: "countdown" })}
-                      className={`rounded px-2 py-0.5 font-mono text-[10px] transition-colors ${
-                        current.timeMode === "countdown"
-                          ? "bg-[var(--text-primary)] text-[var(--text-inverted)]"
-                          : "text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
+                      className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors ${
+                        current.timeMode === "countdown" ? "bg-white/15 text-white" : "text-zinc-500 hover:text-zinc-300"
                       }`}
                     >
                       Countdown
@@ -1275,12 +1195,8 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                 </div>
 
                 {current.timeMode === "countdown" ? (
-                  <div className="space-y-1.5">
-                    <label className="text-[10.5px] text-[var(--text-secondary)]" htmlFor="larp-countdown">
-                      Minutes remaining — Discord shows &quot;XX:XX remaining&quot;
-                    </label>
-                    <input
-                      id="larp-countdown"
+                  <Field label="Minutes Remaining (Countdown)" hint="Discord displays 'XX:XX remaining'">
+                    <Input
                       type="number"
                       min={1}
                       max={1440}
@@ -1291,17 +1207,12 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                           countdownMinutes: Math.max(1, parseInt(e.target.value) || 1),
                         })
                       }
-                      className="ui-input w-32 font-mono"
                     />
-                  </div>
+                  </Field>
                 ) : (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <label className="text-[10.5px] text-[var(--text-secondary)]" htmlFor="larp-hours">
-                        Hours elapsed
-                      </label>
-                      <input
-                        id="larp-hours"
+                  <div className="grid grid-cols-2 gap-4">
+                    <Field label="Hours Elapsed">
+                      <Input
                         type="number"
                         min={0}
                         max={999}
@@ -1312,15 +1223,10 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                             backdateHours: Math.max(0, parseInt(e.target.value) || 0),
                           })
                         }
-                        className="ui-input w-28 font-mono"
                       />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-[10.5px] text-[var(--text-secondary)]" htmlFor="larp-minutes">
-                        Minutes elapsed
-                      </label>
-                      <input
-                        id="larp-minutes"
+                    </Field>
+                    <Field label="Minutes Elapsed">
+                      <Input
                         type="number"
                         min={0}
                         max={59}
@@ -1331,49 +1237,41 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                             backdateMinutes: Math.min(59, Math.max(0, parseInt(e.target.value) || 0)),
                           })
                         }
-                        className="ui-input w-28 font-mono"
                       />
-                    </div>
+                    </Field>
                   </div>
                 )}
               </div>
             )}
-          </section>
+          </div>
 
-          {/* CARD 4 — Cover art & optional links */}
-          <section className="step-card p-4">
+          {/* CARD 4: Cover Art & Optional Buttons */}
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-base)] p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="step-index">04</span>
-                <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
-                  Cover art &amp; links
-                </span>
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                <ImageIcon className="h-4 w-4 text-amber-400" />
+                <span>Step 4 · Cover Art &amp; Profile Buttons</span>
               </div>
-              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
-                Visuals
-              </span>
+              <span className="font-mono text-[10px] text-zinc-500">Visuals &amp; Links</span>
             </div>
 
-            <div className="mt-3.5 space-y-1.5">
-              <label className="text-[11px] font-medium text-[var(--text-secondary)]" htmlFor="larp-artwork">
-                Custom image or GIF URL
-              </label>
-              <input
-                id="larp-artwork"
+            {/* Custom Image or GIF URL Input */}
+            <Field
+              label="Custom Image or GIF URL (optional)"
+              hint="Uses official game icon automatically if left blank. Accepts direct https:// image, GIF, or Tenor URLs"
+            >
+              <Input
                 ref={artworkInputRef}
                 value={current.largeImage}
                 onChange={(e) => setCurrent({ ...current, largeImage: e.target.value })}
-                placeholder="https://... (official game icon is used when blank)"
-                className="ui-input font-mono"
+                placeholder="https://... or discord_asset_key (uses official icon if blank)"
               />
-              <p className="text-[9px] text-[var(--text-tertiary)]">
-                Accepts a direct https image or GIF. The official Discord game icon fills in automatically.
-              </p>
-            </div>
+            </Field>
 
-            <div className="mt-3.5">
-              <span className="text-[11px] font-medium text-[var(--text-secondary)]">Corner badge</span>
-              <div className="mt-2 flex flex-wrap gap-2">
+            {/* 1-Click Corner Badge Selector */}
+            <div className="space-y-1.5 pt-1">
+              <label className="text-xs font-medium text-[var(--text-secondary)]">Corner Status Badge</label>
+              <div className="flex flex-wrap gap-2">
                 {currentPlatform !== "desktop" && (
                   <button
                     type="button"
@@ -1385,20 +1283,28 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                         smallText: conf.badgeText || "",
                       });
                     }}
-                    className="larp-chip"
-                    data-active={current.smallImage === CONSOLE_PLATFORMS[currentPlatform]?.badgeUrl}
+                    className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-mono transition-all ${
+                      current.smallImage === CONSOLE_PLATFORMS[currentPlatform]?.badgeUrl
+                        ? "border-cyan-500/50 bg-cyan-500/15 text-white font-medium"
+                        : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                    }`}
                   >
-                    Auto console badge
+                    <span>Auto Platform ({CONSOLE_PLATFORMS[currentPlatform].shortLabel})</span>
                   </button>
                 )}
+
                 <button
                   type="button"
                   onClick={() => setCurrent({ ...current, smallImage: "", smallText: "" })}
-                  className="larp-chip"
-                  data-active={!current.smallImage}
+                  className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-mono transition-all ${
+                    !current.smallImage
+                      ? "border-amber-500/50 bg-amber-500/15 text-white font-medium"
+                      : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                  }`}
                 >
-                  None
+                  <span>None</span>
                 </button>
+
                 <button
                   type="button"
                   onClick={() =>
@@ -1408,12 +1314,16 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                       smallText: PRESET_BADGES.LIVE.text,
                     })
                   }
-                  className="larp-chip"
-                  data-active={current.smallImage === PRESET_BADGES.LIVE.url}
+                  className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-mono transition-all ${
+                    current.smallImage === PRESET_BADGES.LIVE.url
+                      ? "border-amber-500/50 bg-amber-500/15 text-white font-medium"
+                      : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                  }`}
                 >
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-                  LIVE
+                  <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+                  <span>LIVE</span>
                 </button>
+
                 <button
                   type="button"
                   onClick={() =>
@@ -1423,11 +1333,16 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                       smallText: PRESET_BADGES.RANKED.text,
                     })
                   }
-                  className="larp-chip"
-                  data-active={current.smallImage === PRESET_BADGES.RANKED.url}
+                  className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-mono transition-all ${
+                    current.smallImage === PRESET_BADGES.RANKED.url
+                      ? "border-amber-500/50 bg-amber-500/15 text-white font-medium"
+                      : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                  }`}
                 >
-                  RANKED
+                  <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
+                  <span>RANKED</span>
                 </button>
+
                 <button
                   type="button"
                   onClick={() =>
@@ -1437,124 +1352,137 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                       smallText: PRESET_BADGES.DEV.text,
                     })
                   }
-                  className="larp-chip"
-                  data-active={current.smallImage === PRESET_BADGES.DEV.url}
+                  className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-mono transition-all ${
+                    current.smallImage === PRESET_BADGES.DEV.url
+                      ? "border-amber-500/50 bg-amber-500/15 text-white font-medium"
+                      : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                  }`}
                 >
-                  DEV
+                  <span className="h-1.5 w-1.5 rounded-full bg-purple-400" />
+                  <span>DEV</span>
                 </button>
               </div>
             </div>
 
-            <div className="mt-3.5 border-t border-[var(--border-subtle)] pt-3">
-              <button
-                type="button"
-                onClick={() => setLinksOpen((value) => !value)}
-                className="larp-chip w-full justify-between"
-                data-active={current.buttonsEnabled}
-                aria-expanded={linksOpen || current.buttonsEnabled}
-              >
-                <span className="flex items-center gap-2">
-                  <Link2 className="h-3 w-3 shrink-0" />
-                  {current.buttonsEnabled ? "Profile link buttons on" : "Profile link buttons"}
-                </span>
-                <span className="font-mono text-[9px] opacity-70">
-                  {currentPlatform === "desktop" ? "1-2 links" : "off on consoles"}
-                </span>
-              </button>
-
-              {(linksOpen || current.buttonsEnabled) && (
-                <div className="mt-3 space-y-3">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <label className="text-[10.5px] text-[var(--text-secondary)]" htmlFor="larp-btn1-label">
-                        Button label (max 32 chars)
-                      </label>
-                      <input
-                        id="larp-btn1-label"
-                        ref={button1LabelRef}
-                        value={current.button1.label}
-                        onFocus={() => setCurrent((prev) => ({ ...prev, buttonsEnabled: true }))}
-                        onChange={(e) =>
-                          setCurrent({ ...current, button1: { ...current.button1, label: e.target.value } })
-                        }
-                        placeholder="Join Game Server"
-                        maxLength={32}
-                        className="ui-input"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-[10.5px] text-[var(--text-secondary)]" htmlFor="larp-btn1-url">
-                        Destination URL (https://)
-                      </label>
-                      <input
-                        id="larp-btn1-url"
-                        value={current.button1.url}
-                        onFocus={() => setCurrent((prev) => ({ ...prev, buttonsEnabled: true }))}
-                        onChange={(e) =>
-                          setCurrent({ ...current, button1: { ...current.button1, url: e.target.value } })
-                        }
-                        placeholder="https://discord.gg/..."
-                        className="ui-input font-mono"
-                      />
-                    </div>
+            {/* Profile Buttons Toggle & Sub-Editor */}
+            <div className="border-t border-[var(--border-subtle)] pt-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                    <Link2 className="h-3.5 w-3.5 text-sky-400" />
+                    <span>Profile Buttons (1–2 links)</span>
                   </div>
-
-                  <div className="flex items-center justify-between rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-2">
-                    <span className="text-[10.5px] text-[var(--text-secondary)]">Second button</span>
-                    <Switch
-                      checked={current.button2Enabled}
-                      onCheckedChange={(checked) => setCurrent({ ...current, button2Enabled: checked })}
-                      label="Enable second button"
-                    />
-                  </div>
-
-                  {current.button2Enabled && (
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <input
-                        value={current.button2.label}
-                        onChange={(e) =>
-                          setCurrent({ ...current, button2: { ...current.button2, label: e.target.value } })
-                        }
-                        placeholder="View website"
-                        maxLength={32}
-                        className="ui-input"
-                        aria-label="Second button label"
-                      />
-                      <input
-                        value={current.button2.url}
-                        onChange={(e) =>
-                          setCurrent({ ...current, button2: { ...current.button2, url: e.target.value } })
-                        }
-                        placeholder="https://..."
-                        className="ui-input font-mono"
-                        aria-label="Second button URL"
-                      />
-                    </div>
-                  )}
-
-                  <p className="text-[9px] leading-4 text-[var(--text-tertiary)]">
-                    Buttons are disabled automatically on PS5, Xbox, and PS4 presets so console spoofs stay
-                    100% authentic — turn them on here only if you want them.
+                  <p className="text-[11px] text-zinc-400 mt-0.5">
+                    Clickable buttons on your profile card (kept off on consoles for an authentic PSN/Xbox look).
                   </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCurrent({ ...current, buttonsEnabled: !current.buttonsEnabled })}
+                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-mono transition-colors ${
+                    current.buttonsEnabled
+                      ? "border-sky-500/40 bg-sky-500/10 text-sky-400 font-medium"
+                      : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  <span>{current.buttonsEnabled ? "Buttons Enabled" : "+ Add Profile Buttons"}</span>
+                </button>
+              </div>
+
+              {current.buttonsEnabled && (
+                <div className="space-y-3 pt-1">
+                  {/* Button 1 */}
+                  <div className="rounded-lg border border-white/5 bg-zinc-900/40 p-3 space-y-2">
+                    <span className="font-mono text-[10px] text-zinc-400 uppercase">Primary Button</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Field label="Button Label (Max 32 Chars)">
+                        <Input
+                          ref={button1LabelRef}
+                          value={current.button1.label}
+                          onChange={(e) =>
+                            setCurrent({
+                              ...current,
+                              button1: { ...current.button1, label: e.target.value },
+                            })
+                          }
+                          placeholder="e.g. Join Game Server"
+                          maxLength={32}
+                        />
+                      </Field>
+                      <Field label="Destination URL (https://)">
+                        <Input
+                          value={current.button1.url}
+                          onChange={(e) =>
+                            setCurrent({
+                              ...current,
+                              button1: { ...current.button1, url: e.target.value },
+                            })
+                          }
+                          placeholder="https://discord.gg/..."
+                        />
+                      </Field>
+                    </div>
+                  </div>
+
+                  {/* Button 2 */}
+                  <div className="rounded-lg border border-white/5 bg-zinc-900/40 p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[10px] text-zinc-400 uppercase">Secondary Button (Optional)</span>
+                      <Switch
+                        checked={current.button2Enabled}
+                        onCheckedChange={(checked) => setCurrent({ ...current, button2Enabled: checked })}
+                        label="Enable second button"
+                      />
+                    </div>
+                    {current.button2Enabled && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <Field label="Button Label (Max 32 Chars)">
+                          <Input
+                            value={current.button2.label}
+                            onChange={(e) =>
+                              setCurrent({
+                                ...current,
+                                button2: { ...current.button2, label: e.target.value },
+                              })
+                            }
+                            placeholder="e.g. View Website"
+                            maxLength={32}
+                          />
+                        </Field>
+                        <Field label="Destination URL (https://)">
+                          <Input
+                            value={current.button2.url}
+                            onChange={(e) =>
+                              setCurrent({
+                                ...current,
+                                button2: { ...current.button2, url: e.target.value },
+                              })
+                            }
+                            placeholder="https://..."
+                          />
+                        </Field>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
-          </section>
+          </div>
         </div>
 
-        {/* RIGHT — sticky live preview + broadcast controls + loadouts */}
-        <div className="space-y-4 xl:col-span-5 xl:sticky xl:top-4">
-          <section className="step-card p-4">
+        {/* RIGHT COLUMN: Sticky Live Discord Profile Preview & Controls (5 Cols) */}
+        <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-4">
+          {/* Broadcast Action Card */}
+          <div className="rounded-xl border border-white/10 bg-gradient-to-b from-zinc-900 to-[#0c0c0e] p-5 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
-              <span className="section-label">Broadcast controls</span>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">Broadcast Controls</span>
               {ipcStatus?.available_slots && ipcStatus.available_slots.length > 1 && onSelectSocketSlot && (
-                <div className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--text-tertiary)]">
-                  <span>Slot</span>
+                <div className="flex items-center gap-1.5 font-mono text-[11px] text-zinc-400">
+                  <span>Slot:</span>
                   <select
                     value={preferredSocketSlot ?? ipcStatus.available_slots[0]}
                     onChange={(e) => onSelectSocketSlot(Number(e.target.value))}
-                    className="ui-select h-6 w-[104px] text-[10px]"
-                    aria-label="Target IPC socket slot"
+                    className="rounded bg-black border border-white/10 px-1.5 py-0.5 text-white"
                   >
                     {ipcStatus.available_slots.map((s) => (
                       <option key={s} value={s}>
@@ -1566,62 +1494,81 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
               )}
             </div>
 
-            <div className="mt-3 flex gap-2">
+            {/* Main Action Buttons */}
+            <div className="flex gap-2">
               <Button
                 variant="primary"
-                className="flex-1"
                 disabled={isBroadcasting}
                 onClick={handleBroadcast}
-                icon={<Radio className="h-3.5 w-3.5" />}
+                className="flex-1 font-semibold"
               >
-                {isBroadcasting
-                  ? "Broadcasting..."
-                  : isBroadcastLive
-                    ? "Broadcasting live"
-                    : "Broadcast LARP"}
+                {isBroadcasting ? (
+                  <span className="flex items-center gap-2">
+                    <span className="h-3.5 w-3.5 rounded-full border-2 border-black/30 border-t-black animate-spin" />
+                    <span>Broadcasting...</span>
+                  </span>
+                ) : isCurrentActiveBroadcast ? (
+                  <span className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>Broadcasting Live</span>
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-2">
+                    <Radio className="h-4 w-4" />
+                    <span>Broadcast LARP</span>
+                  </span>
+                )}
               </Button>
+
               {ipcStatus?.is_connected && (
                 <Button
                   variant="danger"
                   disabled={isBroadcasting}
                   onClick={handleStop}
-                  icon={<Square className="h-3.5 w-3.5 fill-current" />}
+                  className="flex items-center gap-1.5 font-medium px-4"
+                  title="Stop Discord presence"
                 >
-                  Stop
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                  <span>Stop</span>
                 </Button>
               )}
             </div>
 
-            <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3">
-              <span className="text-[10.5px] text-[var(--text-secondary)]">
-                Resume active LARP on app launch
-              </span>
+            {/* Auto-Resume on Launch */}
+            <div className="flex items-center justify-between border-t border-white/5 pt-3">
+              <span className="text-xs text-zinc-400">Resume active LARP on app launch</span>
               <Switch checked={autoResume} onCheckedChange={setAutoResume} label="Resume active LARP on app launch" />
             </div>
-          </section>
+          </div>
 
-          <section>
+          {/* Discord Live Activity Card Preview */}
+          <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
-              <span className="section-label">Live Discord preview</span>
-              <span className="font-mono text-[9px] text-[var(--text-tertiary)]">Click elements to edit</span>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                Live Discord Profile Preview
+              </span>
+              <span className="font-mono text-[10px] text-zinc-500">Click elements to edit</span>
             </div>
 
-            {/* Authentic Discord dark card */}
-            <div className="larp-preview mt-2 select-none p-4 text-white">
-              <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-white/45">
-                {currentPlatform === "ps5" && <PlayStationIcon className="h-3.5 w-3.5 shrink-0 text-white" />}
-                {currentPlatform === "xbox" && <XboxIcon className="h-3.5 w-3.5 shrink-0 text-white" />}
-                {currentPlatform === "ps4" && <PlayStationIcon className="h-3.5 w-3.5 shrink-0 text-white" />}
+            {/* Authentic Discord Dark Card Frame */}
+            <div className="rounded-2xl border border-white/10 bg-[#111214] p-4 text-white shadow-2xl space-y-3.5 font-sans select-none">
+              {/* Header Label with Console Brand Glyph */}
+              <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-zinc-400 uppercase font-mono">
+                {currentPlatform === "ps5" && <PlayStationIcon className="h-3.5 w-3.5 text-white shrink-0" />}
+                {currentPlatform === "xbox" && <XboxIcon className="h-3.5 w-3.5 text-white shrink-0" />}
+                {currentPlatform === "ps4" && <PlayStationIcon className="h-3.5 w-3.5 text-white shrink-0" />}
                 <span>{activityHeaderLabel}</span>
               </div>
 
-              <div className="mt-3 flex items-start gap-3.5">
+              {/* Main Content Row */}
+              <div className="flex items-start gap-3.5">
+                {/* Large Image + Small Badge */}
                 <div
-                  className="group relative shrink-0 cursor-pointer"
+                  className="group relative cursor-pointer shrink-0"
                   onClick={() => focusInput(artworkInputRef)}
                   title="Click to change artwork"
                 >
-                  <div className="relative h-16 w-16 overflow-hidden rounded-lg border border-white/15 bg-white/5 transition-transform group-hover:scale-[1.03]">
+                  <div className="relative h-16 w-16 overflow-hidden rounded-xl bg-zinc-800 shadow-md transition-transform group-hover:scale-105">
                     {current.largeImage && !largeImgFailed ? (
                       <img
                         src={current.largeImage}
@@ -1630,16 +1577,17 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-white/5 font-mono text-base font-semibold text-white/50">
+                      <div className="flex h-full w-full items-center justify-center font-mono text-base font-bold text-zinc-400 bg-zinc-800">
                         {(current.activityName || "LQ").slice(0, 2).toUpperCase()}
                       </div>
                     )}
                   </div>
 
+                  {/* Corner Badge */}
                   {current.smallImage && !smallImgFailed && (
                     <div
-                      className="absolute -bottom-1.5 -right-1.5 h-6 w-6 overflow-hidden rounded-full border-2 border-[#111214] bg-white/10 transition-transform group-hover:scale-110"
-                      title={current.smallText || "Status badge"}
+                      className="absolute -bottom-1 -right-1 h-6 w-6 overflow-hidden rounded-full border-2 border-[#111214] bg-zinc-800 shadow transition-transform group-hover:scale-110"
+                      title={current.smallText || "Status Badge"}
                     >
                       <img
                         src={current.smallImage}
@@ -1651,32 +1599,34 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                   )}
                 </div>
 
+                {/* Text Rows */}
                 <div className="min-w-0 flex-1 space-y-0.5 pt-0.5 text-xs">
+                  {/* Game Name */}
                   <div
                     onClick={() => focusInput(gameInputRef)}
-                    className="larp-preview-click -mx-1 truncate px-1 font-bold text-white"
-                    title="Click to edit the game"
+                    className="cursor-pointer truncate font-bold text-white hover:underline text-[13px] leading-snug"
+                    title="Click to edit game"
                   >
-                    {current.activityName || "Select a game..."}
+                    {current.activityName || "Select a Game..."}
                   </div>
 
-                  {current.details?.trim() &&
-                    current.details.trim().toLowerCase() !==
-                      (current.activityName || "").trim().toLowerCase() && (
-                      <div
-                        onClick={() => focusInput(topLineRef)}
-                        className="larp-preview-click -mx-1 truncate px-1 text-white/75"
-                        title="Click to edit the top line"
-                      >
-                        {current.details}
-                      </div>
-                    )}
+                  {/* Top Line */}
+                  {current.details?.trim() && (
+                    <div
+                      onClick={() => focusInput(topLineRef)}
+                      className="cursor-pointer truncate text-zinc-300 hover:text-white"
+                      title="Click to edit top line"
+                    >
+                      {current.details}
+                    </div>
+                  )}
 
+                  {/* Bottom Line */}
                   {(current.state?.trim() || (current.partyEnabled && current.partyCurrent > 0)) && (
                     <div
                       onClick={() => focusInput(bottomLineRef)}
-                      className="larp-preview-click -mx-1 truncate px-1 text-white/55"
-                      title="Click to edit the bottom line"
+                      className="cursor-pointer truncate text-zinc-400 hover:text-zinc-200"
+                      title="Click to edit bottom line"
                     >
                       {current.state}
                       {current.partyEnabled && current.partyCurrent > 0 && (
@@ -1687,119 +1637,43 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                     </div>
                   )}
 
-                  <div
-                    onClick={() => focusInput(timeSectionRef)}
-                    className="larp-preview-click -mx-1 px-1 font-mono text-[11px] text-white/45"
-                    title="Click to edit playtime"
-                  >
-                    {previewClock ?? "00:00:00 elapsed"}
-                  </div>
+                  {/* Playtime */}
+                  {previewTimerString && (
+                    <div
+                      onClick={() => focusInput(timeSectionRef)}
+                      className="cursor-pointer font-mono text-[11px] text-zinc-400 hover:text-zinc-200"
+                      title="Click to edit playtime"
+                    >
+                      {previewTimerString}
+                    </div>
+                  )}
                 </div>
-            </div>
+              </div>
 
-              {/* Status pill for unindexed custom titles when stock Discord is in use */}
-              {Boolean(
-                current.activityName &&
-                  !activeQuests.some(
-                    (q) =>
-                      q.name.toLowerCase() ===
-                      (current.activityName ?? "").toLowerCase()
-                  ) &&
-                  !CURATED_PRESETS.some(
-                    (p) =>
-                      (p.activityName ?? "").toLowerCase() ===
-                      (current.activityName ?? "").toLowerCase()
-                  ) &&
-                  !ipcStatus?.socket_path?.toLowerCase().includes("arrpc")
-              ) && (
-                <div className="mt-2.5 flex items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-[9px] text-white/60">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
-                  <span className="truncate">
-                    Stock Discord enforces verified App IDs · Vesktop and process runners show custom titles
-                  </span>
-                </div>
-              )}
-
+              {/* Profile Buttons in Card Preview */}
               {current.buttonsEnabled && (
-                <div className="mt-3 space-y-1.5 border-t border-white/5 pt-3">
+                <div className="space-y-1.5 pt-1 border-t border-white/5">
                   {current.button1.label.trim() && (
-                    <div
-                      onClick={() => focusInput(button1LabelRef)}
-                      className="larp-preview-click w-full px-3 py-1.5 text-center text-xs font-medium text-white"
-                    >
-                      {current.button1.label}
-                    </div>
-                  )}
-                  {current.button2Enabled && current.button2.label.trim() && (
-                    <div
-                      onClick={() => focusInput(button1LabelRef)}
-                      className="larp-preview-click w-full px-3 py-1.5 text-center text-xs font-medium text-white"
-                    >
-                      {current.button2.label}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </section>
-
-          <section>
-            <div className="flex items-center justify-between px-1">
-              <span className="section-label">Saved loadouts</span>
-              <span className="font-mono text-[9px] text-[var(--text-tertiary)]">
-                {vault.length} profile{vault.length === 1 ? "" : "s"}
-              </span>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {vault.map((preset) => {
-                const isSelected = preset.id === current.id;
-                const isBroadcastingThis =
-                  activeBroadcastProfileId === preset.id && ipcStatus?.is_connected;
-                return (
-                  <span
-                    key={preset.id}
-                    className="group relative inline-flex items-center overflow-hidden rounded-[var(--control-radius)] border border-[var(--border-subtle)]"
-                  >
                     <button
                       type="button"
-                      onClick={() => setCurrent(preset)}
-                      className={`flex items-center gap-2 py-1.5 pl-2.5 pr-2 text-[11px] transition-colors ${
-                        isSelected
-                          ? "bg-[var(--text-primary)] font-medium text-[var(--text-inverted)]"
-                          : "bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                      }`}
-                      aria-pressed={isSelected}
+                      onClick={() => focusInput(button1LabelRef)}
+                      className="w-full rounded-md bg-white/10 px-3 py-1.5 text-center text-xs font-medium text-white transition-colors hover:bg-white/20 active:scale-[0.99]"
                     >
-                      <span
-                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                          isBroadcastingThis ? "live-dot bg-[var(--success)]" : isSelected ? "bg-current" : "bg-[var(--text-tertiary)]"
-                        }`}
-                      />
-                      <span className="max-w-[160px] truncate">{preset.name}</span>
+                      {current.button1.label}
                     </button>
-                    {vault.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteProfile(preset.id)}
-                        className="flex h-full w-6 items-center justify-center bg-transparent text-[var(--text-tertiary)] opacity-0 transition-all hover:text-[var(--danger)] group-hover:opacity-100"
-                        title="Delete profile"
-                        aria-label={`Delete profile ${preset.name}`}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    )}
-                  </span>
-                );
-              })}
+                  )}
+                  {current.button2Enabled && current.button2.label.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => focusInput(button1LabelRef)}
+                      className="w-full rounded-md bg-white/10 px-3 py-1.5 text-center text-xs font-medium text-white transition-colors hover:bg-white/20 active:scale-[0.99]"
+                    >
+                      {current.button2.label}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
-          </section>
-
-          <div className="flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3 text-[10px] leading-5 text-[var(--text-secondary)]">
-            <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
-            <span>
-              Application ID, hover tooltips, and the console badge are attached automatically by the
-              backend — the composer stays clean. Presence writes to the local Discord socket only.
-            </span>
           </div>
         </div>
       </div>

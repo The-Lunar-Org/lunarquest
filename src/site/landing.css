@@ -211,9 +211,8 @@ h1, h2, h3 { letter-spacing: -0.04em; font-weight: 500; }
 .lq-install-diagram { display: flex; flex-direction: column; padding: 18px 0 4px; }
 .lq-install-node { position: relative; display: grid; grid-template-columns: 24px 1fr; gap: 8px; padding: 8px 0; }
 .lq-install-node > span { font-family: var(--lq-font-mono); font-size: 0.58rem; color: var(--lq-muted); }
-.lq-install-node strong, .lq-install-node small { grid-column: 2; display: block; }
-.lq-install-node strong { font-size: 0.7rem; font-weight: 500; }
-.lq-install-node small { margin-top: 2px; font-family: var(--lq-font-mono); font-size: 0.5rem; line-height: 1.5; color: var(--lq-muted); white-space: normal; }
+.lq-install-node strong { display: block; font-size: 0.7rem; font-weight: 500; }
+.lq-install-node small { display: block; margin-top: 2px; font-family: var(--lq-font-mono); font-size: 0.5rem; line-height: 1.5; color: var(--lq-muted); }
 .lq-install-line { height: 12px; width: 1px; margin-left: 6px; background: var(--lq-line-strong); }
 .lq-hero-rail-note { display: flex; gap: 8px; align-items: flex-start; border-top: 1px solid var(--lq-line); padding-top: 12px; font-family: var(--lq-font-mono); font-size: 0.48rem; line-height: 1.6; letter-spacing: 0.05em; color: var(--lq-muted); }
 .lq-hero-rail-note .lq-live-dot { margin-top: 3px; }
@@ -335,10 +334,6 @@ h1, h2, h3 { letter-spacing: -0.04em; font-weight: 500; }
 .lq-larp-preview-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; }
 .lq-larp-signature { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--lq-line); font-family: var(--lq-font-mono); font-size: .48rem; color: var(--lq-muted); }
 .lq-larp-signature code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lq-label); }
-.lq-larp-envelope { display: flex; flex-direction: column; margin-top: 16px; border-top: 1px solid var(--lq-line); }
-.lq-larp-envelope > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; border-bottom: 1px solid var(--lq-line); padding: 7px 0; }
-.lq-larp-envelope span { font-family: var(--lq-font-mono); font-size: .46rem; letter-spacing: .08em; color: var(--lq-muted); }
-.lq-larp-envelope code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--lq-font-mono); font-size: .48rem; color: var(--lq-label); }
 
 /* Video shield lab ------------------------------------------------------ */
 .lq-video-lab { display: grid; grid-template-columns: 1.1fr .9fr; gap: 1px; border: 1px solid var(--lq-line); background: var(--lq-line); margin-top: 2.6rem; }
@@ -524,7 +519,7 @@ h1, h2, h3 { letter-spacing: -0.04em; font-weight: 500; }
 .lq-footer-link { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--lq-label); font-family: var(--lq-font-mono); font-size: .53rem; padding: 4px 0; cursor: pointer; }
 .lq-footer-link:hover { color: var(--lq-paper); }
 .lq-a11y-wrap { position: relative; overflow: visible; }
-.lq-a11y-panel { position: fixed; right: 20px; bottom: 20px; z-index: 90; width: min(360px, calc(100vw - 32px)); border: 1px solid var(--lq-line-strong); background: #09090a; box-shadow: var(--lq-specular), 0 24px 70px rgba(0,0,0,.65); padding: 14px; animation: lq-pop 150ms var(--lq-ease); }
+.lq-a11y-panel { position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 80; width: min(360px, calc(100vw - 32px)); border: 1px solid var(--lq-line-strong); background: #09090a; box-shadow: var(--lq-specular), 0 24px 70px rgba(0,0,0,.65); padding: 14px; animation: lq-pop 150ms var(--lq-ease); }
 .lq-a11y-head { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 9px; border-bottom: 1px solid var(--lq-line); font-family: var(--lq-font-mono); font-size: .5rem; letter-spacing: .08em; color: var(--lq-muted); }
 .lq-a11y-copy { margin-top: 10px; font-size: .64rem; line-height: 1.7; color: var(--lq-muted); }
 .lq-a11y-group { border: 0; padding: 0; margin: 14px 0 0; }

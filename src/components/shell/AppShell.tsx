@@ -12,16 +12,11 @@ interface AppShellProps {
   onOpenSettings: () => void;
   onOpenHelp: () => void;
   onOpenChangelog: () => void;
-  onOpenUpdate: () => void;
   sessionRail?: ReactNode;
   activeCount: number;
-  activeSessionLabel?: string | null;
-  /** True while the updater reports a release ready to install. */
-  updateReady: boolean;
-  updateVersion?: string | null;
   ipcConnected: boolean;
   discordRunning: boolean;
-  /** Exact client the client label, e.g. `Discord + BetterDiscord` or `Vesktop (arRPC)`. */
+  /** Exact client label, e.g. `Discord + BetterDiscord` or `Vesktop (arRPC)`. */
   clientLabel?: string | null;
   arpcActive?: boolean;
   children: ReactNode;
@@ -34,12 +29,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   onOpenSettings,
   onOpenHelp,
   onOpenChangelog,
-  onOpenUpdate,
   sessionRail,
   activeCount,
-  activeSessionLabel,
-  updateReady,
-  updateVersion,
   ipcConnected,
   discordRunning,
   clientLabel,
@@ -66,11 +57,6 @@ export const AppShell: React.FC<AppShellProps> = ({
           onOpenSettings={onOpenSettings}
           onOpenHelp={onOpenHelp}
           onOpenChangelog={onOpenChangelog}
-          activeSessionCount={activeCount}
-          activeSessionLabel={activeSessionLabel}
-          updateReady={updateReady}
-          updateVersion={updateVersion}
-          onOpenUpdate={onOpenUpdate}
         />
         <section className="workspace" aria-label="Workspace">
           {sessionRail}

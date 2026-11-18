@@ -1,12 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  ArrowDownCircle,
-  HelpCircle,
-  History,
-  Search,
-  Settings2,
-} from "lucide-react";
-import { VIEWS } from "../../app/views";
+import { HelpCircle, History, Search, Settings2 } from "lucide-react";
+import { VIEW_GROUPS, VIEW_MAP, VIEWS } from "../../app/views";
 import { CURRENT_VERSION } from "../../data/changelog";
 import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
 import { usePlatform } from "../../platform/PlatformProvider";
@@ -22,15 +16,6 @@ interface SidebarProps {
   onOpenSettings: () => void;
   onOpenHelp: () => void;
   onOpenChangelog: () => void;
-  /** Number of live runner sessions; drives the active mini-pill. */
-  activeSessionCount: number;
-  /** Display name of for the first active session (runner or IPC fallback). */
-  activeSessionLabel?: string | null;
-  /** True while the updater has a release available for for it. */
-  updateReady: boolean;
-  /** Version string of the pending release, e.g. "1.8.1". */
-  updateVersion?: string | null;
-  onOpenUpdate: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -40,19 +25,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenSettings,
   onOpenHelp,
   onOpenChangelog,
-  activeSessionCount,
-  activeSessionLabel,
-  updateReady,
-  updateVersion,
-  onOpenUpdate,
 }) => {
   const { os } = usePlatform();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const navRef = useRef<HTMLElement>(null);
   const activeIndicator = useSlidingIndicator(navRef, activeView);
-  const [focusIndex, setFocusIndex] = useState(() =>
-    VIEWS.findIndex((view) => view.id === activeView)
-  );
+  const [focusIndex, setFocusIndex] = useState(() => VIEWS.findIndex((view) => view.id === activeView));
 
   useEffect(() => {
     setFocusIndex(VIEWS.findIndex((view) => view.id === activeView));
@@ -64,65 +42,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
     refs.current[next]?.focus();
   };
 
-  const isMac = os === "macos";
-
   return (
     <aside className="sidebar" aria-label="Application navigation">
-      <div
-        className={`flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] ${
-          isMac ? "h-[72px] pt-5 pl-20 pr-3.5" : "h-[58px] px-3.5"
-        }`}
-      >
+      <div className="flex h-[58px] shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <LunarMark size={22} className="shrink-0 text-[var(--text-primary)]" />
           <div className="min-w-0">
             <div className="truncate text-[13px] font-semibold tracking-tight text-[var(--text-primary)]">
               LunarQuest
             </div>
-            <div className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--text-tertiary)]">
+            <div className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
               Quest companion
             </div>
           </div>
         </div>
-        <span className="shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-tertiary)]">
+        <span className="rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-tertiary)]">
           v{CURRENT_VERSION}
         </span>
       </div>
 
-      <div className="p-2 pb-0">
+      <div className="p-2">
         <button
           type="button"
           onClick={onOpenPalette}
           className="flex h-[var(--control-height)] w-full items-center gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 text-left text-[11px] text-[var(--text-tertiary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
         >
-          <Search className="h-3.5 w-3.5 shrink-0" />
+          <Search className="h-3.5 w-3.5" />
           <span className="min-w-0 flex-1 truncate">Search...</span>
           <Kbd shortcut="commandPalette" />
         </button>
       </div>
-
-      {activeSessionCount > 0 && (
-        <button
-          type="button"
-          onClick={() => onNavigate("catalog")}
-          className="runner-pill"
-          title={
-            activeSessionLabel
-              ? `${activeSessionCount} active session${activeSessionCount === 1 ? "" : "s"}`
-              : undefined
-          }
-        >
-          <span className="live-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--success)]" />
-          <span className="min-w-0 flex-1 truncate text-[11px] font-medium">
-            {activeSessionLabel ?? `${activeSessionCount} sessions`}
-          </span>
-          {activeSessionCount > 1 && (
-            <span className="shrink-0 font-mono text-[9px] text-[var(--text-tertiary)]">
-              +{activeSessionCount - 1}
-            </span>
-          )}
-        </button>
-      )}
 
       <nav
         ref={navRef}
@@ -157,43 +106,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }}
           />
         )}
-        {VIEWS.map((view, index) => (
-          <button
-            key={view.id}
-            ref={(element) => {
-              refs.current[index] = element;
-            }}
-            type="button"
-            tabIndex={index === focusIndex ? 0 : -1}
-            data-active={activeView === view.id}
-            aria-current={activeView === view.id ? "page" : undefined}
-            className="sidebar-item"
-            onClick={() => onNavigate(view.id)}
-            onFocus={() => setFocusIndex(index)}
-          >
-            <view.icon className="h-4 w-4 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">{view.label}</span>
-            <span className="font-mono text-[9px] text-[var(--text-tertiary)]">
-              {formatShortcut(view.shortcut, os)}
-            </span>
-          </button>
+        {VIEW_GROUPS.map((group) => (
+          <div key={group.label}>
+            <div className="sidebar-label">{group.label}</div>
+            <div className="space-y-0.5">
+              {group.ids.map((id) => {
+                const view = VIEW_MAP[id];
+                const index = VIEWS.findIndex((entry) => entry.id === id);
+                return (
+                  <button
+                    key={id}
+                    ref={(element) => {
+                      refs.current[index] = element;
+                    }}
+                    type="button"
+                    tabIndex={index === focusIndex ? 0 : -1}
+                    data-active={activeView === id}
+                    aria-current={activeView === id ? "page" : undefined}
+                    className="sidebar-item"
+                    onClick={() => onNavigate(id)}
+                    onFocus={() => setFocusIndex(index)}
+                  >
+                    <view.icon className="h-4 w-4 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{view.label}</span>
+                    <span className="font-mono text-[9px] text-[var(--text-tertiary)]">
+                      {formatShortcut(view.shortcut, os)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ))}
       </nav>
-
-      {updateReady && (
-        <button
-          type="button"
-          onClick={onOpenUpdate}
-          className="update-ready-badge w-[calc(100%-16px)]"
-          title="A new LunarQuest release is ready to install"
-        >
-          <ArrowDownCircle className="h-3 w-3 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">Update Ready</span>
-          {updateVersion && (
-            <span className="shrink-0 opacity-75">v{updateVersion}</span>
-          )}
-        </button>
-      )}
 
       <div className="shrink-0 border-t border-[var(--border-subtle)] p-2">
         <button type="button" className="sidebar-item" onClick={onOpenSettings}>

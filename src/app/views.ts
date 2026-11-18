@@ -1,8 +1,9 @@
 import {
   Activity,
   Film,
+  Laptop,
+  Radio,
   Sparkles,
-  Swords,
   Terminal,
   Trophy,
   type LucideIcon,
@@ -24,8 +25,8 @@ export const VIEWS: ViewDefinition[] = [
     id: "catalog",
     label: "Quests",
     shortLabel: "Quests",
-    description: "Browse live quests and the full game catalog.",
-    icon: Swords,
+    description: "Browse games and launch quest sessions.",
+    icon: Laptop,
     shortcut: "view1",
   },
   {
@@ -37,20 +38,20 @@ export const VIEWS: ViewDefinition[] = [
     shortcut: "view2",
   },
   {
+    id: "ipc",
+    label: "Direct IPC",
+    shortLabel: "IPC",
+    description: "Write Rich Presence activity to the local Discord client.",
+    icon: Radio,
+    shortcut: "view3",
+  },
+  {
     id: "larp",
     label: "LARP Studio",
     shortLabel: "LARP",
     description: "Custom Rich Presence studio with live profile preview.",
     icon: Sparkles,
-    shortcut: "view3",
-  },
-  {
-    id: "runners",
-    label: "Runners",
-    shortLabel: "Runners",
-    description: "Runner binaries and platform architecture.",
-    icon: Terminal,
-    shortcut: "view4",
+    shortcut: "larpStudio",
   },
   {
     id: "leaderboard",
@@ -58,6 +59,14 @@ export const VIEWS: ViewDefinition[] = [
     shortLabel: "Board",
     description: "Community totals, or your local vault when offline.",
     icon: Trophy,
+    shortcut: "view4",
+  },
+  {
+    id: "runners",
+    label: "Runners",
+    shortLabel: "Runners",
+    description: "Runner binaries and platform architecture.",
+    icon: Terminal,
     shortcut: "view5",
   },
   {
@@ -70,17 +79,17 @@ export const VIEWS: ViewDefinition[] = [
   },
 ];
 
-export const VIEW_MAP: Record<ViewId, ViewDefinition> = Object.fromEntries(
-  VIEWS.map((view) => [view.id, view])
-) as Record<ViewId, ViewDefinition>;
-
-export const VIEW_IDS = VIEWS.map((view) => view.id);
-
 export const VIEW_GROUPS = [
   { label: "Library", ids: ["catalog", "video", "leaderboard"] as ViewId[] },
   { label: "Discord", ids: ["larp"] as ViewId[] },
   { label: "System", ids: ["runners", "diagnostics"] as ViewId[] },
 ];
+
+export const VIEW_MAP: Record<ViewId, ViewDefinition> = Object.fromEntries(
+  VIEWS.map((view) => [view.id, view])
+) as Record<ViewId, ViewDefinition>;
+
+export const VIEW_IDS = VIEWS.map((view) => view.id);
 
 const VIEW_ID = new Set<string>(VIEW_IDS);
 

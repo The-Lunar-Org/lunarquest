@@ -26,35 +26,10 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.7.1` (Auto-updater multi-tier CDN resiliency and offline false-positive resolution)
 * `1.7.2` (LARP Studio 3-Step Simple Flow UX redesign, 25,296 game search ranking & alias overhaul, external artwork CSP fix, and status bar layout hardening)
 * `1.7.3` (1-Click console platform spoofer, authentic launch-day GTA VI presets, zero dev-bloat UI, and set_larp_activity IPC deserialization fix)
-* `1.8.0` (Console Platform Presence Engine, dual-layer presence delivery, and architectural bridge)
-* `1.8.1` (Real GTA VI Discord presence, solid popovers, layout geometry, and macOS insets)
 
 ---
 
-## [1.8.1] - 2026-11-19 (Current Release)
-### Features & Architecture
-- **Real GTA VI Discord Presence Resolution**: Permanently banned Space Marine 2 ID (`1261405904797044819`) from GTA VI presets and added dynamic Application ID resolution from live quests and the 25,296-game catalog. [FIX]
-- **Custom Presence Title Support**: Included `name` and `status_display_type: 2` in `SET_ACTIVITY` frames for seamless custom title display in Vesktop/arRPC, with graceful status guidance for stock Discord. [FEAT]
-
-### UI & Usability
-- **Solid Carbon Popovers & Dropdowns**: Gave all dropdown and popover menus a 100% opaque solid carbon background (`#0E0E11`), 1px solid `rgba(255,255,255,0.14)` border, drop shadow, and portal rendering at `z-index: 9999` to eliminate transparency issues. [UI]
-- **Fixed Quests Tab Layout Geometry**: Corrected Quests tab flex/scroll layout so header and filter toolbars remain `shrink-0` while quest cards scroll cleanly below the divider with zero overlap. [UI]
-- **Zero Emojis & Clean Discord Preview**: Replaced raw Unicode checkmarks in the Auto-playable filter with a vector Check icon, and eliminated duplicate subtitle rendering in the LARP Studio live Discord preview. [UI]
-- **macOS Traffic Light Titlebar Insets**: Added top-left titlebar inset padding (`pl-20`, `pt-5`) to the left sidebar header on macOS, eliminating overlap with native traffic light window controls. [UI]
-
----
-
-## [1.8.0] - 2026-11-19
-### Features & Architecture
-- **Console Platform Presence Engine**: Engineered 1-click console platform spoofing with dual-layer presence delivery (native platform opcode for arRPC + hosted CDN badges for Discord clients). [FEAT]
-- **Resilient Rust IPC Deserializer**: Hardened Rust IPC deserializer with JSON defensive normalization to gracefully handle camelCase and snake_case payloads without duplicate key crashes. [FIX]
-
-### UI & Usability
-- **4-Card Consumer Flow**: Rebuilt LARP Studio around 4 clean consumer cards, eliminating all developer plumbing and accordion clutter. [UI]
-
----
-
-## [1.7.3] - 2026-11-19
+## [1.7.3] - 2026-11-19 (Current Release)
 ### Features & Architecture
 - **1-Click Console Platform Spoofer (`PC` | `PS5` | `Xbox Series X|S` | `PS4`)**: Added sleek monochrome platform selector chips directly inside Step 1 · Game & Platform. Automatically updates the live preview header to `PLAYING ON PS5` or `PLAYING ON XBOX` with custom vector console badges. [FEAT]
 - **Dual-Layer Platform Presence**: Dispatches the native `"platform"` attribute in `SET_ACTIVITY` for Vesktop and arRPC clients while automatically mounting crisp hosted console corner badges (`small_image` / `small_text`) so stock Discord desktop and mobile clients render the console badge authentically. [FEAT]

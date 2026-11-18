@@ -14,80 +14,15 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.8.1";
+export const CURRENT_VERSION = "1.7.3";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
-  {
-    version: "1.8.1",
-    title: "Real GTA VI Discord Presence, Solid Popovers, Layout Geometry & macOS Insets",
-    date: "November 19, 2026",
-    releaseType: "patch",
-    isLatest: true,
-    summary:
-      "Resolved GTA VI Discord presence resolving to Space Marine 2 by implementing dynamic real Application ID resolution, added status_display_type support for custom names, fixed transparent dropdown menus with solid carbon popovers, corrected Quests tab scroll overlap, removed duplicate preview titles, and added macOS traffic light titlebar inset padding.",
-    highlights: [
-      {
-        type: "fix",
-        description:
-          "Permanently banned Space Marine 2 ID (1261405904797044819) from GTA VI presets and added dynamic Application ID resolution from live quests and the 25,296-game catalog.",
-      },
-      {
-        type: "feat",
-        description:
-          "Included 'name' and 'status_display_type: 2' in SET_ACTIVITY frames for seamless custom title display in Vesktop/arRPC, with graceful status guidance for stock Discord.",
-      },
-      {
-        type: "ui",
-        description:
-          "Gave all dropdown and popover menus a 100% opaque solid carbon background (#0E0E11), 1px solid rgba(255,255,255,0.14) border, drop shadow, and portal rendering at z-index 9999.",
-      },
-      {
-        type: "ui",
-        description:
-          "Fixed Quests tab flex/scroll layout so header and filter toolbars remain shrink-0 while the quest cards scroll cleanly below the divider with zero overlap.",
-      },
-      {
-        type: "ui",
-        description:
-          "Replaced raw Unicode checkmarks in the Auto-playable filter with a vector Check icon and prevented duplicate subtitle rendering in the LARP Studio live Discord preview.",
-      },
-      {
-        type: "ui",
-        description:
-          "Added top-left titlebar inset padding (pl-20, pt-5) to the left sidebar header on macOS, eliminating overlap with the native traffic light window controls.",
-      },
-    ],
-  },
-  {
-    version: "1.8.0",
-    title: "Console Platform Presence Engine & Architectural Bridge",
-    date: "November 19, 2026",
-    releaseType: "minor",
-    summary:
-      "Introduced 1-click platform presence spoofing across PlayStation 5, Xbox Series X|S, PS4, and PC, resilient Rust payload deserialization, and unified live quest synchronization.",
-    highlights: [
-      {
-        type: "feat",
-        description:
-          "Engineered 1-click console platform spoofing with dual-layer presence delivery (native platform opcode for arRPC + hosted CDN badges for Discord clients).",
-      },
-      {
-        type: "fix",
-        description:
-          "Hardened Rust IPC deserializer with JSON defensive normalization to gracefully handle camelCase and snake_case payloads without duplicate key crashes.",
-      },
-      {
-        type: "ui",
-        description:
-          "Rebuilt LARP Studio around 4 clean consumer cards, eliminating all developer plumbing and accordion clutter.",
-      },
-    ],
-  },
   {
     version: "1.7.3",
     title: "1-Click Console Platform Spoofer, Launch-Day Presets & Zero-Bloat LARP Studio",
     date: "November 19, 2026",
     releaseType: "patch",
+    isLatest: true,
     summary:
       "Added 1-click console platform spoofing (PC, PS5, Xbox Series X|S, PS4) with authentic profile badges and Vesktop/arRPC compatibility, updated curated presets for launch-day GTA VI and tactical PC titles, eliminated all developer plumbing from the UI for a clean 4-card consumer experience, and fixed the set_larp_activity IPC deserialization crash.",
     highlights: [

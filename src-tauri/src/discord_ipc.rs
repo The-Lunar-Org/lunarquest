@@ -206,8 +206,6 @@ pub struct ActivityPayload {
     pub party_id: Option<String>,
     #[serde(alias = "buttons")]
     pub buttons: Option<Vec<ActivityButton>>,
-    #[serde(alias = "status_display_type", alias = "statusDisplayType")]
-    pub status_display_type: Option<u8>,
     /// PID of the actual runner process to report to Discord.
     /// Discord validates this PID exists in the OS process table.
     /// When None the IPC falls back to our own process PID (direct IPC mode).
@@ -375,8 +373,6 @@ impl DiscordIpcSession {
         if let Some(act_type) = payload.activity_type {
             activity_map.insert("type".to_string(), serde_json::json!(act_type));
         }
-        let status_type = payload.status_display_type.unwrap_or(0);
-        activity_map.insert("status_display_type".to_string(), serde_json::json!(status_type));
         if let Some(platform) = &payload.platform {
             let p_clean = platform.trim().to_lowercase();
             if !p_clean.is_empty() {

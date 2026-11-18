@@ -39,15 +39,15 @@ const DEFINITIONS: Record<ShortcutId, ShortcutDefinition> = {
   },
   view3: {
     keys: { macos: ["⌘", "3"], windows: ["Ctrl", "3"], linux: ["Ctrl", "3"] },
-    label: "LARP Studio",
+    label: "Direct IPC",
   },
   view4: {
     keys: { macos: ["⌘", "4"], windows: ["Ctrl", "4"], linux: ["Ctrl", "4"] },
-    label: "Runners",
+    label: "Leaderboard",
   },
   view5: {
     keys: { macos: ["⌘", "5"], windows: ["Ctrl", "5"], linux: ["Ctrl", "5"] },
-    label: "Leaderboard",
+    label: "Runners",
   },
   view6: {
     keys: { macos: ["⌘", "6"], windows: ["Ctrl", "6"], linux: ["Ctrl", "6"] },

@@ -565,86 +565,28 @@ async fn connect_discord_ipc(
 }
 
 #[tauri::command]
-async fn set_larp_activity(payload: serde_json::Value) -> Result<String, String> {
-    // Gracefully handle either camelCase or snake_case without ever failing on duplicate keys
-    let sanitized_value = if let serde_json::Value::Object(mut map) = payload {
-        if map.contains_key("clientId") && map.contains_key("client_id") {
-            map.remove("client_id");
-        }
-        if map.contains_key("activityType") && map.contains_key("activity_type") {
-            map.remove("activity_type");
-        }
-        if map.contains_key("activityType") && map.contains_key("type") {
-            map.remove("type");
-        }
-        if map.contains_key("largeImageKey") && map.contains_key("large_image_key") {
-            map.remove("large_image_key");
-        }
-        if map.contains_key("largeImageText") && map.contains_key("large_image_text") {
-            map.remove("large_image_text");
-        }
-        if map.contains_key("smallImageKey") && map.contains_key("small_image_key") {
-            map.remove("small_image_key");
-        }
-        if map.contains_key("smallImageText") && map.contains_key("small_image_text") {
-            map.remove("small_image_text");
-        }
-        if map.contains_key("startTimestamp") && map.contains_key("start_timestamp") {
-            map.remove("start_timestamp");
-        }
-        if map.contains_key("endTimestamp") && map.contains_key("end_timestamp") {
-            map.remove("end_timestamp");
-        }
-        if map.contains_key("partyCurrent") && map.contains_key("party_current") {
-            map.remove("party_current");
-        }
-        if map.contains_key("partyMax") && map.contains_key("party_max") {
-            map.remove("party_max");
-        }
-        if map.contains_key("socketSlot") && map.contains_key("socket_slot") {
-            map.remove("socket_slot");
-        }
-        serde_json::Value::Object(map)
-    } else {
-        payload
-    };
-
-    let payload: ActivityPayload = serde_json::from_value(sanitized_value)
-        .map_err(|e| format!("Invalid activity payload: {}", e))?;
-
+async fn set_larp_activity(payload: ActivityPayload) -> Result<String, String> {
     let mut sanitized = payload;
 
-    // Auto-resolve client_id if missing, empty, or not a valid snowflake, or if Space Marine 2 ID was passed
+    // Auto-resolve client_id if missing, empty, or not a valid snowflake
     let raw_client_id = sanitized.client_id.trim();
-    let is_space_marine = raw_client_id == "1261405904797044819";
-    let is_gta_vi = sanitized.name.as_deref().map_or(false, |n| {
-        let n_lower = n.trim().to_lowercase();
-        n_lower.contains("grand theft auto vi") || n_lower == "gta vi" || n_lower == "gta 6"
-    });
-
-    let client_id = if is_space_marine
-        || is_gta_vi
-        || raw_client_id.is_empty()
+    let client_id = if raw_client_id.is_empty()
         || raw_client_id.len() < 17
         || raw_client_id.len() > 20
         || !raw_client_id.chars().all(|c| c.is_ascii_digit())
     {
-        if is_gta_vi {
-            "1445160676522856458".to_string()
-        } else {
-            // Try looking up the game name in our 25,296 detectable catalog
-            let matched = sanitized.name.as_deref().and_then(|name| {
-                let trimmed = name.trim();
-                if trimmed.is_empty() {
-                    return None;
-                }
-                detectable_games::bundled_baseline()
-                    .into_iter()
-                    .find(|g| g.name.eq_ignore_ascii_case(trimmed))
-                    .map(|g| g.id)
-            });
-            matched.unwrap_or_else(|| discord_ipc::DEFAULT_FALLBACK_CLIENT_ID.to_string())
-        }
+        // Try looking up the game name in our 25,296 detectable catalog
+        let matched = sanitized.name.as_deref().and_then(|name| {
+            let trimmed = name.trim();
+            if trimmed.is_empty() {
+                return None;
+            }
+            detectable_games::bundled_baseline()
+                .into_iter()
+                .find(|g| g.name.eq_ignore_ascii_case(trimmed))
+                .map(|g| g.id)
+        });
+        matched.unwrap_or_else(|| discord_ipc::DEFAULT_FALLBACK_CLIENT_ID.to_string())
     } else {
         raw_client_id.to_string()
     };
@@ -1050,7 +992,7 @@ async fn submit_in_app_report(
     let mut dispatched = false;
     let mut remote_ticket: Option<String> = None;
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.8.1")
+        .user_agent("LunarQuest-Desktop-App/1.7.3")
         .timeout(std::time::Duration::from_secs(4))
         .build()
     {
@@ -1337,7 +1279,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.8.1"
+        "version": "v1.7.3"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());
