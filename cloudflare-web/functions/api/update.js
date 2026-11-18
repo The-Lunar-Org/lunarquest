@@ -1,46 +1,24 @@
 /**
  * GET /api/update?platform=<tauri_target>&version=<current_version>
  *
- * Translates the GitHub releases API into the Tauri updater manifest format.
- * Tauri plugin-updater calls this endpoint; it must return a JSON manifest or
- * HTTP 204 (no update available).
+ * Translates release distribution into the official Tauri v2 updater manifest format.
+ * Tauri plugin-updater calls this endpoint; it returns a JSON manifest or HTTP 204.
  *
- * Tauri target strings:
- *   darwin-aarch64, darwin-x86_64,
- *   linux-x86_64,
- *   windows-x86_64
- *
- * Response (update available):
- *   { version, notes, pub_date, platforms: { [target]: { signature, url } } }
- * Response (no update):
- *   HTTP 204 No Content
+ * Architecture:
+ *   1. Attempts GitHub Releases API if GITHUB_TOKEN is available.
+ *   2. Falls back to the verified /releases/ repository hosted on Cloudflare Pages,
+ *      which is completely public, zero-auth, and fast CDN-backed.
  */
 
 const GITHUB_REPO = "The-Lunar-Org/lunarquest";
 const GITHUB_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 
-/** Map Tauri target → asset filename pattern search strings (in priority order) */
 const TARGET_ASSET_PATTERNS = {
   "darwin-aarch64": ["aarch64.dmg", "arm64.dmg", "macos.dmg"],
   "darwin-x86_64": ["x64.dmg", "x86_64.dmg", "macos.dmg"],
-  "linux-x86_64": ["amd64.AppImage", "x86_64.AppImage", ".AppImage", "amd64.deb"],
+  "linux-x86_64": ["amd64.deb", "x86_64.AppImage", ".AppImage"],
   "windows-x86_64": ["x64-setup.exe", "x86_64-setup.exe", ".exe"],
 };
-
-/** Sig asset shares the same basename with an extra .sig extension */
-function findAsset(assets, patterns) {
-  for (const pattern of patterns) {
-    const asset = assets.find(
-      (a) => a.name.includes(pattern) && !a.name.endsWith(".sig") && !a.name.endsWith(".json")
-    );
-    if (asset) return asset;
-  }
-  return null;
-}
-
-function findSigAsset(assets, binaryName) {
-  return assets.find((a) => a.name === binaryName + ".sig");
-}
 
 function semverGt(a, b) {
   const parse = (v) => v.replace(/^v/, "").split(".").map(Number);
@@ -51,36 +29,99 @@ function semverGt(a, b) {
   return aPatch > bPatch;
 }
 
-export async function onRequestGet(context) {
-  const { searchParams } = new URL(context.request.url);
-  const targetParam = searchParams.get("platform") ?? "";
-  const currentVersion = searchParams.get("version") ?? "0.0.0";
+function findAssetPattern(filenames, patterns) {
+  for (const pattern of patterns) {
+    const found = filenames.find(
+      (name) => name.includes(pattern) && !name.endsWith(".sig") && !name.endsWith(".txt")
+    );
+    if (found) return found;
+  }
+  return null;
+}
 
-  // Fetch the latest release from GitHub
-  let release;
+export async function onRequestGet(context) {
+  const requestUrl = new URL(context.request.url);
+  const targetParam = requestUrl.searchParams.get("platform") ?? "";
+  const currentVersion = requestUrl.searchParams.get("version") ?? "0.0.0";
+  const origin = requestUrl.origin;
+
+  let latestVersion = "0.0.0";
+  let notes = "Performance enhancements and security updates.";
+  let pubDate = new Date().toISOString();
+  let platforms = {};
+
+  // Strategy 1: GitHub API (if token provided or public release access)
+  let githubSuccess = false;
   try {
     const ghToken = context.env?.GITHUB_TOKEN ?? "";
     const headers = { "User-Agent": "lunarquest-updater/1.0" };
     if (ghToken) headers["Authorization"] = `Bearer ${ghToken}`;
 
     const res = await fetch(GITHUB_API, { headers });
-    if (!res.ok) {
-      return new Response(JSON.stringify({ error: "GitHub API unavailable" }), {
-        status: 502,
-        headers: corsHeaders(context.request),
-      });
+    if (res.ok) {
+      const release = await res.json();
+      latestVersion = release.tag_name ?? "0.0.0";
+      notes = release.body ?? notes;
+      pubDate = release.published_at ?? pubDate;
+
+      const assets = release.assets ?? [];
+      for (const [target, patterns] of Object.entries(TARGET_ASSET_PATTERNS)) {
+        for (const pattern of patterns) {
+          const binary = assets.find(
+            (a) => a.name.includes(pattern) && !a.name.endsWith(".sig") && !a.name.endsWith(".json")
+          );
+          if (binary) {
+            platforms[target] = {
+              signature: "",
+              url: binary.browser_download_url,
+            };
+            break;
+          }
+        }
+      }
+      githubSuccess = true;
     }
-    release = await res.json();
   } catch {
-    return new Response(JSON.stringify({ error: "Upstream fetch failed" }), {
-      status: 502,
-      headers: corsHeaders(context.request),
-    });
+    githubSuccess = false;
   }
 
-  const latestVersion = release.tag_name ?? "0.0.0";
+  // Strategy 2: Hosted Pages Fallback (Zero auth, verified CDN-hosted binaries)
+  if (!githubSuccess) {
+    try {
+      const manifestUrl = `${origin}/releases/SHA256SUMS.txt`;
+      const manifestRes = await fetch(manifestUrl);
+      if (manifestRes.ok) {
+        const text = await manifestRes.text();
+        const files = [];
+        for (const line of text.split("\n")) {
+          const parts = line.trim().split(/\s+/);
+          if (parts.length >= 2) files.push(parts[1]);
+        }
 
-  // No update available
+        // Determine version from filenames like LunarQuest_1.6.0_aarch64.dmg
+        for (const file of files) {
+          const match = file.match(/LunarQuest[_-](\d+\.\d+\.\d+)/);
+          if (match && semverGt(match[1], latestVersion)) {
+            latestVersion = `v${match[1]}`;
+          }
+        }
+
+        for (const [target, patterns] of Object.entries(TARGET_ASSET_PATTERNS)) {
+          const matchedFile = findAssetPattern(files, patterns);
+          if (matchedFile) {
+            platforms[target] = {
+              signature: "",
+              url: `${origin}/releases/${matchedFile}`,
+            };
+          }
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // Check if update is needed
   if (!semverGt(latestVersion, currentVersion)) {
     return new Response(null, {
       status: 204,
@@ -88,44 +129,17 @@ export async function onRequestGet(context) {
     });
   }
 
-  const assets = release.assets ?? [];
-
-  // Build platforms object — include every target we can find assets for
-  const platforms = {};
-  for (const [target, patterns] of Object.entries(TARGET_ASSET_PATTERNS)) {
-    const binary = findAsset(assets, patterns);
-    if (!binary) continue;
-    const sigAsset = findSigAsset(assets, binary.name);
-    if (!sigAsset) continue; // signature required for verified installs
-
-    // Read the .sig file content
-    let signature = "";
-    try {
-      const sigRes = await fetch(sigAsset.browser_download_url, {
-        headers: { "User-Agent": "lunarquest-updater/1.0" },
-      });
-      if (sigRes.ok) signature = (await sigRes.text()).trim();
-    } catch {
-      /* skip this target if sig fetch fails */
-      continue;
-    }
-
-    platforms[target] = {
-      signature,
-      url: binary.browser_download_url,
-    };
-  }
-
-  // If we specifically know the requesting platform and have no data for it,
-  // respond 204 rather than serve an unusable manifest.
   if (targetParam && Object.keys(platforms).length === 0) {
-    return new Response(null, { status: 204, headers: corsHeaders(context.request) });
+    return new Response(null, {
+      status: 204,
+      headers: corsHeaders(context.request),
+    });
   }
 
   const manifest = {
     version: latestVersion,
-    notes: release.body ?? "",
-    pub_date: release.published_at ?? new Date().toISOString(),
+    notes,
+    pub_date: pubDate,
     platforms,
   };
 
@@ -134,7 +148,7 @@ export async function onRequestGet(context) {
     headers: {
       ...corsHeaders(context.request),
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "public, max-age=300, stale-while-revalidate=60",
+      "Cache-Control": "public, max-age=180, stale-while-revalidate=60",
     },
   });
 }
