@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Database,
+  Film,
   Info,
   Layers,
   MessageSquarePlus,
@@ -33,6 +34,7 @@ import {
   validExecutables,
 } from "../lib/executables";
 import { durationFor, formatDuration, gameKey } from "../lib/games";
+import { formatQuestEnd, isQuestExpired, isVideoQuest, questSourceLabel } from "../lib/activeQuests";
 import { toErrorMessage } from "../lib/errors";
 import { GameBadge } from "./GameBadge";
 import { Button } from "./ui/Button";
@@ -51,6 +53,10 @@ export interface QueueState {
 
 interface QuestCatalogProps {
   games: GameEntry[];
+  activeQuests: GameEntry[];
+  onRefreshActiveQuests: () => void;
+  isRefreshingActive: boolean;
+  onOpenVideoQuests: () => void;
   onLaunchGame: (game: GameEntry, execName: string) => Promise<void>;
   onStopGame?: (execName: string) => Promise<void>;
   onSelectForIpc: (game: GameEntry) => void;
@@ -78,7 +84,7 @@ interface QuestCatalogProps {
   questDurationSeconds?: number;
 }
 
-type CatalogFilter = "active" | "all" | "popular" | "darwin" | "win32" | "linux";
+type CatalogFilter = "live" | "active" | "all" | "popular" | "darwin" | "win32" | "linux";
 
 function cleanExecName(raw: string): string {
   return displayExecName(raw);
@@ -180,6 +186,10 @@ SessionProgressBar.displayName = "SessionProgressBar";
 
 export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   games,
+  activeQuests,
+  onRefreshActiveQuests,
+  isRefreshingActive,
+  onOpenVideoQuests,
   onLaunchGame,
   onStopGame,
   onSelectForIpc,
@@ -208,7 +218,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 }) => {
   const userPlatform = normalizePlatform(currentOs);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>("popular");
+  const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>("live");
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 24;
   const [selectedExecs, setSelectedExecs] = useState<Record<string, string>>({});
@@ -283,6 +293,15 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     return result;
   }, [games, pinnedGameIds]);
 
+  const liveQuests = useMemo(
+    () => activeQuests.filter((game) => !isQuestExpired(game.endsAt)),
+    [activeQuests]
+  );
+  const liveKeySet = useMemo(() => new Set(liveQuests.map(gameKey)), [liveQuests]);
+  const queueableLive = useMemo(() => liveQuests.filter((game) => !isVideoQuest(game)), [liveQuests]);
+  const isLiveView = selectedFilter === "live";
+  const queueTargets = isLiveView ? queueableLive : pinnedGames;
+
   // Defer the expensive 10k-entry filter so keystrokes never block the main thread.
   const deferredQuery = useDeferredValue(searchQuery);
 
@@ -304,7 +323,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       if (!matchesSearch) return false;
 
       let matchesFilter = true;
-      if (selectedFilter === "active") {
+      if (selectedFilter === "live") {
+        matchesFilter = liveKeySet.has(key) && !isQuestExpired(game.endsAt);
+      } else if (selectedFilter === "active") {
         matchesFilter = Boolean(pinnedGameIds?.has(key));
       } else if (selectedFilter === "popular") {
         matchesFilter = Boolean(game.isPopular);
@@ -340,7 +361,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     }
 
     return result;
-  }, [games, deferredQuery, selectedFilter, pinnedGameIds]);
+  }, [games, deferredQuery, selectedFilter, pinnedGameIds, liveKeySet]);
 
   const totalPages = Math.max(1, Math.ceil(filteredGames.length / pageSize));
   const validPage = Math.min(currentPage, totalPages);
@@ -419,7 +440,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   };
 
   const handleStartAllActive = () => {
-    onStartQueue(pinnedGames);
+    onStartQueue(queueTargets);
   };
 
   const coverage = [
@@ -440,29 +461,40 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             <span className="flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  pinnedGames.length > 0 ? "bg-[var(--success)]" : "bg-[var(--text-tertiary)]"
+                  (isLiveView ? liveQuests.length : pinnedGames.length) > 0
+                    ? "bg-[var(--success)]"
+                    : "bg-[var(--text-tertiary)]"
                 }`}
               />
-              Active quest queue
+              {isLiveView ? "Live Discord quests · zero token" : "Active quest queue"}
             </span>
             <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-tertiary)]">
-              {pinnedGames.length} pinned
+              {isLiveView ? `${liveQuests.length} active` : `${pinnedGames.length} pinned`}
             </span>
           </div>
           <h1 className="mt-2 max-w-3xl text-[20px] font-semibold leading-tight tracking-tight text-[var(--text-primary)]">
-            {pinnedGames.length > 0
-              ? pinnedGames
-                  .slice(0, 4)
-                  .map((game) => game.name)
-                  .join(" / ") + (pinnedGames.length > 4 ? ` / +${pinnedGames.length - 4}` : "")
-              : "Quest catalog"}
+            {isLiveView
+              ? liveQuests.length > 0
+                ? liveQuests
+                    .slice(0, 4)
+                    .map((game) => game.name)
+                    .join(" / ") + (liveQuests.length > 4 ? ` / +${liveQuests.length - 4}` : "")
+                : "Active quests"
+              : pinnedGames.length > 0
+                ? pinnedGames
+                    .slice(0, 4)
+                    .map((game) => game.name)
+                    .join(" / ") + (pinnedGames.length > 4 ? ` / +${pinnedGames.length - 4}` : "")
+                : "Quest catalog"}
           </h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">
-            {pinnedGames.length === 0
-              ? "Pin any title to build a timeless local queue. Nothing here expires when the servers go away."
-              : forceParallel
-                ? "Parallel mode launches every pinned quest at once (advanced testing)."
-                : "Sequential queue runs one pinned quest at a time — each for its own timer, then the next."}
+            {isLiveView
+              ? "Live campaigns matched to verified executables. Nothing here reads, requests, or transmits your Discord token."
+              : pinnedGames.length === 0
+                ? "Pin any title to build a timeless local queue. Nothing here expires when the servers go away."
+                : forceParallel
+                  ? "Parallel mode launches every pinned quest at once (advanced testing)."
+                  : "Sequential queue runs one pinned quest at a time — each for its own timer, then the next."}
           </p>
         </div>
         {queue ? (
@@ -477,12 +509,14 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           <Button
             variant="primary"
             icon={<Play className="h-3.5 w-3.5 fill-current" />}
-            disabled={pinnedGames.length === 0}
+            disabled={queueTargets.length === 0}
             onClick={handleStartAllActive}
           >
-            {forceParallel
-              ? `Start all (${pinnedGames.length})`
-              : `Start queue (${pinnedGames.length})`}
+            {isLiveView
+              ? `Queue all active (${queueTargets.length})`
+              : forceParallel
+                ? `Start all (${queueTargets.length})`
+                : `Start queue (${queueTargets.length})`}
           </Button>
         )}
       </header>
@@ -568,6 +602,21 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         </div>
       )}
 
+      {isLiveView && (
+        <div className="flex items-start gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-2 text-[10px] leading-5 text-[var(--text-secondary)]">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" aria-hidden="true" />
+          <span>
+            <strong className="font-medium text-[var(--text-primary)]">Step 1:</strong> Click{" "}
+            <span className="font-mono text-[9.5px] text-[var(--text-primary)]">
+              Play Now / Accept Quest → Desktop
+            </span>{" "}
+            in Discord. <span className="mx-1 text-[var(--border-strong)]" aria-hidden="true">·</span>
+            <strong className="font-medium text-[var(--text-primary)]">Step 2:</strong> Click{" "}
+            <span className="font-mono text-[9.5px] text-[var(--text-primary)]">Start quest</span> below.
+          </span>
+        </div>
+      )}
+
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
         <SearchInput
           value={searchQuery}
@@ -578,6 +627,13 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           ariaLabel="Search games"
         />
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            icon={<RefreshCw className={`h-3.5 w-3.5 ${isRefreshingActive ? "animate-spin" : ""}`} />}
+            disabled={isRefreshingActive}
+            onClick={onRefreshActiveQuests}
+          >
+            {isRefreshingActive ? "Refreshing active" : "Refresh active"}
+          </Button>
           <Button
             icon={<RefreshCw className={`h-3.5 w-3.5 ${isFetchingRemote ? "animate-spin" : ""}`} />}
             disabled={isFetchingRemote}
@@ -615,8 +671,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             value={selectedFilter}
             onChange={handleFilterChange}
             options={[
+              { value: "live", label: `Active Quests (${liveQuests.length})` },
               { value: "active", label: `Queue (${pinnedGames.length})` },
-              { value: "all", label: "All" },
+              { value: "all", label: `All (${games.length.toLocaleString()})` },
               { value: "popular", label: "Popular" },
               { value: "darwin", label: "macOS" },
               { value: "win32", label: "Windows" },
@@ -684,6 +741,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             const autoMode = !explicitExec && !explicitIpc;
             const autoTargetLabel =
               nativeStrategy.kind === "native" ? "Process + IPC" : "IPC only";
+            const isVideo = isVideoQuest(game);
 
             return (
               <article
@@ -728,6 +786,14 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                               : "Custom")}
                       </span>
                     </div>
+                    {game.questTitle && game.questTitle !== game.name && (
+                      <div
+                        className="mt-0.5 truncate font-mono text-[8.5px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]"
+                        title={game.questTitle}
+                      >
+                        {game.questTitle}
+                      </div>
+                    )}
                     <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[9.5px] text-[var(--text-tertiary)]">
                       <span className="max-w-[45%] truncate rounded border border-[var(--border-subtle)] px-1.5 py-0.5">
                         {game.category || "Game"}
@@ -753,11 +819,39 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                         />
                         {support.label}
                       </span>
+                      {isLiveView && (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[8px] uppercase text-[var(--text-tertiary)]">
+                          {questSourceLabel(game.source)}
+                        </span>
+                      )}
+                      {formatQuestEnd(game.endsAt) && (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8px] uppercase text-[var(--text-secondary)]">
+                          {formatQuestEnd(game.endsAt)}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
 
-                <div className="relative my-2.5" data-exec-picker={game.id}>
+                {isVideo && (
+                  <div className="my-2.5 flex flex-col gap-2">
+                    <div className="flex items-center gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1.5 font-mono text-[9.5px] text-[var(--text-secondary)]">
+                      <Film className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
+                      Video / Stream task
+                    </div>
+                    <Button
+                      compact
+                      variant="secondary"
+                      className="w-full"
+                      icon={<Film className="h-3 w-3" />}
+                      onClick={onOpenVideoQuests}
+                    >
+                      Video Quest → Open Video Shield
+                    </Button>
+                  </div>
+                )}
+
+                <div className={isVideo ? "hidden" : "relative my-2.5"} data-exec-picker={game.id}>
                   <button
                     type="button"
                     aria-expanded={pickerOpen}
@@ -889,7 +983,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                   <SessionTimer startedAt={sessionStartedAt} durationSeconds={sessionDurationSeconds} />
                 )}
 
-                <div className="flex items-center gap-1.5">
+                <div className={isVideo ? "hidden" : "flex items-center gap-1.5"}>
                   {isIpcFallback ? (
                     <Button
                       compact
@@ -927,14 +1021,25 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                       {isCurrentlyActive ? "Stop session" : "Start quest"}
                     </Button>
                   )}
-                  <IconButton
-                    label={isPinned ? `Remove ${game.name} from the queue` : `Pin ${game.name} to the queue`}
-                    tooltip={isPinned ? "Remove from queue" : "Pin to queue"}
-                    onClick={() => onTogglePin?.(game)}
-                    className={isPinned ? "text-[var(--text-primary)]" : undefined}
-                  >
-                    {isPinned ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
-                  </IconButton>
+                  {isLiveView ? (
+                    <Button
+                      compact
+                      variant="ghost"
+                      onClick={() => onTogglePin?.(game)}
+                      className={isPinned ? "text-[var(--text-primary)]" : undefined}
+                    >
+                      {isPinned ? "Queued" : "+ Queue"}
+                    </Button>
+                  ) : (
+                    <IconButton
+                      label={isPinned ? `Remove ${game.name} from the queue` : `Pin ${game.name} to the queue`}
+                      tooltip={isPinned ? "Remove from queue" : "Pin to queue"}
+                      onClick={() => onTogglePin?.(game)}
+                      className={isPinned ? "text-[var(--text-primary)]" : undefined}
+                    >
+                      {isPinned ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
+                    </IconButton>
+                  )}
                   <IconButton
                     label={`Inspect ${totalCount} executables for ${game.name}`}
                     tooltip={`${totalCount} registered executables`}
@@ -966,17 +1071,34 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         </div>
       ) : (
         <div className="rounded-[var(--window-radius)] border border-dashed border-[var(--border-strong)] px-6 py-14 text-center">
-          <div className="text-[13px] font-medium text-[var(--text-primary)]">No matching games</div>
+          <div className="text-[13px] font-medium text-[var(--text-primary)]">
+            {isLiveView ? "No active quests right now" : "No matching games"}
+          </div>
           <p className="mx-auto mt-1 max-w-md text-[11px] leading-5 text-[var(--text-secondary)]">
-            Try another search, synchronize the Discord library, or add a local custom game entry.
+            {isLiveView
+              ? "Refresh the live feed, or browse the full catalog and pin a title to your local queue. Nothing here depends on a Discord token."
+              : "Try another search, synchronize the Discord library, or add a local custom game entry."}
           </p>
           <div className="mt-4 flex justify-center gap-2">
-            <Button onClick={() => void onFetchRemoteList()} disabled={isFetchingRemote}>
-              Sync library
-            </Button>
-            <Button variant="primary" onClick={() => setAddDialogOpen(true)}>
-              Add custom game
-            </Button>
+            {isLiveView ? (
+              <>
+                <Button onClick={onRefreshActiveQuests} disabled={isRefreshingActive}>
+                  Refresh active quests
+                </Button>
+                <Button variant="primary" onClick={() => handleFilterChange("all")}>
+                  + Pin from All
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button onClick={() => void onFetchRemoteList()} disabled={isFetchingRemote}>
+                  Sync library
+                </Button>
+                <Button variant="primary" onClick={() => setAddDialogOpen(true)}>
+                  Add custom game
+                </Button>
+              </>
+            )}
           </div>
         </div>
       )}

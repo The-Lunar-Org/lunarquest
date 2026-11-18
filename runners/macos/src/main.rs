@@ -7,15 +7,33 @@ use winit::event::{Event, WindowEvent};
 use winit::event_loop::{ControlFlow, EventLoop};
 use winit::window::WindowBuilder;
 
+const DEFAULT_DURATION_SECS: u32 = 17 * 60 + 30;
+
+const BG: u32 = 0x0009090b;
+const CARD: u32 = 0x000c0c0e;
+const CARD_BORDER: u32 = 0x0018181b;
+const TOP_HIGHLIGHT: u32 = 0x002a2a2d;
+const TEXT_MUTED: u32 = 0x005b5b60;
+const TEXT_SECONDARY: u32 = 0x00a1a1aa;
+const TEXT_PRIMARY: u32 = 0x00fafafa;
+const TRACK: u32 = 0x0027272a;
+const WHITE: u32 = 0x00ffffff;
+const SUCCESS: u32 = 0x0034d399;
+const DOT: u32 = 0x00e7e7e7;
+
 #[derive(Debug, Clone)]
 struct RunnerConfig {
     title: String,
+    exec_name: String,
+    duration_secs: u32,
 }
 
 impl Default for RunnerConfig {
     fn default() -> Self {
         RunnerConfig {
             title: "LunarQuest Game Runner".to_string(),
+            exec_name: "runner".to_string(),
+            duration_secs: DEFAULT_DURATION_SECS,
         }
     }
 }
@@ -31,6 +49,16 @@ fn parse_cli_args() -> RunnerConfig {
                 config.title = args[idx + 1].clone();
                 idx += 2;
             }
+            "--exec" | "-e" if idx + 1 < args.len() => {
+                config.exec_name = args[idx + 1].clone();
+                idx += 2;
+            }
+            "--duration" | "-d" if idx + 1 < args.len() => {
+                if let Ok(value) = args[idx + 1].trim().parse::<u32>() {
+                    config.duration_secs = if value == 0 { 0 } else { value.min(86_400) };
+                }
+                idx += 2;
+            }
             _ => {
                 idx += 1;
             }
@@ -40,15 +68,6 @@ fn parse_cli_args() -> RunnerConfig {
     config
 }
 
-/// Draw a single pixel if within bounds
-#[inline]
-fn set_pixel(buffer: &mut [u32], w: usize, h: usize, x: usize, y: usize, color: u32) {
-    if x < w && y < h {
-        buffer[y * w + x] = color;
-    }
-}
-
-/// Fill a rectangle
 #[allow(clippy::too_many_arguments)]
 fn fill_rect(
     buffer: &mut [u32],
@@ -73,42 +92,54 @@ fn fill_rect(
     }
 }
 
-/// Draw text using font8x8 with integer scaling
 #[allow(clippy::too_many_arguments)]
 fn draw_text(
     buffer: &mut [u32],
     w: usize,
     h: usize,
     text: &str,
-    start_x: usize,
+    start_x: i32,
     start_y: usize,
     scale: usize,
     color: u32,
 ) {
     let mut cursor_x = start_x;
     for ch in text.chars() {
-        if ch == '\n' {
-            cursor_x = start_x;
-            continue;
-        }
         if let Some(glyph) = font8x8::BASIC_FONTS.get(ch) {
             for (gy, row) in glyph.iter().enumerate() {
                 for gx in 0..8 {
                     if (row & (1 << gx)) != 0 {
-                        let px = cursor_x + gx * scale;
+                        let px = cursor_x + (gx * scale) as i32;
                         let py = start_y + gy * scale;
-                        fill_rect(buffer, w, h, px, py, scale, scale, color);
+                        if px >= 0 {
+                            fill_rect(buffer, w, h, px as usize, py, scale, scale, color);
+                        }
                     }
                 }
             }
         }
-        cursor_x += 8 * scale;
+        cursor_x += (8 * scale) as i32;
     }
+}
+
+fn text_width(text: &str, scale: usize) -> i32 {
+    (text.chars().count() * 8 * scale) as i32
+}
+
+fn truncate_chars(value: &str, max: usize) -> String {
+    let mut out: String = value.chars().take(max).collect();
+    if value.chars().count() > max {
+        out.push_str("...");
+    }
+    out
+}
+
+fn clock(total_secs: u32) -> String {
+    format!("{:02}:{:02}", total_secs / 60, total_secs % 60)
 }
 
 fn main() {
     let config = parse_cli_args();
-    let game_title = config.title.clone();
     let pid = std::process::id();
     let start_time = Instant::now();
 
@@ -127,24 +158,30 @@ fn main() {
     let event_loop = EventLoop::new().expect("LunarQuest: failed to initialize event loop");
     let window = Rc::new(
         WindowBuilder::new()
-            .with_title(config.title)
-            .with_inner_size(winit::dpi::LogicalSize::new(540.0, 340.0))
-            .with_min_inner_size(winit::dpi::LogicalSize::new(400.0, 260.0))
-            .with_resizable(true)
+            .with_title(config.title.clone())
+            .with_inner_size(winit::dpi::LogicalSize::new(380.0, 175.0))
+            .with_resizable(false)
             .build(&event_loop)
             .expect("LunarQuest: failed to build window"),
     );
 
-    let context = softbuffer::Context::new(window.clone()).expect("Failed to create softbuffer context");
+    let context =
+        softbuffer::Context::new(window.clone()).expect("Failed to create softbuffer context");
     let mut surface =
         softbuffer::Surface::new(&context, window.clone()).expect("Failed to create surface");
 
-    // Guarantee the window paints an opaque dark frame on launch even if the first
-    // `AboutToWait`/redraw timing differs across macOS versions, so the runner is never shown
-    // as a blank white surface.
     window.request_redraw();
+    event_loop
+        .set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(80)));
 
-    event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(33)));
+    let exec_name = config
+        .exec_name
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(&config.exec_name)
+        .to_string();
+    let duration_secs = config.duration_secs;
+    let game_title = config.title.clone();
 
     let window_clone = window.clone();
     let _ = event_loop.run(move |event, elwt| {
@@ -168,162 +205,202 @@ fn main() {
                     return;
                 }
 
-                if let (Some(w), Some(h)) = (NonZeroU32::new(size.width), NonZeroU32::new(size.height)) {
+                if let (Some(w), Some(h)) =
+                    (NonZeroU32::new(size.width), NonZeroU32::new(size.height))
+                {
                     if surface.resize(w, h).is_err() {
                         return;
                     }
 
                     if let Ok(mut buffer) = surface.buffer_mut() {
-                        let elapsed = start_time.elapsed();
-                        let total_secs = elapsed.as_secs();
-                        let mins = total_secs / 60;
-                        let secs = total_secs % 60;
-                        let target_secs = 15 * 60; // 15 mins Discord quest standard
-                        let progress = ((total_secs as f32 / target_secs as f32).min(1.0) * 100.0) as u32;
+                        let elapsed = start_time.elapsed().as_secs() as u32;
+                        let progress = if duration_secs == 0 {
+                            0.0_f32
+                        } else {
+                            (elapsed as f32 / duration_secs as f32).clamp(0.0, 1.0)
+                        };
+                        let complete = duration_secs > 0 && elapsed >= duration_secs;
 
-                        // Pulse calculation for animation (sinusoidal 0..255)
-                        let t = (elapsed.as_millis() as f64) / 400.0;
-                        let pulse_factor = (t.sin() * 0.5 + 0.5) as f32; // 0.0 to 1.0
-
-                        // 1. Background: Matte Pitch Black
-                        let bg_color = 0x0009090b;
+                        // Background: obsidian.
                         for x in 0..width {
                             for y in 0..height {
-                                buffer[y * width + x] = bg_color;
+                                buffer[y * width + x] = BG;
                             }
                         }
 
-                        // 2. Central HUD Card Box
-                        let card_w = (width as isize - 32).max(300) as usize;
-                        let card_h = (height as isize - 32).max(200) as usize;
-                        let card_x = (width - card_w) / 2;
-                        let card_y = (height - card_h) / 2;
-
-                        fill_rect(&mut buffer, width, height, card_x, card_y, card_w, card_h, 0x000c0c0e);
-
-                        // Card Border: Clean Minimalist Hairline
-                        for x in card_x..(card_x + card_w) {
-                            set_pixel(&mut buffer, width, height, x, card_y, 0x0027272a);
-                            set_pixel(&mut buffer, width, height, x, card_y + card_h - 1, 0x0027272a);
-                        }
-                        for y in card_y..(card_y + card_h) {
-                            set_pixel(&mut buffer, width, height, card_x, y, 0x0027272a);
-                            set_pixel(&mut buffer, width, height, card_x + card_w - 1, y, 0x0027272a);
-                        }
-
-                        // 3. Header: Clean Monospace Identifier
-                        draw_text(
+                        // Hairline card.
+                        let card_x = 8;
+                        let card_y = 8;
+                        let card_w = width.saturating_sub(16).max(1);
+                        let card_h = height.saturating_sub(16).max(1);
+                        fill_rect(&mut buffer, width, height, card_x, card_y, card_w, card_h, CARD);
+                        fill_rect(&mut buffer, width, height, card_x, card_y, card_w, 1, CARD_BORDER);
+                        fill_rect(
                             &mut buffer,
                             width,
                             height,
-                            "LUNARQUEST // DISCORD GAME BRIDGE",
-                            card_x + 20,
-                            card_y + 18,
+                            card_x,
+                            card_y + card_h - 1,
+                            card_w,
                             1,
-                            0x0071717a,
+                            CARD_BORDER,
+                        );
+                        fill_rect(&mut buffer, width, height, card_x, card_y, 1, card_h, CARD_BORDER);
+                        fill_rect(
+                            &mut buffer,
+                            width,
+                            height,
+                            card_x + card_w - 1,
+                            card_y,
+                            1,
+                            card_h,
+                            CARD_BORDER,
+                        );
+                        fill_rect(
+                            &mut buffer,
+                            width,
+                            height,
+                            card_x + 1,
+                            card_y + 1,
+                            card_w - 2,
+                            1,
+                            TOP_HIGHLIGHT,
                         );
 
-                        // Animated Minimal Beacon Dot (emerald / white glow)
-                        let dot_g = (180.0 + pulse_factor * 75.0) as u32;
-                        let dot_color = (0x0010 << 16) | (dot_g << 8) | 0x0080;
-                        fill_rect(&mut buffer, width, height, card_x + card_w - 28, card_y + 18, 6, 6, dot_color);
-
-                        // 4. Game Title (Crisp Pure White Scale 2)
-                        let title_display = if game_title.len() > 24 {
-                            format!("{}...", &game_title[..21])
-                        } else {
-                            game_title.clone()
-                        };
+                        // Top row: dot + wordmark, right-aligned signal pill.
+                        fill_rect(&mut buffer, width, height, card_x + 12, card_y + 12, 5, 5, DOT);
                         draw_text(
                             &mut buffer,
                             width,
                             height,
-                            &title_display,
-                            card_x + 20,
-                            card_y + 44,
+                            "LUNARQUEST RUNNER",
+                            (card_x + 22) as i32,
+                            card_y + 11,
+                            1,
+                            TEXT_MUTED,
+                        );
+                        let badge = "\u{25cf} SIGNAL ACTIVE";
+                        draw_text(
+                            &mut buffer,
+                            width,
+                            height,
+                            badge,
+                            (card_x + card_w - 12) as i32 - text_width(badge, 1),
+                            card_y + 11,
+                            1,
+                            TEXT_SECONDARY,
+                        );
+
+                        // Hero title.
+                        draw_text(
+                            &mut buffer,
+                            width,
+                            height,
+                            &truncate_chars(&game_title, 20),
+                            (card_x + 12) as i32,
+                            card_y + 30,
                             2,
-                            0x00fafafa,
+                            TEXT_PRIMARY,
                         );
 
-                        // 5. Process & System Metadata
-                        let pid_text = format!("HOST PID: {} • NATIVE DARWIN WINDOW • ACTIVE BRIDGE", pid);
+                        // Binary / PID readout.
+                        let readout = format!("{} \u{00b7} PID {}", exec_name, pid);
                         draw_text(
                             &mut buffer,
                             width,
                             height,
-                            &pid_text,
-                            card_x + 20,
-                            card_y + 78,
+                            &truncate_chars(&readout, 38),
+                            (card_x + 12) as i32,
+                            card_y + 56,
                             1,
-                            0x0052525b,
+                            TEXT_SECONDARY,
                         );
 
-                        // Subtle Divider Line
-                        fill_rect(&mut buffer, width, height, card_x + 20, card_y + 98, card_w - 40, 1, 0x001f1f23);
-
-                        // 6. Quest Timer Section
-                        let timer_text = format!("QUEST PROGRESS: {:02}:{:02} / 15:00   ({}%)", mins, secs, progress);
-                        let timer_color = if progress >= 100 { 0x0034d399 } else { 0x00e4e4e7 };
-                        draw_text(
-                            &mut buffer,
-                            width,
-                            height,
-                            &timer_text,
-                            card_x + 20,
-                            card_y + 115,
-                            1,
-                            timer_color,
-                        );
-
-                        // 7. Sleek Thin Progress Bar (6px Height)
-                        let bar_x = card_x + 20;
-                        let bar_y = card_y + 135;
-                        let bar_w = card_w - 40;
-                        let bar_h = 6;
-
-                        // Track
-                        fill_rect(&mut buffer, width, height, bar_x, bar_y, bar_w, bar_h, 0x0018181b);
-
-                        // Fill (pure white or emerald)
-                        let fill_w = ((bar_w as f32) * (progress as f32 / 100.0)) as usize;
+                        // Progress track.
+                        let bar_x = card_x + 12;
+                        let bar_y = card_y + 78;
+                        let bar_w = card_w.saturating_sub(24);
+                        fill_rect(&mut buffer, width, height, bar_x, bar_y, bar_w, 4, TRACK);
+                        let fill_w = (bar_w as f32 * progress) as usize;
                         if fill_w > 0 {
-                            let bar_color = if progress >= 100 { 0x0010b981 } else { 0x00ffffff };
-                            fill_rect(&mut buffer, width, height, bar_x, bar_y, fill_w, bar_h, bar_color);
+                            fill_rect(
+                                &mut buffer,
+                                width,
+                                height,
+                                bar_x,
+                                bar_y,
+                                fill_w,
+                                4,
+                                if complete { SUCCESS } else { WHITE },
+                            );
                         }
 
-                        // Subtle border
-                        for x in bar_x..(bar_x + bar_w) {
-                            set_pixel(&mut buffer, width, height, x, bar_y, 0x0027272a);
-                            set_pixel(&mut buffer, width, height, x, bar_y + bar_h - 1, 0x0027272a);
-                        }
-                        for y in bar_y..(bar_y + bar_h) {
-                            set_pixel(&mut buffer, width, height, bar_x, y, 0x0027272a);
-                            set_pixel(&mut buffer, width, height, card_x + bar_w - 1, y, 0x0027272a);
-                        }
-
-                        // 8. Status Footer Inside Card
-                        let (footer_text, footer_color) = if progress >= 100 {
-                            ("[ 15:00 COMPLETE ] DISCORD REWARD READY TO CLAIM", 0x0034d399)
+                        // Timer + percent.
+                        let timer = if duration_secs == 0 {
+                            format!("{} / continuous", clock(elapsed))
                         } else {
-                            ("KEEP WINDOW OPEN TO COMPLETE DISCORD QUEST PROGRESS", 0x0071717a)
+                            format!(
+                                "{} / {}",
+                                clock(elapsed.min(duration_secs)),
+                                clock(duration_secs)
+                            )
                         };
                         draw_text(
                             &mut buffer,
                             width,
                             height,
-                            footer_text,
-                            card_x + 20,
-                            card_y + card_h - 26,
+                            &timer,
+                            (bar_x) as i32,
+                            bar_y + 11,
                             1,
-                            footer_color,
+                            if complete { SUCCESS } else { TEXT_PRIMARY },
+                        );
+                        let percent = if duration_secs == 0 {
+                            "MANUAL".to_string()
+                        } else {
+                            format!("{}%", (progress * 100.0).round() as u32)
+                        };
+                        draw_text(
+                            &mut buffer,
+                            width,
+                            height,
+                            &percent,
+                            (bar_x + bar_w) as i32 - text_width(&percent, 1),
+                            bar_y + 11,
+                            1,
+                            TEXT_SECONDARY,
+                        );
+
+                        // Footer.
+                        let footer_y = card_y + card_h - 18;
+                        fill_rect(
+                            &mut buffer,
+                            width,
+                            height,
+                            card_x + 12,
+                            footer_y - 6,
+                            card_w.saturating_sub(24),
+                            1,
+                            CARD_BORDER,
+                        );
+                        draw_text(
+                            &mut buffer,
+                            width,
+                            height,
+                            "Keep open \u{00b7} Closing stops quest progress",
+                            (card_x + 12) as i32,
+                            footer_y,
+                            1,
+                            TEXT_MUTED,
                         );
 
                         let _ = buffer.present();
                     }
                 }
 
-                // Schedule next frame (~30 FPS)
-                elwt.set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(33)));
+                elwt.set_control_flow(
+                    ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(80)),
+                );
             }
             _ => (),
         }

@@ -30,6 +30,13 @@ export interface GameEntry {
   isPopular?: boolean;
   isLiveQuest?: boolean;
   questReward?: string;
+  questTitle?: string;
+  taskType?: "desktop" | "video";
+  endsAt?: string | number | null;
+  startsAt?: string | number | null;
+  source?: "discordquest" | "community" | "builtin";
+  communityVerified?: boolean;
+  iconHash?: string | null;
 }
 
 export interface ActiveGameRecord {
