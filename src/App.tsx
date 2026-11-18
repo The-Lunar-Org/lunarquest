@@ -31,9 +31,6 @@ const ActiveQuestBar = lazy(() =>
 const ChangelogModal = lazy(() =>
   import("./components/ChangelogModal").then((module) => ({ default: module.ChangelogModal }))
 );
-const DirectIpcController = lazy(() =>
-  import("./components/DirectIpcController").then((module) => ({ default: module.DirectIpcController }))
-);
 const DiscordSupportModal = lazy(() =>
   import("./components/DiscordSupportModal").then((module) => ({ default: module.DiscordSupportModal }))
 );
@@ -1440,17 +1437,6 @@ export const App: React.FC = () => {
         return <VideoQuestHub />;
       case "leaderboard":
         return <LeaderboardHub />;
-      case "ipc":
-        return (
-          <DirectIpcController
-            ipcStatus={ipcStatus}
-            onConnectIpc={handleConnectIpc}
-            onDisconnectIpc={handleDisconnectIpc}
-            isConnecting={isConnectingIpc}
-            prefillClientId={selectedIpcGame?.id}
-            prefillGameName={selectedIpcGame?.name}
-          />
-        );
       case "larp":
         return (
           <LarpStudio
@@ -1504,6 +1490,8 @@ export const App: React.FC = () => {
         onOpenSettings={() => openSettings("appearance")}
         onOpenHelp={() => setIsOnboardingModalOpen(true)}
         onOpenChangelog={() => setIsChangelogModalOpen(true)}
+        onOpenUpdate={() => setIsUpdateModalOpen(true)}
+        updateReady={false}
         activeCount={activeGames.length + (ipcFallback ? 1 : 0)}
         ipcConnected={ipcStatus?.is_connected ?? false}
         discordRunning={clientReport?.anyRunning ?? (discordOnline || (ipcStatus?.is_connected ?? false))}
