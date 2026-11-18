@@ -1,4 +1,4 @@
-import React, { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
+import React, { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   Activity,
@@ -266,6 +266,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const [selectedExecs, setSelectedExecs] = useState<Record<string, string>>({});
   const [manualModes, setManualModes] = useState<Record<string, "native" | "ipc">>({});
   const [execPickerGameId, setExecPickerGameId] = useState<string | null>(null);
+  const [pickerFlipUp, setPickerFlipUp] = useState(false);
   const [conflictExpanded, setConflictExpanded] = useState(false);
   const [dismissedConflictKey, setDismissedConflictKey] = useState("");
   const conflictKey = conflicts.map((conflict) => conflict.game_name).join("|");
@@ -854,7 +855,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       </div>
 
       {pageGames.length > 0 ? (
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 min-[1500px]:grid-cols-3">
+        <div className="quest-catalog-grid grid grid-cols-1 gap-2.5 md:grid-cols-2 min-[1500px]:grid-cols-3">
           {pageGames.map((game, index) => {
             const selectedExec = selectedExecs[game.id];
             const nativeOptions = nativeExecutables(game, userPlatform);
@@ -1036,7 +1037,16 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     type="button"
                     aria-expanded={pickerOpen}
                     aria-haspopup="listbox"
-                    onClick={() => setExecPickerGameId(pickerOpen ? null : game.id)}
+                    onClick={(event) => {
+                       if (pickerOpen) {
+                         setExecPickerGameId(null);
+                       } else {
+                         // Collision-flip: open upward when <260px of space remains below the button.
+                         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+                         setPickerFlipUp(window.innerHeight - rect.bottom < 260);
+                         setExecPickerGameId(game.id);
+                       }
+                     }}
                     className="flex w-full min-w-0 items-center justify-between gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1.5 text-left transition-colors hover:border-[var(--border-strong)]"
                   >
                     <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] text-[var(--text-secondary)]">
@@ -1060,7 +1070,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     <div
                       role="listbox"
                       aria-label={`Launch target for ${game.name}`}
-                      className="quest-exec-popover absolute left-0 right-0 top-[calc(100%+4px)] z-30 max-h-64 overflow-y-auto rounded-[var(--control-radius)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-1.5 shadow-[0_18px_45px_rgba(0,0,0,0.38)]"
+                      className={`quest-exec-popover absolute left-0 right-0 z-30 max-h-64 overflow-y-auto rounded-[var(--control-radius)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-1.5 shadow-[0_18px_45px_rgba(0,0,0,0.38)] ${pickerFlipUp ? 'bottom-[calc(100%+4px)]' : 'top-[calc(100%+4px)]'}`}
                     >
                       <button
                         type="button"

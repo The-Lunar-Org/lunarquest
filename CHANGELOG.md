@@ -24,7 +24,20 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [1.6.1] - 2026-11-18 (Current Release)
+## [1.6.2] - 2026-11-18 (Current Release)
+### Fixes & Hardening
+- **Desktop — Mode Selector Clipping Fixed**: Removed `overflow: hidden` from `[data-spotlight]` rule (which previously clipped exec-picker dropdowns on quest cards). Moved all decorative overflow to `::after` pseudo-elements and isolated `pointer-events-none` layers. Added CSS `:has([aria-expanded="true"])` elevation (`z-index: 20`) so open pickers always float above sibling cards. [FIX]
+- **Desktop — Dropdown Collision Flip**: Exec-picker dropdown now detects viewport space on click: if less than 260 px remains below the button, the popover opens upward (`bottom: calc(100% + 4px)`) instead of being cut off at the scroll viewport edge. [FIX]
+- **Desktop — Quest Grid Bottom Padding**: Added `padding-bottom: 180px` / `margin-bottom: -180px` on the quest catalog grid so bottom-row cards have breathing room for open dropdowns without widening the page. [FIX]
+- **Extension — hCaptcha Safety (BREAKING DEFAULT CHANGE)**: `autoClaim` now defaults to **`false`**. The extension no longer programmatically clicks `Claim Reward` — synthetic clicks have `isTrusted === false` and trigger Discord's hCaptcha (`"Wait! Are you human?"`). Claiming is always left to the user's real mouse click. [SECURITY]
+- **Extension — Modal Close Reliability**: Replaced single-strategy `dismissCard()` with `dismissAndVerify()`: tries labelled close button first (matches `[aria-label="Close"]`, `close`/`dismiss`/`cancel` text), then dispatches `Escape` on the active dialog element, then schedules a 800 ms re-check and fires `Escape` on `document` if the modal is still open. [FIX]
+- **Extension — hCaptcha / Congratulations Pause**: `tick()` now checks `isCaptchaOrRewardBlocking()` at the top of every heartbeat: if an `iframe[src*="hcaptcha"]`, `"Are you human?"` text, or `"Congratulations!"` reward dialog is detected, the sequencer silently pauses until the screen is clear. [FIX]
+- **Extension — Watch 30s+ Button Detection**: `findNextWatchButton()` now matches case-insensitively against `/\bwatch\b/i`, catching `Watch 30s+`, `Watch Video`, `Watch`, `Resume Video`, and hybrid `Play Now` buttons on the same card. Explicitly skips any node matching `View Reward`, `Claim Reward`, or `You claimed this reward`. [FIX]
+- **Extension — Smooth Quest Grid Scroll**: `advanceToNext()` calls `scrollIntoView({ behavior: 'smooth', block: 'center' })` on off-screen quest buttons before clicking, so quests at the bottom of the Discord grid are brought into view. [FIX]
+
+---
+
+## [1.6.1] - 2026-11-18
 ### Fixes & Hardening
 - **Auto-Updater CDN Resiliency**: Fixed Software Update modal falsely showing "Offline / Self-Contained Mode" by routing checks directly to Cloudflare Pages CDN `/releases/latest.json` with dynamic manifest fallback and explicit Tauri capabilities (`updater:allow-check`, `updater:allow-download-and-install`). Shows "Up to date" when current. [FIX]
 - **Discord Quests Localization**: Enforced English (`en-US`) locale and `Accept-Language` headers on quest ingestion; added dual-layer Rust and client-side title normalization to sanitize regional CJK strings into clean catalog titles with subtle `[JP / Regional]` badges. [FEAT]

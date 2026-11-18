@@ -385,7 +385,11 @@ a,
 [data-spotlight] {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  /* NOTE: overflow is intentionally NOT set here so that
+     absolutely-positioned child popovers (exec picker dropdowns,
+     conflict popovers) are never clipped.  The decorative spotlight
+     radial-gradient effect is painted by ::after, which is entirely
+     contained within the element's border-box and needs no clip. */
 }
 
 [data-spotlight]::after {
@@ -433,7 +437,18 @@ a,
 }
 
 .quest-card {
+  /* Cards must never clip their own interactive popovers (exec-picker
+     dropdown, conflict popover).  The game-accent glow <span> and the
+     spotlight overlay ::after are both rendered in a stacking context
+     that stays within the card's visual boundary without an overflow
+     clip on the card itself. */
   overflow: visible;
+}
+
+/* When a picker is open, elevate the card above its siblings so the
+   popover floats on top of adjacent cards without needing a portal. */
+.quest-card:has([aria-expanded="true"]) {
+  z-index: 20;
 }
 
 .quest-card.is-running {
@@ -471,6 +486,14 @@ a,
   border-color: color-mix(in srgb, var(--warning) 40%, var(--border-strong));
   background: color-mix(in srgb, var(--warning) 8%, transparent);
   color: var(--text-primary);
+}
+
+/* Extra breathing-room below the quest catalog grid.  When a card in
+   the bottom row opens its exec-picker dropdown, the popover would
+   otherwise be hidden beneath the scroll viewport's bottom edge. */
+.quest-catalog-grid {
+  padding-bottom: 180px;
+  margin-bottom: -180px;
 }
 
 .conflict-popover,

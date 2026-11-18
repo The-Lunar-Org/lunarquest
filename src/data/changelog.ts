@@ -14,15 +14,60 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.6.1";
+export const CURRENT_VERSION = "1.6.2";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.6.2",
+    title: "Card Selector Clipping Fix & Extension Video Auto-Advance",
+    date: "November 18, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Fixed exec-picker dropdowns being clipped on quest cards, added collision-flip for bottom-row cards, hardened the Chrome extension against hCaptcha by disabling auto-claim, and upgraded video auto-advance with reliable modal dismissal and Watch 30s+ button support.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Removed overflow:hidden from [data-spotlight] rule that was clipping exec-picker dropdowns on quest cards. Decorative glow layers now live in pointer-events-none ::after pseudo-elements. Cards with an open picker elevate via :has([aria-expanded='true']) z-index.",
+      },
+      {
+        type: "fix",
+        description:
+          "Exec-picker dropdown now collision-detects on click: opens upward when less than 260 px of viewport space remains below the trigger button, preventing clipping at the scroll-viewport bottom edge.",
+      },
+      {
+        type: "fix",
+        description:
+          "Added padding-bottom / margin-bottom breathing room on the quest catalog grid so bottom-row cards can open their dropdowns without the popover being hidden beneath the scroll container.",
+      },
+      {
+        type: "security",
+        description:
+          "Extension autoClaim now defaults to false. Never auto-clicking Claim Reward eliminates Discord hCaptcha triggers caused by synthetic clicks (isTrusted === false).",
+      },
+      {
+        type: "ext",
+        description:
+          "Extension dismissAndVerify() tries labelled close button, then dispatches Escape on the active dialog, then schedules an 800 ms re-check and fires Escape on document if the modal is still present.",
+      },
+      {
+        type: "ext",
+        description:
+          "Extension tick() now checks isCaptchaOrRewardBlocking() at the top of every heartbeat: pauses silently when iframe[src*='hcaptcha'], 'Are you human?', or 'Congratulations!' dialog is detected.",
+      },
+      {
+        type: "ext",
+        description:
+          "findNextWatchButton() matches /\\bwatch\\b/i case-insensitively, catching Watch 30s+, Watch Video, Resume Video, and hybrid Play Now buttons. Explicitly skips View Reward, Claim Reward, and already-claimed cards.",
+      },
+    ],
+  },
   {
     version: "1.6.1",
     title: "Auto-Updater CDN Resiliency & Quest Title Localization",
     date: "November 18, 2026",
     releaseType: "patch",
-    isLatest: true,
     summary:
       "Hardened in-app auto-updater endpoints against private repository 404s with zero-auth Cloudflare Pages CDN distribution, resolved regional CJK title leakage in live Discord feeds, and added duplicate quest differentiation.",
     highlights: [
