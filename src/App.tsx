@@ -1121,7 +1121,7 @@ export const App: React.FC = () => {
 
   const handleSelectForIpc = (game: GameEntry) => {
     setSelectedIpcGame(game);
-    navigate("ipc");
+    navigate("larp");
   };
 
   const handleTestRunnerSpawn = async (execName: string) => {
@@ -1459,6 +1459,7 @@ export const App: React.FC = () => {
             showToast={showToast}
             preferredSocketSlot={preferredSocketSlot}
             onSelectSocketSlot={setPreferredSocketSlot}
+            prefillGame={selectedIpcGame}
           />
         );
       case "runners":

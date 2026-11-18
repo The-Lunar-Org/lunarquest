@@ -80,8 +80,8 @@ export const VIEWS: ViewDefinition[] = [
 ];
 
 export const VIEW_GROUPS = [
-  { label: "Library", ids: ["catalog", "video"] as ViewId[] },
-  { label: "Discord", ids: ["ipc", "larp", "leaderboard"] as ViewId[] },
+  { label: "Library", ids: ["catalog", "video", "leaderboard"] as ViewId[] },
+  { label: "Discord", ids: ["larp"] as ViewId[] },
   { label: "System", ids: ["runners", "diagnostics"] as ViewId[] },
 ];
 

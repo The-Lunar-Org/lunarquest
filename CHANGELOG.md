@@ -25,10 +25,29 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.7.0` (LARP Custom Rich Presence Studio, Windows named pipes, live Discord card preview, and vault loadouts)
 * `1.7.1` (Auto-updater multi-tier CDN resiliency and offline false-positive resolution)
 * `1.7.2` (LARP Studio 3-Step Simple Flow UX redesign, 25,296 game search ranking & alias overhaul, external artwork CSP fix, and status bar layout hardening)
+* `1.7.3` (1-Click console platform spoofer, authentic launch-day GTA VI presets, zero dev-bloat UI, and set_larp_activity IPC deserialization fix)
 
 ---
 
-## [1.7.2] - 2026-11-19 (Current Release)
+## [1.7.3] - 2026-11-19 (Current Release)
+### Features & Architecture
+- **1-Click Console Platform Spoofer (`PC` | `PS5` | `Xbox Series X|S` | `PS4`)**: Added sleek monochrome platform selector chips directly inside Step 1 · Game & Platform. Automatically updates the live preview header to `PLAYING ON PS5` or `PLAYING ON XBOX` with custom vector console badges. [FEAT]
+- **Dual-Layer Platform Presence**: Dispatches the native `"platform"` attribute in `SET_ACTIVITY` for Vesktop and arRPC clients while automatically mounting crisp hosted console corner badges (`small_image` / `small_text`) so stock Discord desktop and mobile clients render the console badge authentically. [FEAT]
+- **Authentic Launch-Day Presets**: Replaced outdated alpha presets with realistic launch-day presets: `GTA VI · PlayStation 5` (Story Mode — Leonida, Vice City, +2h), `GTA VI · Xbox Series X|S` (Exploring Vice City, Chapter 1 · Jason & Lucia, +4h), `VALORANT · Radiant Ranked` (Squad 5/5, Ranked badge), `Counter-Strike 2 · Faceit Lvl 10` (Mirage Overtime, Live badge), and `Half-Life 3 · Playtest Build` (Source 2 Engine Test, Dev badge). [FEAT]
+- **Smart Console Behavior**: When switching to PS5 or Xbox presets, profile URL buttons are automatically turned off by default to match genuine console PlayStation Network and Xbox Live integrations while keeping an easy toggle to re-enable them. [UI]
+
+### UI & Usability
+- **Zero-Bloat Consumer UI**: Permanently removed the `[ + Advanced Options ]` developer accordion. Purged confusing fields including Discord Application ID inputs, manual tooltip configuration, raw badge URLs, and dual-mode process emulation. [UI]
+- **Streamlined Navigation**: Retired the redundant standalone Direct IPC developer tab from the sidebar, focusing Discord presence tooling entirely on LARP Studio. [UI]
+- **Status Bar Layout Hardening**: Applied `shrink-0 whitespace-nowrap px-5` across the persistent bottom status bar, permanently eliminating platform, architecture, and version string clipping on compact and constrained displays. [UI]
+
+### Security & Bug Fixes
+- **Robust `set_larp_activity` Deserialization**: Fixed the `missing field 'client_id'` crash by enforcing `#[serde(default, rename_all = "camelCase")]` across all Rust presence structs with automatic Snowflake resolution against our 25,296 game catalog and fallback to `DEFAULT_FALLBACK_CLIENT_ID`. [FIX]
+- **IPC Asset URL Sanitization**: Enforced that `small_image` and `large_image` payload URLs must begin with `https://` and strictly rejects `data:` or `blob:` URIs, capping strings to 256 characters to avoid Discord IPC buffer overflow. [FIX]
+
+---
+
+## [1.7.2] - 2026-11-19
 ### Features & Architecture
 - **LARP Studio 3-Step Simple Flow UX**: Redesigned the left composer from 18 overwhelming inputs into a streamlined 4-part flow:
   1. *Step 1 · Pick Any Game*: Clean search/title input that auto-fills Discord App ID + official CDN icon silently, plus simplified activity selector (Playing, Listening, Watching, Competing).

@@ -566,10 +566,40 @@ async fn connect_discord_ipc(
 
 #[tauri::command]
 async fn set_larp_activity(payload: ActivityPayload) -> Result<String, String> {
-    let client_id = discord_ipc::sanitize_client_id(&payload.client_id)?;
-    let socket_slot = normalize_socket_slot(payload.socket_slot)?;
-
     let mut sanitized = payload;
+
+    // Auto-resolve client_id if missing, empty, or not a valid snowflake
+    let raw_client_id = sanitized.client_id.trim();
+    let client_id = if raw_client_id.is_empty()
+        || raw_client_id.len() < 17
+        || raw_client_id.len() > 20
+        || !raw_client_id.chars().all(|c| c.is_ascii_digit())
+    {
+        // Try looking up the game name in our 25,296 detectable catalog
+        let matched = sanitized.name.as_deref().and_then(|name| {
+            let trimmed = name.trim();
+            if trimmed.is_empty() {
+                return None;
+            }
+            detectable_games::bundled_baseline()
+                .into_iter()
+                .find(|g| g.name.eq_ignore_ascii_case(trimmed))
+                .map(|g| g.id)
+        });
+        matched.unwrap_or_else(|| discord_ipc::DEFAULT_FALLBACK_CLIENT_ID.to_string())
+    } else {
+        raw_client_id.to_string()
+    };
+
+    // Auto-resolve tooltips if not provided
+    if sanitized.large_image_text.as_ref().map_or(true, |t| t.trim().is_empty()) {
+        sanitized.large_image_text = sanitized.name.clone().or_else(|| Some("LunarQuest".to_string()));
+    }
+    if sanitized.small_image_key.is_some() && sanitized.small_image_text.as_ref().map_or(true, |t| t.trim().is_empty()) {
+        sanitized.small_image_text = Some("VERIFIED".to_string());
+    }
+
+    let socket_slot = normalize_socket_slot(sanitized.socket_slot)?;
     sanitized.client_id = client_id;
     sanitized.socket_slot = socket_slot;
 
@@ -962,7 +992,7 @@ async fn submit_in_app_report(
     let mut dispatched = false;
     let mut remote_ticket: Option<String> = None;
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.7.2")
+        .user_agent("LunarQuest-Desktop-App/1.7.3")
         .timeout(std::time::Duration::from_secs(4))
         .build()
     {
@@ -1249,7 +1279,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.7.2"
+        "version": "v1.7.3"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());

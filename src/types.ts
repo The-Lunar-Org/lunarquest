@@ -7,6 +7,8 @@ export type ViewId =
   | "runners"
   | "diagnostics";
 
+export type LarpPlatform = "desktop" | "ps5" | "xbox" | "ps4";
+
 export interface LarpButton {
   label: string;
   url: string;
@@ -15,6 +17,7 @@ export interface LarpButton {
 export interface LarpProfile {
   id: string;
   name: string;
+  platform?: LarpPlatform;
   appId: string;
   activityName?: string;
   activityType: 0 | 2 | 3 | 5; // 0 = Playing, 2 = Listening to, 3 = Watching, 5 = Competing in

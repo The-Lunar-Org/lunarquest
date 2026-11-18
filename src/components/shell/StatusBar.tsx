@@ -31,7 +31,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     : "Discord offline";
 
   return (
-    <footer className="status-bar" aria-live="polite">
+    <footer className="status-bar shrink-0 whitespace-nowrap px-5" aria-live="polite">
       <span className="flex items-center gap-1.5">
         <span
           className={`h-1.5 w-1.5 rounded-full ${

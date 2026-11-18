@@ -14,15 +14,60 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.7.2";
+export const CURRENT_VERSION = "1.7.3";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.7.3",
+    title: "1-Click Console Platform Spoofer, Launch-Day Presets & Zero-Bloat LARP Studio",
+    date: "November 19, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Added 1-click console platform spoofing (PC, PS5, Xbox Series X|S, PS4) with authentic profile badges and Vesktop/arRPC compatibility, updated curated presets for launch-day GTA VI and tactical PC titles, eliminated all developer plumbing from the UI for a clean 4-card consumer experience, and fixed the set_larp_activity IPC deserialization crash.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "Added 1-click console platform spoofing (PC | PlayStation 5 | Xbox Series X|S | PS4) in Step 1, dynamically updating the profile preview header to 'PLAYING ON PS5' or 'PLAYING ON XBOX' with vector console badges.",
+      },
+      {
+        type: "feat",
+        description:
+          "Engineered dual-layer platform presence: emits the native platform key in SET_ACTIVITY for Vesktop/arRPC, while auto-attaching high-res hosted console corner badges (small_image / small_text) so stock Discord desktop and mobile clients render the console badge.",
+      },
+      {
+        type: "feat",
+        description:
+          "Replaced outdated alpha presets with authentic launch-day scenarios: 'GTA VI · PlayStation 5', 'GTA VI · Xbox Series X|S', 'VALORANT · Radiant Ranked', 'Counter-Strike 2 · Faceit Lvl 10', and 'Half-Life 3 · Playtest Build'.",
+      },
+      {
+        type: "ui",
+        description:
+          "Purged developer plumbing and the Advanced Options accordion: removed raw Discord Application ID inputs, hover tooltip fields, small badge raw URL inputs, and dual-mode process spoofing to deliver an effortless 4-card consumer layout.",
+      },
+      {
+        type: "ui",
+        description:
+          "Streamlined sidebar navigation by retiring the standalone Direct IPC developer tab, focusing Discord presence tooling entirely on LARP Studio.",
+      },
+      {
+        type: "fix",
+        description:
+          "Resolved the 'missing field client_id' broadcast crash by aligning frontend camelCase payloads with Serde serde(default, rename_all = 'camelCase') in Rust, with automatic 25,296-game catalog ID resolution and fallback.",
+      },
+      {
+        type: "fix",
+        description:
+          "Hardened bottom status bar with shrink-0 whitespace-nowrap and edge padding, preventing OS/arch/version string truncation on compact window resolutions.",
+      },
+    ],
+  },
   {
     version: "1.7.2",
     title: "LARP Studio 3-Step Simple Flow, Catalog Search Ranking & CSP Hardening",
     date: "November 19, 2026",
     releaseType: "patch",
-    isLatest: true,
     summary:
       "Redesigned LARP Custom Rich Presence Studio into an effortless 3-step simple composer with interactive click-to-edit Discord preview card, overhauled 25,296 game search with Roman/Arabic acronym generator and strict tiered scoring, enabled external HTTPS artwork in WebView CSP, and hardened status bar layout against clipping.",
     highlights: [

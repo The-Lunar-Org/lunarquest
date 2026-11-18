@@ -1,203 +1,265 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertCircle,
   Check,
-  ChevronDown,
-  ChevronUp,
   Clock,
   Copy,
   Download,
-  ExternalLink,
-  Flame,
+  Film,
   Gamepad2,
+  Headphones,
   Image as ImageIcon,
-  Info,
   Layers,
   Link2,
-  Play,
+  Monitor,
   Plus,
   Radio,
   RotateCcw,
   Search,
-  ShieldCheck,
   Sparkles,
   Square,
-  Terminal,
   Trash2,
+  Trophy,
   Upload,
   Users,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import type { DetectableGame, DiscordIpcStatus, LarpButton, LarpProfile } from "../types";
+import type { DetectableGame, DiscordIpcStatus, LarpButton, LarpPlatform, LarpProfile } from "../types";
 import { Button } from "./ui/Button";
-import { Dialog } from "./ui/Dialog";
 import { Field, Input } from "./ui/Input";
 import { SegmentedControl } from "./ui/SegmentedControl";
 import { Switch } from "./ui/Switch";
 
-interface LarpStudioProps {
+export interface LarpStudioProps {
   ipcStatus: DiscordIpcStatus | null;
   onRefreshIpcStatus: () => Promise<void>;
   showToast: (message: string, type?: "success" | "error" | "info") => void;
   preferredSocketSlot?: number | null;
   onSelectSocketSlot?: (slot: number) => void;
+  prefillGame?: { id: string; name: string } | null;
 }
 
-// Built-in Curated LARP Presets with official Discord Application IDs & verified artwork
-const CURATED_PRESETS: LarpProfile[] = [
+// Crisp Vector Console Brand Icons (Architectural Monochrome System)
+const PlayStationIcon: React.FC<{ className?: string }> = ({ className = "h-3.5 w-3.5" }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M23.67 17.27c-.46-.71-1.34-1.2-2.57-1.42-1.3-.23-2.9-.19-4.52.26l-.16.05v-3.79c1.68-.37 3.33-.42 4.73-.2 1.43.22 2.53.79 3.1 1.63.4.6.43 1.34.09 2.08-.24.52-.72.99-1.37 1.39l.7.09zm-8.83 2.14v-2.31c-.91.22-1.8.48-2.65.77l-.14.05v2.33c.87-.29 1.77-.57 2.7-.8l.09-.04zm-4.32 1.33v-2.32c-.78.26-1.55.53-2.28.81l-.14.05v2.34c.76-.28 1.54-.57 2.33-.84l.09-.04zm12.9-6.3c-.76-1.12-2.14-1.85-3.87-2.12-1.74-.27-3.74-.18-5.71.28V4.24l-3.36.96v15.22c.96-.32 1.96-.61 2.98-.86l.38-.09V7.75l.41-.12c1.78-.51 3.55-.66 5.03-.43 1.44.22 2.53.84 2.97 1.76.3.64.24 1.39-.18 2.12-.4.68-1.13 1.3-2.09 1.76l.78.23c1.07-.53 1.91-1.27 2.4-2.11.51-.9.55-1.92.1-2.83l.25-.13zM.18 19.33c.36.78 1.15 1.33 2.25 1.6 1.17.28 2.65.25 4.19-.1l.16-.04v-2.33c-.93.22-1.86.35-2.73.37-.84.02-1.57-.08-2.06-.32-.43-.2-.6-.52-.61-.91-.02-.45.22-.97.77-1.54l-1.07-.37c-.72.78-1.09 1.56-1.07 2.3.01.52.17.98.47 1.34z" />
+  </svg>
+);
+
+const XboxIcon: React.FC<{ className?: string }> = ({ className = "h-3.5 w-3.5" }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M12 0C5.373 0 0 5.373 0 12c0 3.125 1.196 5.973 3.164 8.118.067-.09.324-.437.49-.664 1.742-2.38 3.59-4.832 6.042-7.512C8.75 10.978 7.42 9.775 6.46 8.78c-1.396-1.446-2.126-2.772-2.126-3.868 0-.498.152-.962.464-1.353C6.38 1.83 8.98 1 12 1s5.62.83 7.202 2.559c.312.39.464.855.464 1.353 0 1.096-.73 2.422-2.126 3.868-.96.995-2.29 2.198-3.236 3.162 2.452 2.68 4.3 5.132 6.042 7.512.166.227.423.574.49.664C22.804 17.973 24 15.125 24 12c0-6.627-5.373-12-12-12zm-3.28 14.614c-1.63 1.954-3.085 3.963-4.323 5.974A11.95 11.95 0 0 0 12 23.95c2.934 0 5.617-1.053 7.603-2.812-1.238-2.01-2.693-4.02-4.323-5.974-1.127 1.258-2.22 2.386-3.28 3.42-1.06-1.034-2.153-2.162-3.28-3.42z" />
+  </svg>
+);
+
+// Preset Badges (Hosted CDN URLs under 256 characters)
+export const PRESET_BADGES = {
+  LIVE: {
+    label: "LIVE",
+    url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=150&q=80",
+    text: "LIVE",
+  },
+  RANKED: {
+    label: "RANKED",
+    url: "https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=150&q=80",
+    text: "RANKED",
+  },
+  DEV: {
+    label: "DEV",
+    url: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=150&q=80",
+    text: "DEV BUILD",
+  },
+};
+
+// Console Platform Definitions & Host Badges
+export const CONSOLE_PLATFORMS: Record<
+  LarpPlatform,
   {
-    id: "gta-6-early-access",
-    name: "GTA VI · Early Access",
-    appId: "1445160676522856458", // Real Grand Theft Auto VI catalog ID
+    label: string;
+    shortLabel: string;
+    previewHeader: string;
+    badgeUrl?: string;
+    badgeText?: string;
+    platformKey: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }
+> = {
+  desktop: {
+    label: "PC",
+    shortLabel: "PC",
+    previewHeader: "PLAYING A GAME",
+    platformKey: "desktop",
+    icon: Monitor,
+  },
+  ps5: {
+    label: "PlayStation 5",
+    shortLabel: "PS5",
+    previewHeader: "PLAYING ON PS5",
+    badgeUrl: "https://images.unsplash.com/photo-1606813907291-d86efa9b94db?auto=format&fit=crop&w=150&q=80",
+    badgeText: "PlayStation 5",
+    platformKey: "ps5",
+    icon: PlayStationIcon,
+  },
+  xbox: {
+    label: "Xbox Series X|S",
+    shortLabel: "Xbox",
+    previewHeader: "PLAYING ON XBOX",
+    badgeUrl: "https://images.unsplash.com/photo-1621259182978-fbf93132d53d?auto=format&fit=crop&w=150&q=80",
+    badgeText: "Xbox Series X|S",
+    platformKey: "xbox",
+    icon: XboxIcon,
+  },
+  ps4: {
+    label: "PlayStation 4",
+    shortLabel: "PS4",
+    previewHeader: "PLAYING ON PS4",
+    badgeUrl: "https://images.unsplash.com/photo-1507457379470-08b800bebc67?auto=format&fit=crop&w=150&q=80",
+    badgeText: "PlayStation 4",
+    platformKey: "ps4",
+    icon: PlayStationIcon,
+  },
+};
+
+// Curated Launch-Day Presets (Console & PC LARP)
+export const CURATED_PRESETS: LarpProfile[] = [
+  {
+    id: "gta-6-ps5",
+    name: "GTA VI · PlayStation 5",
+    platform: "ps5",
+    appId: "1445160676522856458",
     activityName: "Grand Theft Auto VI",
     activityType: 0,
-    details: "Vice City · Story Mode",
-    state: "Early Access Alpha v0.8.4",
+    details: "Story Mode — Leonida",
+    state: "Vice City",
     largeImage: "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
-    largeText: "Grand Theft Auto VI — Rockstar Games",
-    smallImage: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=150&q=80",
-    smallText: "Rockstar RAGE 9 Engine Build",
+    largeText: "Grand Theft Auto VI",
+    smallImage: CONSOLE_PLATFORMS.ps5.badgeUrl || "",
+    smallText: "PlayStation 5",
     timeMode: "backdated",
-    backdateHours: 4,
-    backdateMinutes: 20,
+    backdateHours: 2,
+    backdateMinutes: 14,
     countdownMinutes: 60,
-    partyEnabled: true,
+    partyEnabled: false,
     partyCurrent: 1,
     partyMax: 4,
-    buttonsEnabled: true,
-    button1: { label: "Rockstar Newswire", url: "https://www.rockstargames.com" },
-    button2Enabled: true,
-    button2: { label: "Trailer 2 Premiere", url: "https://www.youtube.com" },
+    buttonsEnabled: false,
+    button1: { label: "PlayStation Store", url: "https://store.playstation.com" },
+    button2Enabled: false,
+    button2: { label: "Rockstar Games", url: "https://www.rockstargames.com" },
+    dualMode: false,
+    execName: "GTA6.exe",
+  },
+  {
+    id: "gta-6-xbox",
+    name: "GTA VI · Xbox Series X|S",
+    platform: "xbox",
+    appId: "1445160676522856458",
+    activityName: "Grand Theft Auto VI",
+    activityType: 0,
+    details: "Exploring Vice City",
+    state: "Chapter 1 · Jason & Lucia",
+    largeImage: "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
+    largeText: "Grand Theft Auto VI",
+    smallImage: CONSOLE_PLATFORMS.xbox.badgeUrl || "",
+    smallText: "Xbox Series X|S",
+    timeMode: "backdated",
+    backdateHours: 4,
+    backdateMinutes: 30,
+    countdownMinutes: 60,
+    partyEnabled: false,
+    partyCurrent: 1,
+    partyMax: 4,
+    buttonsEnabled: false,
+    button1: { label: "Xbox Wire", url: "https://news.xbox.com" },
+    button2Enabled: false,
+    button2: { label: "Rockstar Games", url: "https://www.rockstargames.com" },
     dualMode: false,
     execName: "GTA6.exe",
   },
   {
     id: "valorant-radiant-ranked",
-    name: "VALORANT · Radiant Lobby",
+    name: "VALORANT · Radiant Ranked",
+    platform: "desktop",
     appId: "700136079562375258",
     activityName: "VALORANT",
     activityType: 0,
     details: "Competitive — Radiant Matchmaking",
-    state: "In Match · Match Point (12 - 11)",
+    state: "In Match · Overtime (13 - 12)",
     largeImage: "https://cdn.discordapp.com/app-icons/700136079562375258/11f81959f4fdd76ca6c39c59eac256c1.png",
-    largeText: "Ascent · Overtime Round 24",
-    smallImage: "https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=150&q=80",
-    smallText: "Radiant Rating #14",
+    largeText: "VALORANT",
+    smallImage: PRESET_BADGES.RANKED.url,
+    smallText: "RANKED",
     timeMode: "backdated",
     backdateHours: 0,
-    backdateMinutes: 38,
+    backdateMinutes: 42,
     countdownMinutes: 40,
     partyEnabled: true,
-    partyCurrent: 4,
+    partyCurrent: 5,
     partyMax: 5,
     buttonsEnabled: true,
-    button1: { label: "Tracker.gg Stats", url: "https://tracker.gg/valorant" },
+    button1: { label: "Tracker.gg Profile", url: "https://tracker.gg/valorant" },
     button2Enabled: false,
-    button2: { label: "Watch Live Stream", url: "https://twitch.tv" },
+    button2: { label: "Watch Live", url: "https://twitch.tv" },
     dualMode: false,
     execName: "VALORANT-Win64-Shipping.exe",
   },
   {
-    id: "cs2-major-final",
-    name: "Counter-Strike 2 · Major Final",
+    id: "cs2-faceit-lvl10",
+    name: "Counter-Strike 2 · Faceit Lvl 10",
+    platform: "desktop",
     appId: "1158877933042143272",
     activityName: "Counter-Strike 2",
-    activityType: 5, // Competing
-    details: "PGL Major Grand Final · Mirage",
-    state: "Score: 15 - 14 (Championship Point)",
+    activityType: 5,
+    details: "Mirage · Overtime",
+    state: "Faceit Level 10 Match",
     largeImage: "https://cdn.discordapp.com/app-icons/1158877933042143272/558f5a26ecb3b17c3dea3d15c1df537a.png",
-    largeText: "Valve Counter-Strike 2",
-    smallImage: "https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=150&q=80",
-    smallText: "Premier Rating 29,840",
+    largeText: "Counter-Strike 2",
+    smallImage: PRESET_BADGES.LIVE.url,
+    smallText: "LIVE",
     timeMode: "backdated",
     backdateHours: 1,
-    backdateMinutes: 45,
+    backdateMinutes: 15,
     countdownMinutes: 60,
     partyEnabled: true,
     partyCurrent: 5,
     partyMax: 5,
     buttonsEnabled: true,
-    button1: { label: "HLTV Match Stats", url: "https://www.hltv.org" },
-    button2Enabled: true,
-    button2: { label: "Steam Community", url: "https://store.steampowered.com" },
+    button1: { label: "Faceit Match Room", url: "https://www.faceit.com" },
+    button2Enabled: false,
+    button2: { label: "HLTV Scoreboard", url: "https://www.hltv.org" },
     dualMode: false,
     execName: "cs2.exe",
   },
   {
-    id: "bloodborne-pc",
-    name: "Bloodborne PC · 60FPS Port",
+    id: "hl3-playtest-build",
+    name: "Half-Life 3 · Playtest Build",
+    platform: "desktop",
     appId: "1440139778141196421",
-    activityName: "Bloodborne",
+    activityName: "Half-Life 3",
     activityType: 0,
-    details: "Hunter's Dream · Paleblood Sky",
-    state: "NG+7 · Level 544 (All Bosses)",
-    largeImage: "https://cdn.discordapp.com/app-icons/1440139778141196421/e697c1cb07ddd48aa26445c755920301.png",
-    largeText: "Bloodborne 4K 60FPS Remaster",
-    smallImage: "https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=150&q=80",
-    smallText: "Insight: 99",
+    details: "Source 2 Engine Test",
+    state: "Campaign Chapter 4 · Xen Citadel",
+    largeImage: "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=300&q=80",
+    largeText: "Half-Life 3 Confidential Playtest",
+    smallImage: PRESET_BADGES.DEV.url,
+    smallText: "DEV BUILD",
     timeMode: "backdated",
-    backdateHours: 72,
-    backdateMinutes: 15,
-    countdownMinutes: 180,
+    backdateHours: 6,
+    backdateMinutes: 30,
+    countdownMinutes: 60,
     partyEnabled: false,
     partyCurrent: 1,
-    partyMax: 1,
-    buttonsEnabled: true,
-    button1: { label: "Bloodborne Wiki", url: "https://bloodborne.wiki.fextralife.com" },
+    partyMax: 4,
+    buttonsEnabled: false,
+    button1: { label: "Steam Community", url: "https://store.steampowered.com" },
     button2Enabled: false,
-    button2: { label: "Soundtrack", url: "https://open.spotify.com" },
+    button2: { label: "Valve Corporation", url: "https://www.valvesoftware.com" },
     dualMode: false,
-    execName: "Bloodborne.exe",
-  },
-  {
-    id: "unreal-engine-6",
-    name: "Unreal Engine 6 · Shaders",
-    appId: "383226320970055681",
-    activityName: "Unreal Engine 6",
-    activityType: 0,
-    details: "Compiling Shaders (48,219 remaining)",
-    state: "Lumen + Nanite Realtime Raytracing",
-    largeImage: "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=600&q=80",
-    largeText: "Epic Games Unreal Engine 6",
-    smallImage: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=150&q=80",
-    smallText: "C++ Native Clang Compile",
-    timeMode: "backdated",
-    backdateHours: 14,
-    backdateMinutes: 12,
-    countdownMinutes: 120,
-    partyEnabled: false,
-    partyCurrent: 1,
-    partyMax: 1,
-    buttonsEnabled: true,
-    button1: { label: "UE6 Documentation", url: "https://docs.unrealengine.com" },
-    button2Enabled: false,
-    button2: { label: "GitHub Repo", url: "https://github.com" },
-    dualMode: false,
-    execName: "UnrealEditor.exe",
+    execName: "hl3.exe",
   },
 ];
 
-// Preset quick status badges for easy 1-click selection
-const PRESET_BADGES = {
-  LIVE: {
-    label: "LIVE",
-    url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=150&q=80",
-    text: "LIVE NOW",
-  },
-  RANKED: {
-    label: "RANKED",
-    url: "https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=150&q=80",
-    text: "Ranked Tier",
-  },
-  DEV: {
-    label: "DEV",
-    url: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=150&q=80",
-    text: "Confidential Build",
-  },
-};
-
-const STORAGE_VAULT_KEY = "lunarquest_larp_vault";
-const STORAGE_ACTIVE_KEY = "lunarquest_larp_active";
+const STORAGE_VAULT_KEY = "lunarquest_larp_vault_v2";
+const STORAGE_ACTIVE_KEY = "lunarquest_larp_active_v2";
 const STORAGE_AUTORESUME_KEY = "lunarquest_larp_autoresume";
 
 export const LarpStudio: React.FC<LarpStudioProps> = ({
@@ -206,44 +268,34 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   showToast,
   preferredSocketSlot,
   onSelectSocketSlot,
+  prefillGame,
 }) => {
-  // Vault state (saved loadouts) with auto-migration of fixed GTA VI ID
+  // Vault state
   const [vault, setVault] = useState<LarpProfile[]>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_VAULT_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((p: LarpProfile) => {
-            if (p.id === "gta-6-early-access" && p.appId === "1261405904797044819") {
-              return {
-                ...p,
-                appId: "1445160676522856458",
-                largeImage: "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
-              };
-            }
-            return p;
-          });
+          const hasGtaPs5 = parsed.some((p: LarpProfile) => p.id === "gta-6-ps5");
+          if (hasGtaPs5) {
+            return parsed;
+          }
         }
       }
     } catch {}
     return CURATED_PRESETS;
   });
 
-  // Current active profile in composer
+  // Active composer profile
   const [current, setCurrent] = useState<LarpProfile>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_ACTIVE_KEY);
       if (stored) {
         const p = JSON.parse(stored);
-        if (p?.id === "gta-6-early-access" && p?.appId === "1261405904797044819") {
-          return {
-            ...p,
-            appId: "1445160676522856458",
-            largeImage: "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
-          };
+        if (p?.id && p?.activityName) {
+          return p;
         }
-        return p;
       }
     } catch {}
     return CURATED_PRESETS[0];
@@ -253,13 +305,40 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     return localStorage.getItem(STORAGE_AUTORESUME_KEY) === "true";
   });
 
-  // Collapsible Advanced section (closed by default)
-  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
+  // Prefill handling when opened via external game picker
+  useEffect(() => {
+    if (prefillGame?.name) {
+      setCurrent((prev) => ({
+        ...prev,
+        appId: prefillGame.id || prev.appId,
+        activityName: prefillGame.name,
+        largeText: prefillGame.name,
+      }));
+      showToast(`Selected "${prefillGame.name}" in LARP Studio.`, "info");
+    }
+  }, [prefillGame]);
 
-  // Time custom sub-editor open state
+  // Persist state to local vault
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_VAULT_KEY, JSON.stringify(vault));
+    } catch {}
+  }, [vault]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_ACTIVE_KEY, JSON.stringify(current));
+    } catch {}
+  }, [current]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_AUTORESUME_KEY, autoResume ? "true" : "false");
+  }, [autoResume]);
+
+  // Custom playtime editor reveal state
   const [showCustomTimeInputs, setShowCustomTimeInputs] = useState(false);
 
-  // Fallback image states
+  // Fallback image failure tracker
   const [largeImgFailed, setLargeImgFailed] = useState(false);
   const [smallImgFailed, setSmallImgFailed] = useState(false);
 
@@ -278,7 +357,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
-  // Interactive Click-to-Edit Refs
+  // Focus helper refs
   const gameInputRef = useRef<HTMLInputElement>(null);
   const topLineRef = useRef<HTMLInputElement>(null);
   const bottomLineRef = useRef<HTMLInputElement>(null);
@@ -286,41 +365,21 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   const artworkInputRef = useRef<HTMLInputElement>(null);
   const button1LabelRef = useRef<HTMLInputElement>(null);
 
-  // App ID Guide modal
-  const [isGuideOpen, setIsGuideOpen] = useState(false);
-
-  // Connection broadcast state
+  // Broadcast execution state
   const [isBroadcasting, setIsBroadcasting] = useState(false);
   const [activeBroadcastProfileId, setActiveBroadcastProfileId] = useState<string | null>(null);
 
-  // Live timer tick for preview card
+  // Live timer tick
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  // Save vault & active profile changes to localStorage
+  // Close search dropdown on click outside
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_VAULT_KEY, JSON.stringify(vault));
-    } catch {}
-  }, [vault]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_ACTIVE_KEY, JSON.stringify(current));
-    } catch {}
-  }, [current]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_AUTORESUME_KEY, autoResume ? "true" : "false");
-  }, [autoResume]);
-
-  // Click-outside listener for catalog search dropdown
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
         setIsSearchOpen(false);
       }
     };
@@ -328,10 +387,9 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Debounced catalog search over 25,296 indexed games + Live Quests
+  // Debounced 25,296 game search
   useEffect(() => {
-    const trimmed = searchQuery.trim();
-    if (!trimmed) {
+    if (!searchQuery.trim()) {
       setSearchResults([]);
       setIsSearchingCatalog(false);
       return;
@@ -341,10 +399,10 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     const timeout = setTimeout(async () => {
       try {
         const results = await invoke<DetectableGame[]>("query_detectable_games", {
-          query: trimmed,
-          limit: 10,
+          query: searchQuery.trim(),
+          limit: 12,
         });
-        setSearchResults(results);
+        setSearchResults(results || []);
         setIsSearchOpen(true);
       } catch (err) {
         console.warn("Catalog search failed:", err);
@@ -356,7 +414,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     return () => clearTimeout(timeout);
   }, [searchQuery]);
 
-  // Handle selecting a catalog game
+  // Handle selecting catalog game
   const handleSelectGame = (game: DetectableGame) => {
     const iconUrl = game.icon_hash
       ? `https://cdn.discordapp.com/app-icons/${game.id}/${game.icon_hash}.png`
@@ -376,25 +434,64 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     showToast(`Loaded "${game.name}" from catalog.`, "success");
   };
 
-  // Handle setting custom game title directly
+  // Handle setting custom game title
   const handleUseCustomTitle = (title: string) => {
+    const matched = searchResults.find((g) => g.name.toLowerCase() === title.toLowerCase());
+    const appId = matched ? matched.id : "";
+    const iconUrl = matched?.icon_hash
+      ? `https://cdn.discordapp.com/app-icons/${matched.id}/${matched.icon_hash}.png`
+      : "";
+
     setCurrent((prev) => ({
       ...prev,
+      appId: appId || prev.appId || "",
       activityName: title,
+      largeImage: iconUrl || prev.largeImage,
+      largeText: title,
     }));
     setIsSearchOpen(false);
     setSearchQuery("");
     showToast(`Set custom game title: "${title}".`, "info");
   };
 
-  // Interactive Click-to-Edit Smooth Focus Handler
-  const focusInput = (
-    ref: React.RefObject<HTMLInputElement | HTMLDivElement | null>,
-    requireAdvanced = false
-  ) => {
-    if (requireAdvanced) {
-      setIsAdvancedOpen(true);
+  // 1-Click Platform Switcher Behavior
+  const handleSelectPlatform = (platform: LarpPlatform) => {
+    const isConsole = platform === "ps5" || platform === "xbox" || platform === "ps4";
+    let smallImage = current.smallImage;
+    let smallText = current.smallText;
+
+    if (platform === "ps5") {
+      smallImage = CONSOLE_PLATFORMS.ps5.badgeUrl || "";
+      smallText = CONSOLE_PLATFORMS.ps5.badgeText || "";
+    } else if (platform === "xbox") {
+      smallImage = CONSOLE_PLATFORMS.xbox.badgeUrl || "";
+      smallText = CONSOLE_PLATFORMS.xbox.badgeText || "";
+    } else if (platform === "ps4") {
+      smallImage = CONSOLE_PLATFORMS.ps4.badgeUrl || "";
+      smallText = CONSOLE_PLATFORMS.ps4.badgeText || "";
+    } else if (platform === "desktop") {
+      if (
+        smallText === "PlayStation 5" ||
+        smallText === "Xbox Series X|S" ||
+        smallText === "PlayStation 4"
+      ) {
+        smallImage = "";
+        smallText = "";
+      }
     }
+
+    setCurrent((prev) => ({
+      ...prev,
+      platform,
+      smallImage,
+      smallText,
+      // Authentic console look: turn off URL buttons by default when switching to console
+      buttonsEnabled: isConsole ? false : prev.buttonsEnabled,
+    }));
+  };
+
+  // Interactive Click-to-Edit Smooth Focus
+  const focusInput = (ref: React.RefObject<HTMLInputElement | HTMLDivElement | null>) => {
     setTimeout(() => {
       if (ref.current) {
         ref.current.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -405,7 +502,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     }, 60);
   };
 
-  // Compute start/end timestamps based on spoofer mode
+  // Compute start/end timestamps
   const computedTimestamps = useMemo(() => {
     const currentUnix = Math.floor(now / 1000);
     switch (current.timeMode) {
@@ -425,7 +522,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     }
   }, [current.timeMode, current.backdateHours, current.backdateMinutes, current.countdownMinutes, now]);
 
-  // Formatted timer string for Live Card preview
+  // Formatted timer string for live card
   const previewTimerString = useMemo(() => {
     if (current.timeMode === "off") return null;
 
@@ -450,70 +547,82 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")} elapsed`;
   }, [current.timeMode, current.backdateHours, current.backdateMinutes, current.countdownMinutes]);
 
-  // Activity Type Label for Preview Header
+  // Dynamic Console / Activity Header String
+  const currentPlatform: LarpPlatform = current.platform || "desktop";
   const activityHeaderLabel = useMemo(() => {
-    switch (current.activityType) {
-      case 2:
-        return "LISTENING TO";
-      case 3:
-        return "WATCHING";
-      case 5:
-        return "COMPETING IN";
-      case 0:
-      default:
-        return "PLAYING A GAME";
-    }
-  }, [current.activityType]);
+    let action = "PLAYING";
+    if (current.activityType === 2) action = "LISTENING TO";
+    else if (current.activityType === 3) action = "WATCHING";
+    else if (current.activityType === 5) action = "COMPETING IN";
 
-  // Broadcast to Discord via Rust IPC
+    if (currentPlatform === "ps5") return `${action} ON PS5`;
+    if (currentPlatform === "xbox") return `${action} ON XBOX`;
+    if (currentPlatform === "ps4") return `${action} ON PS4`;
+    if (current.activityType === 0) return "PLAYING A GAME";
+    return action;
+  }, [current.activityType, currentPlatform]);
+
+  // Broadcast LARP to Discord via Rust IPC
   const handleBroadcast = async () => {
-    if (!current.appId.trim()) {
-      showToast("Please provide a valid 17–20 digit Discord Application ID.", "error");
-      return;
-    }
-
     setIsBroadcasting(true);
     try {
       const buttons: LarpButton[] = [];
       if (current.buttonsEnabled && current.button1.label.trim() && current.button1.url.trim()) {
         buttons.push({ label: current.button1.label.trim(), url: current.button1.url.trim() });
       }
-      if (current.buttonsEnabled && current.button2Enabled && current.button2.label.trim() && current.button2.url.trim()) {
+      if (
+        current.buttonsEnabled &&
+        current.button2Enabled &&
+        current.button2.label.trim() &&
+        current.button2.url.trim()
+      ) {
         buttons.push({ label: current.button2.label.trim(), url: current.button2.url.trim() });
       }
 
-      let runnerPid: number | undefined;
-      if (current.dualMode && current.execName?.trim()) {
-        try {
-          const spawnRes = await invoke<{ runner_pid: number }>("launch_emulated_game", {
-            appId: current.appId,
-            gameName: current.activityName || "Custom Activity",
-            execName: current.execName.trim(),
-            durationSeconds: 0,
-            safePace: true,
-          });
-          runnerPid = spawnRes.runner_pid;
-        } catch (spawnErr) {
-          console.warn("Dual mode native process launch warning:", spawnErr);
+      // Auto-resolve tooltips silently
+      const largeText = current.activityName?.trim() || current.largeText?.trim() || "LunarQuest";
+      let smallImage = current.smallImage?.trim() || undefined;
+      let smallText = current.smallText?.trim() || undefined;
+
+      // Ensure platform badge on console if not customized
+      if (currentPlatform !== "desktop") {
+        if (!smallImage || smallImage === CONSOLE_PLATFORMS[currentPlatform]?.badgeUrl) {
+          smallImage = CONSOLE_PLATFORMS[currentPlatform]?.badgeUrl;
+          smallText = CONSOLE_PLATFORMS[currentPlatform]?.badgeText;
         }
       }
 
+      // Strip any data: or blob: URIs
+      if (smallImage?.startsWith("data:") || smallImage?.startsWith("blob:")) {
+        smallImage = undefined;
+      }
+      let largeImage = current.largeImage?.trim() || undefined;
+      if (largeImage?.startsWith("data:") || largeImage?.startsWith("blob:")) {
+        largeImage = undefined;
+      }
+
+      // 100% Dual-Key Aligned Payload (camelCase + snake_case alias)
       const payload = {
-        clientId: current.appId.trim(),
+        clientId: current.appId?.trim() || "",
+        client_id: current.appId?.trim() || "",
         name: current.activityName?.trim() || undefined,
         activityType: current.activityType,
+        platform: currentPlatform !== "desktop" ? currentPlatform : undefined,
         details: current.details?.trim() || undefined,
         state: current.state?.trim() || undefined,
-        largeImageKey: current.largeImage?.trim() || undefined,
-        largeImageText: current.largeText?.trim() || undefined,
-        smallImageKey: current.smallImage?.trim() || undefined,
-        smallImageText: current.smallText?.trim() || undefined,
+        largeImageKey: largeImage,
+        large_image_key: largeImage,
+        largeImageText: largeText,
+        large_image_text: largeText,
+        smallImageKey: smallImage,
+        small_image_key: smallImage,
+        smallImageText: smallText,
+        small_image_text: smallText,
         startTimestamp: computedTimestamps.start,
         endTimestamp: computedTimestamps.end,
         partyCurrent: current.partyEnabled ? current.partyCurrent : undefined,
         partyMax: current.partyEnabled ? current.partyMax : undefined,
         buttons: buttons.length > 0 ? buttons : undefined,
-        runnerPid,
         socketSlot: preferredSocketSlot ?? undefined,
       };
 
@@ -528,14 +637,11 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     }
   };
 
-  // Stop broadcasting
+  // Stop broadcasting presence
   const handleStop = async () => {
     setIsBroadcasting(true);
     try {
       await invoke<string>("disconnect_discord_ipc");
-      if (current.dualMode && current.execName?.trim()) {
-        await invoke<string>("terminate_emulated_game", { execName: current.execName.trim() }).catch(() => {});
-      }
       setActiveBroadcastProfileId(null);
       showToast("LARP presence stopped cleanly.", "info");
       await onRefreshIpcStatus();
@@ -620,7 +726,8 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     e.target.value = "";
   };
 
-  const isCurrentActiveBroadcast = activeBroadcastProfileId === current.id && ipcStatus?.is_connected;
+  const isCurrentActiveBroadcast =
+    (activeBroadcastProfileId === current.id || !!activeBroadcastProfileId) && !!ipcStatus?.is_connected;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pt-1 pb-16">
@@ -631,15 +738,13 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
             <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/5">
               <Sparkles className="h-4 w-4 text-[var(--text-primary)]" />
             </div>
-            <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
-              LARP Studio
-            </h1>
+            <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">LARP Studio</h1>
             <span className="rounded border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
               Rich Presence Studio
             </span>
           </div>
           <p className="mt-1 text-xs text-[var(--text-tertiary)]">
-            Broadcast custom games, unreleased titles, backdated playtimes, and animated artwork to Discord via local IPC.
+            Broadcast authentic console or PC presence, custom games, unreleased titles, and playtime to Discord.
           </p>
         </div>
 
@@ -693,9 +798,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
           <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">
             Saved Loadouts &amp; Curated Presets
           </span>
-          <span className="font-mono text-[10px] text-[var(--text-tertiary)]">
-            {vault.length} profiles
-          </span>
+          <span className="font-mono text-[10px] text-[var(--text-tertiary)]">{vault.length} profiles</span>
         </div>
         <div className="flex flex-wrap gap-2">
           {vault.map((preset) => {
@@ -739,25 +842,23 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
 
       {/* 2-Column Split Workspace */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
-        {/* LEFT COLUMN: Simplified 4-Part Composer + Collapsible Advanced (7 Cols) */}
+        {/* LEFT COLUMN: Ultra-Clean 4-Card Consumer Composer (7 Cols) */}
         <div className="lg:col-span-7 space-y-5">
-          {/* STEP 1: Pick Any Game */}
+          {/* CARD 1: Game & Platform */}
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-base)] p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
                 <Gamepad2 className="h-4 w-4 text-cyan-400" />
-                <span>Step 1 · Pick Any Game</span>
+                <span>Step 1 · Game &amp; Platform</span>
               </div>
-              <span className="font-mono text-[10px] text-zinc-500">
-                25,296 Discord Titles + Custom
-              </span>
+              <span className="font-mono text-[10px] text-zinc-500">25,296 Games + Custom</span>
             </div>
 
             {/* Instant Catalog Search Input */}
             <div ref={searchContainerRef} className="relative">
               <Field
                 label="Choose a game or type any custom title"
-                hint="Selecting a game silently auto-fills its verified Discord ID and icon"
+                hint="Selecting a game auto-attaches its verified Discord artwork silently"
               >
                 <div className="relative">
                   <Input
@@ -770,7 +871,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                     onFocus={() => {
                       if (searchQuery.trim().length > 0) setIsSearchOpen(true);
                     }}
-                    placeholder="Choose a game or type any custom title (e.g. GTA VI, Valorant, Half-Life 3)..."
+                    placeholder="Search 25,296 games or type custom title (e.g. GTA VI, Valorant, Half-Life 3)..."
                     className="pl-9 pr-9"
                   />
                   <Search className="absolute left-3 top-2.5 h-4 w-4 text-zinc-500 pointer-events-none" />
@@ -807,13 +908,11 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                         )}
                         <span className="truncate font-medium text-white">{game.name}</span>
                       </div>
-                      <span className="font-mono text-[10px] text-zinc-500 shrink-0">
-                        {game.id}
-                      </span>
+                      <span className="font-mono text-[10px] text-zinc-500 shrink-0">{game.id}</span>
                     </button>
                   ))}
 
-                  {/* Always show custom game title fallback action */}
+                  {/* Custom Title Option */}
                   {searchQuery.trim().length > 0 && (
                     <button
                       type="button"
@@ -830,7 +929,34 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
               )}
             </div>
 
-            {/* Activity Type Selector (clean, no raw 0/2/3/5 numbers) */}
+            {/* 1-Click Platform Selector Pills */}
+            <div className="space-y-1.5 pt-1">
+              <label className="text-xs font-medium text-[var(--text-secondary)]">Platform Spoofer</label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(["desktop", "ps5", "xbox", "ps4"] as LarpPlatform[]).map((plt) => {
+                  const conf = CONSOLE_PLATFORMS[plt];
+                  const Icon = conf.icon;
+                  const isSelected = currentPlatform === plt;
+                  return (
+                    <button
+                      key={plt}
+                      type="button"
+                      onClick={() => handleSelectPlatform(plt)}
+                      className={`flex items-center justify-center gap-2 rounded-lg border py-2 px-3 text-xs font-mono transition-all ${
+                        isSelected
+                          ? "border-cyan-500/50 bg-cyan-500/15 text-white font-medium shadow-sm"
+                          : "border-white/10 bg-white/5 text-zinc-400 hover:text-white hover:bg-white/10"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{conf.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Activity Type Selector */}
             <div className="space-y-1.5 pt-1">
               <label className="text-xs font-medium text-[var(--text-secondary)]">Activity Status</label>
               <SegmentedControl
@@ -847,7 +973,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
             </div>
           </div>
 
-          {/* STEP 2: Status Text */}
+          {/* CARD 2: Status Text */}
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-base)] p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
@@ -855,7 +981,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                 <span>Step 2 · Status Text</span>
               </div>
 
-              {/* Compact Inline Squad Size Toggle Pill */}
+              {/* Inline Squad Size Toggle Pill */}
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -869,9 +995,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                 >
                   <Users className="h-3 w-3" />
                   <span>
-                    {current.partyEnabled
-                      ? `Squad (${current.partyCurrent}/${current.partyMax})`
-                      : "+ Squad Size"}
+                    {current.partyEnabled ? `Squad (${current.partyCurrent}/${current.partyMax})` : "+ Squad Size"}
                   </span>
                 </button>
 
@@ -912,38 +1036,36 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Top Line (What you're doing)">
+              <Field label="Top Line (Optional)" hint="Leave blank for a pure PSN console look">
                 <Input
                   ref={topLineRef}
                   value={current.details}
                   onChange={(e) => setCurrent({ ...current, details: e.target.value })}
-                  placeholder="e.g. Vice City · Story Mode"
+                  placeholder="e.g. Story Mode — Leonida"
                   maxLength={128}
                 />
               </Field>
 
-              <Field label="Bottom Line (Squad or match status)">
+              <Field label="Bottom Line (Optional)" hint="e.g. Vice City or In Lobby">
                 <Input
                   ref={bottomLineRef}
                   value={current.state}
                   onChange={(e) => setCurrent({ ...current, state: e.target.value })}
-                  placeholder="e.g. In Lobby · Competitive"
+                  placeholder="e.g. Vice City"
                   maxLength={128}
                 />
               </Field>
             </div>
           </div>
 
-          {/* STEP 3: Fake Playtime */}
+          {/* CARD 3: Fake Playtime */}
           <div ref={timeSectionRef} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-base)] p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
                 <Clock className="h-4 w-4 text-purple-400" />
                 <span>Step 3 · Fake Playtime</span>
               </div>
-              <span className="font-mono text-[10px] text-zinc-500">
-                1-Click Preset Chips
-              </span>
+              <span className="font-mono text-[10px] text-zinc-500">1-Click Presets</span>
             </div>
 
             {/* 1-Click Playtime Chips */}
@@ -1018,9 +1140,8 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                 }}
                 className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-mono transition-all ${
                   showCustomTimeInputs ||
-                  (current.timeMode === "countdown" ||
-                    (current.timeMode === "backdated" &&
-                      ![2, 12, 100].includes(current.backdateHours)))
+                  current.timeMode === "countdown" ||
+                  (current.timeMode === "backdated" && ![2, 12, 100].includes(current.backdateHours))
                     ? "border-purple-500/50 bg-purple-500/15 text-white font-medium shadow-sm"
                     : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
                 }`}
@@ -1044,7 +1165,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
               </button>
             </div>
 
-            {/* Custom Time Sub-Editor (revealed when Custom... is clicked) */}
+            {/* Custom Time Sub-Editor */}
             {(showCustomTimeInputs ||
               (current.timeMode === "backdated" && ![2, 12, 100].includes(current.backdateHours)) ||
               current.timeMode === "countdown") && (
@@ -1056,9 +1177,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                       type="button"
                       onClick={() => setCurrent({ ...current, timeMode: "backdated" })}
                       className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors ${
-                        current.timeMode === "backdated"
-                          ? "bg-white/15 text-white"
-                          : "text-zinc-500 hover:text-zinc-300"
+                        current.timeMode === "backdated" ? "bg-white/15 text-white" : "text-zinc-500 hover:text-zinc-300"
                       }`}
                     >
                       Backdate
@@ -1067,9 +1186,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                       type="button"
                       onClick={() => setCurrent({ ...current, timeMode: "countdown" })}
                       className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors ${
-                        current.timeMode === "countdown"
-                          ? "bg-white/15 text-white"
-                          : "text-zinc-500 hover:text-zinc-300"
+                        current.timeMode === "countdown" ? "bg-white/15 text-white" : "text-zinc-500 hover:text-zinc-300"
                       }`}
                     >
                       Countdown
@@ -1128,16 +1245,14 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
             )}
           </div>
 
-          {/* STEP 4: Cover Art */}
+          {/* CARD 4: Cover Art & Optional Buttons */}
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-base)] p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
                 <ImageIcon className="h-4 w-4 text-amber-400" />
-                <span>Step 4 · Cover Art</span>
+                <span>Step 4 · Cover Art &amp; Profile Buttons</span>
               </div>
-              <span className="font-mono text-[10px] text-zinc-500">
-                Visual Art &amp; Corner Badge
-              </span>
+              <span className="font-mono text-[10px] text-zinc-500">Visuals &amp; Links</span>
             </div>
 
             {/* Custom Image or GIF URL Input */}
@@ -1153,10 +1268,31 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
               />
             </Field>
 
-            {/* 1-Click Corner Badge Pills */}
+            {/* 1-Click Corner Badge Selector */}
             <div className="space-y-1.5 pt-1">
               <label className="text-xs font-medium text-[var(--text-secondary)]">Corner Status Badge</label>
               <div className="flex flex-wrap gap-2">
+                {currentPlatform !== "desktop" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const conf = CONSOLE_PLATFORMS[currentPlatform];
+                      setCurrent({
+                        ...current,
+                        smallImage: conf.badgeUrl || "",
+                        smallText: conf.badgeText || "",
+                      });
+                    }}
+                    className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-mono transition-all ${
+                      current.smallImage === CONSOLE_PLATFORMS[currentPlatform]?.badgeUrl
+                        ? "border-cyan-500/50 bg-cyan-500/15 text-white font-medium"
+                        : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    <span>Auto Platform ({CONSOLE_PLATFORMS[currentPlatform].shortLabel})</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setCurrent({ ...current, smallImage: "", smallText: "" })}
@@ -1227,249 +1363,119 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                 </button>
               </div>
             </div>
-          </div>
 
-          {/* COLLAPSIBLE ADVANCED OPTIONS ACCORDION (CLOSED BY DEFAULT) */}
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-base)] overflow-hidden transition-all">
-            <button
-              type="button"
-              onClick={() => setIsAdvancedOpen(!isAdvancedOpen)}
-              className="w-full flex items-center justify-between p-4 text-left transition-colors hover:bg-white/[0.02]"
-            >
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-300">
-                <span className="text-zinc-500 font-mono">[+]</span>
-                <span>Advanced Options</span>
-                <span className="text-[10px] font-normal text-zinc-500 font-mono">
-                  (Buttons, Custom App ID, Tooltips, Native Process)
-                </span>
+            {/* Profile Buttons Toggle & Sub-Editor */}
+            <div className="border-t border-[var(--border-subtle)] pt-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                    <Link2 className="h-3.5 w-3.5 text-sky-400" />
+                    <span>Profile Buttons (1–2 links)</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">
+                    Clickable buttons on your profile card (kept off on consoles for an authentic PSN/Xbox look).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCurrent({ ...current, buttonsEnabled: !current.buttonsEnabled })}
+                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-mono transition-colors ${
+                    current.buttonsEnabled
+                      ? "border-sky-500/40 bg-sky-500/10 text-sky-400 font-medium"
+                      : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  <span>{current.buttonsEnabled ? "Buttons Enabled" : "+ Add Profile Buttons"}</span>
+                </button>
               </div>
-              <div className="flex items-center gap-1.5 text-xs text-zinc-400">
-                <span>{isAdvancedOpen ? "Collapse" : "Expand"}</span>
-                {isAdvancedOpen ? (
-                  <ChevronUp className="h-4 w-4" />
-                ) : (
-                  <ChevronDown className="h-4 w-4" />
-                )}
-              </div>
-            </button>
 
-            {isAdvancedOpen && (
-              <div className="border-t border-[var(--border-subtle)] p-5 space-y-6 bg-black/20">
-                {/* Advanced Item 1: Clickable Profile Buttons */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                        <Link2 className="h-3.5 w-3.5 text-sky-400" />
-                        <span>Profile Buttons (1–2 links)</span>
-                      </div>
-                      <p className="text-[11px] text-zinc-400 mt-0.5">
-                        Add up to 2 clickable links shown on your profile to friends and server members.
-                      </p>
+              {current.buttonsEnabled && (
+                <div className="space-y-3 pt-1">
+                  {/* Button 1 */}
+                  <div className="rounded-lg border border-white/5 bg-zinc-900/40 p-3 space-y-2">
+                    <span className="font-mono text-[10px] text-zinc-400 uppercase">Primary Button</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Field label="Button Label (Max 32 Chars)">
+                        <Input
+                          ref={button1LabelRef}
+                          value={current.button1.label}
+                          onChange={(e) =>
+                            setCurrent({
+                              ...current,
+                              button1: { ...current.button1, label: e.target.value },
+                            })
+                          }
+                          placeholder="e.g. Join Game Server"
+                          maxLength={32}
+                        />
+                      </Field>
+                      <Field label="Destination URL (https://)">
+                        <Input
+                          value={current.button1.url}
+                          onChange={(e) =>
+                            setCurrent({
+                              ...current,
+                              button1: { ...current.button1, url: e.target.value },
+                            })
+                          }
+                          placeholder="https://discord.gg/..."
+                        />
+                      </Field>
                     </div>
-                    <Switch
-                      checked={current.buttonsEnabled}
-                      onCheckedChange={(checked) => setCurrent({ ...current, buttonsEnabled: checked })}
-                      label="Enable profile buttons"
-                    />
                   </div>
 
-                  {current.buttonsEnabled && (
-                    <div className="space-y-3 pt-2">
-                      {/* Button 1 */}
-                      <div className="rounded-lg border border-white/5 bg-zinc-900/40 p-3 space-y-2">
-                        <span className="font-mono text-[10px] text-zinc-400 uppercase">Primary Button</span>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <Field label="Button Label (Max 32 Chars)">
-                            <Input
-                              ref={button1LabelRef}
-                              value={current.button1.label}
-                              onChange={(e) =>
-                                setCurrent({
-                                  ...current,
-                                  button1: { ...current.button1, label: e.target.value },
-                                })
-                              }
-                              placeholder="e.g. Join Game Server"
-                              maxLength={32}
-                            />
-                          </Field>
-                          <Field label="Destination URL (https://)">
-                            <Input
-                              value={current.button1.url}
-                              onChange={(e) =>
-                                setCurrent({
-                                  ...current,
-                                  button1: { ...current.button1, url: e.target.value },
-                                })
-                              }
-                              placeholder="https://discord.gg/..."
-                            />
-                          </Field>
-                        </div>
-                      </div>
-
-                      {/* Button 2 */}
-                      <div className="rounded-lg border border-white/5 bg-zinc-900/40 p-3 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono text-[10px] text-zinc-400 uppercase">
-                            Secondary Button (Optional)
-                          </span>
-                          <Switch
-                            checked={current.button2Enabled}
-                            onCheckedChange={(checked) => setCurrent({ ...current, button2Enabled: checked })}
-                            label="Enable second button"
+                  {/* Button 2 */}
+                  <div className="rounded-lg border border-white/5 bg-zinc-900/40 p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[10px] text-zinc-400 uppercase">Secondary Button (Optional)</span>
+                      <Switch
+                        checked={current.button2Enabled}
+                        onCheckedChange={(checked) => setCurrent({ ...current, button2Enabled: checked })}
+                        label="Enable second button"
+                      />
+                    </div>
+                    {current.button2Enabled && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <Field label="Button Label (Max 32 Chars)">
+                          <Input
+                            value={current.button2.label}
+                            onChange={(e) =>
+                              setCurrent({
+                                ...current,
+                                button2: { ...current.button2, label: e.target.value },
+                              })
+                            }
+                            placeholder="e.g. View Website"
+                            maxLength={32}
                           />
-                        </div>
-                        {current.button2Enabled && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                            <Field label="Button Label (Max 32 Chars)">
-                              <Input
-                                value={current.button2.label}
-                                onChange={(e) =>
-                                  setCurrent({
-                                    ...current,
-                                    button2: { ...current.button2, label: e.target.value },
-                                  })
-                                }
-                                placeholder="e.g. View Website"
-                                maxLength={32}
-                              />
-                            </Field>
-                            <Field label="Destination URL (https://)">
-                              <Input
-                                value={current.button2.url}
-                                onChange={(e) =>
-                                  setCurrent({
-                                    ...current,
-                                    button2: { ...current.button2, url: e.target.value },
-                                  })
-                                }
-                                placeholder="https://..."
-                              />
-                            </Field>
-                          </div>
-                        )}
+                        </Field>
+                        <Field label="Destination URL (https://)">
+                          <Input
+                            value={current.button2.url}
+                            onChange={(e) =>
+                              setCurrent({
+                                ...current,
+                                button2: { ...current.button2, url: e.target.value },
+                              })
+                            }
+                            placeholder="https://..."
+                          />
+                        </Field>
                       </div>
-
-                      <p className="text-[10px] text-zinc-500 font-mono">
-                        Note: Discord hides self-clicks on your own profile card, but all friends, server members, and mobile clients see and can click your buttons!
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Advanced Item 2: Custom Discord Application ID */}
-                <div className="border-t border-white/5 pt-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="text-xs font-semibold text-white">Discord Application ID</div>
-                      <p className="text-[11px] text-zinc-400">
-                        The registered Discord App ID that determines your game header and official icon on stock Discord clients.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsGuideOpen(true)}
-                      className="flex items-center gap-1 font-mono text-[10px] text-cyan-400 hover:text-cyan-300 transition-colors"
-                    >
-                      <Info className="h-3 w-3" />
-                      <span>Custom Title Guide</span>
-                    </button>
-                  </div>
-                  <Input
-                    value={current.appId}
-                    onChange={(e) => setCurrent({ ...current, appId: e.target.value.replace(/\D/g, "") })}
-                    placeholder="e.g. 1445160676522856458"
-                    maxLength={20}
-                  />
-                </div>
-
-                {/* Advanced Item 3: Hover Tooltips */}
-                <div className="border-t border-white/5 pt-4 space-y-3">
-                  <div>
-                    <div className="text-xs font-semibold text-white">Artwork Hover Tooltips</div>
-                    <p className="text-[11px] text-zinc-400">
-                      Custom text displayed when someone hovers their mouse over your activity artwork or corner badge.
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <Field label="Cover Art Tooltip">
-                      <Input
-                        value={current.largeText}
-                        onChange={(e) => setCurrent({ ...current, largeText: e.target.value })}
-                        placeholder="e.g. Grand Theft Auto VI — Rockstar Games"
-                        maxLength={128}
-                      />
-                    </Field>
-                    <Field label="Corner Badge Tooltip">
-                      <Input
-                        value={current.smallText}
-                        onChange={(e) => setCurrent({ ...current, smallText: e.target.value })}
-                        placeholder="e.g. LIVE NOW or Ranked Partner"
-                        maxLength={128}
-                      />
-                    </Field>
+                    )}
                   </div>
                 </div>
-
-                {/* Advanced Item 4: Custom Small Corner Badge URL */}
-                <div className="border-t border-white/5 pt-4 space-y-2">
-                  <div>
-                    <div className="text-xs font-semibold text-white">Small Corner Badge URL</div>
-                    <p className="text-[11px] text-zinc-400">
-                      Direct image or GIF URL for a custom corner badge if you don&apos;t use the preset badges above.
-                    </p>
-                  </div>
-                  <Input
-                    value={current.smallImage}
-                    onChange={(e) => setCurrent({ ...current, smallImage: e.target.value })}
-                    placeholder="https://... or badge_key"
-                  />
-                </div>
-
-                {/* Advanced Item 5: Native Process Emulation (Dual-Mode Spoofing) */}
-                <div className="border-t border-white/5 pt-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                        <Terminal className="h-3.5 w-3.5 text-rose-400" />
-                        <span>Native Process Emulation (Dual-Mode Spoofing)</span>
-                      </div>
-                      <p className="text-[11px] text-zinc-400 mt-0.5">
-                        Spawns a background dummy process matching the game executable so Discord&apos;s desktop scanner detects it natively.
-                      </p>
-                    </div>
-                    <Switch
-                      checked={current.dualMode}
-                      onCheckedChange={(checked) => setCurrent({ ...current, dualMode: checked })}
-                      label="Enable dual mode"
-                    />
-                  </div>
-
-                  {current.dualMode && (
-                    <Field label="Executable Name" hint="Process name detected by Discord's OS scanner">
-                      <Input
-                        value={current.execName || ""}
-                        onChange={(e) => setCurrent({ ...current, execName: e.target.value })}
-                        placeholder="e.g. GTA6.exe or VALORANT-Win64-Shipping.exe"
-                      />
-                    </Field>
-                  )}
-                </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Sticky Live Discord Profile Preview & Broadcast Action (5 Cols) */}
+        {/* RIGHT COLUMN: Sticky Live Discord Profile Preview & Controls (5 Cols) */}
         <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-4">
           {/* Broadcast Action Card */}
           <div className="rounded-xl border border-white/10 bg-gradient-to-b from-zinc-900 to-[#0c0c0e] p-5 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-                Broadcast Controls
-              </span>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">Broadcast Controls</span>
               {ipcStatus?.available_slots && ipcStatus.available_slots.length > 1 && onSelectSocketSlot && (
                 <div className="flex items-center gap-1.5 font-mono text-[11px] text-zinc-400">
                   <span>Slot:</span>
@@ -1503,8 +1509,8 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                   </span>
                 ) : isCurrentActiveBroadcast ? (
                   <span className="flex items-center gap-2">
-                    <RotateCcw className="h-4 w-4" />
-                    <span>Update Live Presence</span>
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>Broadcasting Live</span>
                   </span>
                 ) : (
                   <span className="flex items-center gap-2">
@@ -1519,9 +1525,11 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                   variant="danger"
                   disabled={isBroadcasting}
                   onClick={handleStop}
+                  className="flex items-center gap-1.5 font-medium px-4"
                   title="Stop Discord presence"
                 >
-                  <Square className="h-4 w-4" />
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                  <span>Stop</span>
                 </Button>
               )}
             </div>
@@ -1529,110 +1537,112 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
             {/* Auto-Resume on Launch */}
             <div className="flex items-center justify-between border-t border-white/5 pt-3">
               <span className="text-xs text-zinc-400">Resume active LARP on app launch</span>
-              <Switch
-                checked={autoResume}
-                onCheckedChange={setAutoResume}
-                label="Resume active LARP on app launch"
-              />
+              <Switch checked={autoResume} onCheckedChange={setAutoResume} label="Resume active LARP on app launch" />
             </div>
           </div>
 
-          {/* Discord Live Activity Card Preview (Click-to-Edit Enabled) */}
+          {/* Discord Live Activity Card Preview */}
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
               <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
                 Live Discord Profile Preview
               </span>
-              <span className="font-mono text-[10px] text-zinc-500">
-                Click elements to edit
-              </span>
+              <span className="font-mono text-[10px] text-zinc-500">Click elements to edit</span>
             </div>
 
-            {/* The Authentic Discord Dark Card Frame */}
+            {/* Authentic Discord Dark Card Frame */}
             <div className="rounded-2xl border border-white/10 bg-[#111214] p-4 text-white shadow-2xl space-y-3.5 font-sans select-none">
-              {/* Header Label */}
-              <div className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase font-mono">
-                {activityHeaderLabel}
+              {/* Header Label with Console Brand Glyph */}
+              <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-zinc-400 uppercase font-mono">
+                {currentPlatform === "ps5" && <PlayStationIcon className="h-3.5 w-3.5 text-white shrink-0" />}
+                {currentPlatform === "xbox" && <XboxIcon className="h-3.5 w-3.5 text-white shrink-0" />}
+                {currentPlatform === "ps4" && <PlayStationIcon className="h-3.5 w-3.5 text-white shrink-0" />}
+                <span>{activityHeaderLabel}</span>
               </div>
 
               {/* Main Content Row */}
               <div className="flex items-start gap-3.5">
-                {/* Large Image + Small Badge (Clickable to edit artwork) */}
+                {/* Large Image + Small Badge */}
                 <div
-                  className="relative shrink-0 cursor-pointer group"
+                  className="group relative cursor-pointer shrink-0"
                   onClick={() => focusInput(artworkInputRef)}
-                  title="Click to edit Cover Art"
+                  title="Click to change artwork"
                 >
-                  {current.largeImage && !largeImgFailed ? (
-                    <img
-                      src={current.largeImage}
-                      alt={current.largeText || "Activity"}
-                      className="h-[72px] w-[72px] rounded-lg object-cover bg-zinc-900 border border-white/10 shadow-sm transition-all group-hover:ring-2 group-hover:ring-white/40"
-                      title={current.largeText}
-                      onError={() => setLargeImgFailed(true)}
-                    />
-                  ) : (
-                    <div className="flex h-[72px] w-[72px] items-center justify-center rounded-lg bg-[#18181b] border border-white/10 text-white font-mono text-xl font-bold tracking-wider select-none shadow-sm transition-all group-hover:ring-2 group-hover:ring-white/40">
-                      {(current.activityName || "LQ").slice(0, 2).toUpperCase()}
-                    </div>
-                  )}
+                  <div className="relative h-16 w-16 overflow-hidden rounded-xl bg-zinc-800 shadow-md transition-transform group-hover:scale-105">
+                    {current.largeImage && !largeImgFailed ? (
+                      <img
+                        src={current.largeImage}
+                        alt=""
+                        onError={() => setLargeImgFailed(true)}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center font-mono text-base font-bold text-zinc-400 bg-zinc-800">
+                        {(current.activityName || "LQ").slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
 
-                  {/* Overlapping Small Badge */}
+                  {/* Corner Badge */}
                   {current.smallImage && !smallImgFailed && (
-                    <img
-                      src={current.smallImage}
-                      alt={current.smallText || "Badge"}
-                      className="absolute -bottom-1 -right-1 h-6 w-6 rounded-full border-2 border-[#111214] bg-black object-cover shadow-md"
-                      title={current.smallText}
-                      onError={() => setSmallImgFailed(true)}
-                    />
+                    <div
+                      className="absolute -bottom-1 -right-1 h-6 w-6 overflow-hidden rounded-full border-2 border-[#111214] bg-zinc-800 shadow transition-transform group-hover:scale-110"
+                      title={current.smallText || "Status Badge"}
+                    >
+                      <img
+                        src={current.smallImage}
+                        alt=""
+                        onError={() => setSmallImgFailed(true)}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
                   )}
                 </div>
 
-                {/* Text Rows (All clickable to edit matching fields) */}
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  {/* Game Title */}
+                {/* Text Rows */}
+                <div className="min-w-0 flex-1 space-y-0.5 pt-0.5 text-xs">
+                  {/* Game Name */}
                   <div
                     onClick={() => focusInput(gameInputRef)}
-                    className="truncate text-[14px] font-semibold text-white leading-tight cursor-pointer hover:underline hover:text-cyan-300 transition-colors"
-                    title="Click to edit Game Title"
+                    className="cursor-pointer truncate font-bold text-white hover:underline text-[13px] leading-snug"
+                    title="Click to edit game"
                   >
-                    {current.activityName || "Activity Title"}
+                    {current.activityName || "Select a Game..."}
                   </div>
 
-                  {/* Top Line (Details) */}
-                  <div
-                    onClick={() => focusInput(topLineRef)}
-                    className="truncate text-[12px] text-zinc-300 leading-snug cursor-pointer hover:underline hover:text-white transition-colors"
-                    title="Click to edit Top Line (Details)"
-                  >
-                    {current.details || <span className="italic text-zinc-600">Add status text...</span>}
-                  </div>
+                  {/* Top Line */}
+                  {current.details?.trim() && (
+                    <div
+                      onClick={() => focusInput(topLineRef)}
+                      className="cursor-pointer truncate text-zinc-300 hover:text-white"
+                      title="Click to edit top line"
+                    >
+                      {current.details}
+                    </div>
+                  )}
 
-                  {/* Bottom Line (State & Party) */}
-                  <div
-                    onClick={() => focusInput(bottomLineRef)}
-                    className="truncate text-[12px] text-zinc-300 leading-snug cursor-pointer hover:underline hover:text-white transition-colors"
-                    title="Click to edit Bottom Line (State)"
-                  >
-                    {current.state ? (
-                      <span>{current.state}</span>
-                    ) : (
-                      <span className="italic text-zinc-600">Add squad or match status...</span>
-                    )}
-                    {current.partyEnabled && (
-                      <span className="text-zinc-400 ml-1">
-                        ({current.partyCurrent} of {current.partyMax})
-                      </span>
-                    )}
-                  </div>
+                  {/* Bottom Line */}
+                  {(current.state?.trim() || (current.partyEnabled && current.partyCurrent > 0)) && (
+                    <div
+                      onClick={() => focusInput(bottomLineRef)}
+                      className="cursor-pointer truncate text-zinc-400 hover:text-zinc-200"
+                      title="Click to edit bottom line"
+                    >
+                      {current.state}
+                      {current.partyEnabled && current.partyCurrent > 0 && (
+                        <span>
+                          {current.state?.trim() ? " " : ""}({current.partyCurrent} of {current.partyMax})
+                        </span>
+                      )}
+                    </div>
+                  )}
 
-                  {/* Playtime Timer */}
+                  {/* Playtime */}
                   {previewTimerString && (
                     <div
                       onClick={() => focusInput(timeSectionRef)}
-                      className="text-[12px] text-zinc-400 font-mono pt-0.5 cursor-pointer hover:underline hover:text-purple-300 transition-colors"
-                      title="Click to edit Playtime"
+                      className="cursor-pointer font-mono text-[11px] text-zinc-400 hover:text-zinc-200"
+                      title="Click to edit playtime"
                     >
                       {previewTimerString}
                     </div>
@@ -1640,24 +1650,26 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                 </div>
               </div>
 
-              {/* Action Buttons (Discord Pill Style - Clickable to open Buttons settings) */}
+              {/* Profile Buttons in Card Preview */}
               {current.buttonsEnabled && (
-                <div
-                  className="space-y-2 pt-1 border-t border-white/5 cursor-pointer group"
-                  onClick={() => focusInput(button1LabelRef, true)}
-                  title="Click to edit Profile Buttons"
-                >
-                  {current.button1.label && (
-                    <div className="flex w-full items-center justify-center gap-1.5 rounded-[4px] bg-[#2b2d31] py-1.5 px-3 text-[12px] font-medium text-white transition-colors group-hover:bg-[#35373c]">
-                      <span>{current.button1.label}</span>
-                      <ExternalLink className="h-3 w-3 text-zinc-400" />
-                    </div>
+                <div className="space-y-1.5 pt-1 border-t border-white/5">
+                  {current.button1.label.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => focusInput(button1LabelRef)}
+                      className="w-full rounded-md bg-white/10 px-3 py-1.5 text-center text-xs font-medium text-white transition-colors hover:bg-white/20 active:scale-[0.99]"
+                    >
+                      {current.button1.label}
+                    </button>
                   )}
-                  {current.button2Enabled && current.button2.label && (
-                    <div className="flex w-full items-center justify-center gap-1.5 rounded-[4px] bg-[#2b2d31] py-1.5 px-3 text-[12px] font-medium text-white transition-colors group-hover:bg-[#35373c]">
-                      <span>{current.button2.label}</span>
-                      <ExternalLink className="h-3 w-3 text-zinc-400" />
-                    </div>
+                  {current.button2Enabled && current.button2.label.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => focusInput(button1LabelRef)}
+                      className="w-full rounded-md bg-white/10 px-3 py-1.5 text-center text-xs font-medium text-white transition-colors hover:bg-white/20 active:scale-[0.99]"
+                    >
+                      {current.button2.label}
+                    </button>
                   )}
                 </div>
               )}
@@ -1665,68 +1677,6 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
           </div>
         </div>
       </div>
-
-      {/* 1-Click Guide Dialog for Custom Discord Titles */}
-      <Dialog
-        open={isGuideOpen}
-        onOpenChange={setIsGuideOpen}
-        title="Custom Activity Titles on Discord"
-        description="How Discord validates game headers and how to get any custom title."
-        size="md"
-        footer={
-          <Button variant="primary" onClick={() => setIsGuideOpen(false)}>
-            Got it
-          </Button>
-        }
-      >
-        <div className="space-y-4 text-xs text-zinc-300 leading-relaxed">
-          <div className="rounded-lg border border-white/10 bg-zinc-900/60 p-4 space-y-2.5">
-            <div className="font-semibold text-white flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-400" />
-              <span>Two Ways to Display Custom Titles</span>
-            </div>
-            <p>
-              <strong>1. Instant Catalog (Zero Setup):</strong> Pick any of our 25,296 indexed games. LunarQuest automatically provides its official verified Application ID so Discord lights up with the verified title and game art immediately.
-            </p>
-            <p>
-              <strong>2. Unreleased &amp; Joke Titles on Stock Discord (15s Free Setup):</strong>
-              <br />
-              Official unmodded Discord Desktop reads the bold <em>&quot;Playing [Name]&quot;</em> string directly from the Discord Developer Portal for that Application ID.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <div className="font-semibold text-white">To create any custom title on stock Discord:</div>
-            <ol className="list-decimal pl-5 space-y-1.5 text-zinc-400">
-              <li>
-                Open{" "}
-                <a
-                  href="https://discord.com/developers/applications"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-cyan-400 underline inline-flex items-center gap-0.5"
-                >
-                  discord.com/developers/applications <ExternalLink className="h-2.5 w-2.5 inline" />
-                </a>
-                .
-              </li>
-              <li>
-                Click <strong>New Application</strong> in the top-right corner.
-              </li>
-              <li>
-                Type whatever custom title you want (e.g. <em>Half-Life 3</em>, <em>GTA VI</em>, <em>Bloodborne PC</em>).
-              </li>
-              <li>
-                Copy the generated <strong>Application ID</strong> (18 digits) and paste it into LunarQuest!
-              </li>
-            </ol>
-          </div>
-
-          <div className="rounded border border-amber-500/20 bg-amber-500/5 p-3 text-amber-200 text-[11px]">
-            <strong>Vesktop / arRPC note:</strong> If you use Vesktop, Equibop, or arRPC, you can type any arbitrary title in <em>Custom Game Title</em> directly without even needing an Application ID!
-          </div>
-        </div>
-      </Dialog>
     </div>
   );
 };

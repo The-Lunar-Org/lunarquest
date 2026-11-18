@@ -32,16 +32,19 @@ const SOCKET_SCAN_COOLDOWN: std::time::Duration = std::time::Duration::from_mill
 /// Maximum length of a Rich Presence text field.
 const MAX_RICH_PRESENCE_TEXT: usize = 128;
 /// Maximum length of an external asset URL or key (supports animated GIFs and Discord CDN URLs).
-const MAX_RICH_PRESENCE_URL: usize = 1024;
+
+pub const DEFAULT_FALLBACK_CLIENT_ID: &str = "1445160676522856458";
 
 /// Validate a Discord application id (snowflake: 17–20 ASCII digits).
+/// If empty, whitespace, or non-numeric, gracefully defaults to DEFAULT_FALLBACK_CLIENT_ID.
 pub fn sanitize_client_id(value: &str) -> Result<String, String> {
     let trimmed = value.trim();
-    if trimmed.len() < 17
+    if trimmed.is_empty()
+        || trimmed.len() < 17
         || trimmed.len() > 20
         || !trimmed.chars().all(|c| c.is_ascii_digit())
     {
-        return Err("Security Policy Violation: client_id must be a 17–20 digit snowflake.".to_string());
+        return Ok(DEFAULT_FALLBACK_CLIENT_ID.to_string());
     }
     Ok(trimmed.to_string())
 }
@@ -59,15 +62,24 @@ pub fn sanitize_presence_text(value: &Option<String>) -> Option<String> {
 
 /// Sanitize an image URL or asset key for Rich Presence.
 /// Accepts external `https://` or `http://` URLs (which Discord proxies via mp:external/) as well as
-/// alphanumeric/underscore/hyphen Discord asset keys.
+/// alphanumeric/underscore/hyphen Discord asset keys. Strips any `data:` or `blob:` URIs and caps length at 256.
 pub fn sanitize_presence_asset(value: &Option<String>) -> Option<String> {
-    value.as_ref().map(|val| {
-        val.chars()
+    value.as_ref().and_then(|val| {
+        let trimmed = val.trim();
+        if trimmed.starts_with("data:") || trimmed.starts_with("blob:") {
+            return None;
+        }
+        let cleaned: String = trimmed
+            .chars()
             .filter(|c| !c.is_control() && !c.is_whitespace())
-            .take(MAX_RICH_PRESENCE_URL)
-            .collect::<String>()
+            .take(256)
+            .collect();
+        if cleaned.is_empty() {
+            None
+        } else {
+            Some(cleaned)
+        }
     })
-    .filter(|text| !text.is_empty())
 }
 
 /// Sanitize an action button URL. Must be valid HTTP or HTTPS and at most 512 characters.
@@ -154,51 +166,56 @@ fn add_socket_base(candidates: &mut Vec<PathBuf>, base: PathBuf) {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct ActivityButton {
     pub label: String,
     pub url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct ActivityPayload {
+    #[serde(alias = "client_id")]
     pub client_id: String,
-    #[serde(default)]
+    #[serde(alias = "name")]
     pub name: Option<String>,
-    #[serde(default)]
+    #[serde(alias = "activity_type", alias = "type")]
     pub activity_type: Option<u8>,
-    #[serde(default)]
+    #[serde(alias = "platform")]
+    pub platform: Option<String>,
+    #[serde(alias = "details")]
     pub details: Option<String>,
-    #[serde(default)]
+    #[serde(alias = "state")]
     pub state: Option<String>,
-    #[serde(default)]
+    #[serde(alias = "large_image_key", alias = "largeImageKey", alias = "large_image", alias = "largeImage")]
     pub large_image_key: Option<String>,
-    #[serde(default)]
+    #[serde(alias = "large_image_text", alias = "largeImageText", alias = "large_text", alias = "largeText")]
     pub large_image_text: Option<String>,
-    #[serde(default)]
+    #[serde(alias = "small_image_key", alias = "smallImageKey", alias = "small_image", alias = "smallImage")]
     pub small_image_key: Option<String>,
-    #[serde(default)]
+    #[serde(alias = "small_image_text", alias = "smallImageText", alias = "small_text", alias = "smallText")]
     pub small_image_text: Option<String>,
-    #[serde(default)]
+    #[serde(alias = "start_timestamp", alias = "startTimestamp")]
     pub start_timestamp: Option<i64>,
-    #[serde(default)]
+    #[serde(alias = "end_timestamp", alias = "endTimestamp")]
     pub end_timestamp: Option<i64>,
-    #[serde(default)]
+    #[serde(alias = "party_current", alias = "partyCurrent")]
     pub party_current: Option<i32>,
-    #[serde(default)]
+    #[serde(alias = "party_max", alias = "partyMax")]
     pub party_max: Option<i32>,
-    #[serde(default)]
+    #[serde(alias = "party_id", alias = "partyId")]
     pub party_id: Option<String>,
-    #[serde(default)]
+    #[serde(alias = "buttons")]
     pub buttons: Option<Vec<ActivityButton>>,
     /// PID of the actual runner process to report to Discord.
     /// Discord validates this PID exists in the OS process table.
     /// When None the IPC falls back to our own process PID (direct IPC mode).
-    #[serde(default)]
+    #[serde(alias = "runner_pid", alias = "runnerPid")]
     pub runner_pid: Option<u32>,
     /// Optional explicit `discord-ipc-N` slot (0–9). When set, that transport is used instead of
     /// auto-discovery, so stock Discord and a wrapper client can be targeted independently.
-    #[serde(default)]
+    #[serde(alias = "socket_slot", alias = "socketSlot")]
     pub socket_slot: Option<u32>,
 }
 
@@ -357,6 +374,12 @@ impl DiscordIpcSession {
         }
         if let Some(act_type) = payload.activity_type {
             activity_map.insert("type".to_string(), serde_json::json!(act_type));
+        }
+        if let Some(platform) = &payload.platform {
+            let p_clean = platform.trim().to_lowercase();
+            if !p_clean.is_empty() {
+                activity_map.insert("platform".to_string(), Value::String(p_clean));
+            }
         }
         if let Some(details) = details {
             activity_map.insert("details".to_string(), Value::String(details));
@@ -886,5 +909,45 @@ mod tests {
         let frame = build_activity_frame(1234, &activity);
         assert!(frame.contains("SET_ACTIVITY"));
         assert!(frame.contains("Custom Studio Game"));
+    }
+
+    #[test]
+    fn test_activity_payload_camel_case_and_aliases() {
+        let json_camel = r#"{
+            "clientId": "1445160676522856458",
+            "name": "Grand Theft Auto VI",
+            "activityType": 0,
+            "platform": "ps5",
+            "details": "Story Mode — Leonida",
+            "state": "Vice City",
+            "largeImageKey": "https://example.com/gta6.png",
+            "partyCurrent": 1,
+            "partyMax": 4,
+            "buttons": [
+                { "label": "PlayStation Store", "url": "https://store.playstation.com" }
+            ]
+        }"#;
+        let parsed: ActivityPayload = serde_json::from_str(json_camel).expect("camelCase payload parses");
+        assert_eq!(parsed.client_id, "1445160676522856458");
+        assert_eq!(parsed.name.as_deref(), Some("Grand Theft Auto VI"));
+        assert_eq!(parsed.platform.as_deref(), Some("ps5"));
+        assert_eq!(parsed.details.as_deref(), Some("Story Mode — Leonida"));
+        assert_eq!(parsed.state.as_deref(), Some("Vice City"));
+        assert_eq!(parsed.large_image_key.as_deref(), Some("https://example.com/gta6.png"));
+        assert_eq!(parsed.party_current, Some(1));
+        assert_eq!(parsed.party_max, Some(4));
+        assert_eq!(parsed.buttons.as_ref().map(|b| b.len()), Some(1));
+
+        // Test completely empty JSON or snake_case payload without client_id
+        let empty_json = r#"{}"#;
+        let empty_parsed: ActivityPayload = serde_json::from_str(empty_json).expect("empty JSON deserializes without error");
+        assert_eq!(empty_parsed.client_id, "");
+
+        // Test data: URI rejection in sanitize_presence_asset
+        let data_uri = Some("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA".to_string());
+        assert_eq!(sanitize_presence_asset(&data_uri), None);
+
+        let valid_https = Some("https://example.com/badge.png".to_string());
+        assert_eq!(sanitize_presence_asset(&valid_https), Some("https://example.com/badge.png".to_string()));
     }
 }
