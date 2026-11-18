@@ -3,6 +3,7 @@ import {
   Film,
   Laptop,
   Radio,
+  Sparkles,
   Terminal,
   Trophy,
   type LucideIcon,
@@ -45,6 +46,14 @@ export const VIEWS: ViewDefinition[] = [
     shortcut: "view3",
   },
   {
+    id: "larp",
+    label: "LARP Studio",
+    shortLabel: "LARP",
+    description: "Custom Rich Presence studio with live profile preview.",
+    icon: Sparkles,
+    shortcut: "larpStudio",
+  },
+  {
     id: "leaderboard",
     label: "Leaderboard",
     shortLabel: "Board",
@@ -72,7 +81,7 @@ export const VIEWS: ViewDefinition[] = [
 
 export const VIEW_GROUPS = [
   { label: "Library", ids: ["catalog", "video"] as ViewId[] },
-  { label: "Discord", ids: ["ipc", "leaderboard"] as ViewId[] },
+  { label: "Discord", ids: ["ipc", "larp", "leaderboard"] as ViewId[] },
   { label: "System", ids: ["runners", "diagnostics"] as ViewId[] },
 ];
 

@@ -21,10 +21,25 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.5.9` (Release integrity, live downloads, and cold-start catalog)
 * `1.6.0` (Production auto-updater, Minisign-signed distribution, and monochrome update center)
 * `1.6.1` (Auto-updater CDN resiliency, CJK quest title normalization, and duplicate quest differentiation)
+* `1.6.2` (Card selector clipping fix, extension video auto-advance, and hCaptcha safety hardening)
+* `1.7.0` (LARP Custom Rich Presence Studio, Windows named pipes, live Discord card preview, and vault loadouts)
 
 ---
 
-## [1.6.2] - 2026-11-18 (Current Release)
+## [1.7.0] - 2026-11-19 (Current Release)
+### Features & Architecture
+- **LARP — Custom Rich Presence Studio Workspace**: Built an all-new high-craft studio workspace in the desktop app (`src/components/LarpStudio.tsx`), accessible via sidebar under `DISCORD`, shortcut (`Cmd+Shift+L` / `Ctrl+Shift+L`), and Command Palette (`Cmd+K`). Broadcast ANY game from our 25,296 catalog OR 100% custom-named activities. [FEAT]
+- **Windows Named Pipes Engine (`\\.\pipe\discord-ipc-0..9`)**: Upgraded `src-tauri/src/discord_ipc.rs` with native Win32/Rust named-pipe read/write (`tokio::net::windows::named_pipe::ClientOptions`) alongside Unix domain sockets on macOS/Linux (`$TMPDIR`, `/tmp`, `$XDG_RUNTIME_DIR`), plus automatic Vesktop / arRPC compatibility. [ARCH]
+- **Full Discord `SET_ACTIVITY` Payload Support**: Configurable Activity Type (`0` Playing, `2` Listening, `3` Watching, `5` Competing), Details (Line 1), State (Line 2), custom backdated or countdown timestamps, party size indicators (`current of max`), and up to 2 clickable Rich Presence action buttons with URL validation. [FEAT]
+- **Time Machine Spoofer**: Choose between Live counter (`00:00`), Backdated fake elapsed time offset (e.g. show `"for 48 hours"` immediately), Countdown remaining timer, or Hidden. [FEAT]
+- **External Artwork & Animated GIF URLs**: Full support for external `https://` image and animated GIF URLs proxied natively by Discord's media proxy (`mp:external/`), plus custom small status badge keys and hover tooltips. [FEAT]
+- **Live Discord Profile Card Preview**: Authentic pixel-accurate Discord profile card preview updating live on every keystroke, with ticking elapsed timers, status badge overlays, and Discord-styled action buttons. [UI]
+- **LARP Preset Vault & Loadouts**: Save, rename, duplicate, export/import JSON loadouts to `localStorage`, with an optional "Resume active LARP on app launch" toggle. [FEAT]
+- **Extension v1.7.0 — Window Blur Swallowing & Away-Overlay Bypass**: Chrome extension now swallows window/document `blur` events to eliminate Discord's "We paused the video while you are away" trigger, auto-clicks resume overlays, and enforces zero synthetic clicks on claim buttons to prevent hCaptcha triggers. [EXT]
+
+---
+
+## [1.6.2] - 2026-11-18
 ### Fixes & Hardening
 - **Desktop — Mode Selector Clipping Fixed**: Removed `overflow: hidden` from `[data-spotlight]` rule (which previously clipped exec-picker dropdowns on quest cards). Moved all decorative overflow to `::after` pseudo-elements and isolated `pointer-events-none` layers. Added CSS `:has([aria-expanded="true"])` elevation (`z-index: 20`) so open pickers always float above sibling cards. [FIX]
 - **Desktop — Dropdown Collision Flip**: Exec-picker dropdown now detects viewport space on click: if less than 260 px remains below the button, the popover opens upward (`bottom: calc(100% + 4px)`) instead of being cut off at the scroll viewport edge. [FIX]

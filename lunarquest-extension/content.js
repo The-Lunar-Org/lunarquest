@@ -1,10 +1,10 @@
-// LunarQuest Companion — Background Video Quest Sequencer  v1.6.2
+// LunarQuest Companion — Background Video Quest Sequencer  v1.7.0
 // Manifest V3, MAIN world. Non-invasive: we never override EventTarget/prototype
 // methods globally (that broke Discord's own event system). Instead we spoof the
 // visibility/focus signals and swallow only the away-detection events in capture
 // phase, then drive a small, conservative sequencer.
 //
-// SAFETY RULES (v1.6.2):
+// SAFETY RULES (v1.7.0):
 //   • NEVER auto-click "Claim Reward" — Discord's hCaptcha fires on
 //     synthetic clicks (event.isTrusted === false).  Claiming is always
 //     left to the user's real mouse click.
@@ -121,12 +121,22 @@
       event.stopImmediatePropagation();
     } catch (_) {}
   }
+  function swallowWindowBlur(event) {
+    try {
+      // Only swallow window/document blur so input fields inside Discord keep normal blur behavior
+      if (event.target === window || event.target === document) {
+        event.stopImmediatePropagation();
+      }
+    } catch (_) {}
+  }
   ['visibilitychange', 'pagehide'].forEach((type) => {
     try {
       window.addEventListener(type, swallow, true);
       document.addEventListener(type, swallow, true);
     } catch (_) {}
   });
+  window.addEventListener('blur', swallowWindowBlur, true);
+  window.addEventListener('focusout', swallowWindowBlur, true);
 
   // ---------------------------------------------------------------------------
   // Layer 2 — spoof IntersectionObserver.isIntersecting (proper subclass).
@@ -341,6 +351,7 @@
   }
 
   function clickResumeIfPresent() {
+    // 1. Clickable buttons explicitly asking to resume / continue
     const resume = findClickable((node) => {
       const text = (node.textContent || '').trim().toLowerCase();
       return (
@@ -353,6 +364,37 @@
     if (resume) {
       try {
         resume.click();
+        return;
+      } catch (_) {}
+    }
+
+    // 2. Click any overlay banner indicating "We paused the video while you are away"
+    try {
+      const overlays = document.querySelectorAll(
+        '[role="dialog"] div, div[class*="paused" i], div[class*="overlay" i], div[class*="backdrop" i]'
+      );
+      for (const el of overlays) {
+        if (!isVisible(el)) continue;
+        const text = (el.textContent || '').trim().toLowerCase();
+        if (text.includes('paused the video while you are away') || text.includes('resume to continue')) {
+          el.click();
+          break;
+        }
+      }
+    } catch (_) {}
+
+    // 3. If video is paused, trigger playback
+    const video = findActiveVideo();
+    if (video && video.paused && Date.now() - lastUserPauseAt > 1500) {
+      const dialog = semanticContainer(video);
+      const playBtn = dialog.querySelector('button[aria-label*="Play" i]');
+      if (playBtn && isVisible(playBtn)) {
+        try {
+          playBtn.click();
+        } catch (_) {}
+      }
+      try {
+        video.play().catch(() => {});
       } catch (_) {}
     }
   }

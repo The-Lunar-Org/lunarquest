@@ -2,15 +2,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 #[cfg(unix)]
 use std::env;
-#[cfg(windows)]
-use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-#[cfg(unix)]
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 #[cfg(unix)]
 use tokio::net::UnixStream;
+#[cfg(windows)]
+use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
@@ -32,6 +31,8 @@ const IPC_IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
 const SOCKET_SCAN_COOLDOWN: std::time::Duration = std::time::Duration::from_millis(1000);
 /// Maximum length of a Rich Presence text field.
 const MAX_RICH_PRESENCE_TEXT: usize = 128;
+/// Maximum length of an external asset URL or key (supports animated GIFs and Discord CDN URLs).
+const MAX_RICH_PRESENCE_URL: usize = 1024;
 
 /// Validate a Discord application id (snowflake: 17–20 ASCII digits).
 pub fn sanitize_client_id(value: &str) -> Result<String, String> {
@@ -54,6 +55,29 @@ pub fn sanitize_presence_text(value: &Option<String>) -> Option<String> {
             .collect::<String>()
     })
     .filter(|text| !text.is_empty())
+}
+
+/// Sanitize an image URL or asset key for Rich Presence.
+/// Accepts external `https://` or `http://` URLs (which Discord proxies via mp:external/) as well as
+/// alphanumeric/underscore/hyphen Discord asset keys.
+pub fn sanitize_presence_asset(value: &Option<String>) -> Option<String> {
+    value.as_ref().map(|val| {
+        val.chars()
+            .filter(|c| !c.is_control() && !c.is_whitespace())
+            .take(MAX_RICH_PRESENCE_URL)
+            .collect::<String>()
+    })
+    .filter(|text| !text.is_empty())
+}
+
+/// Sanitize an action button URL. Must be valid HTTP or HTTPS and at most 512 characters.
+pub fn sanitize_button_url(url: &str) -> Option<String> {
+    let trimmed = url.trim();
+    if (trimmed.starts_with("https://") || trimmed.starts_with("http://")) && trimmed.len() <= 512 {
+        Some(trimmed.chars().filter(|c| !c.is_control() && !c.is_whitespace()).collect())
+    } else {
+        None
+    }
 }
 
 /// Verify (on Unix) that a candidate Discord IPC path is a real socket owned by the current user
@@ -131,16 +155,46 @@ fn add_socket_base(candidates: &mut Vec<PathBuf>, base: PathBuf) {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ActivityButton {
+    pub label: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ActivityPayload {
     pub client_id: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub activity_type: Option<u8>,
+    #[serde(default)]
     pub details: Option<String>,
+    #[serde(default)]
     pub state: Option<String>,
+    #[serde(default)]
     pub large_image_key: Option<String>,
+    #[serde(default)]
     pub large_image_text: Option<String>,
+    #[serde(default)]
+    pub small_image_key: Option<String>,
+    #[serde(default)]
+    pub small_image_text: Option<String>,
+    #[serde(default)]
     pub start_timestamp: Option<i64>,
+    #[serde(default)]
+    pub end_timestamp: Option<i64>,
+    #[serde(default)]
+    pub party_current: Option<i32>,
+    #[serde(default)]
+    pub party_max: Option<i32>,
+    #[serde(default)]
+    pub party_id: Option<String>,
+    #[serde(default)]
+    pub buttons: Option<Vec<ActivityButton>>,
     /// PID of the actual runner process to report to Discord.
     /// Discord validates this PID exists in the OS process table.
     /// When None the IPC falls back to our own process PID (direct IPC mode).
+    #[serde(default)]
     pub runner_pid: Option<u32>,
     /// Optional explicit `discord-ipc-N` slot (0–9). When set, that transport is used instead of
     /// auto-discovery, so stock Discord and a wrapper client can be targeted independently.
@@ -165,7 +219,7 @@ pub struct DiscordIpcSession {
     #[cfg(unix)]
     stream: Option<UnixStream>,
     #[cfg(windows)]
-    stream: Option<std::fs::File>,
+    stream: Option<NamedPipeClient>,
     active_client_id: Option<String>,
     socket_path: Option<String>,
     is_connected: Arc<AtomicBool>,
@@ -241,11 +295,12 @@ impl DiscordIpcSession {
         {
             // Windows Named Pipes: \\.\pipe\discord-ipc-0 through 9
             for index in 0..10 {
-                if let Ok(path) = Self::find_socket_slot(index) {
-                    return Ok(path);
+                let path = format!(r"\\.\pipe\discord-ipc-{}", index);
+                if ClientOptions::new().open(&path).is_ok() {
+                    return Ok(PathBuf::from(path));
                 }
             }
-            Err("No active Discord named pipe found. Please verify Discord desktop or an arRPC client is running."
+            Err("No active Discord named pipe found (\\\\.\\pipe\\discord-ipc-0..9). Please verify Discord desktop or an arRPC client is running."
                 .to_string())
         }
     }
@@ -274,39 +329,60 @@ impl DiscordIpcSession {
         #[cfg(windows)]
         {
             let path = format!(r"\\.\pipe\discord-ipc-{}", slot);
-            std::fs::OpenOptions::new()
-                .read(true)
-                .write(true)
-                .open(&path)
-                .map(|_| PathBuf::from(&path))
-                .map_err(|_| {
-                    format!(
-                        "discord-ipc-{} is not available. Choose another slot or start the client.",
-                        slot
-                    )
-                })
+            if ClientOptions::new().open(&path).is_ok() {
+                Ok(PathBuf::from(path))
+            } else {
+                Err(format!(
+                    "discord-ipc-{} named pipe is not available. Choose another slot or start the client.",
+                    slot
+                ))
+            }
         }
     }
 
     pub async fn connect_and_set_activity(&mut self, payload: ActivityPayload) -> Result<(), String> {
         let client_id = sanitize_client_id(&payload.client_id)?;
+        let name = sanitize_presence_text(&payload.name);
         let details = sanitize_presence_text(&payload.details);
         let state = sanitize_presence_text(&payload.state);
-        let large_image_key = sanitize_presence_text(&payload.large_image_key);
+        let large_image_key = sanitize_presence_asset(&payload.large_image_key);
         let large_image_text = sanitize_presence_text(&payload.large_image_text);
+        let small_image_key = sanitize_presence_asset(&payload.small_image_key);
+        let small_image_text = sanitize_presence_text(&payload.small_image_text);
 
         // The activity object is identical across every transport, so build it exactly once.
         let mut activity_map = serde_json::Map::new();
+        if let Some(name) = name {
+            activity_map.insert("name".to_string(), Value::String(name));
+        }
+        if let Some(act_type) = payload.activity_type {
+            activity_map.insert("type".to_string(), serde_json::json!(act_type));
+        }
         if let Some(details) = details {
             activity_map.insert("details".to_string(), Value::String(details));
         }
         if let Some(state) = state {
             activity_map.insert("state".to_string(), Value::String(state));
         }
+
+        // Timestamps (support start elapsed and countdown end)
+        let mut timestamps_map = serde_json::Map::new();
         if let Some(ts) = payload.start_timestamp {
-            activity_map.insert("timestamps".to_string(), serde_json::json!({ "start": ts }));
+            timestamps_map.insert("start".to_string(), serde_json::json!(ts));
         }
-        if large_image_key.is_some() || large_image_text.is_some() {
+        if let Some(ts) = payload.end_timestamp {
+            timestamps_map.insert("end".to_string(), serde_json::json!(ts));
+        }
+        if !timestamps_map.is_empty() {
+            activity_map.insert("timestamps".to_string(), Value::Object(timestamps_map));
+        }
+
+        // Assets (large/small images with external URL or asset key + tooltips)
+        if large_image_key.is_some()
+            || large_image_text.is_some()
+            || small_image_key.is_some()
+            || small_image_text.is_some()
+        {
             let mut assets = serde_json::Map::new();
             if let Some(key) = large_image_key {
                 assets.insert("large_image".to_string(), Value::String(key));
@@ -314,23 +390,85 @@ impl DiscordIpcSession {
             if let Some(txt) = large_image_text {
                 assets.insert("large_text".to_string(), Value::String(txt));
             }
+            if let Some(key) = small_image_key {
+                assets.insert("small_image".to_string(), Value::String(key));
+            }
+            if let Some(txt) = small_image_text {
+                assets.insert("small_text".to_string(), Value::String(txt));
+            }
             activity_map.insert("assets".to_string(), Value::Object(assets));
         }
+
+        // Party
+        if let (Some(cur), Some(max)) = (payload.party_current, payload.party_max) {
+            if cur > 0 && max >= cur {
+                let party_id = payload.party_id.clone().unwrap_or_else(|| Uuid::new_v4().to_string());
+                activity_map.insert("party".to_string(), serde_json::json!({
+                    "id": party_id,
+                    "size": [cur, max]
+                }));
+            }
+        }
+
+        // Buttons (up to 2 external clickable actions)
+        if let Some(buttons) = payload.buttons {
+            let mut valid_buttons = Vec::new();
+            for btn in buttons.into_iter().take(2) {
+                if let Some(valid_url) = sanitize_button_url(&btn.url) {
+                    let label = sanitize_presence_text(&Some(btn.label)).unwrap_or_default();
+                    if !label.is_empty() {
+                        valid_buttons.push(serde_json::json!({
+                            "label": label.chars().take(32).collect::<String>(),
+                            "url": valid_url
+                        }));
+                    }
+                }
+            }
+            if !valid_buttons.is_empty() {
+                activity_map.insert("buttons".to_string(), Value::Array(valid_buttons));
+            }
+        }
+
         let activity = Value::Object(activity_map);
 
         // Use the runner process PID when available — Discord validates the PID against running
         // processes to confirm the game is actually running. Fall back to our own PID for IPC-only.
         let pid = payload.runner_pid.unwrap_or_else(std::process::id);
-
-        let socket_path = match payload.socket_slot {
-            Some(slot) => Self::find_socket_slot(slot)?,
-            None => Self::find_socket_path()?,
-        };
-        let handshake = serde_json::json!({ "v": 1, "client_id": &client_id }).to_string();
         let frame = build_activity_frame(pid, &activity);
+
+        // Fast-path: if already connected to the same client_id, re-use the established socket!
+        if self.is_connected.load(Ordering::SeqCst)
+            && self.active_client_id.as_deref() == Some(&client_id)
+            && self.stream.is_some()
+        {
+            #[cfg(unix)]
+            {
+                if let Some(stream) = self.stream.as_mut() {
+                    if Self::write_packet(stream, OPCODE_FRAME, &frame).await.is_ok() {
+                        self.last_activity = Some((pid, activity));
+                        return Ok(());
+                    }
+                }
+            }
+            #[cfg(windows)]
+            {
+                if let Some(pipe) = self.stream.as_mut() {
+                    if Self::write_packet(pipe, OPCODE_FRAME, &frame).await.is_ok() {
+                        self.last_activity = Some((pid, activity));
+                        return Ok(());
+                    }
+                }
+            }
+        }
+
+        let handshake = serde_json::json!({ "v": 1, "client_id": &client_id }).to_string();
 
         #[cfg(unix)]
         {
+            let socket_path = match payload.socket_slot {
+                Some(slot) => Self::find_socket_slot(slot)?,
+                None => Self::find_socket_path()?,
+            };
             let mut stream = tokio::time::timeout(IPC_IO_TIMEOUT, UnixStream::connect(&socket_path))
                 .await
                 .map_err(|_| format!("Timed out connecting to Discord IPC socket at {:?}", socket_path))?
@@ -348,32 +486,45 @@ impl DiscordIpcSession {
             // Step 2: Opcode 1 SET_ACTIVITY.
             Self::write_packet(&mut stream, OPCODE_FRAME, &frame).await?;
             self.stream = Some(stream);
+            self.socket_path = Some(socket_path.to_string_lossy().to_string());
         }
 
         #[cfg(windows)]
         {
-            let mut pipe = std::fs::OpenOptions::new()
-                .read(true)
-                .write(true)
-                .open(&socket_path)
-                .map_err(|e| {
-                    format!(
-                        "Failed to open Discord named pipe at {:?}: {}",
-                        socket_path, e
-                    )
-                })?;
+            let (socket_path, mut pipe) = match payload.socket_slot {
+                Some(slot) => {
+                    let path = format!(r"\\.\pipe\discord-ipc-{}", slot);
+                    let client = ClientOptions::new().open(&path).map_err(|e| {
+                        format!("Failed to open Discord named pipe at {}: {}", path, e)
+                    })?;
+                    (path, client)
+                }
+                None => {
+                    let mut found = None;
+                    for index in 0..10 {
+                        let path = format!(r"\\.\pipe\discord-ipc-{}", index);
+                        if let Ok(client) = ClientOptions::new().open(&path) {
+                            found = Some((path, client));
+                            break;
+                        }
+                    }
+                    found.ok_or_else(|| {
+                        "No active Discord named pipe found (\\\\.\\pipe\\discord-ipc-0..9). Please verify Discord desktop or an arRPC client is running.".to_string()
+                    })?
+                }
+            };
 
             // Step 1: Opcode 0 handshake, then read Discord's readiness response.
-            Self::write_packet_sync(&mut pipe, OPCODE_HANDSHAKE, &handshake)?;
-            let _response = Self::read_packet_sync(&mut pipe)?;
+            Self::write_packet(&mut pipe, OPCODE_HANDSHAKE, &handshake).await?;
+            let _response = Self::read_packet(&mut pipe).await?;
 
             // Step 2: Opcode 1 SET_ACTIVITY.
-            Self::write_packet_sync(&mut pipe, OPCODE_FRAME, &frame)?;
+            Self::write_packet(&mut pipe, OPCODE_FRAME, &frame).await?;
             self.stream = Some(pipe);
+            self.socket_path = Some(socket_path);
         }
 
         self.active_client_id = Some(client_id);
-        self.socket_path = Some(socket_path.to_string_lossy().to_string());
         self.last_activity = Some((pid, activity));
         self.is_connected.store(true, Ordering::SeqCst);
 
@@ -401,7 +552,7 @@ impl DiscordIpcSession {
         #[cfg(windows)]
         {
             if let Some(pipe) = self.stream.as_mut() {
-                Self::write_packet_sync(pipe, OPCODE_FRAME, &frame)?;
+                Self::write_packet(pipe, OPCODE_FRAME, &frame).await?;
             }
         }
 
@@ -409,12 +560,11 @@ impl DiscordIpcSession {
     }
 
     pub async fn disconnect(&mut self) -> Result<(), String> {
+        let close_payload = serde_json::json!({ "v": 1 });
+
         #[cfg(unix)]
         {
             if let Some(mut stream) = self.stream.take() {
-                let close_payload = serde_json::json!({
-                    "v": 1
-                });
                 let _ = Self::write_packet(&mut stream, OPCODE_CLOSE, &close_payload.to_string()).await;
                 let _ = stream.shutdown().await;
             }
@@ -423,11 +573,8 @@ impl DiscordIpcSession {
         #[cfg(windows)]
         {
             if let Some(mut pipe) = self.stream.take() {
-                let close_payload = serde_json::json!({
-                    "v": 1
-                });
-                let _ = Self::write_packet_sync(&mut pipe, OPCODE_CLOSE, &close_payload.to_string());
-                let _ = pipe.flush();
+                let _ = Self::write_packet(&mut pipe, OPCODE_CLOSE, &close_payload.to_string()).await;
+                let _ = pipe.shutdown().await;
             }
         }
 
@@ -447,8 +594,7 @@ impl DiscordIpcSession {
         }
     }
 
-    #[cfg(unix)]
-    async fn write_packet(stream: &mut UnixStream, opcode: u32, payload: &str) -> Result<(), String> {
+    async fn write_packet<T: AsyncWriteExt + Unpin>(stream: &mut T, opcode: u32, payload: &str) -> Result<(), String> {
         if payload.len() as u32 > MAX_IPC_PACKET_LEN {
             return Err(format!(
                 "IPC payload exceeds {} byte security limit.",
@@ -473,8 +619,7 @@ impl DiscordIpcSession {
         Ok(())
     }
 
-    #[cfg(unix)]
-    async fn read_packet(stream: &mut UnixStream) -> Result<(u32, String), String> {
+    async fn read_packet<T: AsyncReadExt + Unpin>(stream: &mut T) -> Result<(u32, String), String> {
         tokio::time::timeout(IPC_IO_TIMEOUT, async {
             let opcode = stream
                 .read_u32_le()
@@ -506,47 +651,6 @@ impl DiscordIpcSession {
         })
         .await
         .map_err(|_| "IPC read timed out.".to_string())?
-    }
-
-    /// Write a framed packet to a Windows named pipe. Named pipes are synchronous, so the same
-    /// Discord framing is written with blocking IO.
-    #[cfg(windows)]
-    fn write_packet_sync(pipe: &mut std::fs::File, opcode: u32, payload: &str) -> Result<(), String> {
-        if payload.len() as u32 > MAX_IPC_PACKET_LEN {
-            return Err(format!(
-                "IPC payload exceeds {} byte security limit.",
-                MAX_IPC_PACKET_LEN
-            ));
-        }
-        pipe.write_all(&encode_ipc_packet(opcode, payload))
-            .map_err(|e| format!("IPC write packet error: {}", e))?;
-        pipe.flush()
-            .map_err(|e| format!("IPC flush error: {}", e))?;
-        Ok(())
-    }
-
-    #[cfg(windows)]
-    fn read_packet_sync(pipe: &mut std::fs::File) -> Result<(u32, String), String> {
-        let mut header = [0u8; 8];
-        pipe.read_exact(&mut header)
-            .map_err(|e| format!("IPC read header error: {}", e))?;
-        let opcode = u32::from_le_bytes([header[0], header[1], header[2], header[3]]);
-        let len = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
-
-        // DoS Guard: Cap maximum packet size to 64KB to prevent OOM panics.
-        if len > MAX_IPC_PACKET_LEN {
-            return Err(format!(
-                "IPC packet length exceeds {} byte security limit: {} bytes",
-                MAX_IPC_PACKET_LEN, len
-            ));
-        }
-
-        let mut buffer = vec![0u8; len as usize];
-        pipe.read_exact(&mut buffer)
-            .map_err(|e| format!("IPC read body error: {}", e))?;
-        let text = String::from_utf8(buffer)
-            .map_err(|e| format!("IPC payload UTF-8 decode error: {}", e))?;
-        Ok((opcode, text))
     }
 }
 
@@ -734,9 +838,53 @@ mod tests {
             start_timestamp: Some(1700000000),
             runner_pid: Some(4242),
             socket_slot: None,
+            ..Default::default()
         };
         let encoded = serde_json::to_string(&payload).expect("serialization works");
         assert!(encoded.contains("Chapter 1"));
         assert!(encoded.contains("4242"));
+    }
+
+    #[test]
+    fn test_larp_activity_frame_serialization() {
+        let payload = ActivityPayload {
+            client_id: "987654321098765432".to_string(),
+            name: Some("Custom Studio Game".to_string()),
+            activity_type: Some(0),
+            details: Some("Ranked Ascendant III".to_string()),
+            state: Some("In Competitive Lobby".to_string()),
+            large_image_key: Some("https://example.com/art.gif".to_string()),
+            large_image_text: Some("Ascendant Rank".to_string()),
+            small_image_key: Some("https://example.com/badge.png".to_string()),
+            small_image_text: Some("Verified".to_string()),
+            start_timestamp: Some(1700000000),
+            end_timestamp: Some(1700003600),
+            party_current: Some(4),
+            party_max: Some(5),
+            party_id: Some("larp_party_123".to_string()),
+            buttons: Some(vec![
+                ActivityButton {
+                    label: "Join Party".to_string(),
+                    url: "https://example.com/join".to_string(),
+                },
+            ]),
+            ..Default::default()
+        };
+        let encoded = serde_json::to_string(&payload).expect("serialization works");
+        assert!(encoded.contains("Custom Studio Game"));
+        assert!(encoded.contains("Ranked Ascendant III"));
+        assert!(encoded.contains("https://example.com/art.gif"));
+        assert!(encoded.contains("Join Party"));
+        assert!(encoded.contains("larp_party_123"));
+
+        let activity = serde_json::json!({
+            "name": payload.name,
+            "type": payload.activity_type,
+            "details": payload.details,
+            "state": payload.state,
+        });
+        let frame = build_activity_frame(1234, &activity);
+        assert!(frame.contains("SET_ACTIVITY"));
+        assert!(frame.contains("Custom Studio Game"));
     }
 }

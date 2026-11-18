@@ -1,10 +1,43 @@
 export type ViewId =
   | "catalog"
   | "video"
-  | "leaderboard"
   | "ipc"
+  | "larp"
+  | "leaderboard"
   | "runners"
   | "diagnostics";
+
+export interface LarpButton {
+  label: string;
+  url: string;
+}
+
+export interface LarpProfile {
+  id: string;
+  name: string;
+  appId: string;
+  activityName?: string;
+  activityType: 0 | 2 | 3 | 5; // 0 = Playing, 2 = Listening to, 3 = Watching, 5 = Competing in
+  details: string;
+  state: string;
+  largeImage: string;
+  largeText: string;
+  smallImage: string;
+  smallText: string;
+  timeMode: "elapsed" | "backdated" | "countdown" | "off";
+  backdateHours: number;
+  backdateMinutes: number;
+  countdownMinutes: number;
+  partyEnabled: boolean;
+  partyCurrent: number;
+  partyMax: number;
+  buttonsEnabled: boolean;
+  button1: LarpButton;
+  button2Enabled: boolean;
+  button2: LarpButton;
+  dualMode: boolean; // Also spawn native sandbox runner
+  execName?: string;
+}
 
 export interface GameExecutable {
   name: string; // e.g. "Warhammer 40000 Space Marine 2.exe" or "Lethal Company.app"

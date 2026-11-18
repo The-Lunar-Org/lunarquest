@@ -7,6 +7,7 @@ interface AppHotkeys {
   onCommandPalette: () => void;
   onSettings: () => void;
   onNavigate: (index: number) => void;
+  onLarpStudio?: () => void;
   onEscape?: () => void;
 }
 
@@ -16,6 +17,7 @@ export function useHotkeys({
   onCommandPalette,
   onSettings,
   onNavigate,
+  onLarpStudio,
   onEscape,
 }: AppHotkeys): void {
   useEffect(() => {
@@ -31,6 +33,12 @@ export function useHotkeys({
 
       const modifier = os === "macos" ? event.metaKey : event.ctrlKey;
       if (!modifier || event.altKey) return;
+
+      if (event.shiftKey && event.key.toLowerCase() === "l") {
+        event.preventDefault();
+        onLarpStudio?.();
+        return;
+      }
 
       if (event.key.toLowerCase() === "k") {
         event.preventDefault();

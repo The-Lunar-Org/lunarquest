@@ -1,6 +1,6 @@
 // LunarQuest Popup Actions
 document.addEventListener('DOMContentLoaded', () => {
-  const DEFAULTS = { autoAdvance: true, autoClaim: true };
+  const DEFAULTS = { autoAdvance: true, autoClaim: false };
 
   const openBtn = document.getElementById('open-quests-btn');
   const toggle = document.getElementById('auto-advance');

@@ -11,6 +11,7 @@ import {
   Scale,
   Search,
   Settings2,
+  Sparkles,
   Square,
   Sun,
   Volume2,
@@ -38,6 +39,9 @@ const DiscordSupportModal = lazy(() =>
 );
 const LeaderboardHub = lazy(() =>
   import("./components/LeaderboardHub").then((module) => ({ default: module.LeaderboardHub }))
+);
+const LarpStudio = lazy(() =>
+  import("./components/LarpStudio").then((module) => ({ default: module.LarpStudio }))
 );
 const LegalDocsModal = lazy(() =>
   import("./components/LegalDocsModal").then((module) => ({ default: module.LegalDocsModal }))
@@ -1246,6 +1250,34 @@ export const App: React.FC = () => {
       keywords: ["audio", "sound", "chime"],
       run: toggleAudio,
     },
+    {
+      id: "open-larp-studio",
+      title: "Open LARP Studio",
+      detail: "Broadcast custom titles, backdated playtimes, and animated artwork via Discord IPC.",
+      group: "Actions",
+      icon: Sparkles,
+      shortcut: "larpStudio",
+      keywords: ["larp", "rich presence", "spoof", "custom game", "studio"],
+      run: () => navigate("larp"),
+    },
+    {
+      id: "start-larp-presence",
+      title: "Start LARP Presence",
+      detail: "Launch the LARP Rich Presence Studio composer and broadcast to Discord.",
+      group: "Actions",
+      icon: Sparkles,
+      keywords: ["start", "larp", "broadcast", "presence", "spoof"],
+      run: () => navigate("larp"),
+    },
+    {
+      id: "stop-larp-presence",
+      title: "Stop LARP Presence",
+      detail: "Cleanly disconnect the active Discord Rich Presence session.",
+      group: "Actions",
+      icon: Square,
+      keywords: ["stop", "larp", "disconnect", "presence", "terminate"],
+      run: () => void handleDisconnectIpc(),
+    },
     ...(activeGames.length > 0
       ? [
           {
@@ -1348,6 +1380,7 @@ export const App: React.FC = () => {
     os: platform.actualOs,
     onCommandPalette: openPalette,
     onSettings: () => openSettings("appearance"),
+    onLarpStudio: () => navigate("larp"),
     onNavigate: (index) => {
       const view = VIEWS[index];
       if (view) navigate(view.id);
@@ -1416,6 +1449,16 @@ export const App: React.FC = () => {
             isConnecting={isConnectingIpc}
             prefillClientId={selectedIpcGame?.id}
             prefillGameName={selectedIpcGame?.name}
+          />
+        );
+      case "larp":
+        return (
+          <LarpStudio
+            ipcStatus={ipcStatus}
+            onRefreshIpcStatus={refreshIpcStatus}
+            showToast={showToast}
+            preferredSocketSlot={preferredSocketSlot}
+            onSelectSocketSlot={setPreferredSocketSlot}
           />
         );
       case "runners":

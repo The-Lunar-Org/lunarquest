@@ -3,6 +3,7 @@ import type { PlatformOS } from "./types";
 export type ShortcutId =
   | "commandPalette"
   | "settings"
+  | "larpStudio"
   | "view1"
   | "view2"
   | "view3"
@@ -23,6 +24,10 @@ const DEFINITIONS: Record<ShortcutId, ShortcutDefinition> = {
   settings: {
     keys: { macos: ["⌘", ","], windows: ["Ctrl", ","], linux: ["Ctrl", ","] },
     label: "Settings",
+  },
+  larpStudio: {
+    keys: { macos: ["⌘", "⇧", "L"], windows: ["Ctrl", "Shift", "L"], linux: ["Ctrl", "Shift", "L"] },
+    label: "LARP Studio",
   },
   view1: {
     keys: { macos: ["⌘", "1"], windows: ["Ctrl", "1"], linux: ["Ctrl", "1"] },

@@ -548,11 +548,12 @@ async fn connect_discord_ipc(
         client_id,
         details: discord_ipc::sanitize_presence_text(&details),
         state: discord_ipc::sanitize_presence_text(&state),
-        large_image_key: discord_ipc::sanitize_presence_text(&large_image_key),
+        large_image_key: discord_ipc::sanitize_presence_asset(&large_image_key),
         large_image_text: discord_ipc::sanitize_presence_text(&large_image_text),
         start_timestamp,
         runner_pid,
         socket_slot,
+        ..Default::default()
     };
 
     {
@@ -561,6 +562,23 @@ async fn connect_discord_ipc(
     }
     discord_ipc::ensure_heartbeat();
     Ok("Discord Rich Presence established via local IPC.".to_string())
+}
+
+#[tauri::command]
+async fn set_larp_activity(payload: ActivityPayload) -> Result<String, String> {
+    let client_id = discord_ipc::sanitize_client_id(&payload.client_id)?;
+    let socket_slot = normalize_socket_slot(payload.socket_slot)?;
+
+    let mut sanitized = payload;
+    sanitized.client_id = client_id;
+    sanitized.socket_slot = socket_slot;
+
+    {
+        let mut session = DISCORD_SESSION.lock().await;
+        session.connect_and_set_activity(sanitized).await?;
+    }
+    discord_ipc::ensure_heartbeat();
+    Ok("LARP Rich Presence active on Discord.".to_string())
 }
 
 #[tauri::command]
@@ -934,7 +952,7 @@ async fn submit_in_app_report(
     let mut dispatched = false;
     let mut remote_ticket: Option<String> = None;
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.6.2")
+        .user_agent("LunarQuest-Desktop-App/1.7.0")
         .timeout(std::time::Duration::from_secs(4))
         .build()
     {
@@ -1042,6 +1060,7 @@ async fn start_ipc_fallback(
         start_timestamp: Some(started_at),
         runner_pid: None,
         socket_slot,
+        ..Default::default()
     };
 
     {
@@ -1220,7 +1239,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.6.2"
+        "version": "v1.7.0"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());
@@ -1788,6 +1807,7 @@ pub fn run() {
             connect_discord_ipc,
             disconnect_discord_ipc,
             get_discord_ipc_status,
+            set_larp_activity,
             fetch_discord_detectable_games,
             fetch_gamelist_gh_mirror,
             get_detectable_games,

@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  const DEFAULTS = { autoAdvance: true, autoClaim: true };
+  const DEFAULTS = { autoAdvance: true, autoClaim: false };
   const TRUSTED_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*discord\.com$/i;
 
   function toMain(config) {

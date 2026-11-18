@@ -14,15 +14,66 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.6.2";
+export const CURRENT_VERSION = "1.7.0";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.7.0",
+    title: "LARP — Custom Rich Presence Studio & Cross-Platform Windows Named Pipes",
+    date: "November 19, 2026",
+    releaseType: "minor",
+    isLatest: true,
+    summary:
+      "Introducing LARP (Custom Rich Presence Studio): broadcast any game from our 25,296 catalog or custom activities with external image/GIF URLs, backdated time-machine offsets, party size badges, and clickable profile buttons. Powered by an upgraded cross-platform Rust IPC engine with native Windows Named Pipe support and pixel-accurate live Discord preview.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "Added LARP Studio workspace under the Discord navigation with shortcut Cmd+Shift+L / Ctrl+Shift+L, command palette integration, and curated high-craft presets (GTA VI, Valorant Radiant, Unreal Engine 6, CS2 Major Final).",
+      },
+      {
+        type: "arch",
+        description:
+          "Upgraded Rust Discord IPC engine with native Windows Named Pipe support (\\\\.\\pipe\\discord-ipc-0..9) via tokio::net::windows::named_pipe alongside Unix domain sockets, enabling full compatibility across macOS, Windows, Linux, and Vesktop/arRPC.",
+      },
+      {
+        type: "feat",
+        description:
+          "Full Discord SET_ACTIVITY payload support: custom Activity Type (Playing, Listening, Watching, Competing), Details (Line 1), State (Line 2), party size indicators, and up to 2 clickable profile action buttons with strict URL validation.",
+      },
+      {
+        type: "feat",
+        description:
+          "Time Machine Timestamp Spoofer: choose between Live ticking counter, Backdated elapsed time offset (e.g. show 'for 48 hours' immediately), Countdown timer, or Hidden.",
+      },
+      {
+        type: "feat",
+        description:
+          "External artwork & animated GIF URLs supported directly via Discord's native media proxy, plus small status badges with hover tooltips.",
+      },
+      {
+        type: "ui",
+        description:
+          "Pixel-accurate real-time Discord Profile Card preview: renders activity cards matching Discord's exact dark aesthetic with live ticking timer, artwork, badges, and button pills.",
+      },
+      {
+        type: "ui",
+        description:
+          "LARP Preset Vault: save, rename, duplicate, export/import JSON loadouts with localStorage persistence and an optional auto-resume on app launch setting.",
+      },
+      {
+        type: "ext",
+        description:
+          "Companion Extension v1.7.0: swallows window/document blur to prevent 'We paused the video while you are away' interruptions, auto-clicks resume overlays, and enforces zero synthetic clicks on claim buttons to protect against hCaptcha.",
+      },
+    ],
+  },
   {
     version: "1.6.2",
     title: "Card Selector Clipping Fix & Extension Video Auto-Advance",
     date: "November 18, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Fixed exec-picker dropdowns being clipped on quest cards, added collision-flip for bottom-row cards, hardened the Chrome extension against hCaptcha by disabling auto-claim, and upgraded video auto-advance with reliable modal dismissal and Watch 30s+ button support.",
     highlights: [
