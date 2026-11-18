@@ -6228,3 +6228,88 @@ html[data-lq-text-scale="xlarge"] {
     width: 100%;
   }
 }
+
+/* App preview: desktop Quests toolbar, tabs, cards, and status bar parity */
+.lq-toolbar-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+.lq-toolbar-btn {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--lq-line);
+  border-radius: 6px;
+  background: var(--lq-surface);
+  padding: 0 8px;
+  color: var(--lq-body);
+  font-size: 9px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 150ms var(--lq-ease),
+    border-color 150ms var(--lq-ease),
+    color 150ms var(--lq-ease);
+}
+
+.lq-toolbar-btn:hover {
+  border-color: var(--lq-line-strong);
+  background: var(--lq-hover);
+  color: #fff;
+}
+
+.lq-app-filters {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--lq-line);
+  margin: 10px 0;
+  padding-bottom: 7px;
+  scrollbar-width: none;
+}
+
+.lq-app-filters::-webkit-scrollbar { display: none; }
+
+.lq-app-filter {
+  display: inline-flex;
+  height: 25px;
+  flex: 0 0 auto;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  padding: 0 7px;
+  color: var(--lq-label);
+  font-family: var(--lq-mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background-color 150ms var(--lq-ease),
+    border-color 150ms var(--lq-ease),
+    color 150ms var(--lq-ease);
+}
+
+.lq-app-filter:hover { background: var(--lq-hover); color: #fff; }
+
+.lq-app-filter[data-active="true"] {
+  border-color: var(--lq-line-strong);
+  background: var(--lq-surface-raised);
+  color: #fff;
+}
+
+.lq-card-queue {
+  display: inline-flex;
+  height: 27px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--lq-line);
+  border-radius: 5px;
+  padding: 0 6px;
+  color: var(--lq-label);
+  font-family: var(--lq-mono);
+  font-size: 7.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}

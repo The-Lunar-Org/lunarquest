@@ -14,15 +14,51 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.5.8";
+export const CURRENT_VERSION = "1.5.9";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.5.9",
+    title: "Release Integrity, Live Downloads & Cold-Start Catalog",
+    date: "November 18, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Fixed the corrupted 3 KB installer downloads by moving release artifacts to a guarded /releases/ path, making the tagged CI pipeline the only main-site deployer, and refusing to publish any installer below 2 MB or without valid MZ, DMG, !<arch>, OLE, RPM, or ELF magic bytes. Quests now reports the real 10,468+ indexed total, auto-loads the full catalog in the background, and opens on Active Quests unless a pinned queue already exists. The website interactive preview now matches the desktop toolbar, tabs, card badges, shortcuts, and status bar.",
+    highlights: [
+      {
+        type: "security",
+        description:
+          "Added real Pages Functions that convert any HTML SPA-fallback response for /releases/* and legacy binary /downloads/* URLs into a hard 404, so a missing installer can never masquerade as a 3 KB index.html with HTTP 200.",
+      },
+      {
+        type: "arch",
+        description:
+          "The tag-triggered release workflow is now the only main-site deployer: it downloads all native artifacts, verifies every installer is above 2 MB with valid magic bytes, stages them under sites/main/releases, rebuilds the site, verifies again, and deploys with wrangler. The main branch workflow no longer deploys a binary-less main site.",
+      },
+      {
+        type: "fix",
+        description:
+          "Downloads now use /releases/ consistently across the downloads page, landing buttons, install.sh, and install.ps1. Stale hardcoded sizes, checksums, and runner links were removed, and the previous 1.5.5 binaries were deleted from the source tree.",
+      },
+      {
+        type: "fix",
+        description:
+          "Quests reports the real 10,468+ indexed total from count_detectable_games separately from the loaded page slice, silently loads the full detectable catalog after first paint, and opens on Active Quests whenever the pinned queue is empty.",
+      },
+      {
+        type: "ui",
+        description:
+          "The website interactive preview now mirrors the desktop app: Active Quests / Queue / All / Popular / macOS / Windows / Linux tabs, Sync library / Missing game / + Custom game / Start queue actions, .app / .exe / IPC FALLBACK card badges, ⌘ 1 / Ctrl + 1 shortcuts, and the Ready / IPC ready / Discord detected status bar.",
+      },
+    ],
+  },
   {
     version: "1.5.8",
     title: "Safe Pace Mode & Natural Footprint Hygiene",
     date: "November 18, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Sessions now behave like ordinary desktop gameplay: one active game at a time by default, a natural randomized completion tail, and a human transition pause between queued games. Launch paths and process command lines are clean and neutral, runners read their metadata from the environment, and a new Settings → General indicator explains the recommended posture.",
     highlights: [
