@@ -195,11 +195,21 @@ jobs:
         shell: bash
         run: |
           mkdir -p cloudflare-web/sites/main/releases
+          # Cloudflare Pages rejects files larger than 25 MiB, so the multi-hundred-MB
+          # AppImage is published on the GitHub Release only and excluded from Pages.
           find release-assets -type f \( \
             -name '*.dmg' -o -name '*.exe' -o -name '*.msi' -o \
-            -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o \
-            -name 'SHA256SUMS.txt' \) \
+            -name '*.deb' -o -name '*.rpm' \) \
             -exec cp -f {} cloudflare-web/sites/main/releases/ \;
+          cd cloudflare-web/sites/main/releases
+          : > SHA256SUMS.txt
+          for file in *.dmg *.exe *.msi *.deb *.rpm; do
+            [ -f "$file" ] || continue
+            sha256sum "$file" >> SHA256SUMS.txt
+          done
+          sort -k2 -o SHA256SUMS.txt SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cd - >/dev/null
           node scripts/verify-release-assets.mjs cloudflare-web/sites/main/releases --require-primary
 
       - name: Build Cloudflare site
