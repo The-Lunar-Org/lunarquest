@@ -1,0 +1,805 @@
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use crate::detectable_games::{self, DetectableExecutable, DetectableGame};
+
+/// Public read-only quest aggregator. No Discord token is ever read or sent.
+const ACTIVE_FEED_URL: &str = "https://api.discordquest.com/api/quests";
+/// Opt-in community signal: games other LunarQuest users completed in the last seven days.
+const COMMUNITY_FEED_URL: &str = "https://lunarquest.pages.dev/api/leaderboard?window=7d&limit=100";
+/// The offline lineup compiled into the binary. Always available, even in future years.
+const BUILTIN_LINEUP: &str = include_str!("../../data/active-quests.json");
+
+const CACHE_TTL_SECS: u64 = 30 * 60;
+const FEED_TIMEOUT_SECS: u64 = 5;
+const MAX_FEED_BYTES: usize = 4 * 1024 * 1024;
+const MAX_ACTIVE_QUESTS: usize = 100;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActiveQuest {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub aliases: Vec<String>,
+    #[serde(default)]
+    pub executables: Vec<DetectableExecutable>,
+    #[serde(default)]
+    pub category: Option<String>,
+    #[serde(default)]
+    pub quest_title: String,
+    #[serde(default)]
+    pub quest_duration_minutes: Option<u32>,
+    #[serde(default = "default_reward")]
+    pub quest_reward: String,
+    /// `desktop` (Play on Desktop) or `video` (Watch / Stream).
+    #[serde(default = "default_task_type")]
+    pub task_type: String,
+    #[serde(default)]
+    pub ends_at: Option<Value>,
+    #[serde(default)]
+    pub starts_at: Option<Value>,
+    /// `discordquest` | `community` | `builtin`
+    #[serde(default = "default_source")]
+    pub source: String,
+    #[serde(default)]
+    pub community_verified: bool,
+    #[serde(default)]
+    pub icon_url: Option<String>,
+    #[serde(default, alias = "icon_hash")]
+    pub icon_hash: Option<String>,
+    #[serde(default)]
+    pub is_popular: bool,
+    #[serde(default)]
+    pub is_live_quest: bool,
+}
+
+fn default_reward() -> String {
+    "Reward pending".to_string()
+}
+
+fn default_task_type() -> String {
+    "desktop".to_string()
+}
+
+fn default_source() -> String {
+    "builtin".to_string()
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn cache_path(app_data_dir: &Path) -> PathBuf {
+    app_data_dir.join("active_quests_cache_v2.json")
+}
+
+async fn fetch_text(client: &reqwest::Client, url: &str) -> Option<String> {
+    if !url.starts_with("https://") {
+        return None;
+    }
+    let response = client.get(url).send().await.ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    if let Some(length) = response.content_length() {
+        if length as usize > MAX_FEED_BYTES {
+            return None;
+        }
+    }
+    let text = response.text().await.ok()?;
+    if text.len() > MAX_FEED_BYTES {
+        return None;
+    }
+    Some(text)
+}
+
+fn pick_str(value: &Value, keys: &[&str]) -> Option<String> {
+    for key in keys {
+        let Some(candidate) = value.get(*key) else {
+            continue;
+        };
+        if let Some(text) = candidate.as_str() {
+            let trimmed = text.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
+        if let Some(number) = candidate.as_i64() {
+            return Some(number.to_string());
+        }
+        if let Some(number) = candidate.as_u64() {
+            return Some(number.to_string());
+        }
+    }
+    None
+}
+
+fn pick_value(value: &Value, keys: &[&str]) -> Option<Value> {
+    for key in keys {
+        let Some(candidate) = value.get(*key) else {
+            continue;
+        };
+        if !candidate.is_null() {
+            return Some(candidate.clone());
+        }
+    }
+    None
+}
+
+fn is_snowflake(value: &str) -> bool {
+    let len = value.len();
+    (15..=22).contains(&len) && value.chars().all(|character| character.is_ascii_digit())
+}
+
+fn normalize_name(value: &str) -> String {
+    value
+        .to_lowercase()
+        .chars()
+        .filter(|character| character.is_alphanumeric())
+        .collect()
+}
+
+fn days_from_civil(year: i64, month: i64, day: i64) -> Option<i64> {
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = if year >= 0 { year } else { year - 399 } / 400;
+    let year_of_era = year - era * 400;
+    let month_prime = (month + 9) % 12;
+    let day_of_year = (153 * month_prime + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    Some(era * 146_097 + day_of_era - 719_468)
+}
+
+fn parse_iso_date_ms(text: &str) -> Option<i64> {
+    if text.len() < 10 {
+        return None;
+    }
+    let year: i64 = text.get(0..4)?.parse().ok()?;
+    let month: i64 = text.get(5..7)?.parse().ok()?;
+    let day: i64 = text.get(8..10)?.parse().ok()?;
+    let (mut hour, mut minute, mut second) = (0_i64, 0_i64, 0_i64);
+    if text.len() >= 16 && matches!(text.as_bytes()[10], b'T' | b' ') {
+        hour = text.get(11..13)?.parse().ok()?;
+        minute = text.get(14..16)?.parse().ok()?;
+        if text.len() >= 19 && text.as_bytes()[16] == b':' {
+            second = text.get(17..19)?.parse().ok()?;
+        }
+    }
+    let days = days_from_civil(year, month, day)?;
+    Some(days * 86_400_000 + hour * 3_600_000 + minute * 60_000 + second * 1000)
+}
+
+fn parse_date_ms(value: &Value) -> Option<i64> {
+    match value {
+        Value::Number(number) => {
+            let raw = number.as_i64()?;
+            Some(if raw > 1_000_000_000_000 { raw } else { raw * 1000 })
+        }
+        Value::String(text) => {
+            let trimmed = text.trim();
+            if trimmed.is_empty() {
+                return None;
+            }
+            if let Ok(number) = trimmed.parse::<i64>() {
+                return Some(if number > 1_000_000_000_000 { number } else { number * 1000 });
+            }
+            parse_iso_date_ms(trimmed)
+        }
+        _ => None,
+    }
+}
+
+fn pick_date(item: &Value, keys: &[&str]) -> Option<Value> {
+    pick_value(item, keys).filter(|value| parse_date_ms(value).is_some())
+}
+
+fn extract_reward(item: &Value) -> Option<String> {
+    if let Some(reward) = item.get("reward") {
+        if let Some(text) = reward.as_str() {
+            if !text.trim().is_empty() {
+                return Some(text.trim().to_string());
+            }
+        }
+        if let Some(number) = reward.as_i64() {
+            return Some(format!("{} Orbs", number));
+        }
+        if let Some(name) = pick_str(reward, &["name", "label", "title", "reward_name", "rewardName"]) {
+            if !name.trim().is_empty() {
+                return Some(name);
+            }
+        }
+        if let Some(amount) = reward.get("amount").and_then(Value::as_i64) {
+            return Some(format!("{} Orbs", amount));
+        }
+    }
+    if let Some(rewards) = item.get("rewards").and_then(Value::as_array) {
+        for reward in rewards {
+            if let Some(name) = pick_str(reward, &["name", "label", "title"]) {
+                if !name.trim().is_empty() {
+                    return Some(name);
+                }
+            }
+        }
+    }
+    if let Some(orbs) = item.get("orbs").and_then(Value::as_i64) {
+        return Some(format!("{} Orbs", orbs));
+    }
+    pick_str(item, &["reward_name", "rewardName", "reward_text", "rewardText"])
+}
+
+fn extract_task_type(item: &Value) -> String {
+    let mut haystack = String::new();
+    for key in [
+        "task_type",
+        "taskType",
+        "type",
+        "task",
+        "action",
+        "category",
+        "quest_type",
+        "questType",
+    ] {
+        if let Some(text) = item.get(key).and_then(Value::as_str) {
+            haystack.push_str(text);
+            haystack.push(' ');
+        }
+    }
+    for key in ["requirements", "tasks", "objectives"] {
+        if let Some(list) = item.get(key).and_then(Value::as_array) {
+            for entry in list {
+                if let Some(text) = entry.as_str() {
+                    haystack.push_str(text);
+                    haystack.push(' ');
+                } else if let Some(text) = entry.get("type").and_then(Value::as_str) {
+                    haystack.push_str(text);
+                    haystack.push(' ');
+                } else if let Some(text) = entry.get("name").and_then(Value::as_str) {
+                    haystack.push_str(text);
+                    haystack.push(' ');
+                }
+            }
+        }
+    }
+    let lower = haystack.to_lowercase();
+    if ["video", "stream", "watch", "youtube", "twitch"]
+        .iter()
+        .any(|needle| lower.contains(needle))
+    {
+        "video".to_string()
+    } else {
+        "desktop".to_string()
+    }
+}
+
+fn pick_application_id(item: &Value) -> Option<String> {
+    const DIRECT: &[&str] = &[
+        "application_id",
+        "applicationId",
+        "app_id",
+        "appId",
+        "client_id",
+        "clientId",
+    ];
+    if let Some(value) = pick_str(item, DIRECT) {
+        if is_snowflake(&value) {
+            return Some(value);
+        }
+    }
+    for key in ["game", "application", "app"] {
+        if let Some(nested) = item.get(key) {
+            if let Some(value) = pick_str(nested, &["id", "application_id", "applicationId"]) {
+                if is_snowflake(&value) {
+                    return Some(value);
+                }
+            }
+        }
+    }
+    // Some feeds expose the application snowflake as the item id itself.
+    pick_str(item, &["id"]).filter(|value| is_snowflake(value))
+}
+
+fn is_active_item(item: &Value, now: i64) -> bool {
+    if let Some(active) = item.get("active").and_then(Value::as_bool) {
+        if !active {
+            return false;
+        }
+    }
+    if let Some(status) = pick_str(item, &["status", "state"]) {
+        let status = status.to_lowercase();
+        if ["expired", "ended", "inactive", "disabled", "cancelled", "canceled"]
+            .iter()
+            .any(|needle| status.contains(needle))
+        {
+            return false;
+        }
+    }
+    if let Some(end) = pick_date(
+        item,
+        &[
+            "expires_at",
+            "expiresAt",
+            "ends_at",
+            "endsAt",
+            "end_date",
+            "endDate",
+            "expiration",
+            "expires",
+            "end_time",
+            "endTime",
+        ],
+    ) {
+        if parse_date_ms(&end).map(|end| end < now).unwrap_or(false) {
+            return false;
+        }
+    }
+    if let Some(start) = pick_date(
+        item,
+        &[
+            "starts_at",
+            "startsAt",
+            "start_date",
+            "startDate",
+            "starts",
+            "start_time",
+            "startTime",
+        ],
+    ) {
+        if parse_date_ms(&start).map(|start| start > now).unwrap_or(false) {
+            return false;
+        }
+    }
+    true
+}
+
+fn parse_feed_item(item: &Value, now: i64) -> Option<ActiveQuest> {
+    let object = item.as_object()?;
+    if !is_active_item(item, now) {
+        return None;
+    }
+    let game = object.get("game");
+    let name = game
+        .and_then(|value| pick_str(value, &["name"]))
+        .or_else(|| pick_str(item, &["game_name", "gameName", "name", "title"]))?;
+    let id = pick_application_id(item).unwrap_or_default();
+    let quest_title = pick_str(item, &["quest_title", "questTitle", "title", "name"])
+        .filter(|title| !title.eq_ignore_ascii_case(&name))
+        .unwrap_or_else(|| format!("{} Quest", name));
+    let reward = extract_reward(item).unwrap_or_else(default_reward);
+    let task_type = extract_task_type(item);
+    let ends_at = pick_date(
+        item,
+        &[
+            "expires_at",
+            "expiresAt",
+            "ends_at",
+            "endsAt",
+            "end_date",
+            "endDate",
+            "expiration",
+            "expires",
+            "end_time",
+            "endTime",
+        ],
+    );
+    let starts_at = pick_date(
+        item,
+        &[
+            "starts_at",
+            "startsAt",
+            "start_date",
+            "startDate",
+            "starts",
+            "start_time",
+            "startTime",
+        ],
+    );
+    let icon_hash = game
+        .and_then(|value| pick_str(value, &["icon_hash", "iconHash"]))
+        .or_else(|| pick_str(item, &["icon_hash", "iconHash"]));
+    let icon_url = game
+        .and_then(|value| pick_str(value, &["icon_url", "iconUrl"]))
+        .or_else(|| pick_str(item, &["icon_url", "iconUrl", "image", "image_url"]));
+    let category = game
+        .and_then(|value| value.get("themes"))
+        .and_then(Value::as_array)
+        .map(|themes| {
+            themes
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(" / ")
+        })
+        .filter(|themes| !themes.is_empty());
+
+    Some(ActiveQuest {
+        id,
+        name,
+        aliases: Vec::new(),
+        executables: Vec::new(),
+        category,
+        quest_title,
+        quest_duration_minutes: Some(
+            pick_str(item, &["duration_minutes", "durationMinutes", "duration", "minutes"])
+                .and_then(|value| value.parse::<u32>().ok())
+                .unwrap_or(15),
+        ),
+        quest_reward: reward,
+        task_type,
+        ends_at,
+        starts_at,
+        source: "discordquest".to_string(),
+        community_verified: false,
+        icon_url,
+        icon_hash,
+        is_popular: true,
+        is_live_quest: true,
+    })
+}
+
+fn find_arrays<'a>(root: &'a Value) -> Vec<&'a Vec<Value>> {
+    let mut arrays = Vec::new();
+    let mut stack = vec![root];
+    while let Some(value) = stack.pop() {
+        match value {
+            Value::Array(items) => {
+                if items.iter().any(Value::is_object) {
+                    arrays.push(items);
+                }
+            }
+            Value::Object(map) => {
+                for key in [
+                    "quests",
+                    "data",
+                    "items",
+                    "results",
+                    "campaigns",
+                    "activeQuests",
+                    "active_quests",
+                ] {
+                    if let Some(child) = map.get(key) {
+                        stack.push(child);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    arrays
+}
+
+fn dedupe(quests: Vec<ActiveQuest>) -> Vec<ActiveQuest> {
+    let mut seen = HashSet::new();
+    quests
+        .into_iter()
+        .filter(|quest| {
+            let key = if quest.id.is_empty() {
+                format!("name:{}", normalize_name(&quest.name))
+            } else {
+                format!("id:{}", quest.id)
+            };
+            seen.insert(key)
+        })
+        .collect()
+}
+
+async fn fetch_discordquest(client: &reqwest::Client) -> Vec<ActiveQuest> {
+    let Some(text) = fetch_text(client, ACTIVE_FEED_URL).await else {
+        return Vec::new();
+    };
+    let Ok(root) = serde_json::from_str::<Value>(&text) else {
+        return Vec::new();
+    };
+    let now = now_ms();
+    let mut quests = Vec::new();
+    for array in find_arrays(&root) {
+        for item in array {
+            if let Some(quest) = parse_feed_item(item, now) {
+                quests.push(quest);
+            }
+        }
+        if !quests.is_empty() {
+            break;
+        }
+    }
+    dedupe(quests)
+}
+
+async fn fetch_community(client: &reqwest::Client) -> Vec<ActiveQuest> {
+    let Some(text) = fetch_text(client, COMMUNITY_FEED_URL).await else {
+        return Vec::new();
+    };
+    let Ok(root) = serde_json::from_str::<Value>(&text) else {
+        return Vec::new();
+    };
+    let Some(users) = root.get("users").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut counts: HashMap<String, (String, usize)> = HashMap::new();
+    for user in users {
+        let Some(game) = user.get("favorite_game").and_then(Value::as_str) else {
+            continue;
+        };
+        let name = game.trim();
+        if name.is_empty() {
+            continue;
+        }
+        let entry = counts
+            .entry(normalize_name(name))
+            .or_insert_with(|| (name.to_string(), 0));
+        entry.1 += 1;
+    }
+    counts
+        .into_values()
+        .map(|(name, count)| ActiveQuest {
+            id: String::new(),
+            name: name.clone(),
+            aliases: Vec::new(),
+            executables: Vec::new(),
+            category: Some("Community verified".to_string()),
+            quest_title: format!("{} Quest", name),
+            quest_duration_minutes: Some(15),
+            quest_reward: format!(
+                "{} community completion{}",
+                count,
+                if count == 1 { "" } else { "s" }
+            ),
+            task_type: "desktop".to_string(),
+            ends_at: None,
+            starts_at: None,
+            source: "community".to_string(),
+            community_verified: true,
+            icon_url: None,
+            icon_hash: None,
+            is_popular: true,
+            is_live_quest: true,
+        })
+        .collect()
+}
+
+fn builtin_quests() -> Vec<ActiveQuest> {
+    let quests: Vec<ActiveQuest> = serde_json::from_str(BUILTIN_LINEUP).unwrap_or_default();
+    let now = now_ms();
+    quests
+        .into_iter()
+        .filter(|quest| {
+            quest
+                .ends_at
+                .as_ref()
+                .and_then(parse_date_ms)
+                .map(|end| end >= now)
+                .unwrap_or(true)
+        })
+        .collect()
+}
+
+fn hydrate(quests: &mut [ActiveQuest], games: &[DetectableGame]) {
+    let by_id: HashMap<&str, &DetectableGame> =
+        games.iter().map(|game| (game.id.as_str(), game)).collect();
+    let mut by_name: HashMap<String, &DetectableGame> = HashMap::new();
+    for game in games {
+        let key = normalize_name(&game.name);
+        if !key.is_empty() {
+            by_name.entry(key).or_insert(game);
+        }
+        for alias in &game.aliases {
+            let alias_key = normalize_name(alias);
+            if !alias_key.is_empty() {
+                by_name.entry(alias_key).or_insert(game);
+            }
+        }
+    }
+
+    for quest in quests {
+        let mut matched = by_id.get(quest.id.as_str()).copied();
+        if matched.is_none() {
+            matched = by_name.get(&normalize_name(&quest.name)).copied();
+        }
+        if let Some(game) = matched {
+            if !game.executables.is_empty() {
+                quest.executables = game.executables.clone();
+            }
+            if quest.icon_hash.is_none() {
+                quest.icon_hash = game.icon_hash.clone();
+            }
+            if quest.aliases.is_empty() {
+                quest.aliases = game.aliases.clone();
+            }
+            if quest.id.is_empty() {
+                quest.id = game.id.clone();
+            }
+            if quest.name.is_empty() {
+                quest.name = game.name.clone();
+            }
+            if quest.category.is_none() {
+                quest.category = game
+                    .themes
+                    .as_ref()
+                    .map(|themes| themes.join(" / "))
+                    .filter(|themes| !themes.is_empty());
+            }
+        }
+        if quest.icon_url.is_none() {
+            if let Some(hash) = quest.icon_hash.as_ref() {
+                if !quest.id.is_empty() {
+                    quest.icon_url = Some(format!(
+                        "https://cdn.discordapp.com/app-icons/{}/{}.png",
+                        quest.id, hash
+                    ));
+                }
+            }
+        }
+    }
+}
+
+fn read_cache(app_data_dir: &Path, max_age: bool) -> Option<Vec<ActiveQuest>> {
+    let text = std::fs::read_to_string(cache_path(app_data_dir)).ok()?;
+    let root: Value = serde_json::from_str(&text).ok()?;
+    if max_age {
+        let fetched_at = root.get("fetchedAt").and_then(Value::as_u64).unwrap_or(0);
+        let now = now_ms().max(0) as u64;
+        if now > fetched_at.saturating_add(CACHE_TTL_SECS * 1000) {
+            return None;
+        }
+    }
+    let quests = if let Some(array) = root.get("quests") {
+        serde_json::from_value::<Vec<ActiveQuest>>(array.clone()).ok()?
+    } else {
+        serde_json::from_value::<Vec<ActiveQuest>>(root).ok()?
+    };
+    // A stale cache must never resurrect an expired quest, even when every remote feed is down.
+    let now = now_ms();
+    let quests: Vec<ActiveQuest> = quests
+        .into_iter()
+        .filter(|quest| {
+            quest
+                .ends_at
+                .as_ref()
+                .and_then(parse_date_ms)
+                .map(|end| end >= now)
+                .unwrap_or(true)
+        })
+        .collect();
+    if quests.is_empty() {
+        None
+    } else {
+        Some(quests)
+    }
+}
+
+fn write_cache(app_data_dir: &Path, quests: &[ActiveQuest]) {
+    let payload = serde_json::json!({
+        "fetchedAt": now_ms().max(0) as u64,
+        "quests": quests,
+    });
+    if let Ok(text) = serde_json::to_string(&payload) {
+        let _ = detectable_games::write_cache_atomic(&cache_path(app_data_dir), text.as_bytes());
+    }
+}
+
+/// Resolve live Discord quests with a three-tier cascade:
+/// A) public read-only feed, B) opt-in community recent completions, C) bundled verified lineup.
+/// Results are hydrated with exact executables from the synced detectable registry and cached for 30 minutes.
+pub async fn fetch_active_quests(app_data_dir: &Path, force_refresh: bool) -> Vec<ActiveQuest> {
+    if !force_refresh {
+        if let Some(cached) = read_cache(app_data_dir, true) {
+            return cached;
+        }
+    }
+
+    let client = reqwest::Client::builder()
+        .user_agent(format!(
+            "LunarQuest-Desktop-App/{}",
+            env!("CARGO_PKG_VERSION")
+        ))
+        .timeout(Duration::from_secs(FEED_TIMEOUT_SECS))
+        .build()
+        .ok();
+
+    let mut quests = Vec::new();
+    if let Some(client) = client.as_ref() {
+        quests = fetch_discordquest(client).await;
+        if quests.is_empty() {
+            quests = fetch_community(client).await;
+        }
+    }
+    if quests.is_empty() {
+        quests = builtin_quests();
+    }
+
+    let games = detectable_games::read_cached_games(app_data_dir)
+        .unwrap_or_else(detectable_games::bundled_baseline);
+    hydrate(&mut quests, &games);
+
+    quests.retain(|quest| !quest.name.trim().is_empty());
+    quests.sort_by(|left, right| {
+        let left_end = left
+            .ends_at
+            .as_ref()
+            .and_then(parse_date_ms)
+            .unwrap_or(i64::MAX);
+        let right_end = right
+            .ends_at
+            .as_ref()
+            .and_then(parse_date_ms)
+            .unwrap_or(i64::MAX);
+        left_end
+            .cmp(&right_end)
+            .then_with(|| left.name.cmp(&right.name))
+    });
+    quests.truncate(MAX_ACTIVE_QUESTS);
+
+    if !quests.is_empty() {
+        write_cache(app_data_dir, &quests);
+        quests
+    } else {
+        read_cache(app_data_dir, false).unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_iso_and_epoch_dates() {
+        assert!(parse_iso_date_ms("2026-11-23T23:59:59Z").is_some());
+        assert!(parse_date_ms(&serde_json::json!(1_763_000_000_000_i64)).is_some());
+        assert!(parse_date_ms(&serde_json::json!("1763000000")).is_some());
+    }
+
+    #[test]
+    fn extracts_desktop_quest_fields() {
+        let item = serde_json::json!({
+            "application_id": "1314682894106497096",
+            "game": { "name": "Delta Force", "themes": ["Shooter"] },
+            "title": "Aurora Quest",
+            "reward": { "name": "700 Orbs" },
+            "ends_at": "2099-01-01T00:00:00Z"
+        });
+        let quest = parse_feed_item(&item, now_ms()).expect("quest should parse");
+        assert_eq!(quest.id, "1314682894106497096");
+        assert_eq!(quest.name, "Delta Force");
+        assert_eq!(quest.quest_title, "Aurora Quest");
+        assert_eq!(quest.quest_reward, "700 Orbs");
+        assert_eq!(quest.task_type, "desktop");
+        assert_eq!(quest.source, "discordquest");
+    }
+
+    #[test]
+    fn classifies_video_quests() {
+        let item = serde_json::json!({
+            "application_id": "1124351901702570034",
+            "game": { "name": "Asphalt Legends Unite" },
+            "task_type": "WATCH_VIDEO",
+            "ends_at": "2099-01-01T00:00:00Z"
+        });
+        let quest = parse_feed_item(&item, now_ms()).expect("quest should parse");
+        assert_eq!(quest.task_type, "video");
+    }
+
+    #[test]
+    fn rejects_expired_quests() {
+        let item = serde_json::json!({
+            "application_id": "1314682894106497096",
+            "game": { "name": "Delta Force" },
+            "ends_at": "2000-01-01T00:00:00Z"
+        });
+        assert!(parse_feed_item(&item, now_ms()).is_none());
+    }
+
+    #[test]
+    fn builtin_lineup_is_available_offline() {
+        assert!(!builtin_quests().is_empty());
+    }
+}

@@ -15,10 +15,24 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.5.3` (Legal suite correction and enforced data boundaries)
 * `1.5.4` (Zero loose ends and verification sweep)
 * `1.5.5` (Mission Control command suite, anti-abuse engine, and legal parity)
+* `1.5.6` (Active Quests feed, zero-token discovery, and smart task routing)
 
 ---
 
-## [1.5.5] - 2026-11-18 (Current Release)
+## [1.5.6] - 2026-11-18 (Current Release)
+### Features
+- **Active Quests is the default Quests tab**: The toolbar now opens on `Active Quests (N)`, followed by `Queue (N)`, `All (N)`, `Popular`, `macOS`, `Windows`, and `Linux`. A one-click `Queue all active` action sits at the top, and `Refresh active` sits beside `Sync library`. [FEAT]
+- **Zero-token discovery cascade**: A new Rust service fetches the public read-only quest feed with a 5-second timeout and tolerant `serde_json::Value` parsing, falls back to opt-in community completions from the last 7 days, then to a bundled verified lineup that works fully offline. Results are cached locally for 30 minutes. [ARCH]
+- **Exact executable matching**: Active campaigns are matched by application ID or normalized title/alias against the synced detectable registry, so the exact verified `.exe` / `.app` path is filled automatically. The built-in lineup covers World of Warcraft, Asphalt Legends, MapleStory Classic World, Delta Force, Where Winds Meet, Arknights: Endfield, and Roblox. [FEAT]
+- **Smart active cards**: Reward pills, expiry countdowns (`Ends Nov 23` / `6d left`), and `Live` / `Community verified` / `Built-in lineup` source tags. Video quests route to `Video Shield`; desktop quests show the executable dropdown with `Start quest` and `+ Queue`; a two-step Discord reminder stays visible. [UI]
+
+### Fixes
+- **No stale campaigns**: Expired quests are filtered from live results, the 30-minute cache, and the offline lineup, so an old seed can never reappear months later. If every feed is unreachable and the lineup has expired, Active Quests falls back to a clean empty state with `+ Pin from All`. [FIX]
+- **Zero token access**: The discovery service never requests, reads, or transmits a Discord user token, session cookie, or account credential. [SEC]
+
+---
+
+## [1.5.5] - 2026-11-18
 ### Security
 - **Fortress admin gate**: PBKDF2-SHA256 administrator verification, `__Host-lq_admin_sess` HttpOnly/Secure/SameSite=Strict cookie bound to a User-Agent hash and D1 session epoch, 4-hour absolute and 30-minute idle expiry, D1-backed 30-minute lockout after five failures, exact-origin plus CSRF enforcement, and panic revoke-all. [SEC]
 - **No pre-auth data exposure**: The static admin shell contains no D1 metrics; every dataset is fetched only after the server verifies the session. Strict `default-src 'none'` CSP, HSTS preload, frame denial, noindex, and no-store headers. [SEC]

@@ -1,5 +1,30 @@
 [
   {
+    "id": "356875762940379136",
+    "name": "World of Warcraft",
+    "aliases": ["World of Warcraft™"],
+    "category": "MMORPG / Blizzard",
+    "questTitle": "WORLD OF WARCRAFT QUEST",
+    "questDurationMinutes": 15,
+    "isPopular": true,
+    "isLiveQuest": true,
+    "taskType": "desktop",
+    "source": "builtin",
+    "endsAt": "2026-11-23T23:59:59Z",
+    "questReward": "700 Orbs",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/356875762940379136/fc92f820c44e72085dc6205e5e746850.png",
+    "icon_hash": "fc92f820c44e72085dc6205e5e746850",
+    "executables": [
+      { "name": "_retail_/world of warcraft.app", "os": "darwin", "is_launcher": false },
+      { "name": "_retail_/wow-64.exe", "os": "win32", "is_launcher": false },
+      { "name": "_retail_/wow.exe", "os": "win32", "is_launcher": false },
+      { "name": "_beta_/wow-64.exe", "os": "win32", "is_launcher": false },
+      { "name": "_beta_/wow.exe", "os": "win32", "is_launcher": false },
+      { "name": "_ptr_/wow-64.exe", "os": "win32", "is_launcher": false },
+      { "name": "_ptr_/wow.exe", "os": "win32", "is_launcher": false }
+    ]
+  },
+  {
     "id": "1314682894106497096",
     "name": "Delta Force",
     "category": "Tactical Shooter / Team Jade",
@@ -7,30 +32,18 @@
     "questDurationMinutes": 15,
     "isPopular": true,
     "isLiveQuest": true,
+    "taskType": "desktop",
+    "source": "builtin",
+    "endsAt": "2026-11-23T23:59:59Z",
     "questReward": "700 Orbs",
     "iconUrl": "https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.png",
     "icon_hash": "4bdf24b519467ca45422f7337d093ea1",
     "executables": [
-      {
-        "name": "deltaforceclient.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "df.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "dflw.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "DeltaForce.app",
-        "os": "darwin",
-        "is_launcher": false
-      }
+      { "name": "deltaforceclient.exe", "os": "win32", "is_launcher": false },
+      { "name": "df_garena/deltaforceclient.exe", "os": "win32", "is_launcher": false },
+      { "name": "win64/deltaforceclient-win64-shipping.exe", "os": "win32", "is_launcher": false },
+      { "name": "launcher/df_launcher_global.exe", "os": "win32", "is_launcher": true },
+      { "name": "launcher/df_launcher.exe", "os": "win32", "is_launcher": true }
     ]
   },
   {
@@ -41,54 +54,35 @@
     "questDurationMinutes": 15,
     "isPopular": true,
     "isLiveQuest": true,
+    "taskType": "desktop",
+    "source": "builtin",
+    "endsAt": "2026-11-23T23:59:59Z",
     "questReward": "700 Orbs",
     "iconUrl": "https://cdn.discordapp.com/app-icons/1124351901702570034/5ef6801f10b038424d2541b89463df2f.png",
     "icon_hash": "5ef6801f10b038424d2541b89463df2f",
     "executables": [
-      {
-        "name": "asphalt9_steam_x64_rtl.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "Asphalt Legends Unite.app",
-        "os": "darwin",
-        "is_launcher": false
-      }
+      { "name": "asphalt 9 legends/asphalt9_steam_x64_rtl.exe", "os": "win32", "is_launcher": false }
     ]
   },
   {
     "id": "363445589247131668",
     "name": "Roblox",
+    "aliases": ["ROBLOX"],
     "category": "Metaverse / Roblox Corp",
     "questTitle": "ILLEGAL SOCCER QUEST",
     "questDurationMinutes": 15,
     "isPopular": true,
     "isLiveQuest": true,
+    "taskType": "desktop",
+    "source": "builtin",
+    "endsAt": "2026-11-23T23:59:59Z",
     "questReward": "700 Orbs",
     "iconUrl": "https://cdn.discordapp.com/app-icons/363445589247131668/f2b60e350a2097289b3b0b877495e55f.png",
     "icon_hash": "f2b60e350a2097289b3b0b877495e55f",
     "executables": [
-      {
-        "name": "roblox.app",
-        "os": "darwin",
-        "is_launcher": false
-      },
-      {
-        "name": "robloxplayerbeta.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "roblox.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "robloxplayerbeta",
-        "os": "linux",
-        "is_launcher": false
-      }
+      { "name": "roblox.app", "os": "darwin", "is_launcher": false },
+      { "name": "robloxplayerbeta.exe", "os": "win32", "is_launcher": false },
+      { "name": "roblox.exe", "os": "win32", "is_launcher": false }
     ]
   },
   {
@@ -99,20 +93,14 @@
     "questDurationMinutes": 15,
     "isPopular": true,
     "isLiveQuest": true,
+    "taskType": "desktop",
+    "source": "builtin",
+    "endsAt": "2026-11-23T23:59:59Z",
     "questReward": "700 Orbs",
     "iconUrl": "https://cdn.discordapp.com/app-icons/1461154307171811401/a1c43f46f274856e6fb9edc8afda149d.png",
     "icon_hash": "a1c43f46f274856e6fb9edc8afda149d",
     "executables": [
-      {
-        "name": "endfield.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "Endfield.app",
-        "os": "darwin",
-        "is_launcher": false
-      }
+      { "name": "endfield.exe", "os": "win32", "is_launcher": false }
     ]
   },
   {
@@ -123,25 +111,16 @@
     "questDurationMinutes": 15,
     "isPopular": true,
     "isLiveQuest": true,
+    "taskType": "desktop",
+    "source": "builtin",
+    "endsAt": "2026-11-23T23:59:59Z",
     "questReward": "700 Orbs",
     "iconUrl": "https://cdn.discordapp.com/app-icons/1565580212664795249/fe17ff11b4cb337c3d03185ac8cdd997.png",
     "icon_hash": "fe17ff11b4cb337c3d03185ac8cdd997",
     "executables": [
-      {
-        "name": "maplestory classic world.app",
-        "os": "darwin",
-        "is_launcher": false
-      },
-      {
-        "name": "maplestorycw/appdata/maplestory.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "mscw/maplestory.exe",
-        "os": "win32",
-        "is_launcher": false
-      }
+      { "name": "maplestory classic world.app", "os": "darwin", "is_launcher": false },
+      { "name": "maplestorycw/appdata/maplestory.exe", "os": "win32", "is_launcher": false },
+      { "name": "mscw/maplestory.exe", "os": "win32", "is_launcher": false }
     ]
   },
   {
@@ -152,25 +131,15 @@
     "questDurationMinutes": 15,
     "isPopular": true,
     "isLiveQuest": true,
+    "taskType": "desktop",
+    "source": "builtin",
+    "endsAt": "2026-11-23T23:59:59Z",
     "questReward": "700 Orbs",
     "iconUrl": "https://cdn.discordapp.com/app-icons/1437509662303059998/54b48542501564ce5e9837f7fa3171a5.png",
     "icon_hash": "54b48542501564ce5e9837f7fa3171a5",
     "executables": [
-      {
-        "name": "where winds meet.exe",
-        "os": "win32",
-        "is_launcher": false
-      },
-      {
-        "name": "Where Winds Meet.app",
-        "os": "darwin",
-        "is_launcher": false
-      },
-      {
-        "name": "wherewindsmeet",
-        "os": "linux",
-        "is_launcher": false
-      }
+      { "name": "wwm.exe", "os": "win32", "is_launcher": false },
+      { "name": "where winds meet.exe", "os": "win32", "is_launcher": false }
     ]
   }
 ]

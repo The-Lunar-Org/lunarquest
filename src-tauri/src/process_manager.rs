@@ -344,8 +344,11 @@ pub fn parse_executable_path(name: &str) -> (PathBuf, String) {
     let file_part = parts.pop().unwrap_or("game.exe");
     let clean_filename = sanitize_filename(file_part);
 
+    // Preserve EVERY parent directory segment so manifests such as
+    // `world of warcraft/_forever_/wow.exe` materialise the exact nested sandbox tree Discord
+    // matches against. `PathBuf` renders native separators (backslash on Windows).
     let mut subpath = PathBuf::new();
-    for part in parts.into_iter().take(8) {
+    for part in parts.into_iter().take(32) {
         let clean_dir = sanitize_filename(part);
         if !clean_dir.is_empty() {
             subpath.push(clean_dir);
@@ -353,6 +356,19 @@ pub fn parse_executable_path(name: &str) -> (PathBuf, String) {
     }
 
     (subpath, clean_filename)
+}
+
+/// Arguments handed to every native runner so its Mini-HUD can render the real title, binary
+/// readout, and live timer. `duration_seconds` of 0 means the HUD shows a continuous session.
+fn runner_args(game_name: &str, exec_name: &str, duration_seconds: u32) -> Vec<String> {
+    vec![
+        "--title".to_string(),
+        game_name.to_string(),
+        "--exec".to_string(),
+        exec_name.to_string(),
+        "--duration".to_string(),
+        duration_seconds.to_string(),
+    ]
 }
 
 pub fn spawn_game_emulation(
@@ -490,7 +506,7 @@ pub fn spawn_game_emulation(
         // Spawn the bundle binary directly to guarantee long-lived process PID
         // that matches the CFBundleExecutable and stays alive for the entire quest session.
         let mut cmd = std::process::Command::new(&dst_binary);
-        cmd.args(["--title", &safe_game_name]);
+        cmd.args(runner_args(&safe_game_name, &clean_exec, config.duration_seconds));
 
         let child = cmd
             .spawn()
@@ -529,7 +545,7 @@ pub fn spawn_game_emulation(
         safe_write_binary(&games_dir, &runner_bytes, &target_exe)?;
 
         let mut cmd = std::process::Command::new(&target_exe);
-        cmd.args(["--title", &safe_game_name]);
+        cmd.args(runner_args(&safe_game_name, &final_exec_name, config.duration_seconds));
         let child = cmd
             .spawn()
             .map_err(|e| format!("Failed to spawn Windows process: {}", e))?;
@@ -568,7 +584,7 @@ pub fn spawn_game_emulation(
             .map_err(|e| format!("Failed to set permissions: {}", e))?;
 
         let mut cmd = std::process::Command::new(&target_bin);
-        cmd.args(["--title", &safe_game_name]);
+        cmd.args(runner_args(&safe_game_name, &clean_exec, config.duration_seconds));
         let child = cmd
             .spawn()
             .map_err(|e| format!("Failed to spawn Linux process: {}", e))?;
@@ -713,6 +729,29 @@ fn remove_unused_sandbox(sandbox_dir: &Path) {
     if !still_in_use && sandbox_dir.exists() {
         safe_remove_sandbox(sandbox_dir);
     }
+}
+
+/// Add extra runtime to a live session so a quest can outlast Discord's heartbeat lag. The
+/// runner process (and its native window) stays alive; only the recorded target moves.
+pub fn extend_game_emulation(exec_name: &str, extra_seconds: u32) -> Result<ActiveGameRecord, String> {
+    let (_, clean_filename) = parse_executable_path(exec_name);
+    let extra = extra_seconds.clamp(60, 3_600);
+
+    let mut lock = active_games_lock();
+    let updated = lock
+        .iter_mut()
+        .find(|record| is_record_match(record, exec_name, &clean_filename))
+        .map(|record| {
+            if record.duration_seconds > 0 {
+                record.duration_seconds = record
+                    .duration_seconds
+                    .saturating_add(extra)
+                    .min(86_400);
+            }
+            record.clone()
+        });
+
+    updated.ok_or_else(|| "No active session matched that executable.".to_string())
 }
 
 pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {

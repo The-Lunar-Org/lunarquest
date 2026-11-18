@@ -1,3 +1,4 @@
+mod active_quests;
 mod catalog_index;
 mod detectable_games;
 mod discord_ipc;
@@ -91,10 +92,14 @@ fn sanitize_arg(value: &str, max_len: usize) -> String {
         .collect()
 }
 
+/// Default quest target: the 15-minute quest plus a 2m30s buffer for Discord's batched heartbeat
+/// (the client can take 60–90s before its first tick), so the quest always reaches 100%.
+const DEFAULT_RUNNER_DURATION_SECS: u32 = 17 * 60 + 30;
+
 /// Session length: 0 means continuous, everything else is clamped to 1 minute – 24 hours.
 fn normalize_duration(value: Option<u32>) -> u32 {
     match value {
-        None => 15 * 60,
+        None => DEFAULT_RUNNER_DURATION_SECS,
         Some(0) => 0,
         Some(seconds) => seconds.clamp(60, 86_400),
     }
@@ -477,6 +482,15 @@ async fn launch_emulated_game(
 }
 
 #[tauri::command]
+fn extend_emulated_game(exec_name: String, extra_seconds: u32) -> Result<ActiveGameRecord, String> {
+    let exec_name = sanitize_arg(&exec_name, MAX_TEXT_FIELD);
+    if exec_name.trim().is_empty() {
+        return Err("Security Policy Violation: exec_name must not be empty.".to_string());
+    }
+    process_manager::extend_game_emulation(&exec_name, extra_seconds)
+}
+
+#[tauri::command]
 async fn terminate_emulated_game(exec_name: String) -> Result<String, String> {
     let exec_name = sanitize_arg(&exec_name, MAX_TEXT_FIELD);
     if exec_name.trim().is_empty() {
@@ -701,7 +715,7 @@ async fn fetch_discord_detectable_games(handle: AppHandle, force_refresh: Option
 #[tauri::command]
 async fn fetch_latest_github_release() -> Result<String, String> {
     let client = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.5.5 (macOS/Darwin)")
+        .user_agent("LunarQuest-Desktop-App/1.5.6 (macOS/Darwin)")
         // A sunset release channel must never stall the UI: fail fast and stay local.
         .timeout(Duration::from_secs(4))
         .build()
@@ -711,70 +725,17 @@ async fn fetch_latest_github_release() -> Result<String, String> {
     fetch_text_limited(&client, url, MAX_FEED_BYTES).await
 }
 
-fn validate_quest_feed_json(text: &str) -> bool {
-    if let Ok(val) = serde_json::from_str::<serde_json::Value>(text) {
-        if let Some(arr) = val.as_array() {
-            return !arr.is_empty()
-                && arr.iter().all(|item| {
-                    item.get("id").is_some() && item.get("name").is_some()
-                })
-                && arr.iter().all(|item| {
-                    if let Some(execs) = item.get("executables").and_then(|e| e.as_array()) {
-                        execs.iter().all(|ex| {
-                            ex.get("name")
-                                .and_then(|n| n.as_str())
-                                .map(|n| !n.contains("..") && !n.starts_with('/') && !n.starts_with('\\'))
-                                .unwrap_or(true)
-                        })
-                    } else {
-                        true
-                    }
-                });
-        }
-    }
-    false
-}
-
 #[tauri::command]
-async fn fetch_active_quests_feed(handle: AppHandle) -> Result<String, String> {
+async fn fetch_active_quests(
+    handle: AppHandle,
+    force_refresh: Option<bool>,
+) -> Result<Vec<active_quests::ActiveQuest>, String> {
     let app_data_dir = handle
         .path()
         .app_data_dir()
         .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
     let _ = std::fs::create_dir_all(&app_data_dir);
-    let cache_file = app_data_dir.join("active_quests_cache.json");
-
-    let client = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.5.5")
-        .timeout(std::time::Duration::from_secs(10))
-        .build()
-        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
-
-    let urls = [
-        "https://lunarquest.pages.dev/api/active-quests",
-        "https://raw.githubusercontent.com/The-Lunar-Org/lunarquest/main/data/active-quests.json",
-        "https://raw.githubusercontent.com/Its-Lunar/lunarquest/main/data/active-quests.json",
-    ];
-
-    for url in &urls {
-        if let Ok(text) = fetch_text_limited(&client, url, MAX_FEED_BYTES).await {
-            if validate_quest_feed_json(&text) {
-                let _ = detectable_games::write_cache_atomic(&cache_file, text.as_bytes());
-                return Ok(text);
-            }
-        }
-    }
-
-    // Fallback: cached file
-    if cache_file.exists() {
-        if let Ok(text) = std::fs::read_to_string(&cache_file) {
-            if validate_quest_feed_json(&text) {
-                return Ok(text);
-            }
-        }
-    }
-
-    Err("Could not fetch active quests feed and no valid offline cache available.".to_string())
+    Ok(active_quests::fetch_active_quests(&app_data_dir, force_refresh.unwrap_or(false)).await)
 }
 
 #[tauri::command]
@@ -910,7 +871,7 @@ async fn submit_in_app_report(
     let mut dispatched = false;
     let mut remote_ticket: Option<String> = None;
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.5.5")
+        .user_agent("LunarQuest-Desktop-App/1.5.6")
         .timeout(std::time::Duration::from_secs(4))
         .build()
     {
@@ -1165,7 +1126,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.5.5"
+        "version": "v1.5.6"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());
@@ -1725,6 +1686,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_platform_environment,
             launch_emulated_game,
+            extend_emulated_game,
             terminate_emulated_game,
             get_active_emulated_games,
             connect_discord_ipc,
@@ -1745,7 +1707,7 @@ pub fn run() {
             check_discord_devtools,
             enable_discord_devtools,
             fetch_latest_github_release,
-            fetch_active_quests_feed,
+            fetch_active_quests,
             fetch_game_icon_from_discord,
             submit_in_app_report,
             check_onboarding_accepted,

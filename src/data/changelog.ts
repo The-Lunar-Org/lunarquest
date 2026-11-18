@@ -14,15 +14,50 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.5.5";
+export const CURRENT_VERSION = "1.5.6";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.5.6",
+    title: "Active Quests Feed, Zero-Token Discovery & Smart Task Routing",
+    date: "November 18, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Quests now opens on a live Active Quests tab backed by a resilient zero-token discovery cascade. LunarQuest fetches the public quest feed, falls back to opt-in community completions, then to a bundled verified lineup, matches every campaign to the exact detectable executable, and routes video quests straight to Video Shield. Expired campaigns disappear automatically.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "Active Quests is now the #1 default Quests tab with live counts for Active Quests, Queue, and All, plus a one-click Queue all active action and a Refresh active control beside Sync library.",
+      },
+      {
+        type: "arch",
+        description:
+          "Added a three-tier Rust discovery service: the public read-only quest feed (5s timeout, tolerant serde_json::Value parsing), opt-in community completions from the last 7 days, and a bundled verified lineup that works fully offline. Results are cached locally for 30 minutes.",
+      },
+      {
+        type: "feat",
+        description:
+          "Every active quest is matched by application ID or normalized title/alias against the synced detectable registry, so LunarQuest fills the exact verified .exe/.app executable automatically. The built-in lineup covers World of Warcraft, Asphalt Legends, MapleStory Classic World, Delta Force, Where Winds Meet, Arknights: Endfield, and Roblox.",
+      },
+      {
+        type: "ui",
+        description:
+          "Active cards show the exact reward, a clean expiry badge, and a Live / Community verified / Built-in source tag. Video quests route to Video Shield, desktop quests show the executable dropdown with Start quest and + Queue, and a two-step Discord reminder stays visible.",
+      },
+      {
+        type: "fix",
+        description:
+          "Expired quests are filtered from live results, the 30-minute cache, and the offline lineup, so a stale cache can never resurrect an old campaign. No Discord user token is ever requested, read, or transmitted.",
+      },
+    ],
+  },
   {
     version: "1.5.5",
     title: "Mission Control Command Suite, Anti-Abuse Engine & Legal Parity",
     date: "November 18, 2026",
     releaseType: "patch",
-    isLatest: true,
     summary:
       "Mission Control becomes a full admin command and moderation suite: a searchable member directory with a deep telemetry inspector, a four-mode D1-backed ban engine with automated velocity and integrity scoring, an immutable audit log, emergency kill-switches, panic session revocation, and hardened __Host- sessions. Every new moderation and anti-abuse mechanism is disclosed in the Terms, Privacy Policy, and Data Charter.",
     highlights: [

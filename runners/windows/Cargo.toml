@@ -1,6 +1,6 @@
 [package]
 name = "lunarquest-runner-windows"
-version = "1.5.5"
+version = "1.5.6"
 edition = "2021"
 authors = ["Project Lunar Contributors <contact.theraj01@gmail.com>"]
 
@@ -9,6 +9,7 @@ windows-sys = { version = "0.52", features = [
     "Win32_Foundation",
     "Win32_UI_WindowsAndMessaging",
     "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dwm",
     "Win32_System_LibraryLoader",
 ] }
 

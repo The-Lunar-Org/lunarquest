@@ -87,6 +87,7 @@ import {
 } from "./types";
 import { questAudio } from "./utils/audioChime";
 import { durationFor, gameKey, orbsFromReward } from "./lib/games";
+import { isQuestExpired } from "./lib/activeQuests";
 import { recordLocalCompletion } from "./lib/ledger";
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -171,6 +172,10 @@ export const App: React.FC = () => {
   const platform = usePlatform();
   const [activeView, setActiveView] = useState<ViewId>(loadLastView);
   const [games, setGames] = useState<GameEntry[]>(POPULAR_QUEST_GAMES);
+  const [activeQuests, setActiveQuests] = useState<GameEntry[]>(() =>
+    POPULAR_QUEST_GAMES.filter((game) => game.isLiveQuest)
+  );
+  const [isRefreshingActive, setIsRefreshingActive] = useState(false);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
   const catalogLoadingRef = useRef(false);
   const [activeGames, setActiveGames] = useState<ActiveGameRecord[]>([]);
@@ -397,42 +402,58 @@ export const App: React.FC = () => {
     }
   }, [catalogLoaded]);
 
-  const fetchActiveQuestsFeed = useCallback(async () => {
+  const fetchActiveQuests = useCallback(async (forceRefresh = false) => {
     try {
-      const jsonStr = await invoke<string>("fetch_active_quests_feed");
-      const liveQuests: GameEntry[] = JSON.parse(jsonStr);
-      if (Array.isArray(liveQuests) && liveQuests.length > 0) {
-        setGames((previous) => {
-          const prevById = new Map(previous.map((game) => [game.id, game]));
-          const prevByName = new Map(previous.map((game) => [game.name.toLowerCase().trim(), game]));
-          const liveIds = new Set(liveQuests.map((quest) => quest.id));
-          const liveNames = new Set(liveQuests.map((quest) => quest.name.toLowerCase().trim()));
-          const liveWithFlags = liveQuests.map((quest) => {
-            const existing = prevById.get(quest.id) || prevByName.get(quest.name.toLowerCase().trim());
-            // Keep registry-corrected executables when we already know them; only fall back to the
-            // feed's list for brand-new quests.
-            const executables =
-              existing && existing.executables.length > 0
-                ? existing.executables
-                : quest.executables ?? [];
-            return {
-              ...(existing ?? {}),
-              ...quest,
-              executables,
-              isLiveQuest: true,
-              isPopular: true,
-            } as GameEntry;
-          });
-          const remaining = previous.filter(
-            (game) => !liveIds.has(game.id) && !liveNames.has(game.name.toLowerCase().trim())
-          );
-          return [...liveWithFlags, ...remaining];
-        });
+      const liveQuests = await invoke<GameEntry[]>("fetch_active_quests", { forceRefresh });
+      if (!Array.isArray(liveQuests)) return;
+      const usable = liveQuests.filter((quest) => !isQuestExpired(quest.endsAt));
+      if (usable.length === 0) {
+        setActiveQuests((previous) => previous.filter((quest) => !isQuestExpired(quest.endsAt)));
+        return;
       }
+      const normalized = usable.map((quest) => ({
+        ...quest,
+        executables: Array.isArray(quest.executables) ? quest.executables : [],
+        isLiveQuest: true,
+        isPopular: true,
+        icon_hash: quest.icon_hash ?? quest.iconHash ?? undefined,
+      }));
+      setActiveQuests(normalized);
+      setGames((previous) => {
+        const prevById = new Map(previous.map((game) => [game.id, game]));
+        const prevByName = new Map(previous.map((game) => [game.name.toLowerCase().trim(), game]));
+        const liveIds = new Set(normalized.map((quest) => quest.id));
+        const liveNames = new Set(normalized.map((quest) => quest.name.toLowerCase().trim()));
+        const merged = normalized.map((quest) => {
+          const existing = prevById.get(quest.id) || prevByName.get(quest.name.toLowerCase().trim());
+          const executables =
+            quest.executables.length > 0 ? quest.executables : existing?.executables ?? [];
+          return {
+            ...(existing ?? {}),
+            ...quest,
+            executables,
+            isLiveQuest: true,
+            isPopular: true,
+          } as GameEntry;
+        });
+        const remaining = previous.filter(
+          (game) => !liveIds.has(game.id) && !liveNames.has(game.name.toLowerCase().trim())
+        );
+        return [...merged, ...remaining];
+      });
     } catch {
-      // Feed unavailable: keep the local seed; no console noise for an expected fallback.
+      // Offline: the compiled built-in lineup already drives the default tab.
     }
   }, []);
+
+  const handleRefreshActiveQuests = useCallback(async () => {
+    setIsRefreshingActive(true);
+    try {
+      await fetchActiveQuests(true);
+    } finally {
+      setIsRefreshingActive(false);
+    }
+  }, [fetchActiveQuests]);
 
   useEffect(() => {
     let cancelled = false;
@@ -481,12 +502,12 @@ export const App: React.FC = () => {
 
     // Defer process-table scans and remote feeds until the window has painted.
     runAfterFirstPaint(() => {
-      void fetchActiveQuestsFeed();
+      void fetchActiveQuests(false);
       void refreshSystemInfo();
       void refreshConflicts();
     });
   }, [
-    fetchActiveQuestsFeed,
+    fetchActiveQuests,
     refreshActiveGames,
     refreshIpcStatus,
     refreshIpcFallback,
@@ -898,7 +919,7 @@ export const App: React.FC = () => {
   const handleFetchRemoteList = async () => {
     setIsFetchingRemote(true);
     try {
-      await fetchActiveQuestsFeed();
+      await fetchActiveQuests(true);
       const parsed = mapDetectableGames(
         await invoke<DetectableGame[]>("get_detectable_games", { forceRefresh: true })
       );
@@ -1120,6 +1141,10 @@ export const App: React.FC = () => {
         return (
           <QuestCatalog
             games={games}
+            activeQuests={activeQuests}
+            onRefreshActiveQuests={() => void handleRefreshActiveQuests()}
+            isRefreshingActive={isRefreshingActive}
+            onOpenVideoQuests={() => navigate("video")}
             onLaunchGame={handleLaunchGame}
             onStopGame={handleStopGame}
             onSelectForIpc={handleSelectForIpc}
