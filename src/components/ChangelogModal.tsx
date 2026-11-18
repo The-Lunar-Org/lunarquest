@@ -11,46 +11,48 @@ interface ChangelogModalProps {
   onClose: () => void;
 }
 
+// Monochrome semantic tags: category is carried by the label text and weight,
+// never by color. Mirrored across the repo changelog and the website.
 const TAG_STYLES: Record<ChangelogItem["type"], { label: string; className: string }> = {
+  feat: {
+    label: "NEW",
+    className: "border-[var(--text-primary)]/40 bg-[var(--text-primary)]/[0.08] text-[var(--text-primary)]",
+  },
   arch: {
     label: "ARCH",
-    className: "border-sky-300/20 bg-sky-300/[0.05] text-sky-200",
+    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
   },
   ui: {
     label: "UI",
-    className: "border-white/15 bg-white/[0.05] text-white/80",
+    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
   },
   a11y: {
     label: "A11Y",
-    className: "border-emerald-300/20 bg-emerald-300/[0.05] text-emerald-200",
+    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
   },
   legal: {
     label: "LEGAL",
-    className: "border-teal-300/20 bg-teal-300/[0.05] text-teal-200",
+    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
   },
   fix: {
     label: "FIX",
-    className: "border-amber-300/20 bg-amber-300/[0.05] text-amber-200",
+    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
   },
   perf: {
     label: "PERF",
-    className: "border-violet-300/20 bg-violet-300/[0.05] text-violet-200",
+    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
   },
   security: {
     label: "SEC",
-    className: "border-rose-300/20 bg-rose-300/[0.05] text-rose-200",
+    className: "border-[var(--text-primary)]/25 bg-[var(--text-primary)]/[0.05] text-[var(--text-primary)]",
   },
   web: {
     label: "WEB",
-    className: "border-cyan-300/20 bg-cyan-300/[0.05] text-cyan-200",
+    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
   },
   ext: {
     label: "EXT",
-    className: "border-indigo-300/20 bg-indigo-300/[0.05] text-indigo-200",
-  },
-  feat: {
-    label: "NEW",
-    className: "border-white/15 bg-white/[0.045] text-white/70",
+    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
   },
 };
 

@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import {
   Activity,
   AlertCircle,
   CheckCircle2,
+  Download,
   HardDrive,
   Monitor,
   Radio,
@@ -13,6 +15,7 @@ import {
 } from "lucide-react";
 import { SystemDiagnosticInfo, DiscordClientReport, DiscordIpcStatus } from "../types";
 import { usePlatform } from "../platform/PlatformProvider";
+import { toErrorMessage } from "../lib/errors";
 import { Button } from "./ui/Button";
 
 interface SystemDiagnosticsProps {
@@ -250,7 +253,23 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
   const [scanningSlot, setScanningSlot] = useState(0);
   const [latency, setLatency] = useState<number | null>(null);
   const [lastScan, setLastScan] = useState<Date | null>(null);
+  const [reportState, setReportState] = useState<"idle" | "working" | "done" | "error">("idle");
+  const [reportPath, setReportPath] = useState<string | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
   const scanTimer = useRef<number | null>(null);
+
+  const exportReport = async () => {
+    setReportState("working");
+    setReportError(null);
+    try {
+      const path = await invoke<string>("export_diagnostics_bundle");
+      setReportPath(path);
+      setReportState("done");
+    } catch (error) {
+      setReportState("error");
+      setReportError(toErrorMessage(error));
+    }
+  };
 
   useEffect(
     () => () => {
@@ -326,13 +345,47 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
             Trace the local signal path from the app core through the Discord socket pool to the desktop client.
           </p>
         </div>
-        <Button
-          icon={<RefreshCw className={`h-3.5 w-3.5 ${isPinging || isRefreshing ? "animate-spin" : ""}`} />}
-          disabled={isPinging || isRefreshing}
-          onClick={() => void handlePing()}
-        >
-          {isPinging || isRefreshing ? "Scanning" : "Ping / re-scan socket"}
-        </Button>
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <Button
+            icon={<RefreshCw className={`h-3.5 w-3.5 ${isPinging || isRefreshing ? "animate-spin" : ""}`} />}
+            disabled={isPinging || isRefreshing}
+            onClick={() => void handlePing()}
+          >
+            {isPinging || isRefreshing ? "Scanning" : "Ping / re-scan socket"}
+          </Button>
+          <Button
+            compact
+            variant="ghost"
+            icon={
+              reportState === "working" ? (
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )
+            }
+            disabled={reportState === "working"}
+            onClick={() => void exportReport()}
+          >
+            {reportState === "working"
+              ? "Preparing"
+              : reportState === "done"
+                ? "Export again"
+                : "Export report"}
+          </Button>
+          {reportState === "done" && reportPath && (
+            <span
+              className="max-w-[260px] truncate font-mono text-[8.5px] text-[var(--text-tertiary)]"
+              title={reportPath}
+            >
+              Saved to {reportPath}
+            </span>
+          )}
+          {reportState === "error" && (
+            <span className="max-w-[260px] text-right font-mono text-[8.5px] text-[var(--warning)]" title={reportError ?? ""}>
+              Export failed — {reportError ?? "unknown error"}
+            </span>
+          )}
+        </div>
       </header>
 
       <section className="topology-panel surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>

@@ -1,10 +1,9 @@
 export type ViewId =
   | "catalog"
   | "video"
-  | "ipc"
   | "larp"
-  | "leaderboard"
   | "runners"
+  | "leaderboard"
   | "diagnostics";
 
 export type LarpPlatform = "desktop" | "ps5" | "xbox" | "ps4";
