@@ -117,7 +117,15 @@ const buildDmg = read("scripts/build-dmg.sh");
 assert(buildDmg.includes('VERSION="$(node -p "require(\'./package.json\').version")"'), "build-dmg.sh must derive the version");
 assert(!/LunarQuest_\d+\.\d+\.\d+/.test(buildDmg), "build-dmg.sh contains a hardcoded DMG version");
 
-if (!sourceOnly) {
+const stagedManifestPath = path.join(root, "cloudflare-web/sites/main/releases/SHA256SUMS.txt");
+const hasStagedReleases = fs.existsSync(stagedManifestPath);
+if (!sourceOnly && !hasStagedReleases) {
+  console.warn(
+    "note: release artifacts are not staged under sites/main/releases; skipping hosted-artifact " +
+      "checks (these run inside the tag release job, which stages and verifies the installers)."
+  );
+}
+if (!sourceOnly && hasStagedReleases) {
   const downloadsPage = "cloudflare-web/sites/main/downloads/index.html";
   const releasesDirectory = "cloudflare-web/sites/main/releases";
   const pageHtml = read(downloadsPage);
