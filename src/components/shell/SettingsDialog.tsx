@@ -33,8 +33,10 @@ import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
 import { usePlatform } from "../../platform/PlatformProvider";
 import type { OSProfile, ThemePreference } from "../../platform/types";
 import type { AppSettings, CatalogImportReport } from "../../types";
+import type { UseUpdaterReturn } from "../../hooks/useUpdater";
 import { questAudio } from "../../utils/audioChime";
 import { ErasurePanel } from "../ErasurePanel";
+import { UpdatePanel } from "../UpdatePanel";
 import { Button } from "../ui/Button";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Input } from "../ui/Input";
@@ -58,6 +60,7 @@ interface SettingsDialogProps {
   settings: AppSettings;
   onSaveSettings: (settings: AppSettings) => Promise<AppSettings>;
   onRefreshUserState: () => Promise<void>;
+  updater: UseUpdaterReturn;
 }
 
 const SECTIONS: Array<{
@@ -258,6 +261,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   settings,
   onSaveSettings,
   onRefreshUserState,
+  updater,
 }) => {
   const platform = usePlatform();
   const [section, setSection] = useState<SettingsSection>(initialSection);
@@ -1007,6 +1011,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   {OS_LABEL[platform.actualOs]} · {platform.arch} · {platform.runtime === "tauri" ? "Tauri" : "Web preview"}
                 </div>
               </div>
+
+              <UpdatePanel {...updater} currentVersion={CURRENT_VERSION} />
 
               <div className="space-y-2">
                 <button type="button" className="sidebar-item" onClick={() => runAndClose(onOpenSupport)}>

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "./ui/Button";
 import { Dialog, DialogActions } from "./ui/Dialog";
+import type { UseUpdaterReturn } from "../hooks/useUpdater";
 
 interface ReleaseInfo {
   tag_name: string;
@@ -31,6 +32,7 @@ interface UpdateModalProps {
   onClose: () => void;
   currentVersion: string;
   openChangelog?: () => void;
+  updater?: UseUpdaterReturn;
 }
 
 export const UpdateModal: React.FC<UpdateModalProps> = ({
@@ -38,6 +40,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   onClose,
   currentVersion,
   openChangelog,
+  updater,
 }) => {
   const [loading, setLoading] = useState(false);
   const [release, setRelease] = useState<ReleaseInfo | null>(null);
@@ -174,17 +177,47 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 LunarQuest {release.tag_name}
               </div>
             </div>
-            <Button
-              compact
-              variant="primary"
-              trailingIcon={<ExternalLink className="h-3 w-3" />}
-              onClick={() => {
-                if (!release.html_url) return;
-                void openUrl(release.html_url).catch(() => window.open(release.html_url, "_blank"));
-              }}
-            >
-              Release
-            </Button>
+            <div className="flex items-center gap-2">
+              {updater && updater.state.phase === "downloaded" ? (
+                <Button
+                  compact
+                  icon={<RefreshCw className="h-3 w-3" />}
+                  onClick={() => void updater.relaunchApp()}
+                >
+                  Restart
+                </Button>
+              ) : updater && updater.state.phase === "downloading" ? (
+                <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                  {updater.state.percent}%
+                </span>
+              ) : (
+                <Button
+                  compact
+                  variant="primary"
+                  icon={<Download className="h-3 w-3" />}
+                  onClick={() => {
+                    if (updater) {
+                      void updater.downloadAndInstall();
+                    } else if (release.html_url) {
+                      void openUrl(release.html_url).catch(() => window.open(release.html_url, "_blank"));
+                    }
+                  }}
+                >
+                  Update now
+                </Button>
+              )}
+              <Button
+                compact
+                variant="ghost"
+                trailingIcon={<ExternalLink className="h-3 w-3" />}
+                onClick={() => {
+                  if (!release.html_url) return;
+                  void openUrl(release.html_url).catch(() => window.open(release.html_url, "_blank"));
+                }}
+              >
+                Release
+              </Button>
+            </div>
           </div>
 
           <div className="max-h-52 overflow-y-auto rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">

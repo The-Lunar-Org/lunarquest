@@ -64,6 +64,8 @@ const SettingsDialog = lazy(() =>
   import("./components/shell/SettingsDialog").then((module) => ({ default: module.SettingsDialog }))
 );
 import { Button } from "./components/ui/Button";
+import { UpdateToast } from "./components/UpdateToast";
+import { useUpdater } from "./hooks/useUpdater";
 import { CURRENT_VERSION } from "./data/changelog";
 import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
 import { toErrorMessage } from "./lib/errors";
@@ -209,6 +211,7 @@ export const App: React.FC = () => {
 
   const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+  const updater = useUpdater();
   const [isDiscordModalOpen, setIsDiscordModalOpen] = useState(false);
   const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
   const [isChangelogModalOpen, setIsChangelogModalOpen] = useState(false);
@@ -1539,6 +1542,7 @@ export const App: React.FC = () => {
             settings={settings}
             onSaveSettings={handleSaveSettings}
             onRefreshUserState={refreshUserState}
+            updater={updater}
           />
         </Suspense>
       )}
@@ -1587,6 +1591,7 @@ export const App: React.FC = () => {
         </Suspense>
       )}
 
+      <UpdateToast {...updater} />
       <ToastViewport toasts={toasts} onDismiss={dismissToast} />
     </>
   );

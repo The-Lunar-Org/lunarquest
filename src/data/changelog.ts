@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.5.9";
+export const CURRENT_VERSION = "1.6.0";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.6.0",
+    title: "Production Auto-Updater & Signed Distribution",
+    date: "November 18, 2026",
+    releaseType: "major",
+    isLatest: true,
+    summary:
+      "Integrated the official Tauri v2 auto-updater engine with background startup checks, 4-hour periodic intervals, cryptographic Minisign signature verification, and a custom monochrome notification toast and Settings panel.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "Official Tauri v2 plugin-updater pipeline with non-intrusive floating toast notifications and live progress metrics.",
+      },
+      {
+        type: "security",
+        description:
+          "All update packages are cryptographically signed using Minisign keypairs and verified before application restart.",
+      },
+      {
+        type: "ui",
+        description:
+          "Monochrome software update panel in Settings > About with manual triggers and developer preview states.",
+      },
+      {
+        type: "web",
+        description:
+          "Cloudflare Pages update gateway at /api/update dynamically serving signature-paired release manifests from GitHub.",
+      },
+    ],
+  },
   {
     version: "1.5.9",
     title: "Release Integrity, Live Downloads & Cold-Start Catalog",
     date: "November 18, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Fixed the corrupted 3 KB installer downloads by moving release artifacts to a guarded /releases/ path, making the tagged CI pipeline the only main-site deployer, and refusing to publish any installer below 2 MB or without valid MZ, DMG, !<arch>, OLE, RPM, or ELF magic bytes. Quests now reports the real 10,468+ indexed total, auto-loads the full catalog in the background, and opens on Active Quests unless a pinned queue already exists. The website interactive preview now matches the desktop toolbar, tabs, card badges, shortcuts, and status bar.",
     highlights: [

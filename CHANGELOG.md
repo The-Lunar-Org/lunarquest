@@ -19,10 +19,21 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.5.7` (Custom client support, arRPC bridge, and compatibility advisor)
 * `1.5.8` (Safe Pace Mode, clean launch footprint, and natural session timing)
 * `1.5.9` (Release integrity, live downloads, and cold-start catalog)
+* `1.6.0` (Production auto-updater, Minisign-signed distribution, and monochrome update center)
 
 ---
 
-## [1.5.9] - 2026-11-18 (Current Release)
+## [1.6.0] - 2026-11-18 (Current Release)
+### Features
+- **Production Auto-Updater Engine**: Integrated `@tauri-apps/plugin-updater` and `@tauri-apps/plugin-process` with background startup checks (5s delay), 4-hour periodic intervals, and manual triggers. [FEAT]
+- **Minisign Cryptographic Verification**: Updates are signed with Minisign cryptography to guarantee untampered, authentic binary distribution. [FEAT]
+- **Monochrome Update Notification Toast**: Custom non-intrusive bottom-right toast with Framer Motion slide-and-fade, hairline progress bar, transfer speeds, and monospace metrics. [FEAT]
+- **Dedicated Software Update Panel**: Added to Settings > About with instant update checks, staged restart triggers, and developer preview controls. [FEAT]
+- **Cloudflare Pages Update Gateway**: Implemented `/api/update` endpoint converting GitHub Releases into Tauri v2 updater manifests with signature assets. [FEAT]
+
+---
+
+## [1.5.9] - 2026-11-18
 ### Security
 - **Hard 404 for missing installers**: New Pages Functions under `/releases/*` and legacy binary `/downloads/*` convert any HTML SPA-fallback response into a real `404`, so a missing `.dmg`, `.exe`, or `.deb` can never again masquerade as a 3 KB `index.html` with HTTP 200. [SEC]
 - **Verified CI release gate**: The tag-triggered release workflow downloads every native artifact, rejects anything below 2 MB or lacking `MZ` / DMG `koly` / `!<arch>` / OLE / RPM / ELF magic bytes, stages the verified files under `sites/main/releases`, rebuilds, re-verifies, and only then deploys the main site. [SEC]

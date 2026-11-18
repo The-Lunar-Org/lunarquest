@@ -743,7 +743,7 @@ async fn fetch_discord_detectable_games(handle: AppHandle, force_refresh: Option
 #[tauri::command]
 async fn fetch_latest_github_release() -> Result<String, String> {
     let client = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.5.9 (macOS/Darwin)")
+        .user_agent("LunarQuest-Desktop-App/1.6.0 (macOS/Darwin)")
         // A sunset release channel must never stall the UI: fail fast and stay local.
         .timeout(Duration::from_secs(4))
         .build()
@@ -899,7 +899,7 @@ async fn submit_in_app_report(
     let mut dispatched = false;
     let mut remote_ticket: Option<String> = None;
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.5.9")
+        .user_agent("LunarQuest-Desktop-App/1.6.0")
         .timeout(std::time::Duration::from_secs(4))
         .build()
     {
@@ -1185,7 +1185,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.5.9"
+        "version": "v1.6.0"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());
@@ -1719,6 +1719,8 @@ pub fn run() {
 
     let app_build = tauri::Builder::default()
         .manage(RuntimeState::new())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(navigation_guard())
         .setup(|app| {
