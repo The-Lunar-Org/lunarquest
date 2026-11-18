@@ -29,8 +29,15 @@ function semverGt(a, b) {
   return aPatch > bPatch;
 }
 
-function findAssetPattern(filenames, patterns) {
+function findAssetPattern(filenames, patterns, preferredVersion = "") {
   for (const pattern of patterns) {
+    if (preferredVersion) {
+      const cleanVer = preferredVersion.replace(/^v/, "");
+      const versionMatch = filenames.find(
+        (name) => name.includes(cleanVer) && name.includes(pattern) && !name.endsWith(".sig") && !name.endsWith(".txt")
+      );
+      if (versionMatch) return versionMatch;
+    }
     const found = filenames.find(
       (name) => name.includes(pattern) && !name.endsWith(".sig") && !name.endsWith(".txt")
     );
@@ -107,7 +114,7 @@ export async function onRequestGet(context) {
         }
 
         for (const [target, patterns] of Object.entries(TARGET_ASSET_PATTERNS)) {
-          const matchedFile = findAssetPattern(files, patterns);
+          const matchedFile = findAssetPattern(files, patterns, latestVersion);
           if (matchedFile) {
             platforms[target] = {
               signature: "",
