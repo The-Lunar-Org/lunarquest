@@ -257,7 +257,7 @@ impl X11 {
 
             let pixmap = create_pixmap(display, root, WINDOW_W, WINDOW_H, depth);
             let font = load_symbol::<FnLoadQueryFont>(handle, b"XLoadQueryFont\0")
-                .map(|load| load(display, b"fixed\0".as_ptr() as *const c_char))
+                .map(|load| load(display, c"fixed".as_ptr()))
                 .filter(|font| !font.is_null())
                 .unwrap_or(std::ptr::null_mut());
 

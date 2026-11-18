@@ -200,7 +200,9 @@ export const App: React.FC = () => {
   );
   const [isRefreshingActive, setIsRefreshingActive] = useState(false);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const [catalogTotal, setCatalogTotal] = useState<number | null>(null);
   const catalogLoadingRef = useRef(false);
+  const catalogBootstrapRef = useRef(false);
   const [activeGames, setActiveGames] = useState<ActiveGameRecord[]>([]);
   const [ipcStatus, setIpcStatus] = useState<DiscordIpcStatus | null>(null);
   const [systemInfo, setSystemInfo] = useState<SystemDiagnosticInfo | null>(null);
@@ -473,6 +475,7 @@ export const App: React.FC = () => {
       const mapped = mapDetectableGames(parsed);
       if (mapped.length > 0) {
         setGames((previous) => mergeLiveGames(previous, mapped));
+        setCatalogTotal((previous) => Math.max(previous ?? 0, mapped.length));
       }
       setCatalogLoaded(true);
     } catch {
@@ -481,6 +484,28 @@ export const App: React.FC = () => {
       catalogLoadingRef.current = false;
     }
   }, [catalogLoaded]);
+
+  const refreshCatalogTotal = useCallback(async () => {
+    try {
+      const total = await invoke<number>("count_detectable_games", { query: null, os: null });
+      if (Number.isFinite(total) && total > 0) {
+        setCatalogTotal((previous) => Math.max(previous ?? 0, total));
+      }
+    } catch {
+      // The bundled baseline still drives the offline catalog.
+    }
+  }, []);
+
+  // Cold start: report the real indexed total immediately and populate the full catalog in the
+  // background. The seeded popular slice must never be mistaken for the whole 10k+ library.
+  useEffect(() => {
+    if (catalogBootstrapRef.current) return;
+    catalogBootstrapRef.current = true;
+    runAfterFirstPaint(() => {
+      void refreshCatalogTotal();
+      void loadFullCatalog();
+    });
+  }, [loadFullCatalog, refreshCatalogTotal]);
 
   const fetchActiveQuests = useCallback(async (forceRefresh = false) => {
     try {
@@ -1119,6 +1144,8 @@ export const App: React.FC = () => {
 
       setGames((previous) => mergeLiveGames(previous, parsed));
       setCatalogLoaded(true);
+      setCatalogTotal((previous) => Math.max(previous ?? 0, parsed.length));
+      void refreshCatalogTotal();
 
       showToast("Successfully synced live active quests and the Discord directory.", "success");
     } catch (error) {
@@ -1364,6 +1391,7 @@ export const App: React.FC = () => {
             activeIpcFallback={ipcFallback}
             queue={queue}
             catalogLoaded={catalogLoaded}
+            catalogTotal={catalogTotal}
             onRequestFullCatalog={loadFullCatalog}
             pinnedGameIds={pinnedKeySet}
             onTogglePin={handleTogglePin}

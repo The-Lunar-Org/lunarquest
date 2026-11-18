@@ -80,6 +80,7 @@ interface QuestCatalogProps {
   activeIpcFallback: IpcFallbackRecord | null;
   queue: QueueState | null;
   catalogLoaded?: boolean;
+  catalogTotal?: number | null;
   onRequestFullCatalog?: () => Promise<void> | void;
   pinnedGameIds?: Set<string>;
   onTogglePin?: (game: GameEntry) => void;
@@ -239,6 +240,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   activeIpcFallback,
   queue,
   catalogLoaded = true,
+  catalogTotal,
   onRequestFullCatalog,
   pinnedGameIds,
   onTogglePin,
@@ -249,7 +251,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const userPlatform = normalizePlatform(currentOs);
   const [searchQuery, setSearchQuery] = useState("");
   const [autoPlayableOnly, setAutoPlayableOnly] = useState<boolean>(loadAutoPlayableOnly);
-  const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>("live");
+  const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>(() =>
+    (pinnedGameIds?.size ?? 0) > 0 ? "active" : "live"
+  );
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 24;
   const [selectedExecs, setSelectedExecs] = useState<Record<string, string>>({});
@@ -796,7 +800,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             options={[
               { value: "live", label: `Active Quests (${liveQuests.length})` },
               { value: "active", label: `Queue (${pinnedGames.length})` },
-              { value: "all", label: `All (${games.length.toLocaleString()})` },
+              { value: "all", label: `All (${catalogTotal ? catalogTotal.toLocaleString() : "…"})` },
               { value: "popular", label: "Popular" },
               { value: "darwin", label: "macOS" },
               { value: "win32", label: "Windows" },
@@ -1286,7 +1290,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               aria-live="polite"
               aria-atomic="true"
             >
-              {filteredGames.length.toLocaleString()} matching titles / {games.length.toLocaleString()} locally indexed
+              {filteredGames.length.toLocaleString()} matching titles /{" "}
+              {catalogTotal ? `${catalogTotal.toLocaleString()} locally indexed` : "indexing the library…"}
             </div>
           </div>
           <span className="flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
@@ -1302,10 +1307,10 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               <Database className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
             </div>
             <div className="mt-2 font-mono text-[28px] leading-none tracking-[-0.05em] text-[var(--text-primary)]">
-              {games.length.toLocaleString()}
+              {catalogTotal ? catalogTotal.toLocaleString() : "…"}
             </div>
             <div className="mt-1 text-[9px] text-[var(--text-tertiary)]">
-              Detectable entries available to this host
+              Detectable entries indexed on this host
             </div>
             <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
               <span>{pinnedGames.length} pinned</span>

@@ -17,10 +17,21 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.5.5` (Mission Control command suite, anti-abuse engine, and legal parity)
 * `1.5.6` (Active Quests feed, zero-token discovery, and smart task routing)
 * `1.5.7` (Custom client support, arRPC bridge, and compatibility advisor)
+* `1.5.8` (Safe Pace Mode, clean launch footprint, and natural session timing)
 
 ---
 
-## [1.5.7] - 2026-11-18 (Current Release)
+## [1.5.8] - 2026-11-18 (Current Release)
+### Safety
+- **Clean launch footprint**: Game launchers now materialise inside the neutral user-local `GameLaunchers` folder, and each spawned process is started with an empty command line — window title and session length travel through neutral environment variables. A local process scan sees an ordinary game launch. [SEC]
+- **Standard window class**: Windows runners register `UnrealWindow` / `UnityWndClass` / `GodotWindowClass` instead of a tool-derived class, while keeping DLL loads pinned to System32. [SEC]
+- **Single-session Safe Pace Mode**: A new Settings → General toggle (default on) permits one active game at a time, shows a clear warning if parallel launch is attempted, and explains why third-party DevTools console scripts must never be pasted. [SEC]
+- **Natural timing**: Finite sessions gain a randomized +15s to +75s completion tail, and sequential queues insert a 45s to 95s human transition cooldown with a visible `Skip wait` control. [FIX]
+- **1.0× playback guarantee**: The Video Shield extension and bookmarklet remain passive at a genuine 1.0× rate with zero fetch/XHR/WebSocket calls, and the bookmarklet sources are now identical across the desktop app and landing site. [EXT]
+
+---
+
+## [1.5.7] - 2026-11-18
 ### Features
 - **Multi-client detection**: Rust now identifies stock Discord, Discord PTB, Discord Canary, Discord Development, Vesktop, Equibop/Equicord, Legcord, Dorion, ArmCord, WebCord, and GoofCord in real time across `.app` bundles, Windows `.exe` paths, Flatpak, Snap, and AppImage launches using the OS process table only. [FEAT]
 - **Exact status labels**: The status bar and Diagnostics show the precise client, including `Discord + BetterDiscord`, `Discord + Vencord`, and `Vesktop detected (arRPC)`. A running wrapper is never reported as "Discord offline". [UI]
