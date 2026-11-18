@@ -214,7 +214,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   onRequestFullCatalog,
   pinnedGameIds,
   onTogglePin,
-  questDurationSeconds = 15 * 60,
+  questDurationSeconds = 17 * 60 + 30,
 }) => {
   const userPlatform = normalizePlatform(currentOs);
   const [searchQuery, setSearchQuery] = useState("");
@@ -302,6 +302,27 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const isLiveView = selectedFilter === "live";
   const queueTargets = isLiveView ? queueableLive : pinnedGames;
 
+  // Any card with a live runner session is pinned to the top and survives every filter, so an
+  // active quest can never vanish into "No matching games".
+  const runningKeySet = useMemo(() => {
+    const keys = new Set<string>();
+    for (const game of games) {
+      const ipcRunning = Boolean(activeIpcFallback && activeIpcFallback.app_id === game.id);
+      const recordRunning = activeRecords.some(
+        (record) =>
+          String(record.app_id) === game.id ||
+          record.game_name === game.name ||
+          game.executables.some(
+            (executable) =>
+              executable.name === record.exec_name ||
+              displayExecName(executable.name) === displayExecName(record.exec_name)
+          )
+      );
+      if (ipcRunning || recordRunning) keys.add(gameKey(game));
+    }
+    return keys;
+  }, [activeIpcFallback, activeRecords, games]);
+
   // Defer the expensive 10k-entry filter so keystrokes never block the main thread.
   const deferredQuery = useDeferredValue(searchQuery);
 
@@ -322,19 +343,24 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 
       if (!matchesSearch) return false;
 
+      const isRunning = runningKeySet.has(key);
+
+      // A running session is always visible, no matter which filter tab is selected.
       let matchesFilter = true;
-      if (selectedFilter === "live") {
-        matchesFilter = liveKeySet.has(key) && !isQuestExpired(game.endsAt);
-      } else if (selectedFilter === "active") {
-        matchesFilter = Boolean(pinnedGameIds?.has(key));
-      } else if (selectedFilter === "popular") {
-        matchesFilter = Boolean(game.isPopular);
-      } else if (selectedFilter === "darwin") {
-        matchesFilter = game.executables.some((executable) => executable.os === "darwin");
-      } else if (selectedFilter === "win32") {
-        matchesFilter = game.executables.some((executable) => executable.os === "win32");
-      } else if (selectedFilter === "linux") {
-        matchesFilter = game.executables.some((executable) => executable.os === "linux");
+      if (!isRunning) {
+        if (selectedFilter === "live") {
+          matchesFilter = liveKeySet.has(key) && !isQuestExpired(game.endsAt);
+        } else if (selectedFilter === "active") {
+          matchesFilter = Boolean(pinnedGameIds?.has(key));
+        } else if (selectedFilter === "popular") {
+          matchesFilter = Boolean(game.isPopular);
+        } else if (selectedFilter === "darwin") {
+          matchesFilter = game.executables.some((executable) => executable.os === "darwin");
+        } else if (selectedFilter === "win32") {
+          matchesFilter = game.executables.some((executable) => executable.os === "win32");
+        } else if (selectedFilter === "linux") {
+          matchesFilter = game.executables.some((executable) => executable.os === "linux");
+        }
       }
 
       if (matchesFilter) {
@@ -344,8 +370,13 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       return false;
     });
 
-    if (query) {
-      result.sort((a, b) => {
+    result.sort((a, b) => {
+      // Running sessions always lead the list.
+      const aRunning = runningKeySet.has(gameKey(a));
+      const bRunning = runningKeySet.has(gameKey(b));
+      if (aRunning !== bRunning) return aRunning ? -1 : 1;
+
+      if (query) {
         const aQuest = Boolean(pinnedGameIds?.has(gameKey(a)));
         const bQuest = Boolean(pinnedGameIds?.has(gameKey(b)));
         if (aQuest && !bQuest) return -1;
@@ -356,12 +387,12 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         const bExact = b.name.toLowerCase() === query;
         if (aExact && !bExact) return -1;
         if (!aExact && bExact) return 1;
-        return 0;
-      });
-    }
+      }
+      return 0;
+    });
 
     return result;
-  }, [games, deferredQuery, selectedFilter, pinnedGameIds, liveKeySet]);
+  }, [games, deferredQuery, selectedFilter, pinnedGameIds, liveKeySet, runningKeySet]);
 
   const totalPages = Math.max(1, Math.ceil(filteredGames.length / pageSize));
   const validPage = Math.min(currentPage, totalPages);
@@ -776,14 +807,16 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                       <h2 className="truncate text-[12px] font-semibold leading-tight text-[var(--text-primary)]">
                         {game.name}
                       </h2>
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--text-secondary)]">
-                        <QuestOrb className="h-2.5 w-2.5 text-[var(--text-tertiary)]" />
-                        {game.questReward ||
-                          (isQuest
-                            ? formatDuration(durationFor(game, questDurationSeconds))
-                            : game.isPopular
-                              ? "Catalog"
-                              : "Custom")}
+                      <span className="inline-flex min-w-0 max-w-[52%] shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--text-secondary)]">
+                        <QuestOrb className="h-2.5 w-2.5 shrink-0 text-[var(--text-tertiary)]" />
+                        <span className="min-w-0 truncate" title={game.questReward || undefined}>
+                          {game.questReward ||
+                            (isQuest
+                              ? formatDuration(durationFor(game, questDurationSeconds))
+                              : game.isPopular
+                                ? "Catalog"
+                                : "Custom")}
+                        </span>
                       </span>
                     </div>
                     {game.questTitle && game.questTitle !== game.name && (

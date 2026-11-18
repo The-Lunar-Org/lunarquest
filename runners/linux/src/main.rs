@@ -1,6 +1,6 @@
 use std::env;
 use std::ffi::CString;
-use std::os::raw::{c_char, c_int, c_long, c_uint, c_ulong, c_void};
+use std::os::raw::{c_char, c_int, c_uint, c_ulong, c_void};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
@@ -109,7 +109,6 @@ type FnCopyArea = unsafe extern "C" fn(
     c_int,
     c_int,
 ) -> c_int;
-type FnFreePixmap = unsafe extern "C" fn(*mut c_void, c_ulong) -> c_int;
 type FnLoadQueryFont = unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut c_void;
 type FnSetFont = unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) -> c_int;
 type FnTextWidth = unsafe extern "C" fn(*mut c_void, *const c_char, c_int) -> c_int;
@@ -134,16 +133,11 @@ struct X11 {
     pixmap: c_ulong,
     gc: *mut c_void,
     font: *mut c_void,
-    open_display: FnOpenDisplay,
-    create_simple_window: FnCreateSimpleWindow,
-    store_name: FnStoreName,
-    map_window: FnMapWindow,
     flush: FnFlush,
     set_foreground: FnSetForeground,
     fill_rectangle: FnFillRectangle,
     draw_string: FnDrawString,
     copy_area: FnCopyArea,
-    set_font: FnSetFont,
     text_width: FnTextWidth,
     pending: FnPending,
     next_event: FnNextEvent,
@@ -259,16 +253,11 @@ impl X11 {
                 pixmap,
                 gc,
                 font,
-                open_display,
-                create_simple_window,
-                store_name,
-                map_window,
                 flush,
                 set_foreground: load_symbol(handle, b"XSetForeground\0")?,
                 fill_rectangle: load_symbol(handle, b"XFillRectangle\0")?,
                 draw_string: load_symbol(handle, b"XDrawString\0")?,
                 copy_area: load_symbol(handle, b"XCopyArea\0")?,
-                set_font: load_symbol(handle, b"XSetFont\0")?,
                 text_width: load_symbol(handle, b"XTextWidth\0")?,
                 pending: load_symbol(handle, b"XPending\0")?,
                 next_event: load_symbol(handle, b"XNextEvent\0")?,
@@ -313,8 +302,8 @@ impl X11 {
     }
 
     unsafe fn draw(&self, elapsed: u32, total: u32, title: &str, exec_name: &str, pid: u32) {
-        let w = WINDOW_W;
-        let h = WINDOW_H;
+        let w = WINDOW_W as i32;
+        let h = WINDOW_H as i32;
 
         self.fill(0, 0, w, h, BG);
 
@@ -353,7 +342,7 @@ impl X11 {
         let bar_y = cy + 80;
         let bar_w = cw - 24;
         self.fill(bar_x, bar_y, bar_w, 4, TRACK);
-        let fill_w = (bar_w as f32 * progress) as c_uint;
+        let fill_w = (bar_w as f32 * progress) as i32;
         if fill_w > 0 {
             self.fill(bar_x, bar_y, fill_w, 4, if complete { SUCCESS } else { WHITE });
         }
@@ -375,7 +364,7 @@ impl X11 {
         } else {
             format!("{}%", (progress * 100.0).round() as u32)
         };
-        self.text(&percent, bar_x + bar_w as c_int, bar_y + 20, TEXT_SECONDARY, true);
+        self.text(&percent, bar_x + bar_w, bar_y + 20, TEXT_SECONDARY, true);
 
         self.fill(cx + 12, cy + ch - 36, cw - 24, 1, CARD_BORDER);
         self.text(
@@ -393,8 +382,8 @@ impl X11 {
             self.gc,
             0,
             0,
-            w,
-            h,
+            w as c_uint,
+            h as c_uint,
             0,
             0,
         );
@@ -447,7 +436,7 @@ fn main() {
     let running = Arc::new(AtomicBool::new(true));
     let r = running.clone();
 
-    match unsafe { X11::open(&title) } {
+    match X11::open(&title) {
         Some(hud) => {
             let start = Instant::now();
             let pid = std::process::id();

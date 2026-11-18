@@ -90,8 +90,11 @@ import { durationFor, gameKey, orbsFromReward } from "./lib/games";
 import { isQuestExpired } from "./lib/activeQuests";
 import { recordLocalCompletion } from "./lib/ledger";
 
+// 15-minute quest + 2m30s buffer for Discord's batched heartbeat (the first tick can take ~90s).
+const DEFAULT_QUEST_DURATION_SECONDS = 17 * 60 + 30;
+
 const DEFAULT_SETTINGS: AppSettings = {
-  questDurationSeconds: 15 * 60,
+  questDurationSeconds: DEFAULT_QUEST_DURATION_SECONDS,
   customRegistryUrl: null,
   autoSyncRegistry: true,
 };
@@ -408,7 +411,9 @@ export const App: React.FC = () => {
       if (!Array.isArray(liveQuests)) return;
       const usable = liveQuests.filter((quest) => !isQuestExpired(quest.endsAt));
       if (usable.length === 0) {
-        setActiveQuests((previous) => previous.filter((quest) => !isQuestExpired(quest.endsAt)));
+        // The command answered with no current campaigns (all seeds expired, feeds down).
+        // Clear the bootstrap list so old popular entries never masquerade as active quests.
+        setActiveQuests([]);
         return;
       }
       const normalized = usable.map((quest) => ({
@@ -586,16 +591,21 @@ export const App: React.FC = () => {
       });
       showToast(`Emulation launched for "${game.name}".`, "success");
 
-      try {
-        await invoke<string>("connect_discord_ipc", {
-          clientId: game.id,
-          details: "Playing",
-          state: game.name,
-          startTimestamp: result.launched_at,
-          runnerPid: result.runner_pid,
-        });
-      } catch (error) {
-        console.warn("Auto IPC connect failed (Discord desktop may not be open):", error);
+      // On Windows Discord Quests use native process-table detection. Sending SET_ACTIVITY over
+      // discord-ipc-0 without a game SDK handshake can override/block that native quest heartbeat,
+      // so native Windows launches stay pure-process. IPC-only is an explicit user choice.
+      if (hostPlatform !== "win32") {
+        try {
+          await invoke<string>("connect_discord_ipc", {
+            clientId: game.id,
+            details: "Playing",
+            state: game.name,
+            startTimestamp: result.launched_at,
+            runnerPid: result.runner_pid,
+          });
+        } catch (error) {
+          console.warn("Auto IPC connect failed (Discord desktop may not be open):", error);
+        }
       }
 
       await refreshActiveGames();
@@ -622,6 +632,16 @@ export const App: React.FC = () => {
       showToast(`Stop failed: ${toErrorMessage(error)}`, "error");
     } finally {
       setIsStopping(false);
+    }
+  };
+
+  const handleExtendGame = async (execName: string, extraSeconds = 120) => {
+    try {
+      await invoke<ActiveGameRecord>("extend_emulated_game", { execName, extraSeconds });
+      showToast(`Extended "${execName}" by ${Math.round(extraSeconds / 60)} minutes.`, "success");
+      await refreshActiveGames();
+    } catch (error) {
+      showToast(`Extend failed: ${toErrorMessage(error)}`, "error");
     }
   };
 
@@ -692,16 +712,18 @@ export const App: React.FC = () => {
       execName,
       durationSeconds: durationFor(game, settings.questDurationSeconds),
     });
-    try {
-      await invoke<string>("connect_discord_ipc", {
-        clientId: game.id,
-        details: "Playing",
-        state: game.name,
-        startTimestamp: result.launched_at,
-        runnerPid: result.runner_pid,
-      });
-    } catch {
-      // Presence is best-effort; the runner still satisfies process detection.
+    if (hostPlatform !== "win32") {
+      try {
+        await invoke<string>("connect_discord_ipc", {
+          clientId: game.id,
+          details: "Playing",
+          state: game.name,
+          startTimestamp: result.launched_at,
+          runnerPid: result.runner_pid,
+        });
+      } catch {
+        // Presence is best-effort; the runner still satisfies process detection.
+      }
     }
     return { kind: "native", execName };
   };
@@ -1241,6 +1263,7 @@ export const App: React.FC = () => {
                   <ActiveQuestBar
                     activeGames={activeGames}
                     onStop={handleStopGame}
+                    onExtend={handleExtendGame}
                     onStopAll={handleStopAll}
                     isStopping={isStopping}
                     questDurationSeconds={settings.questDurationSeconds}

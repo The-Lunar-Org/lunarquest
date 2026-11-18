@@ -51,6 +51,26 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
         description:
           "Expired quests are filtered from live results, the 30-minute cache, and the offline lineup, so a stale cache can never resurrect an old campaign. No Discord user token is ever requested, read, or transmitted.",
       },
+      {
+        type: "fix",
+        description:
+          "Windows native Quests stay pure process detection: LunarQuest no longer opens an IPC SET_ACTIVITY connection for native win32 launches, so it can never override Discord's process-table quest heartbeat. IPC-only remains an explicit per-game choice.",
+      },
+      {
+        type: "fix",
+        description:
+          "Discord manifests with nested executable paths (for example world of warcraft/_forever_/wow.exe) materialise every parent folder inside the per-app sandbox with native Windows backslashes and exact filename casing.",
+      },
+      {
+        type: "ui",
+        description:
+          "The sandbox runner is now a compact 380x175 monochrome Mini-HUD: obsidian background, dark immersive titlebar, bottom-right unfocused placement, live title/binary/PID readout, and a 1s progress bar and timer.",
+      },
+      {
+        type: "fix",
+        description:
+          "Quest targets default to 17:30 (15m + 2m30s heartbeat buffer) with a one-click +2m extend, and running session cards are pinned above every Quests filter so an active quest can never vanish into an empty Queue (0) view.",
+      },
     ],
   },
   {
