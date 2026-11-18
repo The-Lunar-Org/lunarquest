@@ -35,6 +35,15 @@ interface UpdateModalProps {
   updater?: UseUpdaterReturn;
 }
 
+function semverGt(a: string, b: string): boolean {
+  const parse = (v: string) => v.replace(/^v/, "").split(".").map(Number);
+  const [aMaj = 0, aMin = 0, aPatch = 0] = parse(a);
+  const [bMaj = 0, bMin = 0, bPatch = 0] = parse(b);
+  if (aMaj !== bMaj) return aMaj > bMaj;
+  if (aMin !== bMin) return aMin > bMin;
+  return aPatch > bPatch;
+}
+
 export const UpdateModal: React.FC<UpdateModalProps> = ({
   isOpen,
   onClose,
@@ -54,12 +63,55 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       if (updater) {
         void updater.checkForUpdates();
       }
-      // Query the primary release channel (Cloudflare Pages CDN with GitHub fallback)
-      const rawJson = await invoke<string>("fetch_latest_github_release");
-      const data = JSON.parse(rawJson) as ReleaseInfo;
+
+      let data: ReleaseInfo | null = null;
+
+      // 1. Primary: Query the native Rust release channel
+      try {
+        const rawJson = await invoke<string>("fetch_latest_github_release");
+        data = JSON.parse(rawJson) as ReleaseInfo;
+      } catch {
+        // 2. Secondary: Direct web fetch from Cloudflare CDN releases manifest
+        try {
+          const res = await fetch("https://lunarquest.pages.dev/releases/latest.json");
+          if (res.ok) {
+            const manifest = (await res.json()) as {
+              version?: string;
+              notes?: string;
+              pub_date?: string;
+              platforms?: Record<string, { url?: string }>;
+            };
+            const version = manifest.version || "v1.7.0";
+            const assets: Array<{ name: string; browser_download_url: string; size: number }> = [];
+            if (manifest.platforms) {
+              for (const [_, p] of Object.entries(manifest.platforms)) {
+                if (p?.url) {
+                  const url = p.url;
+                  const name = url.split("/").pop() || "installer";
+                  assets.push({ name, browser_download_url: url, size: 0 });
+                }
+              }
+            }
+            data = {
+              tag_name: version.startsWith("v") ? version : `v${version}`,
+              name: `LunarQuest ${version}`,
+              body: manifest.notes || "Performance, stability updates, and new features.",
+              html_url: "https://lunarquest.pages.dev/downloads/",
+              published_at: manifest.pub_date || new Date().toISOString(),
+              assets,
+            };
+          }
+        } catch {
+          data = null;
+        }
+      }
+
+      if (!data) {
+        throw new Error("Unable to reach release channel.");
+      }
+
       setRelease(data);
-      const isNewer =
-        data.tag_name.replace(/^v/, "").trim() !== currentVersion.replace(/^v/, "").trim();
+      const isNewer = semverGt(data.tag_name, currentVersion);
       setHasUpdate(isNewer);
       setUnavailable(false);
     } catch {
@@ -145,19 +197,33 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               The release channel is unreachable or retired. Every quest, catalog sync, and local feature keeps
               working without it. No further network checks will run automatically.
             </p>
-            {openChangelog && (
+            <div className="mt-2.5 flex items-center gap-2">
               <Button
                 compact
-                className="mt-2"
-                icon={<History className="h-3 w-3" />}
+                variant="primary"
+                icon={<Download className="h-3 w-3" />}
                 onClick={() => {
-                  onClose();
-                  openChangelog();
+                  void openUrl("https://lunarquest.pages.dev/downloads/").catch(() =>
+                    window.open("https://lunarquest.pages.dev/downloads/", "_blank")
+                  );
                 }}
               >
-                Open version history
+                Open Downloads Page
               </Button>
-            )}
+              {openChangelog && (
+                <Button
+                  compact
+                  variant="ghost"
+                  icon={<History className="h-3 w-3" />}
+                  onClick={() => {
+                    onClose();
+                    openChangelog();
+                  }}
+                >
+                  Version history
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       )}

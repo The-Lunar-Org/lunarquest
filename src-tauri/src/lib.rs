@@ -761,43 +761,53 @@ async fn fetch_discord_detectable_games(handle: AppHandle, force_refresh: Option
 #[tauri::command]
 async fn fetch_latest_github_release() -> Result<String, String> {
     let client = reqwest::Client::builder()
-        .user_agent(format!("LunarQuest-Desktop-App/{} (macOS/Darwin)", env!("CARGO_PKG_VERSION")))
-        .timeout(Duration::from_secs(5))
+        .user_agent(format!(
+            "LunarQuest-Desktop-App/{} ({})",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS
+        ))
+        .timeout(Duration::from_secs(6))
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
-    // Primary: Fast zero-auth CDN manifest from Cloudflare Pages releases
-    let pages_url = "https://lunarquest.pages.dev/releases/latest.json";
-    if let Ok(text) = fetch_text_limited(&client, pages_url, MAX_FEED_BYTES).await {
-        if let Ok(manifest) = serde_json::from_str::<serde_json::Value>(&text) {
-            let version = manifest.get("version").and_then(|v| v.as_str()).unwrap_or("v1.6.1");
-            let notes = manifest.get("notes").and_then(|v| v.as_str()).unwrap_or("Performance and reliability updates.");
-            let pub_date = manifest.get("pub_date").and_then(|v| v.as_str()).unwrap_or("");
-            let mut assets = Vec::new();
+    // Primary & Fallback CDN manifests from Cloudflare Pages releases
+    let cdn_endpoints = [
+        "https://lunarquest.pages.dev/releases/latest.json",
+        "https://lunarquest.pages.dev/releases/manifest.json",
+    ];
 
-            if let Some(platforms) = manifest.get("platforms").and_then(|p| p.as_object()) {
-                for (_target, data) in platforms {
-                    if let Some(url) = data.get("url").and_then(|u| u.as_str()) {
-                        let filename = url.rsplit('/').next().unwrap_or("installer");
-                        assets.push(serde_json::json!({
-                            "name": filename,
-                            "browser_download_url": url,
-                            "size": 0
-                        }));
+    for pages_url in cdn_endpoints {
+        if let Ok(text) = fetch_text_limited(&client, pages_url, MAX_FEED_BYTES).await {
+            if let Ok(manifest) = serde_json::from_str::<serde_json::Value>(&text) {
+                let version = manifest.get("version").and_then(|v| v.as_str()).unwrap_or("v1.7.0");
+                let notes = manifest.get("notes").and_then(|v| v.as_str()).unwrap_or("Performance and reliability updates.");
+                let pub_date = manifest.get("pub_date").and_then(|v| v.as_str()).unwrap_or("");
+                let mut assets = Vec::new();
+
+                if let Some(platforms) = manifest.get("platforms").and_then(|p| p.as_object()) {
+                    for (_target, data) in platforms {
+                        if let Some(url) = data.get("url").and_then(|u| u.as_str()) {
+                            let filename = url.rsplit('/').next().unwrap_or("installer");
+                            assets.push(serde_json::json!({
+                                "name": filename,
+                                "browser_download_url": url,
+                                "size": 0
+                            }));
+                        }
                     }
                 }
+
+                let release_info = serde_json::json!({
+                    "tag_name": if version.starts_with('v') { version.to_string() } else { format!("v{}", version) },
+                    "name": format!("LunarQuest {}", version),
+                    "body": notes,
+                    "html_url": "https://lunarquest.pages.dev/downloads/",
+                    "published_at": pub_date,
+                    "assets": assets
+                });
+
+                return Ok(release_info.to_string());
             }
-
-            let release_info = serde_json::json!({
-                "tag_name": if version.starts_with('v') { version.to_string() } else { format!("v{}", version) },
-                "name": format!("LunarQuest {}", version),
-                "body": notes,
-                "html_url": "https://lunarquest.pages.dev/downloads/",
-                "published_at": pub_date,
-                "assets": assets
-            });
-
-            return Ok(release_info.to_string());
         }
     }
 

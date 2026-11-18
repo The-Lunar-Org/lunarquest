@@ -50,10 +50,7 @@ const PERIODIC_INTERVAL_MS = 4 * 60 * 60 * 1_000; // 4 hours
 
 export function isPackaged(): boolean {
   if (import.meta.env.DEV) return false;
-  if (!isTauriRuntime()) return false;
-  if (typeof window === "undefined") return false;
-  const { hostname } = window.location;
-  return !["localhost", "127.0.0.1"].includes(hostname);
+  return isTauriRuntime();
 }
 
 function formatError(err: unknown): string {
