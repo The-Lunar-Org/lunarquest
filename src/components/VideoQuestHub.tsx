@@ -133,6 +133,110 @@ export const VideoQuestHub: React.FC = () => {
         </div>
       </header>
 
+      {/* Signal interceptor schematic — bespoke vector topology of the away-shield. */}
+      <section className="sig-interceptor surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
+          <div>
+            <div className="section-label">Signal interceptor</div>
+            <p className="mt-1 text-[10.5px] text-[var(--text-secondary)]">
+              Away-pause, visibility, and audio signals are intercepted locally before they reach the quest validator.
+            </p>
+          </div>
+          <span className="flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1 font-mono text-[8.5px] uppercase tracking-[0.08em] text-[var(--text-secondary)]">
+            <span className="sig-node h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" />
+            Live interception
+          </span>
+        </div>
+        <div className="p-4">
+          <svg
+            viewBox="0 0 640 150"
+            className="h-auto w-full text-[var(--text-secondary)]"
+            fill="none"
+            role="img"
+            aria-label="Signal interceptor diagram: Discord tab to interceptor to quest validator to reward credit"
+          >
+            <defs>
+              <marker id="sig-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+                <path d="M0 0 L8 4 L0 8 Z" fill="currentColor" fillOpacity="0.55" />
+              </marker>
+            </defs>
+
+            <path
+              d="M118 75 H218 M262 75 H362 M406 75 H506"
+              stroke="currentColor"
+              strokeOpacity="0.32"
+              strokeWidth="1"
+              markerEnd="url(#sig-arrow)"
+              className="sig-flow"
+            />
+
+            {/* Node 1 — Discord tab */}
+            <rect x="18" y="47" width="100" height="56" rx="7" stroke="currentColor" strokeOpacity="0.22" strokeWidth="1" fill="currentColor" fillOpacity="0.03" />
+            <circle cx="40" cy="68" r="7" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1" />
+            <path d="M37 68 l3 2.5 4-5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+            <rect x="54" y="63" width="52" height="4" rx="2" fill="currentColor" fillOpacity="0.45" />
+            <rect x="54" y="72" width="36" height="3" rx="1.5" fill="currentColor" fillOpacity="0.2" />
+            <rect x="30" y="86" width="76" height="3" rx="1.5" fill="currentColor" fillOpacity="0.14" />
+            <text x="68" y="118" textAnchor="middle" fill="currentColor" fillOpacity="0.55" fontSize="8" fontFamily="monospace" letterSpacing="1.2">
+              DISCORD TAB
+            </text>
+
+            {/* Node 2 — interceptor */}
+            <rect x="222" y="37" width="40" height="76" rx="7" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1" fill="currentColor" fillOpacity="0.05" />
+            <circle cx="242" cy="56" r="3.5" fill="currentColor" className="sig-node" />
+            <circle cx="242" cy="75" r="3.5" fill="currentColor" className="sig-node" />
+            <circle cx="242" cy="94" r="3.5" fill="currentColor" className="sig-node" />
+            <text x="242" y="128" textAnchor="middle" fill="currentColor" fillOpacity="0.7" fontSize="8" fontFamily="monospace" letterSpacing="1.2">
+              INTERCEPTOR
+            </text>
+
+            <path d="M138 34 C 160 22, 196 22, 218 34" stroke="currentColor" strokeOpacity="0.22" strokeWidth="0.8" strokeDasharray="2 3" />
+            <path d="M266 34 C 296 20, 348 20, 378 34" stroke="currentColor" strokeOpacity="0.22" strokeWidth="0.8" strokeDasharray="2 3" />
+            <text x="168" y="16" textAnchor="middle" fill="currentColor" fillOpacity="0.5" fontSize="7.5" fontFamily="monospace" letterSpacing="0.8">
+              pause() blocked
+            </text>
+            <text x="322" y="16" textAnchor="middle" fill="currentColor" fillOpacity="0.5" fontSize="7.5" fontFamily="monospace" letterSpacing="0.8">
+              hidden = false
+            </text>
+
+            {/* Node 3 — validator */}
+            <rect x="366" y="47" width="40" height="56" rx="7" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1" fill="currentColor" fillOpacity="0.04" />
+            <path d="M386 62 v26 M379 81 l7 8 7-8" stroke="currentColor" strokeOpacity="0.8" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+            <text x="386" y="118" textAnchor="middle" fill="currentColor" fillOpacity="0.55" fontSize="8" fontFamily="monospace" letterSpacing="1.2">
+              VALIDATOR
+            </text>
+
+            {/* Node 4 — reward credit */}
+            <rect x="510" y="47" width="112" height="56" rx="7" stroke="currentColor" strokeOpacity="0.22" strokeWidth="1" fill="currentColor" fillOpacity="0.03" />
+            <circle cx="534" cy="75" r="11" stroke="currentColor" strokeOpacity="0.5" strokeWidth="1" />
+            <path d="M529 75 l3.5 3.5 6.5-7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+            <rect x="554" y="66" width="52" height="4" rx="2" fill="currentColor" fillOpacity="0.45" />
+            <rect x="554" y="76" width="34" height="3" rx="1.5" fill="currentColor" fillOpacity="0.2" />
+            <text x="566" y="118" textAnchor="middle" fill="currentColor" fillOpacity="0.55" fontSize="8" fontFamily="monospace" letterSpacing="1.2">
+              CREDIT 100%
+            </text>
+          </svg>
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono text-[8.5px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" />
+              pause intercepted
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" />
+              visibility spoofed
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" />
+              audio muted
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full border border-[var(--border-strong)]" />
+              playback 1.0x untouched
+            </span>
+          </div>
+        </div>
+      </section>
+
       <section className="surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
           <div>

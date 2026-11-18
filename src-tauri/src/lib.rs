@@ -565,28 +565,146 @@ async fn connect_discord_ipc(
 }
 
 #[tauri::command]
-async fn set_larp_activity(payload: ActivityPayload) -> Result<String, String> {
+async fn set_larp_activity(payload: serde_json::Value) -> Result<String, String> {
+    // Gracefully handle either camelCase or snake_case without ever failing on duplicate keys
+    let sanitized_value = if let serde_json::Value::Object(mut map) = payload {
+        if map.contains_key("clientId") && map.contains_key("client_id") {
+            let snake_val = map.remove("client_id");
+            if map.get("clientId").map_or(true, |v| v.as_str().map_or(false, |s| s.trim().is_empty())) {
+                if let Some(v) = snake_val {
+                    map.insert("clientId".to_string(), v);
+                }
+            }
+        }
+        if map.contains_key("activityType") && map.contains_key("activity_type") {
+            let snake_val = map.remove("activity_type");
+            if map.get("activityType").map_or(true, |v| v.is_null()) {
+                if let Some(v) = snake_val {
+                    map.insert("activityType".to_string(), v);
+                }
+            }
+        }
+        if map.contains_key("activityType") && map.contains_key("type") {
+            let snake_val = map.remove("type");
+            if map.get("activityType").map_or(true, |v| v.is_null()) {
+                if let Some(v) = snake_val {
+                    map.insert("activityType".to_string(), v);
+                }
+            }
+        }
+        if map.contains_key("largeImageKey") && map.contains_key("large_image_key") {
+            let snake_val = map.remove("large_image_key");
+            if map.get("largeImageKey").map_or(true, |v| v.is_null() || v.as_str().map_or(false, |s| s.trim().is_empty())) {
+                if let Some(v) = snake_val {
+                    map.insert("largeImageKey".to_string(), v);
+                }
+            }
+        }
+        if map.contains_key("largeImageText") && map.contains_key("large_image_text") {
+            let snake_val = map.remove("large_image_text");
+            if map.get("largeImageText").map_or(true, |v| v.is_null() || v.as_str().map_or(false, |s| s.trim().is_empty())) {
+                if let Some(v) = snake_val {
+                    map.insert("largeImageText".to_string(), v);
+                }
+            }
+        }
+        if map.contains_key("smallImageKey") && map.contains_key("small_image_key") {
+            let snake_val = map.remove("small_image_key");
+            if map.get("smallImageKey").map_or(true, |v| v.is_null() || v.as_str().map_or(false, |s| s.trim().is_empty())) {
+                if let Some(v) = snake_val {
+                    map.insert("smallImageKey".to_string(), v);
+                }
+            }
+        }
+        if map.contains_key("smallImageText") && map.contains_key("small_image_text") {
+            let snake_val = map.remove("small_image_text");
+            if map.get("smallImageText").map_or(true, |v| v.is_null() || v.as_str().map_or(false, |s| s.trim().is_empty())) {
+                if let Some(v) = snake_val {
+                    map.insert("smallImageText".to_string(), v);
+                }
+            }
+        }
+        if map.contains_key("startTimestamp") && map.contains_key("start_timestamp") {
+            let snake_val = map.remove("start_timestamp");
+            if map.get("startTimestamp").map_or(true, |v| v.is_null()) {
+                if let Some(v) = snake_val {
+                    map.insert("startTimestamp".to_string(), v);
+                }
+            }
+        }
+        if map.contains_key("endTimestamp") && map.contains_key("end_timestamp") {
+            let snake_val = map.remove("end_timestamp");
+            if map.get("endTimestamp").map_or(true, |v| v.is_null()) {
+                if let Some(v) = snake_val {
+                    map.insert("endTimestamp".to_string(), v);
+                }
+            }
+        }
+        if map.contains_key("partyCurrent") && map.contains_key("party_current") {
+            let snake_val = map.remove("party_current");
+            if map.get("partyCurrent").map_or(true, |v| v.is_null()) {
+                if let Some(v) = snake_val {
+                    map.insert("partyCurrent".to_string(), v);
+                }
+            }
+        }
+        if map.contains_key("partyMax") && map.contains_key("party_max") {
+            let snake_val = map.remove("party_max");
+            if map.get("partyMax").map_or(true, |v| v.is_null()) {
+                if let Some(v) = snake_val {
+                    map.insert("partyMax".to_string(), v);
+                }
+            }
+        }
+        if map.contains_key("socketSlot") && map.contains_key("socket_slot") {
+            let snake_val = map.remove("socket_slot");
+            if map.get("socketSlot").map_or(true, |v| v.is_null()) {
+                if let Some(v) = snake_val {
+                    map.insert("socketSlot".to_string(), v);
+                }
+            }
+        }
+        serde_json::Value::Object(map)
+    } else {
+        payload
+    };
+
+    let payload: ActivityPayload = serde_json::from_value(sanitized_value)
+        .map_err(|e| format!("Invalid activity payload: {}", e))?;
+
     let mut sanitized = payload;
 
-    // Auto-resolve client_id if missing, empty, or not a valid snowflake
+    // Auto-resolve client_id if missing, empty, or not a valid snowflake, or if Space Marine 2 ID was passed
     let raw_client_id = sanitized.client_id.trim();
-    let client_id = if raw_client_id.is_empty()
+    let is_space_marine = raw_client_id == "1261405904797044819";
+    let is_gta_vi = sanitized.name.as_deref().map_or(false, |n| {
+        let n_lower = n.trim().to_lowercase();
+        n_lower.contains("grand theft auto vi") || n_lower == "gta vi" || n_lower == "gta 6"
+    });
+
+    let client_id = if is_space_marine
+        || is_gta_vi
+        || raw_client_id.is_empty()
         || raw_client_id.len() < 17
         || raw_client_id.len() > 20
         || !raw_client_id.chars().all(|c| c.is_ascii_digit())
     {
-        // Try looking up the game name in our 25,296 detectable catalog
-        let matched = sanitized.name.as_deref().and_then(|name| {
-            let trimmed = name.trim();
-            if trimmed.is_empty() {
-                return None;
-            }
-            detectable_games::bundled_baseline()
-                .into_iter()
-                .find(|g| g.name.eq_ignore_ascii_case(trimmed))
-                .map(|g| g.id)
-        });
-        matched.unwrap_or_else(|| discord_ipc::DEFAULT_FALLBACK_CLIENT_ID.to_string())
+        if is_gta_vi {
+            "1445160676522856458".to_string()
+        } else {
+            // Try looking up the game name in our 25,296 detectable catalog
+            let matched = sanitized.name.as_deref().and_then(|name| {
+                let trimmed = name.trim();
+                if trimmed.is_empty() {
+                    return None;
+                }
+                detectable_games::bundled_baseline()
+                    .into_iter()
+                    .find(|g| g.name.eq_ignore_ascii_case(trimmed))
+                    .map(|g| g.id)
+            });
+            matched.unwrap_or_else(|| discord_ipc::DEFAULT_FALLBACK_CLIENT_ID.to_string())
+        }
     } else {
         raw_client_id.to_string()
     };
@@ -992,7 +1110,7 @@ async fn submit_in_app_report(
     let mut dispatched = false;
     let mut remote_ticket: Option<String> = None;
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.7.3")
+        .user_agent("LunarQuest-Desktop-App/1.8.1")
         .timeout(std::time::Duration::from_secs(4))
         .build()
     {
@@ -1279,7 +1397,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.7.3"
+        "version": "v1.8.1"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());

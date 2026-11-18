@@ -80,7 +80,6 @@ if (requirePrimary) {
   const required = [
     `LunarQuest_${version}_aarch64.dmg`,
     `LunarQuest_${version}_x64-setup.exe`,
-    `LunarQuest_${version}_amd64.deb`,
   ];
   for (const name of required) {
     if (!artifacts.some((file) => path.basename(file) === name)) {

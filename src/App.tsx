@@ -31,9 +31,6 @@ const ActiveQuestBar = lazy(() =>
 const ChangelogModal = lazy(() =>
   import("./components/ChangelogModal").then((module) => ({ default: module.ChangelogModal }))
 );
-const DirectIpcController = lazy(() =>
-  import("./components/DirectIpcController").then((module) => ({ default: module.DirectIpcController }))
-);
 const DiscordSupportModal = lazy(() =>
   import("./components/DiscordSupportModal").then((module) => ({ default: module.DiscordSupportModal }))
 );
@@ -1440,17 +1437,6 @@ export const App: React.FC = () => {
         return <VideoQuestHub />;
       case "leaderboard":
         return <LeaderboardHub />;
-      case "ipc":
-        return (
-          <DirectIpcController
-            ipcStatus={ipcStatus}
-            onConnectIpc={handleConnectIpc}
-            onDisconnectIpc={handleDisconnectIpc}
-            isConnecting={isConnectingIpc}
-            prefillClientId={selectedIpcGame?.id}
-            prefillGameName={selectedIpcGame?.name}
-          />
-        );
       case "larp":
         return (
           <LarpStudio
@@ -1460,6 +1446,7 @@ export const App: React.FC = () => {
             preferredSocketSlot={preferredSocketSlot}
             onSelectSocketSlot={setPreferredSocketSlot}
             prefillGame={selectedIpcGame}
+            activeQuests={activeQuests}
           />
         );
       case "runners":
@@ -1504,7 +1491,19 @@ export const App: React.FC = () => {
         onOpenSettings={() => openSettings("appearance")}
         onOpenHelp={() => setIsOnboardingModalOpen(true)}
         onOpenChangelog={() => setIsChangelogModalOpen(true)}
+        onOpenUpdate={() => setIsUpdateModalOpen(true)}
+        updateReady={
+          updater.state.phase === "available" || updater.state.phase === "downloaded"
+        }
+        updateVersion={
+          updater.state.phase === "available" || updater.state.phase === "downloaded"
+            ? updater.state.version
+            : null
+        }
         activeCount={activeGames.length + (ipcFallback ? 1 : 0)}
+        activeSessionLabel={
+          activeGames.length > 0 ? activeGames[0].game_name : ipcFallback?.game_name ?? null
+        }
         ipcConnected={ipcStatus?.is_connected ?? false}
         discordRunning={clientReport?.anyRunning ?? (discordOnline || (ipcStatus?.is_connected ?? false))}
         clientLabel={clientReport?.summary ?? null}
@@ -1608,6 +1607,7 @@ export const App: React.FC = () => {
             onClose={() => setIsUpdateModalOpen(false)}
             currentVersion={CURRENT_VERSION}
             openChangelog={() => setIsChangelogModalOpen(true)}
+            updater={updater}
           />
         </Suspense>
       )}

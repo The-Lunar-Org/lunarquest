@@ -2,13 +2,11 @@ import React, { useEffect, useState } from "react";
 import {
   Check,
   Copy,
-  HardDrive,
   Layers,
-  Monitor,
   Play,
   Square,
-  Terminal,
 } from "lucide-react";
+import { AppleIcon, LinuxIcon, WindowsIcon } from "./brand/ConsoleIcons";
 import { usePlatform } from "../platform/PlatformProvider";
 
 interface RunnerEntry {
@@ -43,8 +41,8 @@ const RUNNERS: RunnerEntry[] = [
     format: "PE32+ executable",
     binary: "lunarquest-runner-windows.exe",
     description: "Native Win32 GUI process for Windows 10 and 11. Registers a real window and process entry.",
-    command: 'lunarquest-runner-windows.exe --title "Warhammer 40,000: Space Marine 2"',
-    icon: Monitor,
+    command: 'lunarquest-runner-windows.exe --title "Grand Theft Auto VI"',
+    icon: WindowsIcon,
   },
   {
     id: "mac",
@@ -53,8 +51,8 @@ const RUNNERS: RunnerEntry[] = [
     format: "ARM64 Mach-O",
     binary: "lunarquest-runner-darwin",
     description: "Apple Silicon binary embedded into a generated application bundle with a custom Info.plist.",
-    command: './lunarquest-runner-darwin --title "Space Marine 2"',
-    icon: HardDrive,
+    command: './lunarquest-runner-darwin --title "Grand Theft Auto VI"',
+    icon: AppleIcon,
   },
   {
     id: "linux",
@@ -63,8 +61,8 @@ const RUNNERS: RunnerEntry[] = [
     format: "Static ELF",
     binary: "lunarquest-runner-linux",
     description: "Statically linked Musl binary for X11 and Wayland sessions across Linux distributions.",
-    command: './lunarquest-runner-linux --title "Space Marine 2"',
-    icon: Terminal,
+    command: './lunarquest-runner-linux --title "Grand Theft Auto VI"',
+    icon: LinuxIcon,
   },
 ];
 
@@ -184,6 +182,8 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
     }
   };
 
+  const [platformFilter, setPlatformFilter] = useState<"all" | "windows" | "macos" | "linux">("all");
+
   const stopTest = async (runner: RunnerEntry, test: RunnerTest) => {
     if (onTestStop) await onTestStop(test.execName).catch(() => undefined);
     setTests((current) => {
@@ -193,9 +193,13 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
     });
   };
 
+  const displayedRunners = RUNNERS.filter(
+    (runner) => platformFilter === "all" || runner.platform === platformFilter
+  );
+
   return (
     <div className="space-y-4">
-      <header className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-3">
+      <header className="flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="section-label flex items-center gap-1.5">
             <Layers className="h-3 w-3" />
@@ -208,14 +212,29 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
             Native compiled companions create real process and window entries for Discord detection.
           </p>
         </div>
-        <span className="flex shrink-0 items-center gap-1.5 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" />
-          3 verified builds
-        </span>
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="w-[140px]">
+            <select
+              value={platformFilter}
+              onChange={(e) => setPlatformFilter(e.target.value as any)}
+              className="ui-select"
+              aria-label="Filter runners by platform"
+            >
+              <option value="all">All platforms</option>
+              <option value="windows">Windows</option>
+              <option value="macos">macOS</option>
+              <option value="linux">Linux</option>
+            </select>
+          </div>
+          <span className="flex shrink-0 items-center gap-1.5 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" />
+            {displayedRunners.length} verified
+          </span>
+        </div>
       </header>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        {RUNNERS.map((runner) => {
+        {displayedRunners.map((runner) => {
           const isHost = runner.platform === actualOs;
           const test = tests[runner.id];
           const uptime = test ? Math.floor((now - test.startedAt) / 1000) : 0;
@@ -271,7 +290,7 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
                       <span className="text-white/80">{runner.binary}</span>
                       <span className="text-white/35"> --title </span>
                       <span className="text-white/60">
-                        "{runner.platform === "windows" ? "Warhammer 40,000: Space Marine 2" : "Space Marine 2"}"
+                        "Grand Theft Auto VI"
                       </span>
                     </code>
                   </div>

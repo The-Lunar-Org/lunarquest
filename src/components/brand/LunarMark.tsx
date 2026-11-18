@@ -5,6 +5,10 @@ interface LunarMarkProps {
   className?: string;
 }
 
+/**
+ * LunarQuest crescent mark: a razor-sharp waxing crescent inside an
+ * architectural hex-frame. 1.5px hairline geometry, monochrome only.
+ */
 export const LunarMark: React.FC<LunarMarkProps> = ({ size = 24, className = "" }) => (
   <svg
     width={size}
@@ -15,18 +19,31 @@ export const LunarMark: React.FC<LunarMarkProps> = ({ size = 24, className = "" 
     aria-label="LunarQuest"
     className={className}
   >
-    <rect x="0.5" y="0.5" width="31" height="31" rx="6.5" stroke="currentColor" strokeOpacity="0.16" />
     <path
-      d="M16 5.25 25.6 10.75v10.5L16 26.75 6.4 21.25v-10.5L16 5.25Z"
+      d="M16 3.75 26.25 9.375v13.25L16 28.25 5.75 22.625V9.375L16 3.75Z"
       stroke="currentColor"
-      strokeOpacity="0.32"
-      strokeWidth="1.1"
+      strokeOpacity="0.28"
+      strokeWidth="1"
+      strokeLinejoin="round"
     />
     <path
-      d="M20.34 10.12a7.45 7.45 0 1 0 0 11.76 8.3 8.3 0 0 1 0-11.76Z"
+      d="M16 6.6 23.4 10.8v10.4L16 25.4 8.6 21.2V10.8L16 6.6Z"
+      stroke="currentColor"
+      strokeOpacity="0.14"
+      strokeWidth="0.75"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M19.9 9.55a8.2 8.2 0 1 0 0 12.9 9.1 9.1 0 0 1 0-12.9Z"
       fill="currentColor"
     />
-    <path d="M22.7 7.25v3.6M20.9 9.05h3.6" stroke="currentColor" strokeOpacity="0.72" strokeWidth="1.1" />
+    <path
+      d="M23.4 7.1v4.4M21.2 9.3h4.4"
+      stroke="currentColor"
+      strokeOpacity="0.85"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+    />
   </svg>
 );
 
@@ -35,7 +52,7 @@ interface WordmarkProps {
 }
 
 export const Wordmark: React.FC<WordmarkProps> = ({ className = "" }) => (
-  <span className={`font-sans text-[13px] font-semibold tracking-[0.04em] ${className}`}>
+  <span className={`font-sans text-[13px] font-semibold tracking-[0.02em] ${className}`}>
     LunarQuest
   </span>
 );
