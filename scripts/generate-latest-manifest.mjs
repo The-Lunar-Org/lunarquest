@@ -34,6 +34,17 @@ const TARGET_ASSET_PATTERNS = {
 
 function findFile(patterns) {
   for (const pattern of patterns) {
+    // Prefer the file matching the current version
+    const versionMatch = files.find(
+      (name) =>
+        name.includes(pkg.version) &&
+        name.includes(pattern) &&
+        !name.endsWith(".sig") &&
+        !name.endsWith(".txt") &&
+        !name.endsWith(".json")
+    );
+    if (versionMatch) return versionMatch;
+
     const found = files.find(
       (name) => name.includes(pattern) && !name.endsWith(".sig") && !name.endsWith(".txt") && !name.endsWith(".json")
     );
