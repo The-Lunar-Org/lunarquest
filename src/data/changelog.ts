@@ -14,15 +14,56 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.6.0";
+export const CURRENT_VERSION = "1.6.1";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.6.1",
+    title: "Auto-Updater CDN Resiliency & Quest Title Localization",
+    date: "November 18, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Hardened in-app auto-updater endpoints against private repository 404s with zero-auth Cloudflare Pages CDN distribution, resolved regional CJK title leakage in live Discord feeds, and added duplicate quest differentiation.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Fixed Software Update modal falsely showing 'Offline / Self-Contained Mode' by routing checks directly to Cloudflare Pages CDN /releases/latest.json with automatic manifest synthesis from verified binaries.",
+      },
+      {
+        type: "security",
+        description:
+          "Configured full Tauri v2 updater capabilities (updater:allow-check, updater:allow-download-and-install, process:allow-restart) and createUpdaterArtifacts bundle pipeline.",
+      },
+      {
+        type: "feat",
+        description:
+          "Enforced English (en-US) locale and Accept-Language on live Discord quest ingestion; added dual-layer Rust and client-side title normalization to sanitize regional CJK strings into clean catalog titles with [JP / Regional] badges.",
+      },
+      {
+        type: "ui",
+        description:
+          "Deduplicated and distinguished simultaneous quests for the same game with [ GAMEPLAY ] and [ VIDEO QUEST ] task-type pills and prominent reward subtitles; deduplicated top Hero Banner headlines.",
+      },
+      {
+        type: "fix",
+        description:
+          "Resolved missing quest artwork from Discord campaign assets (game_tile, hero, logotype) with clean monochrome SVG initials fallback, completely eliminating generic blue Discord placeholders.",
+      },
+      {
+        type: "web",
+        description:
+          "Updated Cloudflare Pages landing showcase with crisp cropped v1.6.0 desktop window views across Live Quests, Video Shield, Process Topology, and Native Runners.",
+      },
+    ],
+  },
   {
     version: "1.6.0",
     title: "Production Auto-Updater & Signed Distribution",
     date: "November 18, 2026",
     releaseType: "major",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Integrated the official Tauri v2 auto-updater engine with background startup checks, 4-hour periodic intervals, cryptographic Minisign signature verification, and a custom monochrome notification toast and Settings panel.",
     highlights: [

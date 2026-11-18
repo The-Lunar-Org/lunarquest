@@ -59,6 +59,13 @@ if (fs.existsSync(logoSource)) {
   fs.copyFileSync(logoSource, path.join(publicRoot, "logo.png"));
 }
 
+const previewSource = path.join(root, "public", "preview");
+const previewTarget = path.join(publicRoot, "preview");
+if (fs.existsSync(previewSource)) {
+  fs.mkdirSync(previewTarget, { recursive: true });
+  fs.cpSync(previewSource, previewTarget, { recursive: true });
+}
+
 buildLegalDocs(publicRoot);
 
 console.log("Cloudflare Pages output prepared in cloudflare-web/sites/main.");

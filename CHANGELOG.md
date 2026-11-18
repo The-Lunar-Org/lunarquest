@@ -20,10 +20,21 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.5.8` (Safe Pace Mode, clean launch footprint, and natural session timing)
 * `1.5.9` (Release integrity, live downloads, and cold-start catalog)
 * `1.6.0` (Production auto-updater, Minisign-signed distribution, and monochrome update center)
+* `1.6.1` (Auto-updater CDN resiliency, CJK quest title normalization, and duplicate quest differentiation)
 
 ---
 
-## [1.6.0] - 2026-11-18 (Current Release)
+## [1.6.1] - 2026-11-18 (Current Release)
+### Fixes & Hardening
+- **Auto-Updater CDN Resiliency**: Fixed Software Update modal falsely showing "Offline / Self-Contained Mode" by routing checks directly to Cloudflare Pages CDN `/releases/latest.json` with dynamic manifest fallback and explicit Tauri capabilities (`updater:allow-check`, `updater:allow-download-and-install`). Shows "Up to date" when current. [FIX]
+- **Discord Quests Localization**: Enforced English (`en-US`) locale and `Accept-Language` headers on quest ingestion; added dual-layer Rust and client-side title normalization to sanitize regional CJK strings into clean catalog titles with subtle `[JP / Regional]` badges. [FEAT]
+- **Duplicate Quest Differentiation**: Deduplicated and distinguished simultaneous quests for the same game (e.g. Minecraft) with `[ GAMEPLAY ]` and `[ VIDEO QUEST ]` task-type pills and prominent reward subtitles. Deduplicated top Hero Banner headlines. [UI]
+- **Fallback Quest Artwork**: Resolved missing quest icons from Discord campaign assets (`game_tile`, `hero`, `logotype`) with clean monochrome vector initials instead of generic blue placeholders. [FIX]
+- **Landing Showcase Overhaul**: Updated Cloudflare Pages landing showcase with crisp 1px hairline monochrome window frames displaying real cropped v1.6.0 desktop views across Live Quests, Video Shield, Process Topology, and Native Runners. [WEB]
+
+---
+
+## [1.6.0] - 2026-11-18
 ### Features
 - **Production Auto-Updater Engine**: Integrated `@tauri-apps/plugin-updater` and `@tauri-apps/plugin-process` with background startup checks (5s delay), 4-hour periodic intervals, and manual triggers. [FEAT]
 - **Minisign Cryptographic Verification**: Updates are signed with Minisign cryptography to guarantee untampered, authentic binary distribution. [FEAT]

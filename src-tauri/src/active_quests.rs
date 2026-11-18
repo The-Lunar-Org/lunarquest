@@ -427,12 +427,29 @@ fn parse_feed_item(item: &Value, now: i64) -> Option<ActiveQuest> {
     let starts_at = config
         .and_then(|value| pick_date(value, START_KEYS))
         .or_else(|| pick_date(item, START_KEYS));
+    let quest_id = pick_str(item, &["id", "quest_id", "questId"]);
     let icon_hash = game
         .and_then(|value| pick_str(value, &["icon_hash", "iconHash"]))
         .or_else(|| pick_str(item, &["icon_hash", "iconHash"]));
-    let icon_url = game
+    let mut icon_url = game
         .and_then(|value| pick_str(value, &["icon_url", "iconUrl"]))
         .or_else(|| pick_str(item, &["icon_url", "iconUrl", "image", "image_url"]));
+
+    // If icon_url is empty, check application icon or quest campaign assets (game_tile, hero, logotype)
+    if icon_url.is_none() {
+        if let Some(hash) = icon_hash.as_ref() {
+            if !id.is_empty() {
+                icon_url = Some(format!("https://cdn.discordapp.com/app-icons/{}/{}.png", id, hash));
+            }
+        }
+    }
+    if icon_url.is_none() {
+        let assets = config.and_then(|v| v.get("assets")).or_else(|| item.get("assets"));
+        let asset_hash = assets.and_then(|v| pick_str(v, &["game_tile", "gameTile", "hero", "logotype"]));
+        if let (Some(qid), Some(ahash)) = (&quest_id, asset_hash) {
+            icon_url = Some(format!("https://cdn.discordapp.com/quest-assets/{}/{}.png", qid, ahash));
+        }
+    }
     let publisher = messages
         .and_then(|value| pick_str(value, &["game_publisher", "gamePublisher"]))
         .filter(|publisher| !publisher.eq_ignore_ascii_case("discord"));
@@ -508,15 +525,30 @@ fn find_arrays(root: &Value) -> Vec<&Vec<Value>> {
     arrays
 }
 
+pub fn has_cjk(s: &str) -> bool {
+    s.chars().any(|c| matches!(c,
+        '\u{2E80}'..='\u{2FD5}' |
+        '\u{3000}'..='\u{303F}' |
+        '\u{3040}'..='\u{309F}' |
+        '\u{30A0}'..='\u{30FF}' |
+        '\u{3100}'..='\u{312F}' |
+        '\u{31A0}'..='\u{31BF}' |
+        '\u{4E00}'..='\u{9FFF}' |
+        '\u{AC00}'..='\u{D7AF}' |
+        '\u{F900}'..='\u{FAFF}' |
+        '\u{FF00}'..='\u{FFEF}'
+    ))
+}
+
 fn dedupe(quests: Vec<ActiveQuest>) -> Vec<ActiveQuest> {
     let mut seen = HashSet::new();
     quests
         .into_iter()
         .filter(|quest| {
             let key = if quest.id.is_empty() {
-                format!("name:{}", normalize_name(&quest.name))
+                format!("name:{}:task:{}:reward:{}", normalize_name(&quest.name), quest.task_type, quest.quest_reward)
             } else {
-                format!("id:{}", quest.id)
+                format!("id:{}:task:{}:reward:{}", quest.id, quest.task_type, quest.quest_reward)
             };
             seen.insert(key)
         })
@@ -524,7 +556,12 @@ fn dedupe(quests: Vec<ActiveQuest>) -> Vec<ActiveQuest> {
 }
 
 async fn fetch_discordquest(client: &reqwest::Client) -> Vec<ActiveQuest> {
-    let Some(text) = fetch_text(client, ACTIVE_FEED_URL).await else {
+    let feed_url = if ACTIVE_FEED_URL.contains('?') {
+        format!("{}&locale=en-US", ACTIVE_FEED_URL)
+    } else {
+        format!("{}?locale=en-US", ACTIVE_FEED_URL)
+    };
+    let Some(text) = fetch_text(client, &feed_url).await else {
         return Vec::new();
     };
     let Ok(root) = serde_json::from_str::<Value>(&text) else {
@@ -735,11 +772,18 @@ pub async fn fetch_active_quests(app_data_dir: &Path, force_refresh: bool) -> Ve
         }
     }
 
+    let mut default_headers = reqwest::header::HeaderMap::new();
+    default_headers.insert(
+        reqwest::header::ACCEPT_LANGUAGE,
+        reqwest::header::HeaderValue::from_static("en-US,en;q=0.9"),
+    );
+
     let client = reqwest::Client::builder()
         .user_agent(format!(
             "LunarQuest-Desktop-App/{}",
             env!("CARGO_PKG_VERSION")
         ))
+        .default_headers(default_headers)
         .timeout(Duration::from_secs(FEED_TIMEOUT_SECS))
         .build()
         .ok();
@@ -788,6 +832,16 @@ pub async fn fetch_active_quests(app_data_dir: &Path, force_refresh: bool) -> Ve
     }
 
     hydrate(&mut quests, &games);
+
+    // Normalize CJK titles: if quest name has CJK, match clean English title from detectable games DB
+    for quest in &mut quests {
+        if has_cjk(&quest.name) {
+            if let Some(matched) = games.iter().find(|g| g.id == quest.id && !has_cjk(&g.name)) {
+                quest.quest_title = quest.name.clone();
+                quest.name = matched.name.clone();
+            }
+        }
+    }
 
     // Live-feed rows with no resolvable application ID cannot be launched safely.
     quests.retain(|quest| !quest.id.is_empty() || quest.source != "discordquest");

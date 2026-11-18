@@ -34,7 +34,14 @@ import {
   validExecutables,
 } from "../lib/executables";
 import { durationFor, formatDuration, gameKey } from "../lib/games";
-import { formatQuestEnd, isQuestExpired, isVideoQuest, questSourceLabel } from "../lib/activeQuests";
+import {
+  formatQuestEnd,
+  isQuestExpired,
+  isVideoQuest,
+  normalizeQuestTitle,
+  questSourceLabel,
+  questTaskTypeLabel,
+} from "../lib/activeQuests";
 import { toErrorMessage } from "../lib/errors";
 import { GameBadge } from "./GameBadge";
 import { Button } from "./ui/Button";
@@ -337,6 +344,30 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const isLiveView = selectedFilter === "live";
   const queueTargets = isLiveView ? queueableLive : pinnedGames;
 
+  const gamesById = useMemo(() => {
+    const map = new Map<string, GameEntry>();
+    for (const g of games) {
+      if (g.id) map.set(g.id, g);
+    }
+    return map;
+  }, [games]);
+
+  const liveGameSummary = useMemo(() => {
+    const unique = Array.from(
+      new Set(liveQuests.map((g) => normalizeQuestTitle(g, gamesById).title))
+    );
+    if (unique.length === 0) return "Active quests";
+    return unique.slice(0, 4).join(" / ") + (unique.length > 4 ? ` / +${unique.length - 4}` : "");
+  }, [liveQuests, gamesById]);
+
+  const pinnedGameSummary = useMemo(() => {
+    const unique = Array.from(
+      new Set(pinnedGames.map((g) => normalizeQuestTitle(g, gamesById).title))
+    );
+    if (unique.length === 0) return "Quest catalog";
+    return unique.slice(0, 4).join(" / ") + (unique.length > 4 ? ` / +${unique.length - 4}` : "");
+  }, [pinnedGames, gamesById]);
+
   // Any card with a live runner session is pinned to the top and survives every filter, so an
   // active quest can never vanish into "No matching games".
   const runningKeySet = useMemo(() => {
@@ -554,19 +585,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             </span>
           </div>
           <h1 className="mt-2 max-w-3xl text-[20px] font-semibold leading-tight tracking-tight text-[var(--text-primary)]">
-            {isLiveView
-              ? liveQuests.length > 0
-                ? liveQuests
-                    .slice(0, 4)
-                    .map((game) => game.name)
-                    .join(" / ") + (liveQuests.length > 4 ? ` / +${liveQuests.length - 4}` : "")
-                : "Active quests"
-              : pinnedGames.length > 0
-                ? pinnedGames
-                    .slice(0, 4)
-                    .map((game) => game.name)
-                    .join(" / ") + (pinnedGames.length > 4 ? ` / +${pinnedGames.length - 4}` : "")
-                : "Quest catalog"}
+            {isLiveView ? liveGameSummary : pinnedGameSummary}
           </h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">
             {isLiveView
@@ -883,6 +902,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             const autoTargetLabel =
               nativeStrategy.kind === "native" ? "Process + IPC" : "IPC only";
             const isVideo = isVideoQuest(game);
+            const normalized = normalizeQuestTitle(game, gamesById);
+            const taskPill = questTaskTypeLabel(game);
 
             return (
               <article
@@ -905,7 +926,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                       aria-hidden="true"
                     />
                     <GameBadge
-                      name={game.name}
+                      name={normalized.title}
                       iconUrl={game.iconUrl}
                       appId={game.id}
                       size={40}
@@ -914,10 +935,20 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <h2 className="truncate text-[12px] font-semibold leading-tight text-[var(--text-primary)]">
-                        {game.name}
-                      </h2>
-                      <span className="inline-flex min-w-0 max-w-[52%] shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--text-secondary)]">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <h2 className="truncate text-[12px] font-semibold leading-tight text-[var(--text-primary)]">
+                          {normalized.title}
+                        </h2>
+                        <span className="shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1 py-0.2 font-mono text-[7.5px] font-medium uppercase tracking-wider text-[var(--text-tertiary)]">
+                          {taskPill}
+                        </span>
+                        {normalized.isRegional && (
+                          <span className="shrink-0 rounded border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.04)] px-1 py-0.2 font-mono text-[7px] uppercase tracking-wider text-[var(--text-tertiary)]">
+                            JP / Regional
+                          </span>
+                        )}
+                      </div>
+                      <span className="inline-flex min-w-0 max-w-[48%] shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--text-secondary)]">
                         <QuestOrb className="h-2.5 w-2.5 shrink-0 text-[var(--text-tertiary)]" />
                         <span className="min-w-0 truncate" title={game.questReward || undefined}>
                           {game.questReward ||
@@ -929,14 +960,20 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                         </span>
                       </span>
                     </div>
-                    {game.questTitle && game.questTitle !== game.name && (
-                      <div
-                        className="mt-0.5 truncate font-mono text-[8.5px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]"
-                        title={game.questTitle}
-                      >
-                        {game.questTitle}
-                      </div>
-                    )}
+                    {/* Prominent Reward Subtitle */}
+                    <div className="mt-0.5 flex min-w-0 items-center justify-between gap-1 text-[10px]">
+                      <span className="truncate font-medium text-[var(--text-secondary)]">
+                        {game.questReward || "Reward pending"}
+                      </span>
+                      {normalized.subtitle && (
+                        <span
+                          className="truncate font-mono text-[8px] uppercase tracking-[0.04em] text-[var(--text-tertiary)]"
+                          title={normalized.subtitle}
+                        >
+                          {normalized.subtitle}
+                        </span>
+                      )}
+                    </div>
                     <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[9.5px] text-[var(--text-tertiary)]">
                       <span className="max-w-[45%] truncate rounded border border-[var(--border-subtle)] px-1.5 py-0.5">
                         {game.category || "Game"}

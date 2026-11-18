@@ -51,19 +51,27 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     setLoading(true);
     setUnavailable(false);
     try {
-      // The Rust command enforces a 4s timeout and never retries in the background.
+      if (updater) {
+        void updater.checkForUpdates();
+      }
+      // Query the primary release channel (Cloudflare Pages CDN with GitHub fallback)
       const rawJson = await invoke<string>("fetch_latest_github_release");
       const data = JSON.parse(rawJson) as ReleaseInfo;
       setRelease(data);
-      setHasUpdate(
-        data.tag_name.replace(/^v/, "").trim() !== currentVersion.replace(/^v/, "").trim()
-      );
+      const isNewer =
+        data.tag_name.replace(/^v/, "").trim() !== currentVersion.replace(/^v/, "").trim();
+      setHasUpdate(isNewer);
+      setUnavailable(false);
     } catch {
-      // A retired, private, or unreachable release channel is a normal evergreen state, not an
-      // error: fall back to the self-contained local build without any network CTA.
-      setUnavailable(true);
-      setRelease(null);
-      setHasUpdate(false);
+      // If updater hook reports not-available, we are still up to date
+      if (updater?.state.phase === "not-available") {
+        setUnavailable(false);
+        setHasUpdate(false);
+      } else {
+        setUnavailable(true);
+        setRelease(null);
+        setHasUpdate(false);
+      }
     } finally {
       setLoading(false);
     }
@@ -154,15 +162,15 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
         </div>
       )}
 
-      {!loading && release && !hasUpdate && (
+      {!loading && !unavailable && !hasUpdate && (
         <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
           <div className="flex h-10 w-10 items-center justify-center rounded-[var(--control-radius)] border border-[color-mix(in_srgb,var(--success)_30%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_8%,transparent)] text-[var(--success)]">
             <CheckCircle2 className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">You are current</h3>
+            <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">Up to date</h3>
             <p className="mt-1 text-[10.5px] text-[var(--text-secondary)]">
-              {release.tag_name} is the latest release.
+              LunarQuest v{currentVersion.replace(/^v/, "")} is the latest release.
             </p>
           </div>
         </div>

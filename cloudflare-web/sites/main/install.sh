@@ -16,7 +16,7 @@
 set -eu
 
 BASE_URL="https://lunarquest.pages.dev"
-SUMS_URL="${BASE_URL}/downloads/SHA256SUMS.txt"
+SUMS_URL="${BASE_URL}/releases/SHA256SUMS.txt"
 REQUESTED_VERSION="${LUNARQUEST_VERSION:-}"
 
 OS="$(uname -s)"
@@ -80,7 +80,7 @@ EXPECTED="$(awk -v f="$ARTIFACT" '$2==f {print $1}' "$WORK/SHA256SUMS.txt" | hea
 
 say "LunarQuest v${VERSION} | ${OS} ${ARCH}"
 say "Downloading ${ARTIFACT}..."
-curl -fL --progress-bar "$BASE_URL/downloads/${ARTIFACT}" -o "$WORK/${ARTIFACT}" || die "download failed"
+curl -fL --progress-bar "$BASE_URL/releases/${ARTIFACT}" -o "$WORK/${ARTIFACT}" || die "download failed"
 
 if have sha256sum; then
   ACTUAL="$(sha256sum "$WORK/${ARTIFACT}" | awk '{print $1}')"

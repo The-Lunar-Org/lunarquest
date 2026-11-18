@@ -39,7 +39,53 @@ export function formatQuestEnd(value: GameEntry["endsAt"]): string {
 }
 
 export function isVideoQuest(game: GameEntry): boolean {
-  return game.taskType === "video";
+  return (game.taskType ?? "").toLowerCase() === "video";
+}
+
+export function questTaskTypeLabel(game: GameEntry): "VIDEO QUEST" | "GAMEPLAY" {
+  return isVideoQuest(game) ? "VIDEO QUEST" : "GAMEPLAY";
+}
+
+export function hasCjk(text: string): boolean {
+  return /[\u3000-\u303f\u3040-\u309f\u30a0-\u30ff\uff00-\uffef\u4e00-\u9faf\u3400-\u4dbf\uac00-\ud7af]/.test(
+    text
+  );
+}
+
+export interface NormalizedQuestTitle {
+  title: string;
+  subtitle: string;
+  isRegional: boolean;
+}
+
+export function normalizeQuestTitle(
+  game: GameEntry,
+  catalogById?: Map<string, GameEntry>
+): NormalizedQuestTitle {
+  let cleanTitle = game.name.trim();
+  let subtitle = (game.questTitle || "").trim();
+  const cjkInTitle = hasCjk(cleanTitle);
+  const cjkInSubtitle = hasCjk(subtitle);
+  const isRegional = cjkInTitle || cjkInSubtitle;
+
+  if (cjkInTitle && catalogById && catalogById.has(game.id)) {
+    const matched = catalogById.get(game.id)!;
+    if (!hasCjk(matched.name)) {
+      subtitle = cleanTitle; // Preserve original promo text in subtitle
+      cleanTitle = matched.name;
+    }
+  }
+
+  // If subtitle equals title, clear it
+  if (subtitle.toLowerCase() === cleanTitle.toLowerCase()) {
+    subtitle = "";
+  }
+
+  return {
+    title: cleanTitle,
+    subtitle,
+    isRegional,
+  };
 }
 
 export function questSourceLabel(source: GameEntry["source"]): string {

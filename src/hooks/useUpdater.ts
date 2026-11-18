@@ -82,7 +82,7 @@ export function useUpdater(): UseUpdaterReturn {
       await new Promise((r) => setTimeout(r, 600));
       setState({
         phase: "not-available",
-        currentVersion: "1.5.9 (dev mode)",
+        currentVersion: "1.6.1 (dev mode)",
       });
       return;
     }

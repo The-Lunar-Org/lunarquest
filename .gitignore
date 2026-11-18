@@ -7,6 +7,13 @@
 dist/
 dist-runners/
 dist-release/
+release-assets/
+cloudflare-web/sites/main/releases/*.dmg
+cloudflare-web/sites/main/releases/*.exe
+cloudflare-web/sites/main/releases/*.msi
+cloudflare-web/sites/main/releases/*.deb
+cloudflare-web/sites/main/releases/*.rpm
+cloudflare-web/sites/main/releases/*.AppImage
 **/target/
 .next/
 out/
@@ -25,8 +32,10 @@ node_modules/
 !cloudflare-web/wrangler.toml
 *.json
 !package.json
+!cloudflare-web/package.json
 !lunarquest-extension/manifest.json
 !data/*.json
+!cloudflare-web/sites/main/releases/*.json
 vite.config.*
 tsconfig*.json
 .prettierrc*
