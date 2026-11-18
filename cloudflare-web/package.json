@@ -1,6 +1,6 @@
 {
   "name": "lunarquest-cloudflare-dashboard",
-  "version": "1.5.6",
+  "version": "1.5.7",
   "description": "LunarQuest community ledger on Cloudflare Pages and D1",
   "type": "module",
   "scripts": {

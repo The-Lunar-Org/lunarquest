@@ -47,6 +47,8 @@ pub struct AppSettings {
     /// Optional user-hosted registry endpoint; always HTTPS.
     pub custom_registry_url: Option<String>,
     pub auto_sync_registry: bool,
+    /// Safe Pace Mode (default on): one active session, natural jitter, and queue cooldowns.
+    pub safe_pace: bool,
 }
 
 impl Default for AppSettings {
@@ -55,6 +57,7 @@ impl Default for AppSettings {
             quest_duration_seconds: default_quest_duration(),
             custom_registry_url: None,
             auto_sync_registry: true,
+            safe_pace: true,
         }
     }
 }
@@ -358,6 +361,7 @@ mod tests {
                 quest_duration_seconds: 10,
                 custom_registry_url: Some("https://example.com/catalog.json".to_string()),
                 auto_sync_registry: true,
+                safe_pace: true,
             },
         )
         .expect("saves");

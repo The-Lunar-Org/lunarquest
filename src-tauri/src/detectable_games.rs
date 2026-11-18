@@ -546,18 +546,20 @@ fn executable_matches_process(exe_name: &str, proc_norm: &str, host_is_macos: bo
 /// - caps the result at two verified candidates.
 pub fn detect_active_game_conflicts(
     app_data_dir: &Path,
+    sandbox_root: &Path,
     system: &sysinfo::System,
 ) -> Vec<GameConflict> {
     // Reuse the lazily built catalog index instead of re-parsing the multi-megabyte cache file on
     // every process scan.
     crate::catalog_index::with_games(app_data_dir, |indexed| {
-        detect_active_game_conflicts_from(indexed, app_data_dir, system)
+        detect_active_game_conflicts_from(indexed, app_data_dir, sandbox_root, system)
     })
 }
 
 fn detect_active_game_conflicts_from(
     indexed: &[DetectableGame],
     app_data_dir: &Path,
+    sandbox_root: &Path,
     system: &sysinfo::System,
 ) -> Vec<GameConflict> {
     let fallback;
@@ -579,7 +581,8 @@ fn detect_active_game_conflicts_from(
         }
     }
 
-    let sandbox_root = normalize_path(
+    let sandbox_root = normalize_path(&sandbox_root.to_string_lossy());
+    let legacy_sandbox_root = normalize_path(
         &app_data_dir
             .join("simulated_games")
             .to_string_lossy(),
@@ -633,6 +636,7 @@ fn detect_active_game_conflicts_from(
             || is_system_path(&proc_norm)
             || proc_norm.contains("/lunarquest")
             || (!sandbox_root.is_empty() && proc_norm.starts_with(&sandbox_root))
+            || (!legacy_sandbox_root.is_empty() && proc_norm.starts_with(&legacy_sandbox_root))
         {
             continue;
         }

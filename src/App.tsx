@@ -77,6 +77,7 @@ import {
   AppSettings,
   CustomGameRecord,
   DetectableGame,
+  DiscordClientReport,
   DiscordIpcStatus,
   GameConflict,
   GameEntry,
@@ -97,6 +98,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   questDurationSeconds: DEFAULT_QUEST_DURATION_SECONDS,
   customRegistryUrl: null,
   autoSyncRegistry: true,
+  safePace: true,
 };
 
 const EMPTY_USER_STATE: UserState = {
@@ -137,10 +139,27 @@ function loadLastView(): ViewId {
 /** A slot runs its configured duration plus a short clean-up margin before the next starts. */
 const QUEUE_GAP_MS = 3_000;
 const FORCE_PARALLEL_KEY = "lunarquest_force_parallel";
+const IPC_SLOT_STORAGE_KEY = "lunarquest_ipc_slot_v1";
+
+/** Natural completion tail (+15s to +75s) so sessions never stop on an exact robotic mark. */
+function safePaceJitterSeconds(): number {
+  return 15 + Math.floor(Math.random() * 61);
+}
+
+/** Natural human transition pause (45s to 95s) between sequential queue slots. */
+function safePaceCooldownSeconds(): number {
+  return 45 + Math.floor(Math.random() * 51);
+}
+
+/** Apply Safe Pace jitter to a finite session; continuous (0) sessions are left untouched. */
+function withSafePaceDuration(baseSeconds: number, safePace: boolean): number {
+  if (!safePace || baseSeconds <= 0) return baseSeconds;
+  return baseSeconds + safePaceJitterSeconds();
+}
 
 function queueDwellMs(durationSeconds: number): number {
   // 0 = continuous: hold this slot until the user stops the queue.
-  return durationSeconds > 0 ? (durationSeconds + 30) * 1000 : 0;
+  return durationSeconds > 0 ? (durationSeconds + 5) * 1000 : 0;
 }
 
 function loadForceParallel(): boolean {
@@ -167,6 +186,7 @@ interface QueueControl {
   cancelled: boolean;
   timer: number | null;
   wake: (() => void) | null;
+  skip: boolean;
 }
 
 type QueueSession = { kind: "native"; execName: string } | { kind: "ipc" };
@@ -202,6 +222,19 @@ export const App: React.FC = () => {
   const [conflicts, setConflicts] = useState<GameConflict[]>([]);
   const [ipcFallback, setIpcFallback] = useState<IpcFallbackRecord | null>(null);
   const [discordOnline, setDiscordOnline] = useState(false);
+  const [clientReport, setClientReport] = useState<DiscordClientReport | null>(null);
+  const [preferredSocketSlot, setPreferredSocketSlotState] = useState<number | null>(() => {
+    try {
+      const raw = localStorage.getItem(IPC_SLOT_STORAGE_KEY);
+      if (raw === null) return null;
+      const parsed = Number(raw);
+      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 9 ? parsed : null;
+    } catch {
+      return null;
+    }
+  });
+  const [advisorArmed, setAdvisorArmed] = useState(false);
+  const [advisorDismissed, setAdvisorDismissed] = useState(false);
   const [queue, setQueue] = useState<QueueState | null>(null);
   const [forceParallel, setForceParallelState] = useState<boolean>(loadForceParallel);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
@@ -322,14 +355,58 @@ export const App: React.FC = () => {
 
   const refreshDiscordStatus = useCallback(async () => {
     try {
-      const online = await invoke<boolean>("check_discord_desktop");
-      setDiscordOnline(Boolean(online));
+      const report = await invoke<DiscordClientReport>("get_discord_clients");
+      setClientReport(report);
+      setDiscordOnline(report.anyRunning || report.availableSlots.length > 0 || report.arpcPorts.length > 0);
     } catch (error) {
-      console.error("Failed to probe Discord desktop:", error);
+      // Fall back to the boolean probe on older/partial runtimes.
+      try {
+        const online = await invoke<boolean>("check_discord_desktop");
+        setDiscordOnline(Boolean(online));
+      } catch {
+        console.error("Failed to probe Discord desktop:", error);
+      }
+    }
+  }, []);
+
+  const setPreferredSocketSlot = useCallback((slot: number | null) => {
+    setPreferredSocketSlotState(slot);
+    try {
+      if (slot === null) {
+        localStorage.removeItem(IPC_SLOT_STORAGE_KEY);
+      } else {
+        localStorage.setItem(IPC_SLOT_STORAGE_KEY, String(slot));
+      }
+    } catch {
+      // Persistence is best-effort.
     }
   }, []);
 
   const hostPlatform = normalizePlatform(platform.actualOs);
+
+  const wrapperClient = clientReport?.clients.find((client) => client.kind === "wrapper") ?? null;
+  const wrapperOnly = Boolean(
+    wrapperClient && clientReport?.wrapperRunning && !clientReport?.nativeRunning
+  );
+  const arpcActive = Boolean(
+    clientReport && (clientReport.arpcSocketAvailable || clientReport.arpcPorts.length > 0)
+  );
+  const compatibilityNotice =
+    wrapperOnly && advisorArmed && !advisorDismissed && wrapperClient
+      ? arpcActive
+        ? {
+            tone: "info" as const,
+            title: `${wrapperClient.name} (arRPC) detected`,
+            detail:
+              `Running via ${wrapperClient.name} (arRPC) — Activity status works. Note: If Discord holds a 15m Desktop Quest at 0% on web-based wrappers, open stock Discord (or Discord + BetterDiscord/Vencord) alongside LunarQuest for native Quest verification.`,
+          }
+        : {
+            tone: "warning" as const,
+            title: `${wrapperClient.name} · arRPC socket closed`,
+            detail:
+              `${wrapperClient.name} detected, but Rich Presence (arRPC) socket is closed — enable "arRPC / Rich Presence" in ${wrapperClient.name} Settings → Vencord.`,
+          }
+      : null;
 
   const mapDetectableGames = (list: DetectableGame[]): GameEntry[] => {
     if (!Array.isArray(list)) return [];
@@ -580,14 +657,28 @@ export const App: React.FC = () => {
   }, [games, ipcFallback]);
 
   const handleLaunchGame = async (game: GameEntry, execName: string) => {
+    // Safe Pace Mode permits a single active session; warn before the backend rejects it.
+    if (settings.safePace && (activeGames.length > 0 || ipcFallback)) {
+      showToast(
+        "Safe Pace Mode is on: only one game may run at a time. Stop the active session or disable it in Settings → General.",
+        "info"
+      );
+      return;
+    }
+    // A native quest was started: arm the wrapper-client advisor for this session.
+    setAdvisorArmed(true);
     try {
       const appIdNum = Number.parseInt(game.id, 10) || 0;
-      const durationSeconds = durationFor(game, settings.questDurationSeconds);
+      const durationSeconds = withSafePaceDuration(
+        durationFor(game, settings.questDurationSeconds),
+        settings.safePace
+      );
       const result = await invoke<ActiveGameRecord>("launch_emulated_game", {
         appId: appIdNum,
         gameName: game.name,
         execName,
         durationSeconds,
+        safePace: settings.safePace,
       });
       showToast(`Emulation launched for "${game.name}".`, "success");
 
@@ -602,6 +693,7 @@ export const App: React.FC = () => {
             state: game.name,
             startTimestamp: result.launched_at,
             runnerPid: result.runner_pid,
+            socketSlot: preferredSocketSlot ?? undefined,
           });
         } catch (error) {
           console.warn("Auto IPC connect failed (Discord desktop may not be open):", error);
@@ -679,11 +771,22 @@ export const App: React.FC = () => {
   };
 
   const handleStartIpcFallback = async (game: GameEntry) => {
+    if (settings.safePace && (activeGames.length > 0 || ipcFallback)) {
+      showToast(
+        "Safe Pace Mode is on: only one game may run at a time. Stop the active session or disable it in Settings → General.",
+        "info"
+      );
+      return;
+    }
     try {
       const record = await invoke<IpcFallbackRecord>("start_ipc_fallback", {
         appId: game.id,
         gameName: game.name,
-        durationSeconds: durationFor(game, settings.questDurationSeconds),
+        durationSeconds: withSafePaceDuration(
+          durationFor(game, settings.questDurationSeconds),
+          settings.safePace
+        ),
+        socketSlot: preferredSocketSlot ?? undefined,
       });
       setIpcFallback(record);
       showToast(`IPC fallback active for "${game.name}" (Win32-only title).`, "info");
@@ -705,12 +808,18 @@ export const App: React.FC = () => {
     }
   };
 
-  const launchNativeSlot = async (game: GameEntry, execName: string): Promise<QueueSession> => {
+  const launchNativeSlot = async (
+    game: GameEntry,
+    execName: string,
+    durationSeconds: number
+  ): Promise<QueueSession> => {
+    setAdvisorArmed(true);
     const result = await invoke<ActiveGameRecord>("launch_emulated_game", {
       appId: Number.parseInt(game.id, 10) || 0,
       gameName: game.name,
       execName,
-      durationSeconds: durationFor(game, settings.questDurationSeconds),
+      durationSeconds,
+      safePace: settings.safePace,
     });
     if (hostPlatform !== "win32") {
       try {
@@ -720,6 +829,7 @@ export const App: React.FC = () => {
           state: game.name,
           startTimestamp: result.launched_at,
           runnerPid: result.runner_pid,
+          socketSlot: preferredSocketSlot ?? undefined,
         });
       } catch {
         // Presence is best-effort; the runner still satisfies process detection.
@@ -728,15 +838,16 @@ export const App: React.FC = () => {
     return { kind: "native", execName };
   };
 
-  const launchQueueSlot = async (game: GameEntry): Promise<QueueSession> => {
+  const launchQueueSlot = async (game: GameEntry, durationSeconds: number): Promise<QueueSession> => {
     const strategy = resolveLaunch(game, hostPlatform);
     if (strategy.kind === "native") {
-      return launchNativeSlot(game, strategy.execName);
+      return launchNativeSlot(game, strategy.execName, durationSeconds);
     }
     const record = await invoke<IpcFallbackRecord>("start_ipc_fallback", {
       appId: game.id,
       gameName: game.name,
-      durationSeconds: durationFor(game, settings.questDurationSeconds),
+      durationSeconds,
+      socketSlot: preferredSocketSlot ?? undefined,
     });
     setIpcFallback(record);
     return { kind: "ipc" };
@@ -771,6 +882,33 @@ export const App: React.FC = () => {
       }, ms);
     });
 
+  const waitCooldown = async (seconds: number, control: QueueControl) => {
+    let remaining = seconds;
+    while (remaining > 0) {
+      if (control.cancelled || queueControl.current !== control) return;
+      setQueue((previous) =>
+        previous ? { ...previous, cooldownSeconds: remaining } : previous
+      );
+      await waitQueue(1000, control);
+      if (control.skip) {
+        control.skip = false;
+        return;
+      }
+      if (control.cancelled || queueControl.current !== control) return;
+      remaining -= 1;
+    }
+    setQueue((previous) =>
+      previous ? { ...previous, cooldownSeconds: 0 } : previous
+    );
+  };
+
+  const handleSkipCooldown = () => {
+    const control = queueControl.current;
+    if (!control) return;
+    control.skip = true;
+    control.wake?.();
+  };
+
   const cancelQueueInternal = async (stopSessions: boolean) => {
     const control = queueControl.current;
     if (control) {
@@ -800,10 +938,17 @@ export const App: React.FC = () => {
       setIpcFallback(null);
     }
 
-    const control: QueueControl = { cancelled: false, timer: null, wake: null };
+    const control: QueueControl = { cancelled: false, timer: null, wake: null, skip: false };
     queueControl.current = control;
 
-    if (forceParallel) {
+    if (settings.safePace && forceParallel) {
+      showToast(
+        "Safe Pace Mode is on — running one game at a time. Disable it in Settings → General to test parallel sessions.",
+        "info"
+      );
+    }
+
+    if (forceParallel && !settings.safePace) {
       // Advanced testing: launch native runners concurrently. Only one IPC fallback can exist.
       let ipcStarted = false;
       for (let index = 0; index < gamesToRun.length; index += 1) {
@@ -811,11 +956,15 @@ export const App: React.FC = () => {
         const game = gamesToRun[index];
         setQueue({ total: gamesToRun.length, index, currentName: game.name, phase: "running" });
         try {
+          const parallelDuration = withSafePaceDuration(
+            durationFor(game, settings.questDurationSeconds),
+            settings.safePace
+          );
           const strategy = resolveLaunch(game, hostPlatform);
           if (strategy.kind === "native") {
-            await launchNativeSlot(game, strategy.execName);
+            await launchNativeSlot(game, strategy.execName, parallelDuration);
           } else if (!ipcStarted) {
-            await launchQueueSlot(game);
+            await launchQueueSlot(game, parallelDuration);
             ipcStarted = true;
           } else {
             showToast(`Skipped "${game.name}" — only one IPC fallback can run at a time.`, "info");
@@ -839,8 +988,12 @@ export const App: React.FC = () => {
       setQueue({ total: gamesToRun.length, index, currentName: game.name, phase: "running" });
 
       let session: QueueSession | null = null;
+      const sessionDuration = withSafePaceDuration(
+        durationFor(game, settings.questDurationSeconds),
+        settings.safePace
+      );
       try {
-        session = await launchQueueSlot(game);
+        session = await launchQueueSlot(game, sessionDuration);
         showToast(`Queue ${index + 1}/${gamesToRun.length}: ${game.name}`, "success");
       } catch (error) {
         showToast(`Launch failed for "${game.name}": ${toErrorMessage(error)}`, "error");
@@ -854,10 +1007,7 @@ export const App: React.FC = () => {
         break;
       }
 
-      await waitQueue(
-        queueDwellMs(durationFor(game, settings.questDurationSeconds)),
-        control
-      );
+      await waitQueue(queueDwellMs(sessionDuration), control);
 
       if (control.cancelled || queueControl.current !== control) {
         if (session) await stopQueueSlot(session);
@@ -869,8 +1019,26 @@ export const App: React.FC = () => {
       await refreshIpcFallback();
 
       if (index < gamesToRun.length - 1 && !control.cancelled) {
-        setQueue({ total: gamesToRun.length, index, currentName: game.name, phase: "resting" });
-        await waitQueue(QUEUE_GAP_MS, control);
+        if (settings.safePace) {
+          const cooldown = safePaceCooldownSeconds();
+          setQueue({
+            total: gamesToRun.length,
+            index,
+            currentName: game.name,
+            phase: "resting",
+            cooldownSeconds: cooldown,
+          });
+          await waitCooldown(cooldown, control);
+        } else {
+          setQueue({
+            total: gamesToRun.length,
+            index,
+            currentName: game.name,
+            phase: "resting",
+            cooldownSeconds: 0,
+          });
+          await waitQueue(QUEUE_GAP_MS, control);
+        }
       }
     }
 
@@ -898,6 +1066,7 @@ export const App: React.FC = () => {
         largeImageKey,
         largeImageText,
         startTimestamp,
+        socketSlot: preferredSocketSlot ?? undefined,
       });
       showToast(response, "success");
       await refreshIpcStatus();
@@ -928,6 +1097,8 @@ export const App: React.FC = () => {
       appId: 0,
       gameName: "Runner Sandbox",
       execName,
+      durationSeconds: 0,
+      safePace: settings.safePace,
     });
     await refreshActiveGames();
     return { pid: result.runner_pid, execName: result.exec_name };
@@ -1186,6 +1357,7 @@ export const App: React.FC = () => {
             onStopQueue={() => {
               void handleStopQueue();
             }}
+            onSkipCooldown={handleSkipCooldown}
             onStartIpcFallback={handleStartIpcFallback}
             onStopIpcFallback={handleStopIpcFallback}
             forceParallel={forceParallel}
@@ -1196,6 +1368,8 @@ export const App: React.FC = () => {
             pinnedGameIds={pinnedKeySet}
             onTogglePin={handleTogglePin}
             questDurationSeconds={settings.questDurationSeconds}
+            compatibilityNotice={compatibilityNotice}
+            onDismissCompatibility={() => setAdvisorDismissed(true)}
           />
         );
       case "video":
@@ -1224,6 +1398,9 @@ export const App: React.FC = () => {
               await Promise.all([refreshSystemInfo(), refreshIpcStatus(), refreshDiscordStatus()]);
             }}
             isRefreshing={isRefreshingDiagnostics}
+            clientReport={clientReport}
+            preferredSocketSlot={preferredSocketSlot}
+            onSelectSocketSlot={setPreferredSocketSlot}
           />
         );
       default:
@@ -1254,7 +1431,9 @@ export const App: React.FC = () => {
         onOpenChangelog={() => setIsChangelogModalOpen(true)}
         activeCount={activeGames.length + (ipcFallback ? 1 : 0)}
         ipcConnected={ipcStatus?.is_connected ?? false}
-        discordRunning={discordOnline || (ipcStatus?.is_connected ?? false)}
+        discordRunning={clientReport?.anyRunning ?? (discordOnline || (ipcStatus?.is_connected ?? false))}
+        clientLabel={clientReport?.summary ?? null}
+        arpcActive={clientReport?.wrapperRunning ?? false}
         sessionRail={
           activeGames.length > 0 || ipcFallback ? (
             <div className="shrink-0 space-y-2 border-b border-[var(--border-subtle)] px-3 py-2">

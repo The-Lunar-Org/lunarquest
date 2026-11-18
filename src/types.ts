@@ -31,7 +31,7 @@ export interface GameEntry {
   isLiveQuest?: boolean;
   questReward?: string;
   questTitle?: string;
-  taskType?: "desktop" | "video";
+  taskType?: "desktop" | "video" | "activity" | "in-app" | string;
   endsAt?: string | number | null;
   startsAt?: string | number | null;
   source?: "discordquest" | "community" | "builtin";
@@ -59,12 +59,42 @@ export interface DiscordIpcStatus {
   available_slots?: number[] | null;
 }
 
+export interface DiscordClientInfo {
+  id: string;
+  name: string;
+  /** "native" for stock clients, "wrapper" for arRPC web wrappers. */
+  kind: "native" | "wrapper" | string;
+  arpc: boolean;
+  running: boolean;
+  process: string | null;
+  path: string | null;
+  mods: string[];
+  /** Display label, e.g. `Discord + BetterDiscord` or `Vesktop (arRPC)`. */
+  label: string;
+}
+
+export interface DiscordClientReport {
+  clients: DiscordClientInfo[];
+  nativeRunning: boolean;
+  wrapperRunning: boolean;
+  anyRunning: boolean;
+  arpcSocketAvailable: boolean;
+  arpcPorts: number[];
+  availableSlots: number[];
+  summary: string;
+  activeClientId: string | null;
+}
+
 export interface SystemDiagnosticInfo {
   os: string;
   arch: string;
   app_version: string;
   active_processes_count: number;
   discord_running: boolean;
+  discord_client_label?: string;
+  discord_clients?: DiscordClientInfo[];
+  arpc_ports?: number[];
+  arpc_bridge?: boolean;
 }
 
 export interface GameConflict {
@@ -86,6 +116,8 @@ export interface AppSettings {
   questDurationSeconds: number;
   customRegistryUrl: string | null;
   autoSyncRegistry: boolean;
+  /** Safe Pace Mode (default on): one active session, natural jitter, and queue cooldowns. */
+  safePace: boolean;
 }
 
 export interface CustomGameRecord {

@@ -73,7 +73,13 @@ fn arg_value(args: &[String], keys: &[&str]) -> Option<String> {
 fn parse_config() -> RunnerConfig {
     let args: Vec<String> = env::args().collect();
 
-    let mut title = arg_value(&args, &["--title", "-t", "--name"]).unwrap_or_default();
+    let env_title = env::var("GAME_WINDOW_TITLE")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
+    let mut title = env_title
+        .or_else(|| arg_value(&args, &["--title", "-t", "--name"]))
+        .unwrap_or_default();
     if title.is_empty() {
         if let Some(exe_path) = args.first() {
             title = std::path::Path::new(exe_path)
@@ -84,16 +90,27 @@ fn parse_config() -> RunnerConfig {
         }
     }
 
-    let exec_name = arg_value(&args, &["--exec", "-e"]).unwrap_or_else(|| {
-        args.first()
-            .and_then(|path| std::path::Path::new(path).file_name())
-            .and_then(|name| name.to_str())
-            .unwrap_or("runner.exe")
-            .to_string()
-    });
+    let env_exec = env::var("GAME_EXECUTABLE_NAME")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
+    let exec_name = env_exec
+        .or_else(|| arg_value(&args, &["--exec", "-e"]))
+        .unwrap_or_else(|| {
+            args.first()
+                .and_then(|path| std::path::Path::new(path).file_name())
+                .and_then(|name| name.to_str())
+                .unwrap_or("runner.exe")
+                .to_string()
+        });
 
-    let duration_secs = arg_value(&args, &["--duration", "-d"])
+    let duration_secs = env::var("GAME_SESSION_SECONDS")
+        .ok()
         .and_then(|value| value.trim().parse::<u32>().ok())
+        .or_else(|| {
+            arg_value(&args, &["--duration", "-d"])
+                .and_then(|value| value.trim().parse::<u32>().ok())
+        })
         .map(|value| if value == 0 { 0 } else { value.min(86_400) })
         .unwrap_or(DEFAULT_DURATION);
 
@@ -411,7 +428,15 @@ unsafe extern "system" fn window_proc(
 fn main() {
     let config = parse_config();
     let title_wide = to_wide_str(&config.title);
-    let class_name_str = format!("{}Class", config.title);
+    // Use a standard engine window class so the window is indistinguishable from a normal game.
+    let executable_hint = config.exec_name.to_lowercase();
+    let class_name_str = if executable_hint.contains("unity") {
+        "UnityWndClass".to_string()
+    } else if executable_hint.contains("godot") {
+        "GodotWindowClass".to_string()
+    } else {
+        "UnrealWindow".to_string()
+    };
     let class_name = to_wide_str(&class_name_str);
 
     let _ = CONFIG.set(config);

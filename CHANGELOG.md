@@ -16,10 +16,25 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.5.4` (Zero loose ends and verification sweep)
 * `1.5.5` (Mission Control command suite, anti-abuse engine, and legal parity)
 * `1.5.6` (Active Quests feed, zero-token discovery, and smart task routing)
+* `1.5.7` (Custom client support, arRPC bridge, and compatibility advisor)
 
 ---
 
-## [1.5.6] - 2026-11-18 (Current Release)
+## [1.5.7] - 2026-11-18 (Current Release)
+### Features
+- **Multi-client detection**: Rust now identifies stock Discord, Discord PTB, Discord Canary, Discord Development, Vesktop, Equibop/Equicord, Legcord, Dorion, ArmCord, WebCord, and GoofCord in real time across `.app` bundles, Windows `.exe` paths, Flatpak, Snap, and AppImage launches using the OS process table only. [FEAT]
+- **Exact status labels**: The status bar and Diagnostics show the precise client, including `Discord + BetterDiscord`, `Discord + Vencord`, and `Vesktop detected (arRPC)`. A running wrapper is never reported as "Discord offline". [UI]
+- **arRPC compatibility**: IPC discovery now covers every official Discord and arRPC transport — `$TMPDIR`, `/tmp`, `$XDG_RUNTIME_DIR`, `/run/user`, Flatpak app IDs (`app/dev.vencord.Vesktop`, `app/app.legcord.Legcord`, …), Snap, and Windows named pipes — and Diagnostics probes `127.0.0.1:1337` and `:6463` to show whether the Rich Presence server is on. [ARCH]
+- **Socket slot targeting**: Diagnostics lists every detected client and lets you target any `discord-ipc-0..9` slot when stock Discord and a wrapper are both online. The choice persists and is used by game launches and Direct IPC. [FEAT]
+- **Compatibility advisor**: Starting a native quest while only a web wrapper runs shows a dismissible inline pill explaining how to enable arRPC or why stock Discord is needed for native quest verification. [UI]
+- **Auto-playable only**: A persistent toolbar pill hides manual in-app Discord Activity mini-games in one click. [UI]
+
+### Security
+- **Read-only, non-tampering**: No plugin, script, or memory injection into BetterDiscord, Vesktop, or any Discord install. Plugin badges use path-existence checks only; tokens, configs, and user data are never read or transmitted. [SEC]
+
+---
+
+## [1.5.6] - 2026-11-18
 ### Features
 - **Active Quests is the default Quests tab**: The toolbar now opens on `Active Quests (N)`, followed by `Queue (N)`, `All (N)`, `Popular`, `macOS`, `Windows`, and `Linux`. A one-click `Queue all active` action sits at the top, and `Refresh active` sits beside `Sync library`. [FEAT]
 - **Zero-token discovery cascade**: A new Rust service fetches the public read-only quest feed with a 5-second timeout and tolerant `serde_json::Value` parsing, falls back to opt-in community completions from the last 7 days, then to a bundled verified lineup that works fully offline. Results are cached locally for 30 minutes. [ARCH]

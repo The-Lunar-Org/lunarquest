@@ -12,6 +12,13 @@ pub struct GameLaunchConfig {
     /// 0 means "continuous until stopped"; otherwise the configured session length in seconds.
     #[serde(default)]
     pub duration_seconds: u32,
+    /// Safe Pace Mode: when true, only one emulated session may run at a time.
+    #[serde(default = "default_true")]
+    pub safe_pace: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -60,14 +67,17 @@ mod runner_hashes {
     include!(concat!(env!("OUT_DIR"), "/runner_hashes.rs"));
 }
 
+/// Root folder that holds materialised game launchers. It intentionally lives in the neutral
+/// user-local runtime directory with a clean name (`GameLaunchers`) so a local process scan of
+/// `exePath` sees an ordinary launch path rather than an application-specific sandbox.
 fn get_sandbox_dir(handle: &AppHandle) -> Result<PathBuf, String> {
-    let app_data_dir = handle
+    let local_data_dir = handle
         .path()
-        .app_data_dir()
-        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
-    let games_dir = app_data_dir.join("simulated_games");
+        .local_data_dir()
+        .map_err(|e| format!("Failed to resolve local data dir: {}", e))?;
+    let games_dir = local_data_dir.join("GameLaunchers");
     fs::create_dir_all(&games_dir)
-        .map_err(|e| format!("Failed to create simulated games dir: {}", e))?;
+        .map_err(|e| format!("Failed to create game launchers dir: {}", e))?;
     restrict_dir_permissions(&games_dir);
     // Cache the canonical root for later delete-time jail checks.
     if let Ok(canonical) = fs::canonicalize(&games_dir) {
@@ -358,17 +368,18 @@ pub fn parse_executable_path(name: &str) -> (PathBuf, String) {
     (subpath, clean_filename)
 }
 
-/// Arguments handed to every native runner so its Mini-HUD can render the real title, binary
-/// readout, and live timer. `duration_seconds` of 0 means the HUD shows a continuous session.
-fn runner_args(game_name: &str, exec_name: &str, duration_seconds: u32) -> Vec<String> {
-    vec![
-        "--title".to_string(),
-        game_name.to_string(),
-        "--exec".to_string(),
-        exec_name.to_string(),
-        "--duration".to_string(),
-        duration_seconds.to_string(),
-    ]
+/// Neutral metadata handed to a native runner through its environment. No custom CLI flags are
+/// passed, so the spawned process command line is exactly the executable path — indistinguishable
+/// from an ordinary game launch to a local process scan.
+fn apply_runner_metadata(
+    cmd: &mut std::process::Command,
+    game_name: &str,
+    exec_name: &str,
+    duration_seconds: u32,
+) {
+    cmd.env("GAME_WINDOW_TITLE", sanitize_spawn_arg(game_name))
+        .env("GAME_EXECUTABLE_NAME", exec_name)
+        .env("GAME_SESSION_SECONDS", duration_seconds.to_string());
 }
 
 pub fn spawn_game_emulation(
@@ -385,14 +396,25 @@ pub fn spawn_game_emulation(
         .take(MAX_PATH_COMPONENT)
         .collect();
 
-    // Cap concurrent runner sessions so a hostile/buggy frontend cannot exhaust PIDs or FDs.
+    // Enforce the session ceiling. Safe Pace Mode defaults to a single active session so the
+    // process table never shows several same-time game launches.
+    let session_limit = if config.safe_pace {
+        1
+    } else {
+        MAX_ACTIVE_SESSIONS
+    };
     {
         let active = active_games_lock();
-        if active.len() >= MAX_ACTIVE_SESSIONS {
-            return Err(format!(
-                "Security Policy Violation: at most {} concurrent runner sessions are allowed.",
-                MAX_ACTIVE_SESSIONS
-            ));
+        if active.len() >= session_limit {
+            return Err(if config.safe_pace {
+                "Safe Pace Mode is on: only one game may run at a time. Stop the active session or disable Safe Pace Mode in Settings → General."
+                    .to_string()
+            } else {
+                format!(
+                    "Security Policy Violation: at most {} concurrent runner sessions are allowed.",
+                    MAX_ACTIVE_SESSIONS
+                )
+            });
         }
     }
 
@@ -506,7 +528,7 @@ pub fn spawn_game_emulation(
         // Spawn the bundle binary directly to guarantee long-lived process PID
         // that matches the CFBundleExecutable and stays alive for the entire quest session.
         let mut cmd = std::process::Command::new(&dst_binary);
-        cmd.args(runner_args(&safe_game_name, &clean_exec, config.duration_seconds));
+        apply_runner_metadata(&mut cmd, &safe_game_name, &clean_exec, config.duration_seconds);
 
         let child = cmd
             .spawn()
@@ -545,7 +567,7 @@ pub fn spawn_game_emulation(
         safe_write_binary(&games_dir, &runner_bytes, &target_exe)?;
 
         let mut cmd = std::process::Command::new(&target_exe);
-        cmd.args(runner_args(&safe_game_name, &final_exec_name, config.duration_seconds));
+        apply_runner_metadata(&mut cmd, &safe_game_name, &final_exec_name, config.duration_seconds);
         let child = cmd
             .spawn()
             .map_err(|e| format!("Failed to spawn Windows process: {}", e))?;
@@ -584,7 +606,7 @@ pub fn spawn_game_emulation(
             .map_err(|e| format!("Failed to set permissions: {}", e))?;
 
         let mut cmd = std::process::Command::new(&target_bin);
-        cmd.args(runner_args(&safe_game_name, &clean_exec, config.duration_seconds));
+        apply_runner_metadata(&mut cmd, &safe_game_name, &clean_exec, config.duration_seconds);
         let child = cmd
             .spawn()
             .map_err(|e| format!("Failed to spawn Linux process: {}", e))?;

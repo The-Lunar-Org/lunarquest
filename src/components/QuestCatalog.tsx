@@ -49,6 +49,7 @@ export interface QueueState {
   index: number;
   currentName: string;
   phase: "running" | "resting";
+  cooldownSeconds?: number;
 }
 
 interface QuestCatalogProps {
@@ -72,6 +73,7 @@ interface QuestCatalogProps {
   activeRecords?: ActiveGameRecord[];
   onStartQueue: (games: GameEntry[]) => void;
   onStopQueue: () => void;
+  onSkipCooldown?: () => void;
   onStartIpcFallback: (game: GameEntry) => Promise<void>;
   onStopIpcFallback: () => Promise<void>;
   forceParallel: boolean;
@@ -82,12 +84,37 @@ interface QuestCatalogProps {
   pinnedGameIds?: Set<string>;
   onTogglePin?: (game: GameEntry) => void;
   questDurationSeconds?: number;
+  /** Wrapper-client guidance shown after a native quest starts on an arRPC-only setup. */
+  compatibilityNotice?: {
+    tone: "info" | "warning";
+    title: string;
+    detail: string;
+  } | null;
+  onDismissCompatibility?: () => void;
 }
 
 type CatalogFilter = "live" | "active" | "all" | "popular" | "darwin" | "win32" | "linux";
 
+const AUTO_PLAYABLE_STORAGE_KEY = "lunarquest_autoplayable_only_v1";
+
 function cleanExecName(raw: string): string {
   return displayExecName(raw);
+}
+
+/** In-app Discord Activities (mini-games) are never surfaced by the desktop play engine. */
+function isInAppActivity(game: GameEntry): boolean {
+  const taskType = (game.taskType ?? "").toLowerCase();
+  if (taskType === "activity" || taskType === "in-app" || taskType === "inapp") return true;
+  if (taskType === "desktop" || taskType === "video") return false;
+  return (game.executables?.length ?? 0) === 0;
+}
+
+function loadAutoPlayableOnly(): boolean {
+  try {
+    return localStorage.getItem(AUTO_PLAYABLE_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
 }
 
 function formatSessionTime(totalSeconds: number): string {
@@ -205,6 +232,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   activeRecords = [],
   onStartQueue,
   onStopQueue,
+  onSkipCooldown,
   onStartIpcFallback,
   onStopIpcFallback,
   forceParallel,
@@ -215,9 +243,12 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   pinnedGameIds,
   onTogglePin,
   questDurationSeconds = 17 * 60 + 30,
+  compatibilityNotice = null,
+  onDismissCompatibility,
 }) => {
   const userPlatform = normalizePlatform(currentOs);
   const [searchQuery, setSearchQuery] = useState("");
+  const [autoPlayableOnly, setAutoPlayableOnly] = useState<boolean>(loadAutoPlayableOnly);
   const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>("live");
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 24;
@@ -345,6 +376,10 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 
       const isRunning = runningKeySet.has(key);
 
+      // Optional one-click clean-up: hide manual Discord Activity mini-games and keep only games
+      // LunarQuest can automate through the desktop play engine.
+      if (autoPlayableOnly && !isRunning && isInAppActivity(game)) return false;
+
       // A running session is always visible, no matter which filter tab is selected.
       let matchesFilter = true;
       if (!isRunning) {
@@ -392,7 +427,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     });
 
     return result;
-  }, [games, deferredQuery, selectedFilter, pinnedGameIds, liveKeySet, runningKeySet]);
+  }, [games, deferredQuery, selectedFilter, pinnedGameIds, liveKeySet, runningKeySet, autoPlayableOnly]);
 
   const totalPages = Math.max(1, Math.ceil(filteredGames.length / pageSize));
   const validPage = Math.min(currentPage, totalPages);
@@ -407,6 +442,17 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const handleFilterChange = (filter: CatalogFilter) => {
     setSelectedFilter(filter);
     setCurrentPage(1);
+  };
+
+  const toggleAutoPlayableOnly = () => {
+    const next = !autoPlayableOnly;
+    setAutoPlayableOnly(next);
+    setCurrentPage(1);
+    try {
+      localStorage.setItem(AUTO_PLAYABLE_STORAGE_KEY, String(next));
+    } catch {
+      // Persistence is best-effort.
+    }
   };
 
   const handleCustomSubmit = (event: React.FormEvent) => {
@@ -561,9 +607,55 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             </span>
             <span className="truncate text-[var(--text-tertiary)]">{queue.currentName}</span>
           </span>
-          <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-            {queue.phase === "resting" ? "waiting for next" : `running ${queueDurationLabel}`}
-          </span>
+          {queue.phase === "resting" && (queue.cooldownSeconds ?? 0) > 0 ? (
+            <span className="flex shrink-0 items-center gap-2 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+              <span>Safe transition cooldown: {queue.cooldownSeconds}s…</span>
+              {onSkipCooldown && (
+                <button
+                  type="button"
+                  onClick={onSkipCooldown}
+                  className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] px-2 py-0.5 text-[9px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                >
+                  Skip wait
+                </button>
+              )}
+            </span>
+          ) : (
+            <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+              {queue.phase === "resting" ? "waiting for next" : `running ${queueDurationLabel}`}
+            </span>
+          )}
+        </div>
+      )}
+
+      {compatibilityNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`flex items-start gap-2.5 rounded-[var(--control-radius)] border px-3 py-2 ${
+            compatibilityNotice.tone === "warning"
+              ? "border-[color-mix(in_srgb,var(--warning)_45%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--warning)_6%,var(--surface-raised))]"
+              : "border-[var(--border-subtle)] bg-[var(--surface-sunken)]"
+          }`}
+        >
+          {compatibilityNotice.tone === "warning" ? (
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
+          ) : (
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="text-[10.5px] font-medium text-[var(--text-primary)]">
+              {compatibilityNotice.title}
+            </div>
+            <p className="mt-0.5 text-[10px] leading-5 text-[var(--text-secondary)]">
+              {compatibilityNotice.detail}
+            </p>
+          </div>
+          {onDismissCompatibility && (
+            <IconButton label="Dismiss client compatibility note" onClick={onDismissCompatibility} className="h-6 w-6 shrink-0">
+              <X className="h-3.5 w-3.5" />
+            </IconButton>
+          )}
         </div>
       )}
 
@@ -696,7 +788,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       </div>
 
       <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)] pb-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="overflow-x-auto pb-1">
+        <div className="flex flex-wrap items-center gap-2 overflow-x-auto pb-1">
           <SegmentedControl
             ariaLabel="Filter games"
             value={selectedFilter}
@@ -711,6 +803,20 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               { value: "linux", label: "Linux" },
             ]}
           />
+          <button
+            type="button"
+            aria-pressed={autoPlayableOnly}
+            onClick={toggleAutoPlayableOnly}
+            title="Hide in-app Discord Activity mini-games; show only quests LunarQuest can automate"
+            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.06em] transition-colors ${
+              autoPlayableOnly
+                ? "border-[color-mix(in_srgb,var(--success)_45%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_7%,var(--surface-sunken))] text-[var(--success)]"
+                : "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-tertiary)] hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
+            }`}
+          >
+            <Check className="h-3 w-3" />
+            Auto-playable only
+          </button>
         </div>
         <div className="flex shrink-0 items-center gap-2 font-mono text-[10px] text-[var(--text-tertiary)]">
           <span>

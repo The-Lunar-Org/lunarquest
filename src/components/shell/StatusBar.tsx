@@ -6,6 +6,8 @@ interface StatusBarProps {
   activeCount: number;
   ipcConnected: boolean;
   discordRunning: boolean;
+  clientLabel?: string | null;
+  arpcActive?: boolean;
   onOpenSettings: () => void;
 }
 
@@ -13,11 +15,20 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   activeCount,
   ipcConnected,
   discordRunning,
+  clientLabel,
+  arpcActive,
   onOpenSettings,
 }) => {
   const { actualOs, os, isPreviewProfile, arch } = usePlatform();
   const platformName = os === "macos" ? "macOS" : os === "windows" ? "Windows" : "Linux";
   const actualName = actualOs === "macos" ? "macOS" : actualOs === "windows" ? "Windows" : "Linux";
+  const detectedLabel = clientLabel && clientLabel !== "Discord offline" ? clientLabel : "Discord";
+  const arpcMatch = /^(.*)\s+\(arRPC\)$/i.exec(detectedLabel);
+  const clientStatusText = discordRunning
+    ? arpcMatch
+      ? `${arpcMatch[1]} detected (arRPC)`
+      : `${detectedLabel} detected${arpcActive && !/arRPC/i.test(detectedLabel) ? " · arRPC" : ""}`
+    : "Discord offline";
 
   return (
     <footer className="status-bar" aria-live="polite">
@@ -38,14 +49,16 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         />
         IPC {ipcConnected ? "connected" : "ready"}
       </span>
-      <span className="hidden items-center gap-1.5 sm:flex">
+      <span className="flex min-w-0 items-center gap-1.5">
         <span className="h-3 w-px bg-[var(--divider)]" />
         <span
-          className={`h-1.5 w-1.5 rounded-full ${
+          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
             discordRunning ? "live-dot bg-[var(--success)]" : "bg-[var(--text-tertiary)]"
           }`}
         />
-        Discord {discordRunning ? "detected" : "offline"}
+        <span className="max-w-[240px] truncate" title={clientStatusText}>
+          {clientStatusText}
+        </span>
       </span>
 
       <span className="ml-auto flex items-center gap-3">

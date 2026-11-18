@@ -16,6 +16,9 @@ interface AppShellProps {
   activeCount: number;
   ipcConnected: boolean;
   discordRunning: boolean;
+  /** Exact client label, e.g. `Discord + BetterDiscord` or `Vesktop (arRPC)`. */
+  clientLabel?: string | null;
+  arpcActive?: boolean;
   children: ReactNode;
 }
 
@@ -30,6 +33,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   activeCount,
   ipcConnected,
   discordRunning,
+  clientLabel,
+  arpcActive,
   children,
 }) => {
   const maximized = useWindowMaximized();
@@ -66,6 +71,8 @@ export const AppShell: React.FC<AppShellProps> = ({
             activeCount={activeCount}
             ipcConnected={ipcConnected}
             discordRunning={discordRunning}
+            clientLabel={clientLabel}
+            arpcActive={arpcActive}
             onOpenSettings={onOpenSettings}
           />
         </section>

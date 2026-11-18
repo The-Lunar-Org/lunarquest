@@ -4,19 +4,23 @@ import {
   AlertCircle,
   CheckCircle2,
   HardDrive,
+  Monitor,
   Radio,
   RefreshCw,
   Shield,
   Terminal,
   Zap,
 } from "lucide-react";
-import { SystemDiagnosticInfo, DiscordIpcStatus } from "../types";
+import { SystemDiagnosticInfo, DiscordClientReport, DiscordIpcStatus } from "../types";
 import { usePlatform } from "../platform/PlatformProvider";
 import { Button } from "./ui/Button";
 
 interface SystemDiagnosticsProps {
   systemInfo: SystemDiagnosticInfo | null;
   ipcStatus: DiscordIpcStatus | null;
+  clientReport?: DiscordClientReport | null;
+  preferredSocketSlot?: number | null;
+  onSelectSocketSlot?: (slot: number | null) => void;
   onRefresh: () => void | Promise<void>;
   isRefreshing: boolean;
 }
@@ -60,7 +64,17 @@ const TopologySchematic: React.FC<{
   activeSlot: number;
   availableSlots: number[];
   scanning: boolean;
-}> = ({ connected, discordRunning, activeSlot, availableSlots, scanning }) => (
+  clientLabel: string;
+  arpcBridge: boolean;
+}> = ({
+  connected,
+  discordRunning,
+  activeSlot,
+  availableSlots,
+  scanning,
+  clientLabel,
+  arpcBridge,
+}) => (
   <svg
     viewBox="0 0 900 244"
     className="h-[210px] w-full min-w-[680px]"
@@ -167,11 +181,15 @@ const TopologySchematic: React.FC<{
     <g>
       <rect x="704" y="54" width="150" height="46" rx="5" fill="#0b0c0f" stroke="rgba(255,255,255,0.1)" />
       <circle cx="720" cy="73" r="2.5" fill={discordRunning ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.2)"} />
-      <text x="730" y="77" fill="rgba(255,255,255,0.82)" fontSize="10" fontFamily="var(--font-sans)">
-        Discord client
+      <text x="730" y="77" fill="rgba(255,255,255,0.82)" fontSize="8.5" fontFamily="var(--font-sans)">
+        {discordRunning ? clientLabel.slice(0, 21) : "Discord client"}
       </text>
       <text x="720" y="91" fill="rgba(255,255,255,0.34)" fontSize="7" fontFamily="var(--font-code)">
-        {discordRunning ? "PROCESS DETECTED" : "NOT DETECTED"}
+        {!discordRunning
+          ? "NOT DETECTED"
+          : arpcBridge
+            ? "arRPC BRIDGE"
+            : "NATIVE PROCESS SCANNER"}
       </text>
     </g>
 
@@ -198,16 +216,35 @@ const TopologySchematic: React.FC<{
 export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
   systemInfo,
   ipcStatus,
+  clientReport,
+  preferredSocketSlot = null,
+  onSelectSocketSlot,
   onRefresh,
   isRefreshing,
 }) => {
   const { actualOs } = usePlatform();
   const osLabel = platformLabel(systemInfo?.os ?? actualOs);
-  const discordRunning = systemInfo?.discord_running ?? false;
+  const clients = clientReport?.clients ?? systemInfo?.discord_clients ?? [];
+  const clientLabel =
+    clientReport?.summary ?? systemInfo?.discord_client_label ?? "Discord offline";
+  const discordRunning =
+    clientReport?.anyRunning ?? systemInfo?.discord_running ?? false;
+  const arpcBridge = clientReport?.wrapperRunning ?? systemInfo?.arpc_bridge ?? false;
+  const arpcPorts = clientReport?.arpcPorts ?? systemInfo?.arpc_ports ?? [];
+  const arpcSocket = clientReport?.arpcSocketAvailable ?? false;
   const ipcReady = ipcStatus?.is_connected ?? false;
   const activeCount = systemInfo?.active_processes_count ?? 0;
   const activeSlot = parseSocketSlot(ipcStatus);
-  const availableSlots = ipcStatus?.available_slots ?? [];
+  const availableSlots = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...(clientReport?.availableSlots ?? []),
+          ...(ipcStatus?.available_slots ?? []),
+        ])
+      ).sort((a, b) => a - b),
+    [clientReport, ipcStatus]
+  );
   const socketReady = ipcReady || availableSlots.length > 0;
   const [isPinging, setIsPinging] = useState(false);
   const [scanningSlot, setScanningSlot] = useState(0);
@@ -337,6 +374,8 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
             activeSlot={activeSlot}
             availableSlots={availableSlots}
             scanning={isPinging}
+            clientLabel={clientLabel}
+            arpcBridge={arpcBridge}
           />
         </div>
 
@@ -370,6 +409,51 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
               </div>
             ))}
           </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+              Target slot
+            </span>
+            <button
+              type="button"
+              aria-pressed={preferredSocketSlot === null}
+              disabled={!onSelectSocketSlot}
+              onClick={() => onSelectSocketSlot?.(null)}
+              className={`rounded border px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] transition-colors ${
+                preferredSocketSlot === null
+                  ? "border-[var(--border-strong)] bg-[var(--surface-raised)] text-[var(--text-primary)]"
+                  : "border-[var(--border-subtle)] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
+              }`}
+            >
+              Auto
+            </button>
+            {Array.from({ length: 10 }, (_, index) => {
+              const selected = preferredSocketSlot === index;
+              return (
+                <button
+                  key={index}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={!onSelectSocketSlot}
+                  onClick={() => onSelectSocketSlot?.(index)}
+                  title={`Write presence to discord-ipc-${index}`}
+                  className={`min-w-6 rounded border px-1.5 py-0.5 font-mono text-[8.5px] tabular-nums transition-colors ${
+                    selected
+                      ? "border-[var(--border-strong)] bg-[var(--surface-raised)] text-[var(--text-primary)]"
+                      : availableSlots.includes(index)
+                        ? "border-[color-mix(in_srgb,var(--success)_45%,var(--border-subtle))] text-[var(--success)]"
+                        : "border-[var(--border-subtle)] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {index}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1.5 text-[9px] leading-4 text-[var(--text-tertiary)]">
+            Choose a slot when stock Discord and a wrapper client are both online. Auto uses the
+            first live socket.
+          </p>
         </div>
       </section>
 
@@ -384,8 +468,12 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
           },
           {
             label: "Discord",
-            value: discordRunning ? "Running" : "Not detected",
-            detail: discordRunning ? "desktop process active" : "open the desktop client",
+            value: discordRunning ? clientLabel : "Not detected",
+            detail: discordRunning
+              ? arpcBridge
+                ? "arRPC bridge active"
+                : "native process scanner active"
+              : "open Discord or a supported wrapper",
             icon: discordRunning ? CheckCircle2 : AlertCircle,
             tone: discordRunning ? "success" : "warning",
           },
@@ -422,6 +510,79 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
           </div>
         ))}
       </div>
+
+      <section className="surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
+          <div className="min-w-0">
+            <div className="section-label flex items-center gap-1.5">
+              <Monitor className="h-3 w-3" />
+              Detected clients
+            </div>
+            <div className="mt-1 truncate text-[11px] text-[var(--text-secondary)]">{clientLabel}</div>
+          </div>
+          <span
+            className={`flex shrink-0 items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] ${
+              discordRunning
+                ? "border-[color-mix(in_srgb,var(--success)_45%,var(--border-subtle))] text-[var(--success)]"
+                : "border-[var(--border-subtle)] text-[var(--text-tertiary)]"
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${discordRunning ? "live-dot bg-[var(--success)]" : "bg-[var(--text-tertiary)]"}`} />
+            {discordRunning ? (arpcBridge ? "arRPC bridge" : "Native scanner") : "No client"}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] md:grid-cols-2 md:divide-x md:divide-y-0">
+          {clients.length === 0 ? (
+            <div className="px-4 py-4 text-[10px] leading-5 text-[var(--text-tertiary)] md:col-span-2">
+              No Discord or supported custom client was detected. Open stock Discord, Vesktop,
+              Equibop, Legcord, Dorion, ArmCord, WebCord, or GoofCord.
+            </div>
+          ) : (
+            clients.map((client) => (
+              <div key={client.id} className="flex items-start gap-2.5 px-4 py-3">
+                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--success)]" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="truncate text-[11px] font-medium text-[var(--text-primary)]">
+                      {client.name}
+                    </span>
+                    <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[7.5px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+                      {client.kind === "native" ? "Native scanner" : "arRPC bridge"}
+                    </span>
+                    {client.mods.map((mod) => (
+                      <span
+                        key={mod}
+                        className="rounded border border-[color-mix(in_srgb,var(--success)_35%,var(--border-subtle))] px-1.5 py-0.5 font-mono text-[7.5px] uppercase tracking-[0.06em] text-[var(--success)]"
+                      >
+                        {mod}
+                      </span>
+                    ))}
+                  </div>
+                  <div
+                    className="mt-1 truncate font-mono text-[8.5px] text-[var(--text-tertiary)]"
+                    title={client.path ?? client.process ?? ""}
+                  >
+                    {client.path ?? client.process ?? "process detected"}
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--border-subtle)] px-4 py-2.5 font-mono text-[8.5px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+          <span className={arpcSocket ? "text-[var(--success)]" : ""}>
+            arRPC socket {arpcSocket ? "open" : "closed"}
+          </span>
+          {[1337, 6463].map((port) => (
+            <span key={port} className={arpcPorts.includes(port) ? "text-[var(--success)]" : ""}>
+              {port} {arpcPorts.includes(port) ? "open" : "closed"}
+            </span>
+          ))}
+          <span className="ml-auto">Read-only detection / no token access</span>
+        </div>
+      </section>
 
       <section className="surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">

@@ -14,15 +14,56 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.5.6";
+export const CURRENT_VERSION = "1.5.7";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.5.7",
+    title: "First-Class Custom Client Support, arRPC Bridge & Client Advisor",
+    date: "November 18, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "LunarQuest now speaks to every popular custom Discord client — Vesktop, BetterDiscord, Vencord, Equibop/Equicord, Legcord, Dorion, ArmCord, WebCord, and GoofCord — through read-only process detection and the standard discord-ipc-0..9 / arRPC transport. The status bar and Diagnostics show the exact running client, arRPC bridge state, and a choosable socket slot, while a smart advisor explains how to get 100% quest credit on web wrappers.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "Added a Rust multi-client detector for stock Discord, Discord PTB, Discord Canary, and Discord Development plus Vesktop, Equibop/Equicord, Legcord, Dorion, ArmCord, WebCord, and GoofCord across .app bundles, Windows .exe paths, Flatpak, Snap, and AppImage launches.",
+      },
+      {
+        type: "arch",
+        description:
+          "Expanded IPC discovery to every official Discord and arRPC socket location (TMPDIR, /tmp, XDG_RUNTIME_DIR, /run/user, Flatpak app IDs, Snap, Windows named pipes) and added explicit discord-ipc-0..9 slot targeting from Diagnostics.",
+      },
+      {
+        type: "feat",
+        description:
+          "Diagnostics now lists every detected client with a Native process scanner or arRPC bridge badge, probes 127.0.0.1:1337 and :6463 to show whether the arRPC Rich Presence server is on, and renders the exact client in the topology and status bar.",
+      },
+      {
+        type: "ui",
+        description:
+          "Added a non-intrusive compatibility advisor when only a web-wrapper client is running: it explains how to enable arRPC when the socket is closed and why stock Discord must stay open for native quest verification.",
+      },
+      {
+        type: "ui",
+        description:
+          "Added an Auto-playable only pill to the Quests toolbar so in-app Discord Activity mini-games can be hidden in one click, with the choice persisted locally.",
+      },
+      {
+        type: "security",
+        description:
+          "Detection remains strictly read-only: no plugin, script, or memory injection into BetterDiscord, Vesktop, or any Discord install, no token or config reads, and plugin badges use path-existence checks only.",
+      },
+    ],
+  },
   {
     version: "1.5.6",
     title: "Active Quests Feed, Zero-Token Discovery & Smart Task Routing",
     date: "November 18, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Quests now opens on a live Active Quests tab backed by a resilient zero-token discovery cascade. LunarQuest fetches the public quest feed, falls back to opt-in community completions, then to a bundled verified lineup, matches every campaign to the exact detectable executable, and routes video quests straight to Video Shield. Expired campaigns disappear automatically.",
     highlights: [

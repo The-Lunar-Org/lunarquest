@@ -772,12 +772,34 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
               <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
                 <div className="flex items-start gap-3">
+                  <Shield className="mt-0.5 h-4 w-4 text-[var(--text-tertiary)]" />
+                  <div>
+                    <div className="text-[11px] font-medium text-[var(--text-primary)]">
+                      Safe Pace Mode (Recommended)
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">
+                      Runs one game at a time with a natural completion tail and a human transition pause
+                      between queue slots. Leave it on for normal gameplay. Never paste third-party DevTools
+                      console scripts — they hook Discord's internal Webpack stores and can trigger quest
+                      suspensions.
+                    </div>
+                  </div>
+                </div>
+                <Switch
+                  checked={settings.safePace}
+                  onCheckedChange={(value) => void persistSettings({ safePace: value })}
+                  label="Safe Pace Mode"
+                />
+              </div>
+
+              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
+                <div className="flex items-start gap-3">
                   <Layers className="mt-0.5 h-4 w-4 text-[var(--text-tertiary)]" />
                   <div>
                     <div className="text-[11px] font-medium text-[var(--text-primary)]">Force parallel queue</div>
                     <div className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">
                       Default runs one quest at a time (15:30 each, then the next). Enable only for advanced testing —
-                      concurrent games can starve Discord's credit.
+                      concurrent games can starve Discord's credit. Safe Pace Mode takes precedence while it is on.
                     </div>
                   </div>
                 </div>
