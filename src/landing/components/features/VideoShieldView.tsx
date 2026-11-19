@@ -13,7 +13,6 @@ function formatTime(seconds: number): string {
 }
 
 export const VideoShieldView: React.FC = () => {
-  const [activeMode, setActiveMode] = useState<"screenshot" | "simulator">("screenshot");
   const [shield, setShield] = useState(true);
   const [blurred, setBlurred] = useState(false);
   const [playing, setPlaying] = useState(true);
@@ -47,72 +46,18 @@ export const VideoShieldView: React.FC = () => {
         <div>
           <div className="lq-feature-kicker">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            Background Video Shield
+            Background video shield
           </div>
-          <h3>Visibility Simulator &amp; Signal Chain</h3>
-          <p>Visibility events are intercepted, audio stays muted, and playback remains locked at authentic progress speeds while you work in other windows.</p>
+          <h3>Keep the tab awake. Keep it honest.</h3>
+          <p>Visibility events are intercepted, audio stays muted, and playback remains at an authentic 1.0× while you use another window.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-md border border-[rgba(255,255,255,0.08)] bg-[#0A0A0A] p-0.5">
-            <button
-              type="button"
-              onClick={() => setActiveMode("screenshot")}
-              className={`rounded px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider transition-colors ${
-                activeMode === "screenshot"
-                  ? "bg-[rgba(255,255,255,0.1)] text-[#FFFFFF]"
-                  : "text-[#A3A3A3] hover:text-[#FFFFFF]"
-              }`}
-            >
-              Desktop UI (v1.6.0)
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveMode("simulator")}
-              className={`rounded px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider transition-colors ${
-                activeMode === "simulator"
-                  ? "bg-[rgba(255,255,255,0.1)] text-[#FFFFFF]"
-                  : "text-[#A3A3A3] hover:text-[#FFFFFF]"
-              }`}
-            >
-              Visibility Simulator
-            </button>
-          </div>
+        <div className="lq-live-pill">
+          <span className="lq-status-dot" aria-hidden="true" />
+          1.0× locked
         </div>
       </header>
 
-      {activeMode === "screenshot" ? (
-        <div className="space-y-3">
-          <div className="relative overflow-hidden rounded-[8px] border border-[rgba(255,255,255,0.08)] bg-[#0A0A0A]">
-            <img
-              src="/preview/video-shield.webp"
-              alt="LunarQuest v1.6.0 Video Shield and Playback Acceleration"
-              className="h-auto w-full object-cover"
-              loading="lazy"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 font-mono text-[9.5px]">
-            <div className="rounded-[6px] border border-[rgba(255,255,255,0.08)] bg-[#0A0A0A] p-2.5">
-              <span className="block uppercase text-[#737373]">Signal Method</span>
-              <strong className="mt-1 block text-[13px] font-semibold text-[#FFFFFF]">Native HTML5 Events</strong>
-            </div>
-            <div className="rounded-[6px] border border-[rgba(255,255,255,0.08)] bg-[#0A0A0A] p-2.5">
-              <span className="block uppercase text-[#737373]">Focus Interception</span>
-              <strong className="mt-1 block text-[13px] font-semibold text-[#FFFFFF]">document.hidden Spoof</strong>
-            </div>
-            <div className="rounded-[6px] border border-[rgba(255,255,255,0.08)] bg-[#0A0A0A] p-2.5">
-              <span className="block uppercase text-[#737373]">Audio Mode</span>
-              <strong className="mt-1 block text-[13px] font-semibold text-[#FFFFFF]">Auto-Muted (0 dB)</strong>
-            </div>
-            <div className="rounded-[6px] border border-[rgba(255,255,255,0.08)] bg-[#0A0A0A] p-2.5">
-              <span className="block uppercase text-[#737373]">Account Security</span>
-              <strong className="mt-1 block text-[13px] font-semibold text-[#FFFFFF]">Zero Token Access</strong>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <>
-          <div className="lq-video-layout">
+      <div className="lq-video-layout">
         <div className="lq-video-preview-wrap">
           <div className="lq-video-preview" data-blurred={blurred} data-shield={shield}>
             <div className="lq-video-grid" aria-hidden="true" />
@@ -262,8 +207,6 @@ export const VideoShieldView: React.FC = () => {
           <span>{pinned ? "Pinned / ready" : "Drop target"}</span>
         </div>
       </div>
-      </>
-      )}
     </div>
   );
 };

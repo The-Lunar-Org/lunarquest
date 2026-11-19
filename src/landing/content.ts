@@ -211,7 +211,7 @@ export const HOW_IT_WORKS = [
   },
 ] as const;
 
-export type FeatureId = "quests" | "video" | "diagnostics" | "runners";
+export type FeatureId = "queue" | "video" | "ipc" | "diagnostics";
 
 export const FEATURES: Array<{
   id: FeatureId;
@@ -222,40 +222,40 @@ export const FEATURES: Array<{
   meta: string;
 }> = [
   {
-    id: "quests",
+    id: "queue",
     index: "01",
-    label: "Live Quests",
-    title: "25,296 Indexed Quests & Posture View",
+    label: "Smart Quest Queue",
+    title: "Six quests. One clean sequence.",
     description:
-      "All active Discord campaigns indexed and matched to verified native executables. Zero token access, zero game downloads, automatic parallel and sequential runner queues.",
-    meta: "25,296 Indexed / Zero Token",
+      "Queue active quests, choose the exact executable for each game, and let LunarQuest run them one at a time with a real 15:00 session timer.",
+    meta: "Sequential / 15:00 each",
   },
   {
     id: "video",
     index: "02",
-    label: "Video Shield",
-    title: "Visibility Simulator & Signal Chain",
+    label: "Background Video Shield",
+    title: "Keep the tab awake. Keep it honest.",
     description:
-      "Simulate focused video playback in the background. Intercepts tab visibility events, maintains authentic 1.0x progress packets, and prevents pausing when switching windows.",
-    meta: "Visibility Simulator / 1.0x Locked",
+      "Visibility events are intercepted, audio stays muted, and playback stays locked at 1.0x so Discord still sees real elapsed time.",
+    meta: "Muted / 1.0x locked",
+  },
+  {
+    id: "ipc",
+    index: "03",
+    label: "Direct Discord IPC",
+    title: "Compose the presence locally.",
+    description:
+      "Edit details, state, artwork, and elapsed time, then preview the exact Discord activity card before writing to the local socket.",
+    meta: "Local socket / no token",
   },
   {
     id: "diagnostics",
-    index: "03",
-    label: "Process Topology",
-    title: "Live Process Topology & Socket Matrix",
-    description:
-      "Inspect discord-ipc-0 through discord-ipc-9 in real-time across official Discord, Vencord, and Vesktop (arRPC). Live latency metrics, slot state, and handshake telemetry.",
-    meta: "Discord + Vencord + Vesktop arRPC",
-  },
-  {
-    id: "runners",
     index: "04",
-    label: "Native Runners",
-    title: "Runner Binaries Schematic View",
+    label: "Live Socket Diagnostics",
+    title: "Watch the signal path.",
     description:
-      "Isolated multi-platform native runners for Windows 10/11 (PE32+), macOS Apple Silicon/Intel (Mach-O), and Linux (Static ELF). Minimal 0.1% CPU overhead, genuine window handles.",
-    meta: "PE32+ / Mach-O / ELF",
+      "Trace the local runtime through discord-ipc-0 through discord-ipc-9 to the Discord desktop client, with a live socket matrix.",
+    meta: "10 slots / read only",
   },
 ];
 

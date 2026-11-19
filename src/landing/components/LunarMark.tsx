@@ -14,15 +14,16 @@ export const LunarMark: React.FC<LunarMarkProps> = ({ size = 28, className = "" 
     aria-hidden="true"
     className={className}
   >
-    <rect width="1024" height="1024" fill="#000000" />
+    <rect width="1024" height="1024" rx="228" fill="#000000" />
     <rect
       x="12"
       y="12"
       width="1000"
       height="1000"
+      rx="216"
       stroke="#FFFFFF"
-      strokeOpacity="0.18"
-      strokeWidth="24"
+      strokeOpacity="0.22"
+      strokeWidth="22"
     />
     <g transform="translate(172 172) scale(6.8)">
       <path d="M 46 14 A 36 36 0 1 0 46 86 A 38 42 0 0 1 46 14 Z" fill="#FFFFFF" />

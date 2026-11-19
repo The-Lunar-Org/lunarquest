@@ -96,7 +96,7 @@ export const AccessibilityMenu: React.FC = () => {
         triggerRef.current?.focus();
       }
     };
-    const onPointerDown = (event: MouseEvent | PointerEvent) => {
+    const onPointerDown = (event: PointerEvent) => {
       if (!(event.target instanceof Node)) return;
       if (panelRef.current?.contains(event.target)) return;
       if (triggerRef.current?.contains(event.target)) return;
@@ -121,82 +121,82 @@ export const AccessibilityMenu: React.FC = () => {
         className="lq-footer-action"
         aria-expanded={open}
         aria-controls="lq-a11y-panel"
-        aria-haspopup="dialog"
         onClick={() => setOpen((value) => !value)}
       >
         <Accessibility className="h-3 w-3" aria-hidden="true" />
         Accessibility preferences
       </button>
 
-      <div
-        ref={panelRef}
-        id="lq-a11y-panel"
-        className={`lq-a11y-panel ${open ? "is-open" : ""}`}
-        role="dialog"
-        aria-label="Accessibility preferences"
-        hidden={!open}
-      >
-        <p className="lq-a11y-note">
-          Applies to this browser only and is saved locally. It overrides the operating-system flags.
-        </p>
-
-        <fieldset className="lq-a11y-group">
-          <legend>Reduced motion</legend>
-          {OVERRIDE_OPTIONS.map((option) => (
-            <label key={option.value} className="lq-a11y-option">
-              <input
-                type="radio"
-                name="lq-motion"
-                value={option.value}
-                checked={preferences.motion === option.value}
-                onChange={() => update({ motion: option.value })}
-              />
-              <span>{option.label}</span>
-            </label>
-          ))}
-        </fieldset>
-
-        <fieldset className="lq-a11y-group">
-          <legend>High contrast</legend>
-          {OVERRIDE_OPTIONS.map((option) => (
-            <label key={option.value} className="lq-a11y-option">
-              <input
-                type="radio"
-                name="lq-contrast"
-                value={option.value}
-                checked={preferences.contrast === option.value}
-                onChange={() => update({ contrast: option.value })}
-              />
-              <span>{option.label}</span>
-            </label>
-          ))}
-        </fieldset>
-
-        <fieldset className="lq-a11y-group">
-          <legend>Text size</legend>
-          {TEXT_OPTIONS.map((option) => (
-            <label key={option.value} className="lq-a11y-option">
-              <input
-                type="radio"
-                name="lq-text-size"
-                value={option.value}
-                checked={preferences.textSize === option.value}
-                onChange={() => update({ textSize: option.value })}
-              />
-              <span>{option.label}</span>
-            </label>
-          ))}
-        </fieldset>
-
-        <button
-          type="button"
-          className="lq-a11y-reset"
-          onClick={() => setPreferences(DEFAULTS)}
+      {open ? (
+        <div
+          ref={panelRef}
+          id="lq-a11y-panel"
+          className="lq-a11y-panel"
+          role="group"
+          aria-label="Accessibility preferences"
         >
-          <RotateCcw className="h-3 w-3" aria-hidden="true" />
-          Reset to system defaults
-        </button>
-      </div>
+          <p className="lq-a11y-note">
+            Applies to this browser only and is saved locally. It overrides the operating-system flags.
+          </p>
+
+          <fieldset className="lq-a11y-group">
+            <legend>Reduced motion</legend>
+            {OVERRIDE_OPTIONS.map((option) => (
+              <label key={option.value} className="lq-a11y-option">
+                <input
+                  type="radio"
+                  name="lq-motion"
+                  value={option.value}
+                  checked={preferences.motion === option.value}
+                  onChange={() => update({ motion: option.value })}
+                />
+                <span>{option.label}</span>
+              </label>
+            ))}
+          </fieldset>
+
+          <fieldset className="lq-a11y-group">
+            <legend>High contrast</legend>
+            {OVERRIDE_OPTIONS.map((option) => (
+              <label key={option.value} className="lq-a11y-option">
+                <input
+                  type="radio"
+                  name="lq-contrast"
+                  value={option.value}
+                  checked={preferences.contrast === option.value}
+                  onChange={() => update({ contrast: option.value })}
+                />
+                <span>{option.label}</span>
+              </label>
+            ))}
+          </fieldset>
+
+          <fieldset className="lq-a11y-group">
+            <legend>Text size</legend>
+            {TEXT_OPTIONS.map((option) => (
+              <label key={option.value} className="lq-a11y-option">
+                <input
+                  type="radio"
+                  name="lq-text-size"
+                  value={option.value}
+                  checked={preferences.textSize === option.value}
+                  onChange={() => update({ textSize: option.value })}
+                />
+                <span>{option.label}</span>
+              </label>
+            ))}
+          </fieldset>
+
+          <button
+            type="button"
+            className="lq-a11y-reset"
+            onClick={() => setPreferences(DEFAULTS)}
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            Reset to system defaults
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 };

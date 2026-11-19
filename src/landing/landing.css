@@ -44,10 +44,6 @@
   --lq-header-offset: 69px;
 }
 
-[hidden] {
-  display: none !important;
-}
-
 html {
   background: var(--lq-void);
   scroll-behavior: smooth;
@@ -4578,7 +4574,7 @@ img {
 
 .lq-footer {
   position: relative;
-  overflow: visible;
+  overflow: hidden;
   border-top: 1px solid var(--lq-line);
   background: var(--lq-void);
 }
@@ -4608,8 +4604,6 @@ img {
   gap: 10px;
   flex-wrap: wrap;
   margin-top: 18px;
-  overflow: visible;
-  position: relative;
 }
 
 .lq-footer-status,
@@ -4685,14 +4679,6 @@ img {
 
 .lq-footer-bottom a:hover {
   color: var(--lq-text);
-}
-
-.lq-footer-wordmark-wrap {
-  position: relative;
-  width: 100%;
-  max-width: 100%;
-  overflow: hidden;
-  pointer-events: none;
 }
 
 .lq-footer-wordmark {
@@ -5759,14 +5745,13 @@ html[data-lq-text-scale="xlarge"] {
 
 .lq-a11y {
   position: relative;
-  overflow: visible;
 }
 
 .lq-a11y-panel {
   position: absolute;
-  bottom: calc(100% + 8px);
+  bottom: calc(100% + 10px);
   left: 0;
-  z-index: 60;
+  z-index: 120;
   width: 248px;
   padding: 14px;
   border: 1px solid var(--lq-line-strong);
@@ -5774,18 +5759,6 @@ html[data-lq-text-scale="xlarge"] {
   background: var(--lq-surface-raised);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
   text-align: left;
-}
-
-.lq-a11y-panel[hidden] {
-  display: none !important;
-}
-
-.lq-a11y-panel:not(.is-open) {
-  display: none !important;
-}
-
-.lq-a11y-panel.is-open {
-  display: block !important;
 }
 
 .lq-a11y-note {

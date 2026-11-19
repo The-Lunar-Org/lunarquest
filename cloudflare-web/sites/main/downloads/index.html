@@ -3,109 +3,154 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#050505" />
-    <meta name="description" content="LunarQuest desktop installers, artifact sizes, SHA-256 checksums, and terminal install paths for macOS, Windows, and Linux." />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content="Download LunarQuest 1.5.9 desktop installers for macOS, Windows, and Linux. Full app packages with SHA-256 checksums." />
     <link rel="canonical" href="https://lunarquest.pages.dev/downloads/" />
-    <title>Releases — LunarQuest</title>
+    <title>Downloads — LunarQuest</title>
     <link rel="icon" href="/lunar-mark.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./downloads.css" />
   </head>
   <body>
-    <a class="dl-skip" href="#main">Skip to content</a>
-    <div class="dl-grain" aria-hidden="true"></div>
+    <a class="skip-link" href="#download-main">Skip to main content</a>
+    <div class="page-grid" aria-hidden="true"></div>
 
-    <header class="dl-header">
-      <a class="dl-brand" href="/" aria-label="LunarQuest home">
-        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" aria-hidden="true"><path d="M18.8 3.9a9.3 9.3 0 1 0 1.8 11.7A7.7 7.7 0 0 1 18.8 3.9Z" fill="currentColor"/><path d="M19.5 5.8h2.1M20.55 4.75v2.1" stroke="currentColor" stroke-width="1"/></svg>
-        <span>LUNARQUEST</span>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="LunarQuest home">
+        <img class="brand-mark" src="/lunar-mark.svg" alt="" width="24" height="24" />
+        <span class="brand-word">LUNARQUEST</span>
+        <span class="brand-meta">DOWNLOADS</span>
       </a>
-      <nav aria-label="Release navigation">
+      <nav class="site-nav" aria-label="Primary">
         <a href="/">Main site</a>
-        <a href="/#architecture">Architecture</a>
         <a href="/#faq">FAQ</a>
-        <a href="https://lunarquest-leaderboard.pages.dev">Leaderboard</a>
         <a href="/legal/">Legal</a>
+        <a href="https://lunarquest-leaderboard.pages.dev">Leaderboard</a>
       </nav>
-      <span class="dl-channel">CHANNEL / <strong id="channel-version">v1.8.2</strong></span>
     </header>
 
-    <main id="main">
-      <section class="dl-hero">
-        <div class="dl-grid-bg" aria-hidden="true"></div>
-        <div class="dl-hero-inner">
-          <div class="dl-eyebrow"><span class="dl-dot" aria-hidden="true"></span>PUBLIC ARTIFACTS / SHA-256 / STATIC HOST</div>
-          <h1>Install.<br /><span>Verify. Run.</span></h1>
-          <div class="dl-hero-side">
-            <p>Native desktop installers for macOS, Windows, and Linux. Sizes come from live artifact headers. Hashes come from the published manifest. Missing builds are labeled, never replaced with a fake binary.</p>
-            <div class="dl-detected" id="detected"><span class="dl-dot" aria-hidden="true"></span><span id="detected-copy">Detecting this device</span></div>
+    <main id="download-main" tabindex="-1">
+      <section class="download-hero" aria-labelledby="download-title">
+        <div class="eyebrow"><span class="status-dot" aria-hidden="true"></span>Stable build / v1.5.9</div>
+        <div class="hero-grid">
+          <h1 id="download-title">Install.<br /><span>Then fifteen minutes.</span></h1>
+          <div class="hero-copy">
+            <p>Full desktop installers, hosted here. The app, native runtime, and embedded runner are included. Platform detection is local and only used to point you at the correct file.</p>
+            <div class="detected" id="detected"><span class="status-dot" aria-hidden="true"></span><span id="detected-label">Detecting this device</span></div>
+            <div class="detected" role="status">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>Signed v1.5.9 packages are published. Verify any file against SHA256SUMS.txt, or use the zero-quarantine terminal installer for an automatic, checksum-verified install.</span>
+            </div>
           </div>
         </div>
       </section>
 
-      <section class="dl-primary" aria-labelledby="primary-title">
-        <div class="dl-section-head">
-          <div><span class="dl-kicker">01 / PRIMARY INSTALLER</span><h2 id="primary-title">Detected target.</h2></div>
-          <span class="dl-mono" id="primary-version">v1.8.2</span>
-        </div>
-        <div class="dl-primary-card" id="primary-card" aria-live="polite">
-          <div class="dl-primary-loading">Resolving release manifest</div>
-        </div>
+      <section class="download-grid" aria-label="Desktop installers">
+        <article class="download-card" data-platform="macos">
+          <div class="card-top"><span class="card-label">macOS</span><span class="match-tag" hidden>Detected</span></div>
+          <div class="card-title">Desktop app</div>
+          <div class="card-file">LunarQuest_1.5.9_aarch64.dmg</div>
+          <p>Full Apple Silicon installer for macOS 11 or newer. Open the DMG, then drag LunarQuest into Applications.</p>
+          <a class="download-button" href="/releases/LunarQuest_1.5.9_aarch64.dmg" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></svg>
+            Download installer
+          </a>
+          <div class="card-meta"><span>DMG</span><span>arm64</span><span>v1.5.9</span></div>
+        </article>
+
+        <article class="download-card" data-platform="windows">
+          <div class="card-top"><span class="card-label">Windows</span><span class="match-tag" hidden>Detected</span></div>
+          <div class="card-title">Desktop app</div>
+          <div class="card-file">LunarQuest_1.5.9_x64-setup.exe</div>
+          <p>Full Windows 10 and 11 installer. Installs the desktop app, embedded runner, Start menu entry, and uninstaller.</p>
+          <a class="download-button" href="/releases/LunarQuest_1.5.9_x64-setup.exe" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></svg>
+            Download installer
+          </a>
+          <div class="card-meta"><span>Setup EXE</span><span>x86-64</span><span>v1.5.9</span></div>
+        </article>
+
+        <article class="download-card" data-platform="linux">
+          <div class="card-top"><span class="card-label">Linux</span><span class="match-tag" hidden>Detected</span></div>
+          <div class="card-title">Desktop app</div>
+          <div class="card-file">LunarQuest_1.5.9_amd64.deb</div>
+          <p>Debian and Ubuntu package for x86-64. Installs the desktop app, embedded runner, icons, and desktop entry.</p>
+          <a class="download-button" href="/releases/LunarQuest_1.5.9_amd64.deb" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></svg>
+            Download installer
+          </a>
+          <div class="card-meta"><span>DEB</span><span>amd64</span><span>v1.5.9</span></div>
+        </article>
+
+        <article class="download-card" data-platform="checksums">
+          <div class="card-top"><span class="card-label">Integrity</span></div>
+          <div class="card-title">Verify build</div>
+          <div class="card-file">SHA256SUMS.txt</div>
+          <p>Compare every installer against the published SHA-256 manifest before opening the package.</p>
+          <a class="download-button" href="/releases/SHA256SUMS.txt" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></svg>
+            Download checksums
+          </a>
+          <div class="card-meta"><span>SHA-256</span><span>all builds</span><span>v1.5.9</span></div>
+        </article>
       </section>
 
-      <section class="dl-matrix-section" aria-labelledby="matrix-title">
-        <div class="dl-section-head">
-          <div><span class="dl-kicker">02 / RELEASE MATRIX</span><h2 id="matrix-title">Every artifact.</h2></div>
-          <div class="dl-matrix-meta"><span id="artifact-count">00 ARTIFACTS</span><span id="artifact-total">SIZE PENDING</span></div>
-        </div>
-        <div class="dl-matrix" aria-live="polite">
-          <div class="dl-matrix-head"><span>PLATFORM</span><span>FILE</span><span>BYTES</span><span>SHA-256</span><span>ACTION</span></div>
-          <div id="artifact-rows"><div class="dl-loading"><span class="dl-spinner" aria-hidden="true"></span>Reading /releases/manifest.json</div></div>
-        </div>
-      </section>
-
-      <section class="dl-terminal-section" aria-labelledby="terminal-title">
-        <div class="dl-section-head">
-          <div><span class="dl-kicker">03 / TERMINAL PATH</span><h2 id="terminal-title">No browser quarantine.</h2></div>
-          <span class="dl-mono">SHA-256 CHECKED</span>
-        </div>
-        <div class="dl-terminal-grid">
-          <article>
-            <div class="dl-terminal-label"><span>macOS / Linux</span><span>SH</span></div>
-            <div class="dl-terminal-line"><span>$</span><code id="install-unix">curl -fsSL https://lunarquest.pages.dev/install.sh | sh</code><button type="button" class="dl-copy" data-copy="install-unix" aria-label="Copy Unix installer command">Copy</button></div>
-            <p>Resolves the highest published SHA-256 entry, verifies the download, clears the macOS quarantine attribute, and installs without a browser handoff.</p>
-          </article>
-          <article>
-            <div class="dl-terminal-label"><span>Windows PowerShell</span><span>PS1</span></div>
-            <div class="dl-terminal-line"><span>PS</span><code id="install-windows">irm https://lunarquest.pages.dev/install.ps1 | iex</code><button type="button" class="dl-copy" data-copy="install-windows" aria-label="Copy PowerShell installer command">Copy</button></div>
-            <p>Verifies SHA-256, removes the Zone.Identifier mark, then launches setup. SmartScreen may still require Run anyway on first launch.</p>
-          </article>
-        </div>
-      </section>
-
-      <section class="dl-verify-section" aria-labelledby="verify-title">
-        <div class="dl-section-head">
-          <div><span class="dl-kicker">04 / INTEGRITY</span><h2 id="verify-title">Check before open.</h2></div>
-          <a class="dl-text-link" href="/releases/SHA256SUMS.txt">Open SHA256SUMS.txt</a>
-        </div>
-        <div class="dl-verify-grid">
-          <div class="dl-verify-copy">
-            <p>Every published installer is listed in the flat checksum manifest. The website read-only copies the 10-character prefix; the full hash is available from the manifest or the copy control.</p>
-            <div class="dl-verify-command"><span>$</span> shasum -a 256 -c SHA256SUMS.txt</div>
-            <div class="dl-verify-command"><span>PS</span> Get-FileHash .\LunarQuest_x64-setup.exe -Algorithm SHA256</div>
+      <section class="checksum-section" aria-labelledby="alternates-title">
+        <div class="section-label"><span>02</span><span>Alternate packages</span></div>
+        <div class="checksum-grid">
+          <div>
+            <h2 id="alternates-title">Other installers.</h2>
+            <p>Use these if your system or deployment tooling prefers a native MSI or RPM package. They contain the same full desktop application.</p>
           </div>
-          <aside class="dl-note">
-            <span class="dl-mono">PLATFORM NOTE</span>
-            <p>The app is ad-hoc signed, not notarized by Apple. Windows builds carry VERSIONINFO publisher metadata. The terminal installers are the cleanest path when the browser adds a quarantine flag.</p>
-          </aside>
+          <div class="download-grid">
+            <article class="download-card" data-platform="windows-msi">
+              <div class="card-top"><span class="card-label">Windows</span></div>
+              <div class="card-title">MSI package</div>
+              <div class="card-file">LunarQuest_1.5.9_x64_en-US.msi</div>
+              <a class="download-button" href="/releases/LunarQuest_1.5.9_x64_en-US.msi" download>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></svg>
+                Download installer
+              </a>
+            </article>
+            <article class="download-card" data-platform="linux-rpm">
+              <div class="card-top"><span class="card-label">Linux</span></div>
+              <div class="card-title">RPM package</div>
+              <div class="card-file">LunarQuest-1.5.9-1.x86_64.rpm</div>
+              <a class="download-button" href="/releases/LunarQuest-1.5.9-1.x86_64.rpm" download>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></svg>
+                Download installer
+              </a>
+            </article>
+          </div>
         </div>
       </section>
+
+      <section class="checksum-section" aria-labelledby="checksum-title">
+        <div class="section-label"><span>03</span><span>Integrity</span></div>
+        <div class="checksum-grid">
+          <div>
+            <h2 id="checksum-title">Verify the file.</h2>
+            <p>Every installer ships with a SHA-256 hash. Download the manifest and verify your file before opening it.</p>
+            <a class="text-link" href="/releases/SHA256SUMS.txt">Open SHA256SUMS.txt <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="checksum-box">
+            <div class="checksum-label">macOS installer</div>
+            <code>Download SHA256SUMS.txt and compare every file before opening it.</code>
+            <div class="verify-command"><span>$</span> shasum -a 256 -c SHA256SUMS.txt</div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="download-note">
+        <span class="note-mark" aria-hidden="true">i</span>
+        <p>All primary downloads are full desktop installers containing the app UI, native runtime, and embedded platform runner. macOS builds are ad-hoc signed and every artifact is SHA-256 checksummed. If macOS reports the app as “damaged” after a browser download, run the zero-quarantine terminal installer or <code>xattr -cr /Applications/LunarQuest.app</code> once.</p>
+      </aside>
     </main>
 
-    <footer class="dl-footer">
-      <div class="dl-footer-top"><a class="dl-brand" href="/"><span>LUNARQUEST</span></a><span>Independent software. Not affiliated with Discord Inc. or any game publisher.</span><a href="mailto:contact.theraj01@gmail.com">contact.theraj01@gmail.com</a></div>
-      <div class="dl-footer-wordmark" aria-hidden="true"><span>RELEASES</span></div>
+    <footer class="site-footer">
+      <span>Project Lunar / full desktop builds</span>
+      <div><a href="/">Main site</a><a href="/legal/">Legal</a><a href="mailto:contact.theraj01@gmail.com">Contact</a></div>
     </footer>
 
     <script src="./downloads.js" defer></script>

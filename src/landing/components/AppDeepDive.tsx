@@ -2,25 +2,25 @@ import React, { useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Activity, ArrowUpRight, Film, Layers, Radio, Search, Terminal } from "lucide-react";
 import { FEATURES, RELEASE, type FeatureId } from "../content";
-import { QuestsCatalogView } from "./features/QuestsCatalogView";
+import { QueueView } from "./features/QueueView";
 import { VideoShieldView } from "./features/VideoShieldView";
+import { DirectIpcView } from "./features/DirectIpcView";
 import { DiagnosticsView } from "./features/DiagnosticsView";
-import { RunnersSchematicView } from "./features/RunnersSchematicView";
 import { Reveal } from "./Reveal";
 import { SectionHeading } from "./SectionHeading";
 
 const FEATURE_ICONS = {
-  quests: Layers,
+  queue: Layers,
   video: Film,
+  ipc: Radio,
   diagnostics: Activity,
-  runners: Terminal,
 } as const;
 
 const FEATURE_VIEWS: Record<FeatureId, React.ComponentType> = {
-  quests: QuestsCatalogView,
+  queue: QueueView,
   video: VideoShieldView,
+  ipc: DirectIpcView,
   diagnostics: DiagnosticsView,
-  runners: RunnersSchematicView,
 };
 
 export const AppDeepDive: React.FC = () => {

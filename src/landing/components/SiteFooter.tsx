@@ -104,8 +104,6 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenChangelog }) => (
       </div>
     </div>
 
-    <div className="lq-footer-wordmark-wrap" aria-hidden="true">
-      <div className="lq-footer-wordmark">LUNARQUEST</div>
-    </div>
+    <div className="lq-footer-wordmark" aria-hidden="true">LUNARQUEST</div>
   </footer>
 );
