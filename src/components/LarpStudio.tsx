@@ -24,7 +24,7 @@ import type {
   LarpPlatform,
   LarpProfile,
 } from "../types";
-import { PlayStationIcon, XboxIcon } from "./brand/ConsoleIcons";
+import { PlayStationIcon, ValorantIcon, XboxIcon } from "./brand/ConsoleIcons";
 import { Button } from "./ui/Button";
 import { Popover } from "./ui/Popover";
 import { SegmentedControl } from "./ui/SegmentedControl";
@@ -43,6 +43,11 @@ export interface LarpStudioProps {
 
 // Preset status badges (hosted CDN URLs, rendered inside Discord's image proxy).
 export const PRESET_BADGES = {
+  VALORANT: {
+    label: "VALORANT",
+    url: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png",
+    text: "Radiant",
+  },
   LIVE: {
     label: "LIVE",
     url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=150&q=80",
@@ -50,8 +55,8 @@ export const PRESET_BADGES = {
   },
   RANKED: {
     label: "RANKED",
-    url: "https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=150&q=80",
-    text: "RANKED",
+    url: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png",
+    text: "Radiant #1",
   },
   DEV: {
     label: "DEV",
@@ -84,7 +89,7 @@ export const CONSOLE_PLATFORMS: Record<
     label: "PlayStation 5",
     shortLabel: "PS5",
     previewHeader: "PLAYING ON PS5",
-    badgeUrl: "https://images.unsplash.com/photo-1606813907291-d86efa9b94db?auto=format&fit=crop&w=150&q=80",
+    badgeUrl: "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/playstation.png",
     badgeText: "PlayStation 5",
     platformKey: "ps5",
     icon: PlayStationIcon,
@@ -93,7 +98,7 @@ export const CONSOLE_PLATFORMS: Record<
     label: "Xbox Series X|S",
     shortLabel: "Xbox",
     previewHeader: "PLAYING ON XBOX",
-    badgeUrl: "https://images.unsplash.com/photo-1621259182978-fbf93132d53d?auto=format&fit=crop&w=150&q=80",
+    badgeUrl: "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/xbox.png",
     badgeText: "Xbox Series X|S",
     platformKey: "xbox",
     icon: XboxIcon,
@@ -102,12 +107,55 @@ export const CONSOLE_PLATFORMS: Record<
     label: "PlayStation 4",
     shortLabel: "PS4",
     previewHeader: "PLAYING ON PS4",
-    badgeUrl: "https://images.unsplash.com/photo-1507457379470-08b800bebc67?auto=format&fit=crop&w=150&q=80",
+    badgeUrl: "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/playstation.png",
     badgeText: "PlayStation 4",
     platformKey: "ps4",
     icon: PlayStationIcon,
   },
 };
+
+export interface ValorantMapOption {
+  name: string;
+  splash: string;
+}
+
+export const VALORANT_MAP_OPTIONS: ValorantMapOption[] = [
+  { name: "Ascent", splash: "https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png" },
+  { name: "Sunset", splash: "https://media.valorant-api.com/maps/92584fbe-486a-b1b2-9faa-39b0f486b498/splash.png" },
+  { name: "Abyss", splash: "https://media.valorant-api.com/maps/224b0a95-48b9-f703-1bd8-67aca101a61f/splash.png" },
+  { name: "Bind", splash: "https://media.valorant-api.com/maps/2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba/splash.png" },
+  { name: "Haven", splash: "https://media.valorant-api.com/maps/2bee0dc9-4ffe-519b-1cbd-7fbe763a6047/splash.png" },
+  { name: "Split", splash: "https://media.valorant-api.com/maps/d960549e-486a-b1b2-9faa-39b0f486b498/splash.png" },
+  { name: "Lotus", splash: "https://media.valorant-api.com/maps/2fe4ed3a-450a-948b-6d6b-e89a78e680a9/splash.png" },
+];
+
+export interface ValorantRankOption {
+  tier: string;
+  icon: string;
+}
+
+export const VALORANT_RANK_OPTIONS: ValorantRankOption[] = [
+  { tier: "Radiant", icon: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png" },
+  { tier: "Immortal 3", icon: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/26/largeicon.png" },
+  { tier: "Ascendant 3", icon: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/23/largeicon.png" },
+  { tier: "Diamond 3", icon: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/20/largeicon.png" },
+  { tier: "Platinum 3", icon: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/17/largeicon.png" },
+  { tier: "Gold 3", icon: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/14/largeicon.png" },
+];
+
+export interface ValorantStageOption {
+  label: string;
+  details: string;
+  state: string;
+}
+
+export const VALORANT_STAGE_OPTIONS: ValorantStageOption[] = [
+  { label: "In Match · Overtime", details: "Competitive — Ascent", state: "In Match · Overtime (13 - 12)" },
+  { label: "In Match · Leading", details: "Competitive — Sunset", state: "In Match · Defending (11 - 4)" },
+  { label: "Agent Select", details: "Competitive — Abyss", state: "Agent Select · Locking In" },
+  { label: "In Lobby · Ready", details: "Competitive — Lobby", state: "In Lobby · Ready" },
+  { label: "In Queue", details: "Competitive — Matchmaking", state: "Queueing (01:45)" },
+];
 
 // Curated launch-day presets (console and PC LARP).
 export const CURATED_PRESETS: LarpProfile[] = [
@@ -167,17 +215,17 @@ export const CURATED_PRESETS: LarpProfile[] = [
   },
   {
     id: "valorant-radiant-ranked",
-    name: "VALORANT · Radiant",
+    name: "VALORANT · Radiant (Ascent)",
     platform: "desktop",
     appId: "700136079562375258",
     activityName: "VALORANT",
     activityType: 0,
-    details: "Competitive — Radiant Matchmaking",
+    details: "Competitive — Ascent",
     state: "In Match · Overtime (13 - 12)",
-    largeImage: "https://cdn.discordapp.com/app-icons/700136079562375258/11f81959f4fdd76ca6c39c59eac256c1.png",
-    largeText: "VALORANT",
-    smallImage: PRESET_BADGES.RANKED.url,
-    smallText: "RANKED",
+    largeImage: "https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png",
+    largeText: "Ascent",
+    smallImage: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png",
+    smallText: "Radiant",
     timeMode: "backdated",
     backdateHours: 0,
     backdateMinutes: 42,
@@ -189,6 +237,60 @@ export const CURATED_PRESETS: LarpProfile[] = [
     button1: { label: "Tracker.gg Profile", url: "https://tracker.gg/valorant" },
     button2Enabled: false,
     button2: { label: "Watch Live", url: "https://twitch.tv" },
+    dualMode: false,
+    execName: "VALORANT-Win64-Shipping.exe",
+  },
+  {
+    id: "valorant-sunset-immortal",
+    name: "VALORANT · Immortal (Sunset)",
+    platform: "desktop",
+    appId: "700136079562375258",
+    activityName: "VALORANT",
+    activityType: 0,
+    details: "Competitive — Sunset",
+    state: "In Match · Round 18 (11 - 7)",
+    largeImage: "https://media.valorant-api.com/maps/92584fbe-486a-b1b2-9faa-39b0f486b498/splash.png",
+    largeText: "Sunset",
+    smallImage: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/26/largeicon.png",
+    smallText: "Immortal 3",
+    timeMode: "backdated",
+    backdateHours: 0,
+    backdateMinutes: 28,
+    countdownMinutes: 40,
+    partyEnabled: true,
+    partyCurrent: 5,
+    partyMax: 5,
+    buttonsEnabled: true,
+    button1: { label: "Tracker.gg Profile", url: "https://tracker.gg/valorant" },
+    button2Enabled: false,
+    button2: { label: "Watch Match", url: "https://twitch.tv" },
+    dualMode: false,
+    execName: "VALORANT-Win64-Shipping.exe",
+  },
+  {
+    id: "valorant-lobby-queue",
+    name: "VALORANT · In Queue (Lobby)",
+    platform: "desktop",
+    appId: "700136079562375258",
+    activityName: "VALORANT",
+    activityType: 0,
+    details: "Competitive — Queueing",
+    state: "In Queue · Party (5 of 5)",
+    largeImage: "https://media.valorant-api.com/maps/224b0a95-48b9-f703-1bd8-67aca101a61f/splash.png",
+    largeText: "Abyss",
+    smallImage: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png",
+    smallText: "Radiant",
+    timeMode: "elapsed",
+    backdateHours: 0,
+    backdateMinutes: 2,
+    countdownMinutes: 40,
+    partyEnabled: true,
+    partyCurrent: 5,
+    partyMax: 5,
+    buttonsEnabled: true,
+    button1: { label: "Tracker.gg Profile", url: "https://tracker.gg/valorant" },
+    button2Enabled: false,
+    button2: { label: "Join Party", url: "https://tracker.gg/valorant" },
     dualMode: false,
     execName: "VALORANT-Win64-Shipping.exe",
   },
@@ -402,6 +504,10 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   // Broadcast execution state.
   const [isBroadcasting, setIsBroadcasting] = useState(false);
   const [activeBroadcastProfileId, setActiveBroadcastProfileId] = useState<string | null>(null);
+
+  // Valorant live client reader state.
+  const [isSyncingValorant, setIsSyncingValorant] = useState(false);
+  const [valorantLockfileInfo, setValorantLockfileInfo] = useState<string | null>(null);
 
   // Live clock: re-anchored whenever the time configuration changes, then ticks.
   const [now, setNow] = useState(() => Date.now());
@@ -713,6 +819,58 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
       showToast(`Stop error: ${String(err)}`, "error");
     } finally {
       setIsBroadcasting(false);
+    }
+  };
+
+  interface ValorantLiveStateResult {
+    isRunning: boolean;
+    sessionState: string;
+    partyState: string;
+    queueId?: string;
+    mapName?: string;
+    mapSplash?: string;
+    allyScore?: number;
+    enemyScore?: number;
+    partySize: number;
+    maxPartySize: number;
+    recommendedTopLine: string;
+    recommendedBottomLine: string;
+    recommendedLargeImage: string;
+    recommendedSmallImage: string;
+    recommendedSmallText: string;
+    lockfilePath?: string;
+  }
+
+  const handleSyncValorantLiveState = async () => {
+    setIsSyncingValorant(true);
+    try {
+      const state = await invoke<ValorantLiveStateResult>("get_valorant_live_state");
+      if (state.isRunning) {
+        setCurrent((prev) => ({
+          ...prev,
+          activityName: "VALORANT",
+          appId: "700136079562375258",
+          details: state.recommendedTopLine,
+          state: state.recommendedBottomLine,
+          largeImage: state.recommendedLargeImage,
+          largeText: state.mapName || "VALORANT",
+          smallImage: state.recommendedSmallImage,
+          smallText: state.recommendedSmallText,
+          partyEnabled: true,
+          partyCurrent: state.partySize,
+          partyMax: state.maxPartySize,
+        }));
+        setValorantLockfileInfo(state.lockfilePath ? `Connected: ${state.sessionState}` : "Live client linked");
+        showToast(`Synced live Valorant state (${state.sessionState}: ${state.recommendedTopLine})!`, "success");
+      } else {
+        setValorantLockfileInfo("Valorant not detected locally");
+        showToast("Riot Client / Valorant is not currently running. Use the dynamic presets below!", "info");
+      }
+    } catch (err) {
+      setValorantLockfileInfo(null);
+      showToast(`Riot sync error: ${String(err)}`, "error");
+    } finally {
+      setIsSyncingValorant(false);
     }
   };
 
@@ -1028,6 +1186,129 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                 ]}
               />
             </div>
+
+            {/* Dynamic Valorant Live Reader & Stage Selector (when playing or spoofing Valorant) */}
+            {(current.activityName?.toLowerCase().includes("valorant") || current.appId === "700136079562375258") && (
+              <div className="mt-3.5 space-y-3 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5">
+                <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <ValorantIcon className="h-3.5 w-3.5 text-[#ff4655]" />
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
+                      Valorant Dynamic Matchmaker &amp; Sync
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSyncValorantLiveState}
+                    disabled={isSyncingValorant}
+                    className="larp-chip h-6 text-[10px] font-medium"
+                    title="Read local Riot Client lockfile & sync live match"
+                  >
+                    <Radio className={`h-3 w-3 ${isSyncingValorant ? "animate-spin" : ""}`} />
+                    {isSyncingValorant ? "Syncing Riot..." : "Sync Live Client"}
+                  </button>
+                </div>
+
+                {valorantLockfileInfo && (
+                  <div className="flex items-center justify-between font-mono text-[9px] text-[var(--text-tertiary)]">
+                    <span>Client Status:</span>
+                    <span className="text-[var(--text-secondary)]">{valorantLockfileInfo}</span>
+                  </div>
+                )}
+
+                {/* Match Phase / Stage Quick Selector */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+                      Simulate Match State
+                    </span>
+                    <span className="font-mono text-[8px] text-[var(--text-tertiary)]">1-Click Updates</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {VALORANT_STAGE_OPTIONS.map((stg) => {
+                      const isActive = current.state === stg.state;
+                      return (
+                        <button
+                          key={stg.label}
+                          type="button"
+                          onClick={() => {
+                            setCurrent((prev) => ({
+                              ...prev,
+                              details: stg.details,
+                              state: stg.state,
+                            }));
+                          }}
+                          className="larp-chip text-[10px]"
+                          data-active={isActive}
+                        >
+                          {stg.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* In-Game Map Selector */}
+                <div className="space-y-1.5">
+                  <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+                    Select Map Splash
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {VALORANT_MAP_OPTIONS.map((map) => {
+                      const isActive = current.largeImage === map.splash;
+                      return (
+                        <button
+                          key={map.name}
+                          type="button"
+                          onClick={() => {
+                            setCurrent((prev) => ({
+                              ...prev,
+                              largeImage: map.splash,
+                              largeText: map.name,
+                              details: prev.details.includes("—") ? `${prev.details.split("—")[0].trim()} — ${map.name}` : `Competitive — ${map.name}`,
+                            }));
+                          }}
+                          className="larp-chip text-[10px]"
+                          data-active={isActive}
+                        >
+                          {map.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Competitive Rank Badge Selector */}
+                <div className="space-y-1.5">
+                  <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+                    Select Rank Badge
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {VALORANT_RANK_OPTIONS.map((rank) => {
+                      const isActive = current.smallImage === rank.icon;
+                      return (
+                        <button
+                          key={rank.tier}
+                          type="button"
+                          onClick={() => {
+                            setCurrent((prev) => ({
+                              ...prev,
+                              smallImage: rank.icon,
+                              smallText: rank.tier,
+                            }));
+                          }}
+                          className="larp-chip text-[10px]"
+                          data-active={isActive}
+                        >
+                          <img src={rank.icon} alt="" className="h-3 w-3 shrink-0 object-contain" />
+                          {rank.tier}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="mt-3.5 border-t border-[var(--border-subtle)] pt-3">
               <div className="flex items-center justify-between">

@@ -729,6 +729,245 @@ async fn set_larp_activity(payload: serde_json::Value) -> Result<String, String>
     Ok("LARP Rich Presence active on Discord.".to_string())
 }
 
+fn decode_b64_str(input: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut buf: u32 = 0;
+    let mut bits: u32 = 0;
+    for &b in input.as_bytes() {
+        let val = match b {
+            b'A'..=b'Z' => (b - b'A') as u32,
+            b'a'..=b'z' => (b - b'a' + 26) as u32,
+            b'0'..=b'9' => (b - b'0' + 52) as u32,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' | b' ' | b'\n' | b'\r' => continue,
+            _ => return None,
+        };
+        buf = (buf << 6) | val;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+            buf &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ValorantLocalLiveState {
+    pub is_running: bool,
+    pub session_state: String, // "MENUS", "INGAME", "PREGAME", "DISCONNECTED"
+    pub party_state: String,   // "MATCHMAKING", "IN_MATCH", "DEFAULT", "CUSTOM_GAME_SETUP"
+    pub queue_id: Option<String>, // "competitive", "unrated", "deathmatch", "spikerush"
+    pub map_name: Option<String>, // "Ascent", "Sunset", "Abyss", etc.
+    pub map_splash: Option<String>,
+    pub ally_score: Option<u32>,
+    pub enemy_score: Option<u32>,
+    pub party_size: u32,
+    pub max_party_size: u32,
+    pub recommended_top_line: String,
+    pub recommended_bottom_line: String,
+    pub recommended_large_image: String,
+    pub recommended_small_image: String,
+    pub recommended_small_text: String,
+    pub lockfile_path: Option<String>,
+}
+
+#[tauri::command]
+async fn get_valorant_live_state() -> Result<ValorantLocalLiveState, String> {
+    // 1. Resolve Riot lockfile path on Windows or local filesystem
+    let lockfile_paths = [
+        #[cfg(windows)]
+        std::env::var("LOCALAPPDATA")
+            .map(|p| std::path::PathBuf::from(p).join("Riot Games\\Riot Client\\Config\\lockfile"))
+            .ok(),
+        #[cfg(not(windows))]
+        std::env::var("HOME")
+            .map(|p| std::path::PathBuf::from(p).join(".wine/drive_c/users/steamuser/AppData/Local/Riot Games/Riot Client/Config/lockfile"))
+            .ok(),
+    ];
+
+    let mut lockfile_content = None;
+    let mut resolved_path_str = None;
+
+    for opt_path in lockfile_paths.into_iter().flatten() {
+        if opt_path.exists() {
+            if let Ok(content) = std::fs::read_to_string(&opt_path) {
+                resolved_path_str = Some(opt_path.to_string_lossy().to_string());
+                lockfile_content = Some(content);
+                break;
+            }
+        }
+    }
+
+    // Default fallback state if Riot Client / Valorant is not running
+    if lockfile_content.is_none() {
+        return Ok(ValorantLocalLiveState {
+            is_running: false,
+            session_state: "DISCONNECTED".to_string(),
+            party_state: "DEFAULT".to_string(),
+            queue_id: None,
+            map_name: None,
+            map_splash: None,
+            ally_score: None,
+            enemy_score: None,
+            party_size: 1,
+            max_party_size: 5,
+            recommended_top_line: "In Lobby · Ready".to_string(),
+            recommended_bottom_line: "Party (1 of 5)".to_string(),
+            recommended_large_image: "https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png".to_string(),
+            recommended_small_image: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png".to_string(),
+            recommended_small_text: "Radiant".to_string(),
+            lockfile_path: None,
+        });
+    }
+
+    let raw = lockfile_content.unwrap();
+    let parts: Vec<&str> = raw.trim().split(':').collect();
+    if parts.len() < 4 {
+        return Err("Malformed Riot Client lockfile".to_string());
+    }
+
+    let port: u16 = parts[2].parse().map_err(|e| format!("Invalid port in lockfile: {}", e))?;
+    let password = parts[3];
+
+    // Build HTTP Client accepting local self-signed Riot TLS
+    let client = reqwest::Client::builder()
+        .danger_accept_invalid_certs(true)
+        .timeout(std::time::Duration::from_millis(1500))
+        .build()
+        .map_err(|e| format!("Failed to create local HTTP client: {}", e))?;
+
+    let url = format!("https://127.0.0.1:{}/chat/v4/presences", port);
+    let resp = client
+        .get(&url)
+        .basic_auth("riot", Some(password))
+        .send()
+        .await
+        .map_err(|e| format!("Riot local API error: {}", e))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("Riot local API HTTP error {}", resp.status()));
+    }
+
+    let body: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+    let presences = body.get("presences").and_then(|p| p.as_array());
+
+    // Search for the local user's VALORANT product presence
+    let mut session_state = "MENUS".to_string();
+    let mut party_state = "DEFAULT".to_string();
+    let mut queue_id = None;
+    let mut map_name = None;
+    let mut ally_score = None;
+    let mut enemy_score = None;
+    let mut party_size = 1;
+    let mut max_party_size = 5;
+
+    if let Some(list) = presences {
+        for entry in list {
+            if entry.get("product").and_then(|p| p.as_str()) == Some("valorant") {
+                if let Some(priv_b64) = entry.get("private").and_then(|p| p.as_str()) {
+                    if let Some(decoded) = decode_b64_str(priv_b64) {
+                        if let Ok(priv_json) = serde_json::from_slice::<serde_json::Value>(&decoded) {
+                            if let Some(s) = priv_json.get("sessionLoopState").and_then(|v| v.as_str()) {
+                                session_state = s.to_string();
+                            }
+                            if let Some(p) = priv_json.get("partyState").and_then(|v| v.as_str()) {
+                                party_state = p.to_string();
+                            }
+                            if let Some(q) = priv_json.get("queueId").and_then(|v| v.as_str()) {
+                                queue_id = Some(q.to_string());
+                            }
+                            if let Some(m) = priv_json.get("matchMap").and_then(|v| v.as_str()) {
+                                // Extract map stem (e.g. "/Game/Maps/Ascent/Ascent" -> "Ascent")
+                                let stem = m.split('/').last().unwrap_or(m);
+                                map_name = Some(stem.to_string());
+                            }
+                            if let Some(score) = priv_json.get("partyOwnerMatchScoreAllyTeam").and_then(|v| v.as_u64()) {
+                                ally_score = Some(score as u32);
+                            }
+                            if let Some(score) = priv_json.get("partyOwnerMatchScoreEnemyTeam").and_then(|v| v.as_u64()) {
+                                enemy_score = Some(score as u32);
+                            }
+                            if let Some(size) = priv_json.get("partySize").and_then(|v| v.as_u64()) {
+                                party_size = size as u32;
+                            }
+                            if let Some(max) = priv_json.get("maxPartySize").and_then(|v| v.as_u64()) {
+                                max_party_size = max as u32;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Map known maps to valorant-api.com splashes
+    let map_splash = match map_name.as_deref() {
+        Some("Ascent") => Some("https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png".to_string()),
+        Some("Sunset") => Some("https://media.valorant-api.com/maps/92584fbe-486a-b1b2-9faa-39b0f486b498/splash.png".to_string()),
+        Some("Abyss") => Some("https://media.valorant-api.com/maps/224b0a95-48b9-f703-1bd8-67aca101a61f/splash.png".to_string()),
+        Some("Bind") => Some("https://media.valorant-api.com/maps/2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba/splash.png".to_string()),
+        Some("Haven") => Some("https://media.valorant-api.com/maps/2bee0dc9-4ffe-519b-1cbd-7fbe763a6047/splash.png".to_string()),
+        Some("Split") => Some("https://media.valorant-api.com/maps/d960549e-486a-b1b2-9faa-39b0f486b498/splash.png".to_string()),
+        Some("Lotus") => Some("https://media.valorant-api.com/maps/2fe4ed3a-450a-948b-6d6b-e89a78e680a9/splash.png".to_string()),
+        _ => Some("https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png".to_string()),
+    };
+
+    let queue_title = queue_id.as_deref().unwrap_or("Competitive");
+    let queue_lower = queue_title.to_lowercase();
+    let queue_capitalized = match queue_lower.as_str() {
+        "competitive" => "Competitive",
+        "unrated" => "Unrated",
+        "deathmatch" => "Deathmatch",
+        "spikerush" => "Spike Rush",
+        "swiftplay" => "Swiftplay",
+        _ => queue_title,
+    };
+
+    let (top_line, bottom_line) = match session_state.as_str() {
+        "INGAME" => {
+            let map = map_name.as_deref().unwrap_or("Ascent");
+            let score_str = match (ally_score, enemy_score) {
+                (Some(a), Some(b)) => format!("Score ({} - {})", a, b),
+                _ => "In Match".to_string(),
+            };
+            (format!("{} — {}", queue_capitalized, map), score_str)
+        }
+        "PREGAME" => ("Agent Select".to_string(), format!("{} · Locking In", queue_capitalized)),
+        _ => {
+            let party_sub = if party_state == "MATCHMAKING" {
+                format!("In Queue · Party ({} of {})", party_size, max_party_size)
+            } else {
+                format!("In Lobby · Party ({} of {})", party_size, max_party_size)
+            };
+            (format!("{} — Lobby", queue_capitalized), party_sub)
+        }
+    };
+
+    Ok(ValorantLocalLiveState {
+        is_running: true,
+        session_state,
+        party_state,
+        queue_id,
+        map_name,
+        map_splash: map_splash.clone(),
+        ally_score,
+        enemy_score,
+        party_size,
+        max_party_size,
+        recommended_top_line: top_line,
+        recommended_bottom_line: bottom_line,
+        recommended_large_image: map_splash.unwrap_or_else(|| "https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png".to_string()),
+        recommended_small_image: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png".to_string(),
+        recommended_small_text: "Radiant".to_string(),
+        lockfile_path: resolved_path_str,
+    })
+}
+
 #[tauri::command]
 async fn disconnect_discord_ipc() -> Result<String, String> {
     let mut session = DISCORD_SESSION.lock().await;
@@ -1966,6 +2205,7 @@ pub fn run() {
             disconnect_discord_ipc,
             get_discord_ipc_status,
             set_larp_activity,
+            get_valorant_live_state,
             fetch_discord_detectable_games,
             fetch_gamelist_gh_mirror,
             get_detectable_games,
