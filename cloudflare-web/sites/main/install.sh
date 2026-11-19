@@ -105,12 +105,12 @@ if [ "$OS" = "Darwin" ]; then
   hdiutil detach "$MOUNT" -quiet || true
   # curl downloads are never quarantined; clear any stale attribute just in case.
   xattr -cr "/Applications/LunarQuest.app" 2>/dev/null || true
-  say "✓ LunarQuest v${VERSION} installed cleanly to /Applications"
+  say "[ok] LunarQuest v${VERSION} installed cleanly to /Applications"
 else
   say "Installing .deb with dpkg (may prompt for your password)..."
   if ! sudo dpkg -i "$WORK/${ARTIFACT}"; then
     say "Resolving dependencies..."
     sudo apt-get -f install -y
   fi
-  say "✓ LunarQuest v${VERSION} installed"
+  say "[ok] LunarQuest v${VERSION} installed"
 fi
