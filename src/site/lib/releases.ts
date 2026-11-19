@@ -25,7 +25,16 @@ function latestChecksumName(checksums: Map<string, string>, suffixes: string[]):
 }
 function manifestCandidate(manifest: ReleaseManifest | null, suffix: string): string | null { if (!manifest?.platforms) return null; for (const platform of Object.values(manifest.platforms)) { const fileName = platform?.url?.split("/").pop() ?? ""; if (fileName.endsWith(suffix)) return fileName; } return null; }
 async function probe(fileName: string): Promise<{ available: boolean; size: number | null }> {
-  try { const response = await fetch(`${RELEASE_BASE_URL}/${encodeURIComponent(fileName)}`, { method: "HEAD", cache: "no-store" }); const type = (response.headers.get("content-type") || "").toLowerCase(); const length = Number(response.headers.get("content-length") || 0); const available = response.ok && !type.includes("text/html") && length >= 100_000; return { available, size: available && length > 0 ? length : null }; } catch { return { available: false, size: null }; }
+  try {
+    const response = await fetch(`${RELEASE_BASE_URL}/${encodeURIComponent(fileName)}`, { method: "HEAD", cache: "no-store" });
+    const type = (response.headers.get("content-type") || "").toLowerCase();
+    const header = response.headers.get("content-length");
+    const length = header ? Number(header) : null;
+    const available = response.ok && !type.includes("text/html") && (length === null || length >= 100_000);
+    return { available, size: available && length && length > 0 ? length : null };
+  } catch {
+    return { available: false, size: null };
+  }
 }
 async function resolveArtifact(spec: ArtifactSpec, version: string, checksums: Map<string, string>, manifest: ReleaseManifest | null): Promise<ReleaseArtifact> {
   const candidates: string[] = [];

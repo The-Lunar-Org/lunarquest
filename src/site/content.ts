@@ -2,7 +2,7 @@ import { CURRENT_VERSION } from "../data/changelog";
 
 export const APP_VERSION = CURRENT_VERSION;
 export const INSTALLER_VERSION = CURRENT_VERSION;
-export const RELEASE_FALLBACK_VERSION = "1.7.3";
+export const RELEASE_FALLBACK_VERSION = CURRENT_VERSION;
 export const RELEASE_BASE_URL = "/releases";
 export const RELEASE = {
   appVersion: APP_VERSION,

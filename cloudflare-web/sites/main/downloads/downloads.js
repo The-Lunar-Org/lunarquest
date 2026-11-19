@@ -2,8 +2,8 @@
   "use strict";
 
   const BASE = "/releases";
-  const CURRENT = "1.7.3";
-  const FALLBACK = "1.7.3";
+  const CURRENT = "1.8.2";
+  const FALLBACK = "1.8.2";
   const SPECS = [
     { id: "macos-arm64", platform: "macos", label: "macOS Apple Silicon", detail: "DMG / aarch64", suffixes: ["aarch64.dmg", "arm64.dmg", "macos.dmg"], primary: true },
     { id: "macos-universal", platform: "macos", label: "macOS Universal", detail: "DMG / x86_64 + arm64", suffixes: ["universal.dmg", "x64.dmg", "x86_64.dmg"], primary: false },

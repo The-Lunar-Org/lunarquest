@@ -48,7 +48,7 @@ export const AccessibilityPanel: React.FC = () => {
 
   return (
     <div className="lq-a11y-wrap">
-      <button ref={triggerRef} type="button" className="lq-footer-link lq-a11y-trigger" aria-expanded={open} aria-controls="lq-a11y-panel" aria-haspopup="dialog" onClick={() => setOpen((value) => !value)}><Accessibility size={14} strokeWidth={1.5} aria-hidden="true" />Accessibility</button>
+      <button ref={triggerRef} type="button" className="lq-footer-link lq-a11y-trigger" aria-expanded={open} aria-controls={open ? "lq-a11y-panel" : undefined} aria-haspopup="dialog" onClick={() => setOpen((value) => !value)}><Accessibility size={14} strokeWidth={1.5} aria-hidden="true" />Accessibility</button>
       <div ref={panelRef} id="lq-a11y-panel" className="lq-a11y-panel" role="dialog" aria-label="Accessibility preferences" hidden={!open}>
         <div className="lq-a11y-head"><span>ACCESSIBILITY PREFERENCES</span><span>LOCAL</span></div>
         <p className="lq-a11y-copy">Applies to this browser and is stored locally. It overrides the operating-system flags for this page.</p>

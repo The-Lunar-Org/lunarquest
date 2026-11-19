@@ -21,8 +21,8 @@
   --lq-panel: #0e0e10;
   --lq-paper: #f5f5f5;
   --lq-body: #c9c9ce;
-  --lq-label: #9b9ba2;
-  --lq-muted: #6f6f76;
+  --lq-label: #a6a6ae;
+  --lq-muted: #8b8b93;
   --lq-line: rgba(255, 255, 255, 0.08);
   --lq-line-strong: rgba(255, 255, 255, 0.16);
   --lq-specular: inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -211,8 +211,9 @@ h1, h2, h3 { letter-spacing: -0.04em; font-weight: 500; }
 .lq-install-diagram { display: flex; flex-direction: column; padding: 18px 0 4px; }
 .lq-install-node { position: relative; display: grid; grid-template-columns: 24px 1fr; gap: 8px; padding: 8px 0; }
 .lq-install-node > span { font-family: var(--lq-font-mono); font-size: 0.58rem; color: var(--lq-muted); }
-.lq-install-node strong { display: block; font-size: 0.7rem; font-weight: 500; }
-.lq-install-node small { display: block; margin-top: 2px; font-family: var(--lq-font-mono); font-size: 0.5rem; line-height: 1.5; color: var(--lq-muted); }
+.lq-install-node strong, .lq-install-node small { grid-column: 2; display: block; }
+.lq-install-node strong { font-size: 0.7rem; font-weight: 500; }
+.lq-install-node small { margin-top: 2px; font-family: var(--lq-font-mono); font-size: 0.5rem; line-height: 1.5; color: var(--lq-muted); white-space: normal; }
 .lq-install-line { height: 12px; width: 1px; margin-left: 6px; background: var(--lq-line-strong); }
 .lq-hero-rail-note { display: flex; gap: 8px; align-items: flex-start; border-top: 1px solid var(--lq-line); padding-top: 12px; font-family: var(--lq-font-mono); font-size: 0.48rem; line-height: 1.6; letter-spacing: 0.05em; color: var(--lq-muted); }
 .lq-hero-rail-note .lq-live-dot { margin-top: 3px; }
@@ -519,7 +520,7 @@ h1, h2, h3 { letter-spacing: -0.04em; font-weight: 500; }
 .lq-footer-link { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--lq-label); font-family: var(--lq-font-mono); font-size: .53rem; padding: 4px 0; cursor: pointer; }
 .lq-footer-link:hover { color: var(--lq-paper); }
 .lq-a11y-wrap { position: relative; overflow: visible; }
-.lq-a11y-panel { position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 80; width: min(360px, calc(100vw - 32px)); border: 1px solid var(--lq-line-strong); background: #09090a; box-shadow: var(--lq-specular), 0 24px 70px rgba(0,0,0,.65); padding: 14px; animation: lq-pop 150ms var(--lq-ease); }
+.lq-a11y-panel { position: fixed; right: 20px; bottom: 20px; z-index: 90; width: min(360px, calc(100vw - 32px)); border: 1px solid var(--lq-line-strong); background: #09090a; box-shadow: var(--lq-specular), 0 24px 70px rgba(0,0,0,.65); padding: 14px; animation: lq-pop 150ms var(--lq-ease); }
 .lq-a11y-head { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 9px; border-bottom: 1px solid var(--lq-line); font-family: var(--lq-font-mono); font-size: .5rem; letter-spacing: .08em; color: var(--lq-muted); }
 .lq-a11y-copy { margin-top: 10px; font-size: .64rem; line-height: 1.7; color: var(--lq-muted); }
 .lq-a11y-group { border: 0; padding: 0; margin: 14px 0 0; }
@@ -536,7 +537,7 @@ h1, h2, h3 { letter-spacing: -0.04em; font-weight: 500; }
 .lq-a11y-reset:hover { color: var(--lq-paper); border-color: var(--lq-line-strong); }
 .lq-footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 14px 0; font-family: var(--lq-font-mono); font-size: .5rem; color: var(--lq-muted); }
 .lq-footer-wordmark { position: relative; z-index: 1; width: 100%; height: clamp(4.5rem, 15vw, 16rem); overflow: hidden; pointer-events: none; }
-.lq-footer-wordmark span { position: absolute; left: 50%; bottom: -0.20em; transform: translateX(-50%); font-size: clamp(4.5rem, 14.5vw, 18rem); line-height: .76; letter-spacing: -.065em; color: rgba(255,255,255,.14); white-space: nowrap; }
+.lq-footer-wordmark span { position: absolute; left: 50%; bottom: -0.20em; transform: translateX(-50%); font-size: clamp(4.5rem, 14.5vw, 18rem); line-height: .76; letter-spacing: -.065em; color: rgba(255,255,255,.36); white-space: nowrap; }
 
 /* Overlays -------------------------------------------------------------- */
 .lq-overlay-root { position: fixed; inset: 0; z-index: 100; }
@@ -678,7 +679,7 @@ h1, h2, h3 { letter-spacing: -0.04em; font-weight: 500; }
 @media (max-width: 560px) {
   .lq-header-actions { gap: 5px; }
   .lq-download-main { padding: 0 8px; font-size: .6rem; }
-  .lq-download-main span:not(.lq-download-platform) { display: none; }
+  .lq-download-main span:not(.lq-download-platform) { display: inline; }
   .lq-hero { padding-top: 3.5rem; }
   .lq-hero-title { font-size: clamp(3rem, 16vw, 5.2rem); }
   .lq-hero-proof { grid-template-columns: 1fr 1fr; }
