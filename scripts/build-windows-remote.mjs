@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+/**
+ * Remote Windows Build & Deploy Automation for LunarQuest.
+ * Connects to the active Windows builder via Tailscale SSH, pulls latest main,
+ * builds the Windows installer bundles (NSIS setup.exe & MSI), copies them back,
+ * and stages them for release.
+ */
+import { execFileSync, execSync } from "child_process";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+const version = pkg.version;
+
+const TARGET_HOSTS = ["100.103.20.90", "100.99.21.38"];
+const USER = "thera";
+const REMOTE_PATH = "C:\\Users\\thera\\Projects\\lunarquest";
+
+function findActiveHost() {
+  for (const host of TARGET_HOSTS) {
+    try {
+      execSync(`ssh -o ConnectTimeout=3 -o BatchMode=yes ${USER}@${host} "echo OK"`, { stdio: "ignore" });
+      return host;
+    } catch {
+      // Host unreachable or sshd not responding
+    }
+  }
+  return null;
+}
+
+const activeHost = findActiveHost();
+if (!activeHost) {
+  console.error("❌ No reachable Windows SSH host found among:", TARGET_HOSTS);
+  console.error("Please verify that OpenSSH Server ('sshd') is running on the Windows machine.");
+  process.exit(1);
+}
+
+console.log(`🚀 Connected to Windows builder at ${USER}@${activeHost}!`);
+console.log(`📦 Updating repository and building LunarQuest v${version}...`);
+
+const remoteCmd = `powershell -Command "cd '${REMOTE_PATH}'; git fetch origin; git checkout main; git pull origin main; npx tauri build --bundles nsis,msi"`;
+execSync(`ssh ${USER}@${activeHost} "${remoteCmd}"`, { stdio: "inherit" });
+
+const nsisRemote = `${REMOTE_PATH}\\src-tauri\\target\\release\\bundle\\nsis\\LunarQuest_${version}_x64-setup.exe`;
+const msiRemote = `${REMOTE_PATH}\\src-tauri\\target\\release\\bundle\\msi\\LunarQuest_${version}_x64_en-US.msi`;
+const targetDir = path.join(root, "cloudflare-web", "sites", "main", "releases");
+
+console.log("📥 Copying Windows installer artifacts back to local release staging...");
+execSync(`scp ${USER}@${activeHost}:"${nsisRemote}" "${targetDir}/"`, { stdio: "inherit" });
+execSync(`scp ${USER}@${activeHost}:"${msiRemote}" "${targetDir}/"`, { stdio: "inherit" });
+
+console.log("✅ Successfully transferred Windows release installers for v" + version);
