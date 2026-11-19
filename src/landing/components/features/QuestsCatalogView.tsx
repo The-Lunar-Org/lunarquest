@@ -29,7 +29,7 @@ export const QuestsCatalogView: React.FC = () => {
                   : "text-[#A3A3A3] hover:text-[#FFFFFF]"
               }`}
             >
-              Desktop UI (v1.6.0)
+              Desktop UI (v1.8.6)
             </button>
             <button
               type="button"
@@ -51,7 +51,7 @@ export const QuestsCatalogView: React.FC = () => {
           <div className="relative overflow-hidden rounded-[8px] border border-[rgba(255,255,255,0.08)] bg-[#0A0A0A]">
             <img
               src="/preview/quests-catalog.webp"
-              alt="LunarQuest v1.6.0 Active Quests Catalog"
+              alt="LunarQuest v1.8.6 Active Quests Catalog"
               className="h-auto w-full object-cover"
               loading="lazy"
             />

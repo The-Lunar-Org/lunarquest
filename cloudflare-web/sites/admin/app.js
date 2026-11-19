@@ -16,6 +16,7 @@ const elements = {
   paletteTrigger: document.getElementById("palette-trigger"),
   sectionKicker: document.getElementById("section-kicker"),
   sectionTitle: document.getElementById("section-title"),
+  sectionDesc: document.getElementById("section-desc"),
   panels: [...document.querySelectorAll("[data-panel]")],
   navItems: [...document.querySelectorAll("[data-section]")],
   statUsers: document.getElementById("stat-users"),
@@ -99,11 +100,14 @@ const state = {
 };
 
 const sectionCopy = {
-  overview: ["Overview", "Mission overview."],
-  support: ["Support desk", "Triage queue."],
-  moderation: ["Integrity", "Moderation ledger."],
-  catalog: ["Catalog", "Edge mirror verification."],
-  release: ["Release", "Version surfaces."],
+  overview: ["Overview", "Mission Overview", "Real-time edge telemetry, verification state, and emergency controls."],
+  members: ["Members & Telemetry", "Member Directory", "Searchable, sortable member ledger backed by indexed D1 queries. Plaintext IPs are never stored."],
+  abuse: ["Abuse & Enforcement", "Bans & Protection", "Permanent, timed, and silent shadow bans plus handle filters. Timed bans lift automatically."],
+  audit: ["Audit Log", "Immutable Audit Trail", "Append-only record of logins, lockouts, bans, score resets, and emergency toggles."],
+  support: ["Support Desk", "Triage Queue", "Bug reports and missing-game requests submitted by the desktop app."],
+  moderation: ["Anti-Cheat & Integrity", "Moderation Ledger", "Review anomalous quest totals, ban public standings, reset records, or erase profiles."],
+  catalog: ["Detectable Catalog", "Edge Mirror Verification", "Verify the public campaign catalog mirror against local desktop library schemas."],
+  release: ["Release Engineering", "Version Surfaces", "Update operational version metadata stored in D1 for desktop clients and installers."],
 };
 
 function csrfToken() {
@@ -190,8 +194,9 @@ function setSection(section) {
   elements.panels.forEach((panel) => {
     panel.hidden = panel.dataset.panel !== section;
   });
-  elements.sectionKicker.textContent = sectionCopy[section][0];
-  elements.sectionTitle.textContent = sectionCopy[section][1];
+  if (elements.sectionKicker) elements.sectionKicker.textContent = sectionCopy[section][0];
+  if (elements.sectionTitle) elements.sectionTitle.textContent = sectionCopy[section][1];
+  if (elements.sectionDesc) elements.sectionDesc.textContent = sectionCopy[section][2] || "";
   if (section === "support") renderSupport();
   if (section === "moderation") renderModeration();
   if (section === "catalog") renderCatalog();
@@ -240,12 +245,13 @@ function renderOverview() {
 
   const health = state.health;
   const counts = health?.counts || {};
-  elements.healthStatus.textContent = health ? "Connected" : "Connecting";
+  elements.healthStatus.textContent = health ? "Operational" : "Connecting";
+  elements.healthStatus.className = health ? "ops-status-pill ops-status-pill--ok" : "ops-status-pill";
   elements.healthLatency.textContent = health ? `${health.latencyMs} ms` : "—";
-  elements.healthRows.textContent = `${number(counts.users)} / ${number(counts.events)}`;
+  elements.healthRows.textContent = `${number(counts.users)} users / ${number(counts.events)} events`;
   elements.healthSupport.textContent = number(counts.openSupport);
   elements.healthBanned.textContent = number(counts.banned);
-  elements.healthSync.textContent = health ? "D1 response verified" : "Awaiting edge response";
+  elements.healthSync.textContent = health ? `D1 response synced (${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})` : "Awaiting edge response";
   elements.railStatus.textContent = health ? "D1 connected" : "Connecting to D1";
   elements.railLatency.textContent = health ? `${health.latencyMs} ms` : "— ms";
 
@@ -253,48 +259,73 @@ function renderOverview() {
   elements.releaseAppSummary.textContent = shortVersion(release?.appVersion);
   elements.releaseInstallerSummary.textContent = shortVersion(release?.installerVersion);
   elements.releaseLedgerSummary.textContent = data?.leaderboardStatus === "live" ? "Live" : "In build";
-  elements.releaseCatalogSummary.textContent = state.catalog?.verifiedAt ? "Verified" : "Not verified";
+  elements.releaseCatalogSummary.textContent = state.catalog?.activeQuests ? `${number(state.catalog.activeQuests)} campaigns` : "—";
   elements.releaseChannelPill.textContent = release?.channel || "stable";
-  elements.ledgerControlState.textContent = data?.leaderboardStatus === "live" ? "Live" : "In build";
 
-  elements.stateButtons.forEach((button) => {
-    button.dataset.active = String(button.dataset.state === data?.leaderboardStatus);
-    button.setAttribute("aria-pressed", String(button.dataset.state === data?.leaderboardStatus));
+  elements.ledgerControlState.textContent = data?.leaderboardStatus === "live" ? "Live" : "In build";
+  elements.ledgerControlState.className = data?.leaderboardStatus === "live" ? "ops-status-pill ops-status-pill--ok" : "ops-status-pill ops-status-pill--warn";
+  elements.stateButtons.forEach((btn) => {
+    btn.dataset.active = String(btn.dataset.state === (data?.leaderboardStatus || "in_build"));
   });
 
-  elements.stateNote.textContent =
-    data?.leaderboardStatus === "live"
-      ? "Public standings are live. Every row still requires an opt-in completion."
-      : "Public totals are available. The standings table remains gated by the in-build state and opt-in ingestion.";
+  renderPreviews();
+}
 
+function renderPreviews() {
   elements.supportPreview.replaceChildren();
-  const preview = state.support.slice(0, 4);
-  if (preview.length === 0) {
-    elements.supportPreview.append(el("div", "ops-empty", "No support requests have reached the queue."));
+  const openSupport = state.support.filter((item) => item.status === "open").slice(0, 4);
+  if (!openSupport.length) {
+    elements.supportPreview.append(el("div", "ops-empty", "No support requests pending triage."));
   } else {
-    preview.forEach((request) => {
+    openSupport.forEach((item) => {
       const row = el("div", "ops-mini-row");
-      row.append(el("strong", "", `${request.ticket_id} / ${request.title}`));
-      row.append(el("span", "", request.status));
+      row.append(el("strong", "", item.title || item.ticket_id), el("span", "ops-badge-tag", item.platform || "App"), el("span", "ops-status-pill ops-status-pill--warn", item.status));
+      row.addEventListener("click", () => {
+        setSection("support");
+        openSupport(item.id);
+      });
       elements.supportPreview.append(row);
     });
   }
 
   elements.moderationPreview.replaceChildren();
-  const flagged = (data?.users || []).filter((user) => Number(user.flagged) === 1 || user.moderation_status === "banned").slice(0, 4);
-  if (flagged.length === 0) {
-    elements.moderationPreview.append(el("div", "ops-empty", "No flagged or banned records in the current ledger."));
+  const flagged = (state.data?.users || []).filter((user) => Number(user.flagged) === 1 || user.moderation_status === "banned").slice(0, 4);
+  if (!flagged.length) {
+    elements.moderationPreview.append(el("div", "ops-empty", "No anomalous records currently flagged."));
   } else {
     flagged.forEach((user) => {
       const row = el("div", "ops-mini-row");
-      row.append(el("strong", "", user.display_name));
-      row.append(el("span", "", user.moderation_status === "banned" ? "banned" : "review"));
+      row.append(el("strong", "", user.display_name), el("span", "ops-mono", `${number(user.total_quests)} quests`), el("span", `ops-status-pill ops-status-pill--${user.moderation_status === "banned" ? "danger" : "warn"}`, user.moderation_status === "banned" ? "banned" : "flagged"));
+      row.addEventListener("click", () => setSection("moderation"));
       elements.moderationPreview.append(row);
     });
   }
+}
 
-  elements.footerState.textContent = "Authenticated / edge control";
-  elements.footerSync.textContent = state.health ? `Synced ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Awaiting sync";
+async function loadOverview() {
+  const [dash, health] = await Promise.all([api("/api/admin/dashboard"), api("/api/admin/health")]);
+  if (dash.response.status === 401 || health.response.status === 401) {
+    showLogin("Session expired. Authenticate again.");
+    return;
+  }
+  if (dash.response.ok && dash.payload.success) state.data = dash.payload;
+  if (health.response.ok && health.payload.success) state.health = health.payload;
+  renderOverview();
+}
+
+async function loadSupport() {
+  const { response, payload } = await api("/api/admin/support");
+  if (response.status === 401) {
+    showLogin("Session expired. Authenticate again.");
+    return;
+  }
+  if (!response.ok || !payload.success) {
+    toast(payload.error || "Unable to load support queue.");
+    return;
+  }
+  state.support = payload.requests || [];
+  state.supportCounts = payload.counts || {};
+  renderSupport();
 }
 
 function renderSupport() {
@@ -307,13 +338,17 @@ function renderSupport() {
   });
   elements.supportBody.replaceChildren();
   elements.supportCount.textContent = `${filtered.length} of ${state.support.length} requests`;
-  elements.supportSync.textContent = `Counts / open ${state.supportCounts.open || 0} · triaged ${state.supportCounts.triaged || 0} · resolved ${state.supportCounts.resolved || 0} · spam ${state.supportCounts.spam || 0}`;
+  elements.supportSync.textContent = `Counts · open ${state.supportCounts.open || 0} · triaged ${state.supportCounts.triaged || 0} · resolved ${state.supportCounts.resolved || 0} · spam ${state.supportCounts.spam || 0}`;
 
   if (filtered.length === 0) {
     const row = el("tr");
     const cell = el("td");
     cell.colSpan = 7;
-    cell.append(el("div", "ops-empty", state.supportFilter === "open" ? "The open queue is clear." : "No requests match this filter."));
+    const emptyBox = el("div", "ops-empty-state");
+    const iconWrap = el("div", "ops-empty-icon");
+    iconWrap.append(icon("#i-inbox"));
+    emptyBox.append(iconWrap, el("h4", "ops-empty-title", state.supportFilter === "open" ? "The open queue is clear" : "No matching requests"), el("p", "ops-empty-text", "No support requests or game missing reports require triage."));
+    cell.append(emptyBox);
     row.append(cell);
     elements.supportBody.append(row);
   } else {
@@ -332,22 +367,38 @@ function renderSupport() {
         updateBulkState();
       });
       checkCell.append(checkbox);
-      row.append(checkCell, el("td", "ops-ticket", request.ticket_id), el("td", "ops-type", request.type === "game_request" ? "Game request" : "Bug report"));
+      row.append(checkCell);
+
+      const ticketCell = el("td");
+      ticketCell.append(el("span", "ops-ticket-chip", request.ticket_id));
+      row.append(ticketCell);
+
+      const typeCell = el("td");
+      typeCell.append(el("span", `ops-type-tag ops-type-tag--${request.type === "game_request" ? "game" : "bug"}`, request.type === "game_request" ? "Game request" : "Bug report"));
+      row.append(typeCell);
+
       const titleCell = el("td");
-      const title = el("div", "ops-table-title");
-      title.append(el("strong", "", request.title || "Untitled report"), el("span", "", `${request.platform || "unknown"} / ${shortDate(request.created_at)}`));
-      titleCell.append(title);
+      const titleWrap = el("div", "ops-table-title");
+      titleWrap.append(el("strong", "", request.title || "Untitled report"), el("span", "ops-mono ops-subtle", `${request.platform || "unknown"} · ${shortDate(request.created_at)}`));
+      titleCell.append(titleWrap);
       row.append(titleCell);
-      row.append(el("td", "", request.platform || "unknown"));
-      const status = el("span", "ops-status", request.status);
-      status.dataset.status = request.status;
-      row.append(el("td").appendChild(status).parentElement);
-      const openCell = el("td");
-      const open = el("button", "ops-action-btn", "Open");
-      open.type = "button";
-      open.addEventListener("click", () => openSupport(request.id));
-      openCell.append(open);
-      row.append(openCell);
+
+      const platCell = el("td");
+      platCell.append(el("span", "ops-platform-tag", request.platform || "desktop"));
+      row.append(platCell);
+
+      const statusCell = el("td");
+      const statusPill = el("span", `ops-status-pill ops-status-pill--${request.status === "open" ? "warn" : request.status === "resolved" ? "ok" : "muted"}`, request.status);
+      statusCell.append(statusPill);
+      row.append(statusCell);
+
+      const actionCell = el("td");
+      const openBtn = el("button", "ops-micro-btn ops-micro-btn--primary", "Open");
+      openBtn.type = "button";
+      openBtn.addEventListener("click", () => openSupport(request.id));
+      actionCell.append(openBtn);
+      row.append(actionCell);
+
       elements.supportBody.append(row);
     });
   }
@@ -365,7 +416,7 @@ function updateBulkState() {
 function renderModeration() {
   const users = state.data?.users || [];
   elements.moderationBody.replaceChildren();
-  elements.moderationCount.textContent = `${users.length} record${users.length === 1 ? "" : "s"} / ${users.filter((user) => Number(user.flagged) === 1).length} flagged`;
+  elements.moderationCount.textContent = `${users.length} record${users.length === 1 ? "" : "s"} · ${users.filter((user) => Number(user.flagged) === 1).length} flagged`;
   if (users.length === 0) {
     const row = el("tr");
     const cell = el("td");
@@ -382,17 +433,27 @@ function renderModeration() {
 
     const runner = el("td");
     const title = el("div", "ops-table-title");
-    title.append(el("strong", "", user.display_name), el("span", "", `usr_${String(user.id).slice(4, 12)}`));
+    title.append(el("strong", "", user.display_name), el("span", "ops-mono ops-subtle", `usr_${String(user.id).slice(4, 12)}`));
     runner.append(title);
-    row.append(runner, el("td", "", user.platform || "Desktop"), el("td", "num", number(user.total_quests)), el("td", "num", number(user.total_orbs)), el("td", "num", number(user.active_days)));
-    row.append(el("td", "", Number(user.flagged) === 1 ? "Review" : "Within bounds"));
-    const status = el("span", "ops-status", user.moderation_status === "banned" ? "banned" : "active");
-    status.dataset.status = user.moderation_status === "banned" ? "banned" : "active";
-    row.append(el("td").appendChild(status).parentElement);
+
+    const platCell = el("td");
+    platCell.append(el("span", "ops-platform-tag", user.platform || "Desktop"));
+
+    row.append(runner, platCell, el("td", "num", number(user.total_quests)), el("td", "num", number(user.total_orbs)), el("td", "num", number(user.active_days)));
+
+    const integrityCell = el("td");
+    const isFlagged = Number(user.flagged) === 1;
+    integrityCell.append(el("span", `ops-status-pill ops-status-pill--${isFlagged ? "warn" : "ok"}`, isFlagged ? "Review" : "Within bounds"));
+    row.append(integrityCell);
+
+    const statusCell = el("td");
+    const isBanned = user.moderation_status === "banned";
+    statusCell.append(el("span", `ops-status-pill ops-status-pill--${isBanned ? "danger" : "ok"}`, isBanned ? "Banned" : "Active"));
+    row.append(statusCell);
 
     const actions = el("td");
     const buttons = el("div", "ops-actions");
-    const ban = el("button", "ops-action-btn", user.moderation_status === "banned" ? "Restore" : "Ban");
+    const ban = el("button", `ops-micro-btn ops-micro-btn--${isBanned ? "secondary" : "danger"}`, isBanned ? "Restore" : "Ban");
     ban.type = "button";
     ban.addEventListener("click", () => {
       const action = user.moderation_status === "banned" ? "clear" : "ban";
@@ -405,7 +466,7 @@ function renderModeration() {
         () => moderate(user.id, action)
       );
     });
-    const reset = el("button", "ops-action-btn", "Reset");
+    const reset = el("button", "ops-micro-btn", "Reset");
     reset.type = "button";
     reset.addEventListener("click", () => {
       confirmAction(
@@ -415,7 +476,7 @@ function renderModeration() {
         () => moderate(user.id, "reset")
       );
     });
-    const erase = el("button", "ops-action-btn ops-action-btn--danger", "Erase");
+    const erase = el("button", "ops-micro-btn ops-micro-btn--danger-ghost", "Erase");
     erase.type = "button";
     erase.addEventListener("click", () => {
       confirmAction(
@@ -438,8 +499,12 @@ function renderCatalog() {
   elements.catalogVerified.textContent = catalog?.verifiedAt ? `Verified ${shortDate(catalog.verifiedAt)}` : "Not verified this session";
   elements.catalogList.replaceChildren();
   for (const game of catalog?.games || []) {
-    const row = el("div", "ops-catalog-row");
-    row.append(el("strong", "", game.name), el("span", "", game.category || "Uncategorized"), el("code", "", game.id), el("span", "", game.reward || "—"));
+    const row = el("div", "ops-catalog-card");
+    const head = el("div", "ops-catalog-card-head");
+    head.append(el("strong", "ops-catalog-title", game.name), el("span", "ops-platform-tag", game.category || "Uncategorized"));
+    const foot = el("div", "ops-catalog-card-foot");
+    foot.append(el("code", "ops-code-chip", game.id), el("span", "ops-reward-pill", game.reward || "700 Orbs"));
+    row.append(head, foot);
     elements.catalogList.append(row);
   }
 }
@@ -463,130 +528,62 @@ function renderAll() {
   renderRelease();
 }
 
+async function loadCatalog() {
+  const { response, payload } = await api("/api/admin/catalog");
+  if (response.ok && payload.success) state.catalog = payload;
+  renderCatalog();
+}
+
+async function loadRelease() {
+  const { response, payload } = await api("/api/admin/release");
+  if (response.ok && payload.success) state.release = payload;
+  renderRelease();
+}
+
 async function loadAll() {
   if (state.loading) return;
   state.loading = true;
-  elements.refresh.disabled = true;
+  elements.refresh.classList.add("ops-spin");
   try {
-    const [data, support, health, catalog, release] = await Promise.all([
-      api("/api/admin/data"),
-      api("/api/admin/support?status=all&limit=200"),
-      api("/api/admin/health"),
-      api("/api/admin/catalog"),
-      api("/api/admin/release"),
-    ]);
-    if ([data, support, health, catalog, release].some((result) => result.response?.status === 401)) {
-      showLogin("Session expired. Authenticate again.");
-      return;
-    }
-    if (!data.response?.ok || !data.payload?.success) {
-      throw new Error(data.payload?.error || "Unable to load mission control data.");
-    }
-    state.data = data.payload;
-    state.support = support.response?.ok && support.payload?.success ? support.payload.requests || [] : [];
-    state.supportCounts = Object.fromEntries((support.payload?.counts || []).map((row) => [row.status, Number(row.count) || 0]));
-    state.health = health.response?.ok && health.payload?.success ? health.payload : null;
-    state.catalog = catalog.response?.ok && catalog.payload?.success ? catalog.payload : null;
-    state.release = release.response?.ok && release.payload?.success ? release.payload : null;
-    state.selectedSupport.clear();
-    renderAll();
-    setSection(state.section);
-  } catch (error) {
-    console.error("loadAll error:", error);
-    toast(error.message || "Unable to load mission control.");
-    if (elements.footerSync) elements.footerSync.textContent = "Edge response failed";
-    // Fallback: render available sections so screen is never blank
-    renderAll();
-    setSection(state.section);
+    await Promise.all([loadOverview(), loadSupport(), loadCatalog(), loadRelease()]);
+    elements.footerState.textContent = "Authenticated / Edge Control";
+    elements.footerSync.textContent = `Synced ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
   } finally {
     state.loading = false;
-    elements.refresh.disabled = false;
+    elements.refresh.classList.remove("ops-spin");
   }
 }
 
-function openSupport(id) {
+async function openSupport(id) {
   const request = state.support.find((item) => item.id === id);
   if (!request) return;
   state.supportDetail = request;
-  elements.supportDialogTitle.textContent = request.ticket_id;
+  elements.supportDialogTitle.textContent = `${request.ticket_id} · ${request.title || "Request"}`;
   elements.supportDetail.replaceChildren();
+
   const add = (label, value) => {
     const section = el("div", "ops-detail-section");
     section.append(el("div", "ops-detail-label", label), el("div", "ops-detail-value", value || "—"));
     elements.supportDetail.append(section);
   };
-  add("Request", request.title);
+
+  add("Ticket ID", request.ticket_id);
+  add("Type", request.type === "game_request" ? "Missing Game Request" : "Bug Report");
+  add("Title", request.title);
   add("Description", request.description);
-  add("Contact", request.contact || "Not provided");
-  add("Platform", `${request.platform || "unknown"} / ${request.arch || "unknown"}`);
-  add("Created", shortDate(request.created_at));
-  if (request.application_id) {
-    const section = el("div", "ops-detail-section");
-    section.append(el("div", "ops-detail-label", "Discord application ID"));
-    const row = el("div", "ops-copy-row");
-    row.append(el("code", "", request.application_id));
-    const copy = el("button", "ops-action-btn", "Copy");
-    copy.type = "button";
-    copy.addEventListener("click", () => void copyText(request.application_id, "Application ID copied."));
-    row.append(copy);
-    section.append(row);
-    elements.supportDetail.append(section);
-  }
-  if (request.executable_name) {
-    const section = el("div", "ops-detail-section");
-    section.append(el("div", "ops-detail-label", "Reported executable"));
-    const row = el("div", "ops-copy-row");
-    row.append(el("code", "", request.executable_name));
-    const copy = el("button", "ops-action-btn", "Copy");
-    copy.type = "button";
-    copy.addEventListener("click", () => void copyText(request.executable_name, "Executable copied."));
-    row.append(copy);
-    section.append(row);
-    elements.supportDetail.append(section);
-  }
+  add("Platform", request.platform);
+  add("Application ID", request.application_id);
+  add("Executable Name", request.executable_name);
+  add("Contact", request.contact);
+  add("Submitted", shortDate(request.created_at));
+  add("Status", request.status);
+
   showModal(elements.supportDialog);
-}
-
-function showModal(dialog) {
-  if (!dialog || dialog.open) return;
-  dialog._returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  dialog.showModal();
-}
-
-async function copyText(value, message) {
-  try {
-    await navigator.clipboard.writeText(value);
-    toast(message);
-  } catch {
-    toast("Clipboard permission denied.");
-  }
-}
-
-function openConfirm(title, copy, confirmLabel, action, warning = "This action is written to the production D1 ledger.") {
-  state.confirmAction = action;
-  elements.confirmTitle.textContent = title;
-  elements.confirmCopy.textContent = copy;
-  elements.confirmWarning.textContent = warning;
-  elements.confirmAction.textContent = confirmLabel;
-  showModal(elements.confirmDialog);
-}
-
-async function moderate(userId, action) {
-  const { response, payload } = await api("/api/admin/moderation", {
-    method: "POST",
-    body: JSON.stringify({ userId, action, reason: "Manual mission-control review" }),
-  });
-  if (!response.ok || !payload.success) {
-    toast(payload.error || "Moderation action failed.");
-    return;
-  }
-  toast(action === "erase" ? "Record erased." : action === "reset" ? "Record totals reset." : action === "ban" ? "Record banned from public standings." : "Record restored.");
-  await loadAll();
 }
 
 async function updateSupport(ids, status) {
   if (!ids.length) return;
-  const { response, payload } = await api("/api/admin/support", {
+  const { response, payload } = await api("/api/admin/support/status", {
     method: "POST",
     body: JSON.stringify({ ids, status }),
   });
@@ -594,9 +591,9 @@ async function updateSupport(ids, status) {
     toast(payload.error || "Support update failed.");
     return;
   }
-  toast(`${ids.length} request${ids.length === 1 ? "" : "s"} marked ${status}.`);
+  toast(`Updated ${ids.length} request${ids.length === 1 ? "" : "s"} to ${status}.`);
   state.selectedSupport.clear();
-  await loadAll();
+  await loadSupport();
 }
 
 async function deleteSupport(ids) {
@@ -614,6 +611,38 @@ async function deleteSupport(ids) {
   await loadAll();
 }
 
+function showModal(dialog) {
+  if (!dialog) return;
+  dialog._returnFocus = document.activeElement;
+  if (!dialog.open) dialog.showModal();
+}
+
+function openConfirm(title, copy, label, onConfirm, warning = "") {
+  elements.confirmTitle.textContent = title;
+  elements.confirmCopy.textContent = copy;
+  elements.confirmAction.textContent = label;
+  elements.confirmWarning.textContent = warning || "This action is logged to the production D1 immutable ledger.";
+  state.confirmAction = onConfirm;
+  showModal(elements.confirmDialog);
+}
+
+function confirmAction(title, copy, label, onConfirm, warning = "") {
+  openConfirm(title, copy, label, onConfirm, warning);
+}
+
+async function moderate(userId, action) {
+  const { response, payload } = await api("/api/admin/moderation", {
+    method: "POST",
+    body: JSON.stringify({ userId, action }),
+  });
+  if (!response.ok || !payload.success) {
+    toast(payload.error || "Moderation action failed.");
+    return;
+  }
+  toast("Leaderboard record updated.");
+  await loadAll();
+}
+
 function openPalette() {
   elements.paletteInput.value = "";
   buildPalette("");
@@ -623,15 +652,18 @@ function openPalette() {
 
 function paletteActions() {
   return [
-    { label: "Overview", detail: "Mission overview", icon: "#i-overview", run: () => setSection("overview"), key: "⌘1" },
-    { label: "Support & game requests", detail: "Triage queue", icon: "#i-support", run: () => setSection("support"), key: "⌘2" },
-    { label: "Leaderboard moderation", detail: "Integrity controls", icon: "#i-shield", run: () => setSection("moderation"), key: "⌘3" },
-    { label: "Detectable catalog", detail: "Verify edge mirror", icon: "#i-catalog", run: () => setSection("catalog"), key: "⌘4" },
-    { label: "Release configuration", detail: "Version surfaces", icon: "#i-release", run: () => setSection("release"), key: "⌘5" },
-    { label: "Refresh all data", detail: "Query D1 and edge endpoints", icon: "#i-refresh", run: () => void loadAll(), key: "" },
-    { label: "Export JSON", detail: "Download current operations data", icon: "#i-download", run: exportJson, key: "" },
-    { label: "Export CSV", detail: "Download community rows", icon: "#i-download", run: exportCsv, key: "" },
-    { label: "Lock session", detail: "Sign out on this browser", icon: "#i-lock", run: () => void logout(), key: "" },
+    { label: "Overview", detail: "Mission overview & telemetry", icon: "#i-overview", run: () => setSection("overview"), key: "⌘1" },
+    { label: "Members & Telemetry", detail: "Searchable member ledger", icon: "#i-users", run: () => setSection("members"), key: "⌘2" },
+    { label: "Abuse & Bans", detail: "Bans, timeouts & protection", icon: "#i-ban", run: () => setSection("abuse"), key: "⌘3" },
+    { label: "Audit Log", detail: "Immutable trail of admin actions", icon: "#i-audit", run: () => setSection("audit"), key: "⌘4" },
+    { label: "Support & Requests", detail: "Triage queue & bug reports", icon: "#i-support", run: () => setSection("support"), key: "⌘5" },
+    { label: "Leaderboard Moderation", detail: "Anti-cheat integrity ledger", icon: "#i-shield", run: () => setSection("moderation"), key: "⌘6" },
+    { label: "Detectable Catalog", detail: "Verify public edge mirror", icon: "#i-catalog", run: () => setSection("catalog"), key: "⌘7" },
+    { label: "Release Config", detail: "Desktop & installer versions", icon: "#i-release", run: () => setSection("release"), key: "⌘8" },
+    { label: "Refresh All Data", detail: "Query D1 and edge endpoints", icon: "#i-refresh", run: () => void loadAll(), key: "" },
+    { label: "Export D1 Snapshot", detail: "Full JSON backup of operational state", icon: "#i-download", run: () => void exportSnapshot(), key: "" },
+    { label: "Export Members CSV", detail: "Download community rows as CSV", icon: "#i-download", run: exportCsv, key: "" },
+    { label: "Lock Session", detail: "Sign out and clear session state", icon: "#i-lock", run: () => void logout(), key: "" },
   ];
 }
 
@@ -641,7 +673,7 @@ function buildPalette(query) {
   state.paletteIndex = 0;
   elements.paletteList.replaceChildren();
   if (!state.paletteActions.length) {
-    elements.paletteList.append(el("div", "ops-empty", "No matching action."));
+    elements.paletteList.append(el("div", "ops-empty", "No matching actions found."));
     return;
   }
   state.paletteActions.forEach((action, index) => {
@@ -677,7 +709,6 @@ function closeDialog(id) {
   if (dialog?.open) dialog.close();
 }
 
-// WCAG 2.4.3: return focus to the exact trigger when any admin modal closes.
 [elements.paletteDialog, elements.supportDialog, elements.confirmDialog].forEach((dialog) => {
   if (!dialog) return;
   dialog.addEventListener("close", () => {
@@ -745,19 +776,20 @@ elements.loginForm.addEventListener("submit", async (event) => {
     return;
   }
   elements.loginBtn.disabled = true;
-  elements.loginBtn.textContent = "Verifying";
-  elements.loginStatus.textContent = "Verifying edge session";
+  elements.loginBtn.textContent = "Verifying...";
+  elements.loginStatus.textContent = "Verifying edge session...";
   try {
     const { response, payload } = await api("/api/admin/login", {
       method: "POST",
       body: JSON.stringify({ password }),
     });
     if (!response.ok || !payload.success) {
-      throw new Error(response.status === 429 ? "Too many attempts. Try again later." : "Invalid credentials.");
+      throw new Error(response.status === 429 ? "Too many attempts. Try again later." : "Invalid administrator key.");
     }
     elements.password.value = "";
     showDashboard();
     await loadAll();
+    await loadSuite();
   } catch (error) {
     elements.loginStatus.textContent = error.message;
     elements.password.value = "";
@@ -839,7 +871,7 @@ elements.catalogVerify.addEventListener("click", async () => {
 elements.releaseForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   elements.releaseSave.disabled = true;
-  elements.releaseStatus.textContent = "Saving version config";
+  elements.releaseStatus.textContent = "Saving version config...";
   const { response, payload } = await api("/api/admin/release", {
     method: "POST",
     body: JSON.stringify({ appVersion: elements.releaseApp.value, installerVersion: elements.releaseInstaller.value, channel: elements.releaseChannel.value }),
@@ -900,8 +932,9 @@ elements.confirmAction.addEventListener("click", async () => {
   const action = state.confirmAction;
   state.confirmAction = null;
   elements.confirmDialog.close();
-  if (action) await action();
+  if (typeof action === "function") await action();
 });
+
 document.querySelectorAll("[data-spotlight]").forEach((surface) => {
   surface.addEventListener("pointermove", (event) => {
     const rect = surface.getBoundingClientRect();
@@ -910,7 +943,7 @@ document.querySelectorAll("[data-spotlight]").forEach((surface) => {
   });
 });
 
-/* ================= Mission Control suite: members, bans, audit ================= */
+/* ================= Mission Control Suite: Members, Bans, Audit ================= */
 const suiteState = {
   config: null,
   members: [],
@@ -929,10 +962,6 @@ const suiteState = {
 
 const byId = (id) => document.getElementById(id);
 
-sectionCopy.members = ["Members & telemetry", "Member directory."];
-sectionCopy.abuse = ["Abuse & bans", "Bans & enforcement."];
-sectionCopy.audit = ["Audit log", "Immutable trail."];
-
 function memberStatus(member) {
   if (member.banMode) {
     return { label: `${member.banMode.toLowerCase()}-banned`, tone: member.banMode === "SHADOW" ? "muted" : "danger" };
@@ -941,8 +970,13 @@ function memberStatus(member) {
   return { label: "active", tone: "ok" };
 }
 
-function textButton(label, onClick) {
-  const button = el("button", "ops-text-btn", label);
+function microButton(label, tone = "default", onClick) {
+  let cls = "ops-micro-btn";
+  if (tone === "primary") cls += " ops-micro-btn--primary";
+  else if (tone === "danger") cls += " ops-micro-btn--danger";
+  else if (tone === "danger-ghost") cls += " ops-micro-btn--danger-ghost";
+  else if (tone === "secondary") cls += " ops-micro-btn--secondary";
+  const button = el("button", cls, label);
   button.type = "button";
   button.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -955,6 +989,7 @@ function selectCell(parent, id, checked, label) {
   const td = el("td", "check");
   const input = document.createElement("input");
   input.type = "checkbox";
+  input.className = "ops-check";
   input.checked = checked;
   input.setAttribute("aria-label", label);
   input.addEventListener("change", () => {
@@ -977,42 +1012,57 @@ function renderMembers() {
   const members = suiteState.members;
   if (members.length === 0) {
     const tr = el("tr");
-    const td = el("td", "ops-empty", "No members match the current filters.");
+    const td = el("td");
     td.colSpan = 10;
+    const emptyBox = el("div", "ops-empty-state");
+    const iconWrap = el("div", "ops-empty-icon");
+    iconWrap.append(icon("#i-users"));
+    emptyBox.append(iconWrap, el("h4", "ops-empty-title", "No members found"), el("p", "ops-empty-text", "No runners match the selected filter criteria or search query."));
+    td.append(emptyBox);
     tr.append(td);
     body.append(tr);
   } else {
     members.forEach((member) => {
       const tr = el("tr");
       selectCell(tr, member.id, suiteState.selected.has(member.id), `Select ${member.displayName}`);
+
       const status = memberStatus(member);
       const statusTd = el("td");
-      statusTd.append(el("span", `ops-status-badge ops-status-badge--${status.tone}`, status.label));
+      statusTd.append(el("span", `ops-status-pill ops-status-pill--${status.tone}`, status.label));
       tr.append(statusTd);
+
       const handleTd = el("td");
-      handleTd.append(el("strong", "", member.displayName || "Runner"));
-      handleTd.append(el("span", "ops-mono ops-subtle", member.deviceHash ? `${member.deviceHash.slice(0, 12)}…` : "no hash"));
+      const titleWrap = el("div", "ops-table-title");
+      titleWrap.append(el("strong", "", member.displayName || "Runner"), el("span", "ops-mono ops-subtle", member.deviceHash ? `${member.deviceHash.slice(0, 14)}…` : "no hash"));
+      handleTd.append(titleWrap);
       tr.append(handleTd);
+
       const osTd = el("td");
-      osTd.append(el("span", "", member.platform || "Desktop"));
-      osTd.append(el("span", "ops-mono ops-subtle", member.clientVersion || "unknown"));
+      const osWrap = el("div", "ops-os-wrap");
+      osWrap.append(el("span", "ops-platform-tag", member.platform || "Desktop"), el("span", "ops-mono ops-subtle", member.clientVersion ? `v${member.clientVersion}` : "—"));
+      osTd.append(osWrap);
       tr.append(osTd);
-      tableCell(tr, number(member.totalOrbs), "num");
+
+      tableCell(tr, number(member.totalOrbs), "num ops-mono");
       const minutes = Number(member.totalMinutes) || 0;
       tableCell(tr, `${Math.floor(minutes / 60)}h ${minutes % 60}m`, "num ops-mono");
-      tableCell(tr, number(member.totalQuests), "num");
+      tableCell(tr, number(member.totalQuests), "num ops-mono");
+
       const riskTd = el("td", "num");
       const risk = Number(member.riskScore) || 0;
-      riskTd.append(el("span", `ops-status-badge ops-status-badge--${risk >= 70 ? "danger" : risk >= 40 ? "warn" : "ok"}`, String(risk)));
+      riskTd.append(el("span", `ops-risk-badge ops-risk-badge--${risk >= 70 ? "danger" : risk >= 40 ? "warn" : "ok"}`, String(risk)));
       tr.append(riskTd);
+
       tableCell(tr, shortDate(member.lastActiveAt || member.lastEventAt), "ops-mono");
+
       const actions = el("td", "ops-actions-cell");
-      actions.append(textButton("Inspect", () => void openMember(member.id)));
-      actions.append(textButton("Flag", () => confirmMemberAction(member.id, "flag", "Flag member", "Mark this member as flagged for manual review.", "Flag")));
-      actions.append(textButton("Ban", () => quickBan(member.id)));
-      actions.append(textButton("Reset", () => confirmMemberAction(member.id, "reset", "Reset stats", "Delete this member's quest events and zero all totals.", "Reset")));
-      actions.append(textButton("Purge", () => confirmMemberAction(member.id, "purge", "Permanent GDPR purge", "Delete the public profile, quest history, telemetry, and moderation rows.", "Purge")));
+      actions.append(microButton("Inspect", "primary", () => void openMember(member.id)));
+      actions.append(microButton("Flag", "default", () => confirmMemberAction(member.id, "flag", "Flag member", "Mark this member as flagged for manual security review.", "Flag")));
+      actions.append(microButton("Ban", "danger", () => quickBan(member.id)));
+      actions.append(microButton("Reset", "default", () => confirmMemberAction(member.id, "reset", "Reset stats", "Delete this member's quest events and zero all totals.", "Reset")));
+      actions.append(microButton("Purge", "danger-ghost", () => confirmMemberAction(member.id, "purge", "Permanent GDPR purge", "Delete public profile, quest history, telemetry, and moderation rows.", "Purge")));
       tr.append(actions);
+
       tr.addEventListener("click", (event) => {
         if (event.target.closest("button, input")) return;
         void openMember(member.id);
@@ -1114,20 +1164,22 @@ async function openMember(id) {
   suiteState.member = detail.payload.member;
   suiteState.events = events.payload?.events || [];
   const member = suiteState.member;
-  byId("member-dialog-title").textContent = member.displayName || "Member";
+  byId("member-dialog-title").textContent = member.displayName || "Member Profile";
   const detailRoot = byId("member-detail");
   detailRoot.replaceChildren();
+
   const add = (label, value) => {
     const section = el("div", "ops-detail-section");
     section.append(el("div", "ops-detail-label", label), el("div", "ops-detail-value", value || "—"));
     detailRoot.append(section);
   };
+
   add("Unique machine username", member.username || member.displayName);
   add("Public handle", member.displayName);
   add("Device hash (salted)", member.deviceHash);
-  add("Hardware ban enforcement", member.hwidHash ? `LOCKED (HWID: ${member.hwidHash.slice(0, 12)}…)` : member.hwidChallengePending ? "CHALLENGE PENDING" : "Clean / Active");
+  add("Hardware ban enforcement", member.hwidHash ? `LOCKED (HWID: ${member.hwidHash.slice(0, 14)}…)` : member.hwidChallengePending ? "CHALLENGE PENDING" : "Clean / Active");
   add("Network hash (ephemeral)", member.networkHash || "not recorded");
-  add("OS / client", `${member.platform || "Desktop"} / ${member.clientVersion || "unknown"}`);
+  add("OS / client", `${member.platform || "Desktop"} · ${member.clientVersion || "unknown"}`);
   add("Risk score", `${Number(member.riskScore) || 0} / 100`);
   add("First opt-in (UTC)", member.optInAt);
   add("Last sync (UTC)", member.lastActiveAt || member.lastEventAt);
@@ -1150,9 +1202,9 @@ async function openMember(id) {
       const row = el("div", "ops-timeline-row");
       row.append(el("strong", "", event.game_name || "Quest"));
       row.append(el("span", "ops-mono", `APP ${event.game_id || "0"}`));
-      row.append(el("span", "", `${event.duration_minutes}m / ${event.orbs_earned} orbs`));
+      row.append(el("span", "", `${event.duration_minutes}m · ${event.orbs_earned} orbs`));
       row.append(el("span", "ops-mono ops-subtle", shortDate(event.completed_at)));
-      row.append(textButton("Revoke", () => void revokeEvent(event.id)));
+      row.append(microButton("Revoke", "danger", () => void revokeEvent(event.id)));
       list.append(row);
     });
   }
@@ -1161,12 +1213,12 @@ async function openMember(id) {
 
   const actions = byId("member-actions");
   actions.replaceChildren();
-  actions.append(textButton("Issue Hardware Ban", () => confirmMemberAction(member.id, "hwid_ban", "Issue Hardware Ban", "Deploy an on-demand hardware verification challenge to this runner's machine. The client will compute a salted hardware hash, acknowledge the ban ledger, and lock desktop execution.", "Issue HWID Ban")));
-  actions.append(textButton("Sanitize Offensive Handle", () => void memberAction("sanitize")));
-  actions.append(textButton("Reset Stats to 0", () => confirmMemberAction(member.id, "reset", "Reset stats", "Zero totals and delete all quest events for this member.", "Reset")));
-  actions.append(textButton("Recalculate Verified Totals", () => void memberAction("recalculate")));
-  actions.append(textButton("Export Member JSON", () => void memberAction("export")));
-  actions.append(textButton("Permanent GDPR Purge", () => confirmMemberAction(member.id, "purge", "Permanent GDPR purge", "Delete the public profile, quest history, telemetry, and moderation rows. Sanctioned ban hashes are retained only to prevent ban evasion.", "Purge")));
+  actions.append(microButton("Issue Hardware Ban", "danger", () => confirmMemberAction(member.id, "hwid_ban", "Issue Hardware Ban", "Deploy an on-demand hardware verification challenge to this runner's machine. The client will compute a salted hardware hash, acknowledge the ban ledger, and lock desktop execution.", "Issue HWID Ban")));
+  actions.append(microButton("Sanitize Handle", "default", () => void memberAction("sanitize")));
+  actions.append(microButton("Reset Stats to 0", "default", () => confirmMemberAction(member.id, "reset", "Reset stats", "Zero totals and delete all quest events for this member.", "Reset")));
+  actions.append(microButton("Recalculate Totals", "default", () => void memberAction("recalculate")));
+  actions.append(microButton("Export JSON", "secondary", () => void memberAction("export")));
+  actions.append(microButton("Permanent Purge", "danger-ghost", () => confirmMemberAction(member.id, "purge", "Permanent GDPR purge", "Delete the public profile, quest history, telemetry, and moderation rows. Sanctioned ban hashes are retained only to prevent ban evasion.", "Purge")));
   showModal(byId("member-dialog"));
 }
 
@@ -1213,120 +1265,48 @@ async function revokeEvent(eventId) {
   toast("Fraudulent event revoked and totals recalculated.");
   await openMember(member.id);
   await loadMembers();
-  await loadSuite();
-}
-
-function renderAbuse() {
-  const bansBody = byId("bans-body");
-  if (!bansBody) return;
-  bansBody.replaceChildren();
-  if (suiteState.bans.length === 0) {
-    const tr = el("tr");
-    const td = el("td", "ops-empty", "No bans recorded.");
-    td.colSpan = 6;
-    tr.append(td);
-    bansBody.append(tr);
-  } else {
-    suiteState.bans.forEach((ban) => {
-      const tr = el("tr");
-      tableCell(tr, ban.mode, "ops-mono");
-      const target = el("td");
-      if (ban.device_hash) target.append(el("span", "ops-mono", `D:${ban.device_hash.slice(0, 14)}…`));
-      if (ban.network_hash) target.append(el("span", "ops-mono ops-subtle", `N:${ban.network_hash.slice(0, 14)}…`));
-      tr.append(target);
-      tableCell(tr, ban.reason);
-      tableCell(tr, ban.mode === "TEMP" ? shortDate(ban.expires_at) : ban.mode === "PERM" ? "Permanent" : "Silent", "ops-mono");
-      tableCell(tr, shortDate(ban.created_at), "ops-mono");
-      const actions = el("td", "ops-actions-cell");
-      if (Number(ban.active) === 1) actions.append(textButton("Lift ban", () => void liftBan(ban.id)));
-      else actions.append(el("span", "ops-subtle", "lifted"));
-      tr.append(actions);
-      bansBody.append(tr);
-    });
-  }
-  const bansCount = byId("bans-count");
-  if (bansCount) bansCount.textContent = `${suiteState.bans.length} ban${suiteState.bans.length === 1 ? "" : "s"}`;
-
-  const flagsBody = byId("flags-body");
-  if (!flagsBody) return;
-  flagsBody.replaceChildren();
-  if (suiteState.flags.length === 0) {
-    const tr = el("tr");
-    const td = el("td", "ops-empty", "No abuse flags recorded.");
-    td.colSpan = 6;
-    tr.append(td);
-    flagsBody.append(tr);
-  } else {
-    suiteState.flags.forEach((flag) => {
-      const tr = el("tr");
-      tableCell(tr, flag.kind, "ops-mono");
-      tableCell(tr, flag.user_id || "—", "ops-mono");
-      tableCell(tr, flag.detail);
-      tableCell(tr, String(flag.risk_score || 0), "num");
-      tableCell(tr, shortDate(flag.created_at), "ops-mono");
-      const actions = el("td", "ops-actions-cell");
-      if (Number(flag.resolved) === 1) actions.append(el("span", "ops-subtle", "resolved"));
-      else actions.append(textButton("Resolve", () => void resolveFlag(flag.id)));
-      tr.append(actions);
-      flagsBody.append(tr);
-    });
-  }
-}
-
-function renderAudit() {
-  const body = byId("audit-body");
-  if (!body) return;
-  body.replaceChildren();
-  if (suiteState.audit.length === 0) {
-    const tr = el("tr");
-    const td = el("td", "ops-empty", "No audit entries yet.");
-    td.colSpan = 4;
-    tr.append(td);
-    body.append(tr);
-    return;
-  }
-  suiteState.audit.forEach((log) => {
-    const tr = el("tr");
-    tableCell(tr, shortDate(log.created_at), "ops-mono");
-    tableCell(tr, log.action, "ops-mono");
-    tableCell(tr, log.target || "—", "ops-mono");
-    tableCell(tr, log.detail || "—");
-    body.append(tr);
-  });
 }
 
 function updateKillSwitches() {
-  const config = suiteState.config;
-  if (!config) return;
-  const pause = byId("ks-pause-ingestion");
-  const support = byId("ks-pause-support");
-  const strict = byId("ks-strict-shadow");
-  const ads = byId("ks-ads-enabled");
-  const threshold = byId("ks-ad-threshold");
-  if (pause) pause.checked = Boolean(config.pauseIngestion);
-  if (support) support.checked = Boolean(config.pauseSupport);
-  if (strict) strict.checked = Boolean(config.strictAutoShadowban);
-  if (ads) ads.checked = Boolean(config.adsEnabled);
-  if (threshold) threshold.value = String(config.adActivationUserThreshold || 10000);
-  const statePill = byId("killswitch-state");
-  if (statePill) statePill.textContent = config.pauseIngestion ? "Ingestion locked" : "Live";
+  const cfg = suiteState.config;
+  if (!cfg) return;
+  const ksPause = byId("ks-pause-ingestion");
+  const ksSupport = byId("ks-pause-support");
+  const ksShadow = byId("ks-strict-shadow");
+  const ksAds = byId("ks-ads-enabled");
+  const ksThreshold = byId("ks-ad-threshold");
+  const killswitchState = byId("killswitch-state");
+
+  if (ksPause) ksPause.checked = Boolean(cfg.pauseLeaderboardIngestion);
+  if (ksSupport) ksSupport.checked = Boolean(cfg.pauseSupportSubmissions);
+  if (ksShadow) ksShadow.checked = Boolean(cfg.strictAutoShadowban);
+  if (ksAds) ksAds.checked = Boolean(cfg.adsEnabled);
+  if (ksThreshold) ksThreshold.value = cfg.adActivationUserThreshold || 10000;
+
+  if (killswitchState) {
+    const inLockdown = cfg.pauseLeaderboardIngestion || cfg.pauseSupportSubmissions;
+    killswitchState.textContent = inLockdown ? "Lockdown" : "Live";
+    killswitchState.className = inLockdown ? "ops-status-pill ops-status-pill--warn" : "ops-status-pill ops-status-pill--ok";
+  }
 }
 
 async function loadSuite() {
   try {
-    const [config, members, bans, flags, audit] = await Promise.all([
+    const [cfg, members, bans, flags, audit] = await Promise.all([
       api("/api/admin/config"),
       api(`/api/admin/members?${memberQueryString()}`),
       api("/api/admin/bans"),
       api("/api/admin/abuse/flags"),
-      api("/api/admin/audit?limit=200"),
+      api("/api/admin/audit"),
     ]);
-    if ([config, members, bans, flags, audit].some((result) => result.response?.status === 401)) {
+
+    if (cfg.response?.status === 401) {
       showLogin("Session expired. Authenticate again.");
       return;
     }
-    if (config.response?.ok && config.payload?.success) {
-      suiteState.config = config.payload.config;
+
+    if (cfg.response?.ok && cfg.payload?.success) {
+      suiteState.config = cfg.payload.config;
       state.release = {
         ...(state.release || {}),
         appVersion: suiteState.config?.appVersion,
@@ -1352,6 +1332,125 @@ async function loadSuite() {
   } catch (err) {
     console.error("loadSuite failed:", err);
   }
+}
+
+function renderAbuse() {
+  const bansBody = byId("bans-body");
+  if (!bansBody) return;
+  bansBody.replaceChildren();
+  if (suiteState.bans.length === 0) {
+    const tr = el("tr");
+    const td = el("td");
+    td.colSpan = 6;
+    td.append(el("div", "ops-empty", "No active or recorded bans."));
+    tr.append(td);
+    bansBody.append(tr);
+  } else {
+    suiteState.bans.forEach((ban) => {
+      const tr = el("tr");
+      const modeTd = el("td");
+      modeTd.append(el("span", `ops-status-pill ops-status-pill--${ban.mode === "PERM" ? "danger" : ban.mode === "TEMP" ? "warn" : "muted"}`, ban.mode));
+      tr.append(modeTd);
+
+      const target = el("td");
+      if (ban.device_hash) target.append(el("span", "ops-mono", `Device: ${ban.device_hash.slice(0, 14)}…`));
+      if (ban.network_hash) target.append(el("span", "ops-mono ops-subtle", `Network: ${ban.network_hash.slice(0, 14)}…`));
+      if (!ban.device_hash && !ban.network_hash) target.append(el("span", "ops-mono", ban.user_id || "—"));
+      tr.append(target);
+
+      tableCell(tr, ban.reason);
+      tableCell(tr, ban.mode === "TEMP" ? shortDate(ban.expires_at) : ban.mode === "PERM" ? "Permanent" : "Silent", "ops-mono");
+      tableCell(tr, shortDate(ban.created_at), "ops-mono");
+
+      const actions = el("td", "ops-actions-cell");
+      if (Number(ban.active) === 1) actions.append(microButton("Lift Ban", "secondary", () => void liftBan(ban.id)));
+      else actions.append(el("span", "ops-status-pill ops-status-pill--muted", "Lifted"));
+      tr.append(actions);
+      bansBody.append(tr);
+    });
+  }
+  const bansCount = byId("bans-count");
+  if (bansCount) bansCount.textContent = `${suiteState.bans.length} ban${suiteState.bans.length === 1 ? "" : "s"}`;
+
+  const flagsBody = byId("flags-body");
+  if (!flagsBody) return;
+  flagsBody.replaceChildren();
+  if (suiteState.flags.length === 0) {
+    const tr = el("tr");
+    const td = el("td");
+    td.colSpan = 6;
+    td.append(el("div", "ops-empty", "No automated abuse flags recorded."));
+    tr.append(td);
+    flagsBody.append(tr);
+  } else {
+    suiteState.flags.forEach((flag) => {
+      const tr = el("tr");
+      const kindTd = el("td");
+      kindTd.append(el("span", "ops-platform-tag", flag.kind));
+      tr.append(kindTd);
+
+      tableCell(tr, flag.user_id ? `usr_${String(flag.user_id).slice(4, 12)}` : "—", "ops-mono");
+      tableCell(tr, flag.detail);
+
+      const riskTd = el("td", "num");
+      const risk = Number(flag.risk_score || 0);
+      riskTd.append(el("span", `ops-risk-badge ops-risk-badge--${risk >= 70 ? "danger" : risk >= 40 ? "warn" : "ok"}`, String(risk)));
+      tr.append(riskTd);
+
+      tableCell(tr, shortDate(flag.created_at), "ops-mono");
+
+      const actions = el("td", "ops-actions-cell");
+      if (Number(flag.resolved) === 1) actions.append(el("span", "ops-status-pill ops-status-pill--muted", "Resolved"));
+      else actions.append(microButton("Resolve", "secondary", () => void resolveFlag(flag.id)));
+      tr.append(actions);
+      flagsBody.append(tr);
+    });
+  }
+}
+
+function renderAudit() {
+  const body = byId("audit-body");
+  if (!body) return;
+  body.replaceChildren();
+  if (suiteState.audit.length === 0) {
+    const tr = el("tr");
+    const td = el("td");
+    td.colSpan = 4;
+    td.append(el("div", "ops-empty", "No audit log entries recorded yet."));
+    tr.append(td);
+    body.append(tr);
+    return;
+  }
+  suiteState.audit.forEach((log) => {
+    const tr = el("tr");
+    // 1. Timestamp
+    const timeTd = el("td");
+    timeTd.append(el("span", "ops-timestamp-chip", shortDate(log.created_at)));
+    tr.append(timeTd);
+
+    // 2. Action badge
+    const actionTd = el("td");
+    const actionStr = String(log.action || "");
+    let tone = "default";
+    if (actionStr.includes("login")) tone = log.detail?.includes("fail") || log.detail?.includes("lock") ? "danger" : "ok";
+    else if (actionStr.includes("ban") || actionStr.includes("revoke") || actionStr.includes("purge") || actionStr.includes("erase")) tone = "danger";
+    else if (actionStr.includes("config") || actionStr.includes("state")) tone = "warn";
+    else if (actionStr.includes("catalog") || actionStr.includes("verify")) tone = "accent";
+    actionTd.append(el("span", `ops-action-badge ops-action-badge--${tone}`, actionStr));
+    tr.append(actionTd);
+
+    // 3. Target / Actor
+    const targetTd = el("td");
+    targetTd.append(el("span", "ops-code-chip", log.target || log.actor || "admin"));
+    tr.append(targetTd);
+
+    // 4. Detail
+    const detailTd = el("td", "ops-audit-detail");
+    detailTd.textContent = log.detail || "—";
+    tr.append(detailTd);
+
+    body.append(tr);
+  });
 }
 
 async function applyConfig(patch, message) {
@@ -1404,7 +1503,7 @@ async function submitBan(event) {
     if (status) status.textContent = payload.error || "Ban failed.";
     return;
   }
-  if (status) status.textContent = `Ban applied (${mode}).`;
+  if (status) status.textContent = `Ban applied successfully (${mode}).`;
   byId("ban-target").value = "";
   byId("ban-reason").value = "";
   await loadSuite();
@@ -1561,7 +1660,6 @@ async function init() {
   }
 }
 
-// Global safety net: never allow unhandled errors to blank the screen
 window.addEventListener("error", (event) => {
   console.error("Unhandled client error in Mission Control:", event.error || event.message);
 });

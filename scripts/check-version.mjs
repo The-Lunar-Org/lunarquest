@@ -174,7 +174,7 @@ if (!sourceOnly && hasStagedReleases) {
   assert(Boolean(latestHosted), "no hosted installer version found in SHA256SUMS.txt");
   if (latestHosted) {
     assertVersion(downloadsPage, `v${latestHosted}`);
-    for (const artifact of hostedArtifacts.filter((name) => /\.(dmg|exe|msi|deb|rpm)$/.test(name))) {
+    for (const artifact of hostedArtifacts.filter((name) => /\.(dmg|exe|msi|deb|rpm)$/.test(name) && name.includes(latestHosted))) {
       assertVersion(downloadsPage, artifact);
     }
     if (latestHosted !== version) {

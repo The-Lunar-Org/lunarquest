@@ -268,7 +268,7 @@ export const FAQ_ITEMS = [
   {
     question: "Does it read my Discord token?",
     answer:
-      "No. IPC writes activity to the local Discord socket. No token, password, cookie, or account handoff is requested at any point.",
+      "No. IPC writes activity to the local Discord socket (discord-ipc-0..9). No token, password, cookie, or account handoff is requested at any point.",
   },
   {
     question: "Which systems are supported?",
@@ -281,9 +281,14 @@ export const FAQ_ITEMS = [
       "Most Discord game quests require 15 minutes of detected play time. LunarQuest shows the live remaining time and stops the runner automatically when the session ends.",
   },
   {
+    question: "What is LARP Studio?",
+    answer:
+      "LARP (Custom Rich Presence Studio) lets you broadcast any of our 25,296 indexed games or a custom activity with custom title, state, details, fake playtime offsets, artwork/GIFs, squad counters, and clickable profile buttons with a pixel-accurate live preview.",
+  },
+  {
     question: "Is the leaderboard live?",
     answer:
-      "It is opt-in and still being built. The app never invents runners, orbs, or community totals. If you do not opt in, nothing is submitted.",
+      "Yes, the community leaderboard is live with unique machine handles (lunar-xxxx) and dual-tab quest metrics. It is strictly opt-in and off by default. If you do not opt in, nothing is submitted.",
   },
   {
     question: "How do video quests work?",
@@ -293,7 +298,7 @@ export const FAQ_ITEMS = [
   {
     question: "How do I erase leaderboard data?",
     answer:
-      "Leaderboard participation is opt-in. Erasure requires the anonymous device identifier used for submission, which removes the profile and all quest events.",
+      "Leaderboard participation is opt-in. Erasure requires the anonymous device identifier used for submission, which removes the profile and all quest events instantly.",
   },
 ] as const;
 
@@ -307,37 +312,76 @@ export interface ChangelogPreviewEntry {
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
   {
-    version: "1.5.3",
-    title: "Legal Suite Correction & Enforced Data Boundaries",
-    date: "November 18, 2026",
+    version: "1.8.6",
+    title: "Unique Machine Usernames, Swiss Monochrome Redesign & On-Demand HWID Bans",
+    date: "November 20, 2026",
     summary:
-      "All seven legal documents now match the shipped code and closed-source distribution model. Consent is an explicit checkbox, erasure and access are authenticated by a client-generated token, credential-shaped payloads are rejected at the edge, and the Accessibility Statement is published as LEGAL / 07.",
+      "Resolved mismatched usernames by introducing globally unique machine handles registered with SQLite/D1 uniqueness constraints and real-time edge availability checks. Completed strict Swiss monochrome redesign across Leaderboard and UI cards with zero emojis. Added privacy-first on-demand hardware challenge ban enforcement (HWID) with zero normal telemetry, and feature-flagged low-resource muted sponsorship cards.",
     highlights: [
-      { type: "legal", description: "Telemetry is strictly off by default with zero packets until opt-in; the Privacy Policy now matches the Terms and Data Charter." },
-      { type: "security", description: "The edge rejects Discord-token, Bearer, password, and authorization patterns, stores only daily-salted IP hashes, and requires an erasure token for Art. 15/17 requests." },
-      { type: "legal", description: "Published LEGAL / 07 Accessibility Statement and unified every document on the November 18, 2026 revision date." },
+      { type: "feat", description: "Auto-generate unique machine pseudonyms (lunar-xxxx) on install, registered with UNIQUE COLLATE NOCASE in D1 and real-time edge validation." },
+      { type: "ui", description: "Strict Swiss monochrome overhaul: #050507 canvas, #0C0D10 surfaces, hairline borders, and zero emojis throughout the leaderboard and UI." },
+      { type: "security", description: "On-demand hardware ban enforcement (HWID challenge) with zero hardware scanning during normal use, computing salted SHA-256 hashes only when challenged." },
+      { type: "feat", description: "Feature-flagged low-resource muted mini-ad container during active quest emulation with zero background WebViews and instant unmounting." },
     ],
   },
   {
-    version: "1.5.2",
-    title: "Accessible by Structure, Honest by Policy",
-    date: "November 17, 2026",
+    version: "1.8.5",
+    title: "macOS Dock Tray Hiding, Sidebar Truncation Fix & System Tray Controls",
+    date: "November 19, 2026",
     summary:
-      "Skip links, landmarks, real focus traps and restoration, live announcements, and a keyboard-only bookmarklet path across every surface. Reduced motion, high contrast, and text scaling now genuinely override the OS, and the legal set matches the code.",
+      "Integrated macOS activation policy management to remove LunarQuest from the macOS Dock when minimized or hidden to the system tray, keeping the desktop uncluttered while background LARP broadcast sessions remain live. Redesigned the sidebar header layout geometry to eliminate text truncation and line wrapping on macOS, and introduced direct Hide to Tray controls.",
     highlights: [
-      { type: "a11y", description: "Every surface gains a skip link, semantic landmarks, and dialogs that trap focus, dismiss on Escape, and restore focus to the trigger." },
-      { type: "a11y", description: "Settings → Appearance adds Auto/On/Off reduced motion and high contrast plus 100/115/130% text scaling; the website footer mirrors the controls." },
-      { type: "legal", description: "Opt-in telemetry is off with zero packets until consent, erasure is self-serve by device identifier, and an Accessibility Statement is published." },
+      { type: "feat", description: "macOS Dock icon is cleanly removed via NSApplicationActivationPolicyAccessory when minimized or hidden to the system tray, and restored when reopened." },
+      { type: "ui", description: "Fixed sidebar brand header truncation on macOS ('LunarQuest' and 'Companion' display in full without ellipses or multi-line wrapping)." },
+      { type: "feat", description: "Added 'Hide to Tray' context menu option and native hide_to_tray/show_from_tray IPC commands for seamless window state management." },
     ],
   },
   {
-    version: "1.5.1",
-    title: "Edge Authentication Hardening",
-    date: "November 18, 2026",
+    version: "1.8.4",
+    title: "Official Valorant Presence Alignment, Crisp Hairline Brand Emblem & Background System Tray",
+    date: "November 19, 2026",
     summary:
-      "A security-only edge update hardening administrator authentication and session isolation.",
+      "Aligned Valorant Rich Presence with official Riot Games styling featuring 1-click Official Red Emblem squircle artwork, authentic match detail formatting, and suppression of Discord's storefront download buttons. Restored the razor-sharp hairline architectural geometric crescent brand mark, and integrated native background System Tray minimization during active LARP broadcasts.",
     highlights: [
-      { type: "security", description: "Server-side PBKDF2 admin sessions with strict HttpOnly cookie isolation." },
+      { type: "feat", description: "Official Valorant Red Emblem squircle artwork toggle and authentic Riot presence formatting (Competitive (Haven) 0 - 1 with squad size 👥 2 of 5)." },
+      { type: "feat", description: "Suppressed Discord's auto-injected storefront Download button on user profile cards for authentic gameplay presence." },
+      { type: "ui", description: "Restored crisp hairline architectural geometric crescent brand mark across sidebar, titlebar, and web components." },
+    ],
+  },
+  {
+    version: "1.8.3",
+    title: "Dynamic Match Progression, Rank Badge Migration & Updater Direct Fallback",
+    date: "November 19, 2026",
+    summary:
+      "Integrated dynamic match progression and round simulation into LARP Studio with realistic scoring, automatic map rotation across the active competitive pool, and leaf preview clocks. Automatically cleans and migrates legacy rainbow rank badges in local state to authentic Radiant rank emblems, guarantees Discord IPC tooltip presence for external assets, and adds 1-click direct installer recovery for clients updating across minisign key transitions.",
+    highlights: [
+      { type: "feat", description: "Dynamic Match Progression simulation engine in LARP Studio cycles match phases (Queue → Agent Select → In Game → Post Game), dynamically advances rounds and scores, and auto-rotates maps when a match concludes." },
+      { type: "feat", description: "Automatic state migrator purges legacy placeholder badges in stored profiles, upgrading them to official high-resolution Radiant and competitive rank emblems." },
+      { type: "fix", description: "Hardened native Discord IPC asset serialization to guarantee tooltip presence for small images, ensuring Discord desktop never drops custom rank badges." },
+    ],
+  },
+  {
+    version: "1.8.2",
+    title: "Valorant Dynamic Matchmaker, Live Riot Lockfile Sync & Authentic Rich Presence Assets",
+    date: "November 19, 2026",
+    summary:
+      "Added Valorant Dynamic Matchmaker card with 1-click stage simulation, 7 map splash quick-picks, 6 rank badge selectors from official valorant-api.com assets, and a live Riot lockfile reader that auto-fills LARP Studio from your running Valorant client. Replaced generic rank badges with crisp official rank emblems, and hardened Windows named-pipe IPC.",
+    highlights: [
+      { type: "feat", description: "Valorant Dynamic Matchmaker module in LARP Studio simulating live competitive lobby states, party compositions, and map rotations." },
+      { type: "feat", description: "Local Riot Lockfile reader auto-detects running Valorant client credentials and session state." },
+      { type: "fix", description: "Hardened Windows named-pipe Discord IPC transport to prevent pipe disconnects during long broadcasts." },
+    ],
+  },
+  {
+    version: "1.8.1",
+    title: "LARP Studio 2-Column Interface, Multi-OS Pipe Engine & Custom Presets Vault",
+    date: "November 19, 2026",
+    summary:
+      "Engineered LARP Studio ('Custom Rich Presence Studio') allowing users to broadcast any real game from our 25,296 catalog or a 100% custom title to Discord with custom text, images, fake playtime offsets, party counters, and profile buttons. Built with full cross-platform Rust IPC engine across Windows named pipes and Unix domain sockets.",
+    highlights: [
+      { type: "feat", description: "LARP Studio workspace: 2-column layout with real-time interactive composer and pixel-accurate live Discord profile preview card." },
+      { type: "arch", description: "Cross-platform Rust Discord IPC engine supporting Windows named pipes (\\\\.\\pipe\\discord-ipc-0..9) and Unix domain sockets with auto Vesktop/arRPC compatibility." },
+      { type: "feat", description: "Time machine elapsed and countdown offsets, external image/GIF URLs, party size badges, and dual profile buttons." },
     ],
   },
   {

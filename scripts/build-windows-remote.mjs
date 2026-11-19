@@ -40,7 +40,7 @@ if (!activeHost) {
 console.log(`🚀 Connected to Windows builder at ${USER}@${activeHost}!`);
 console.log(`📦 Updating repository and building LunarQuest v${version}...`);
 
-const remoteCmd = `powershell -Command "cd '${REMOTE_PATH}'; git fetch origin; git checkout main; git pull origin main; npx tauri build --bundles nsis,msi"`;
+const remoteCmd = `powershell -Command "cd '${REMOTE_PATH}'; git fetch origin; git checkout main; git pull origin main; npx tauri build --bundles nsis msi"`;
 execSync(`ssh ${USER}@${activeHost} "${remoteCmd}"`, { stdio: "inherit" });
 
 const nsisRemote = `${REMOTE_PATH}\\src-tauri\\target\\release\\bundle\\nsis\\LunarQuest_${version}_x64-setup.exe`;
