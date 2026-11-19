@@ -18,6 +18,8 @@ use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 #[cfg(target_os = "macos")]
 use tauri::menu::{Menu, MenuItem, SubmenuBuilder};
+use tauri::menu::Menu as TauriMenu;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
 /// Maximum length for any free-form text argument crossing the IPC bridge.
 const MAX_TEXT_FIELD: usize = 128;
@@ -2181,6 +2183,62 @@ pub fn run() {
                 app.set_menu(menu)?;
             }
 
+            // Setup System Tray
+            let show_i = tauri::menu::MenuItem::with_id(app, "tray_show", "Open LunarQuest", true, None::<&str>)?;
+            let stop_i = tauri::menu::MenuItem::with_id(app, "tray_stop", "Stop Active Broadcast", true, None::<&str>)?;
+            let quit_i = tauri::menu::MenuItem::with_id(app, "tray_quit", "Quit LunarQuest", true, None::<&str>)?;
+            let tray_menu = TauriMenu::with_items(app, &[&show_i, &stop_i, &quit_i])?;
+
+            let mut builder = TrayIconBuilder::new()
+                .menu(&tray_menu)
+                .tooltip("LunarQuest — Companion & LARP Studio")
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "tray_show" => {
+                        if let Some(win) = app.get_webview_window("main") {
+                            let _ = win.show();
+                            let _ = win.unminimize();
+                            let _ = win.set_focus();
+                        }
+                    }
+                    "tray_stop" => {
+                        let app_cloned = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = disconnect_discord_ipc().await;
+                            let _ = app_cloned.emit("lunarquest://ipc-stopped", ());
+                        });
+                    }
+                    "tray_quit" => {
+                        process_manager::cleanup_all_sessions();
+                        app.exit(0);
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let app = tray.app_handle();
+                        if let Some(win) = app.get_webview_window("main") {
+                            if win.is_visible().unwrap_or(false) {
+                                let _ = win.hide();
+                            } else {
+                                let _ = win.show();
+                                let _ = win.unminimize();
+                                let _ = win.set_focus();
+                            }
+                        }
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon() {
+                builder = builder.icon(icon.clone());
+            }
+
+            let _ = builder.build(app)?;
+
             // Warm the process table on a background thread *after* the window is created so the
             // first UI frame is never blocked by an OS-wide process scan.
             let handle = app.handle().clone();
@@ -2253,9 +2311,27 @@ pub fn run() {
     };
 
     app.run(|app_handle, event| {
-        if let tauri::RunEvent::Exit = event {
-            // Guarantee zero orphan emulated processes and empty sandbox folders on quit.
-            process_manager::cleanup_all_sessions();
+        match event {
+            tauri::RunEvent::WindowEvent {
+                label,
+                event: tauri::WindowEvent::CloseRequested { api, .. },
+                ..
+            } => {
+                // If LARP broadcast is active or native runner games are running, minimize to tray
+                let is_larp_active = DISCORD_SESSION.try_lock().map(|s| s.is_connected()).unwrap_or(false);
+                let active_games = process_manager::get_active_games_list();
+                if is_larp_active || !active_games.is_empty() {
+                    api.prevent_close();
+                    if let Some(win) = app_handle.get_webview_window(&label) {
+                        let _ = win.hide();
+                    }
+                }
+            }
+            tauri::RunEvent::Exit => {
+                // Guarantee zero orphan emulated processes and empty sandbox folders on quit.
+                process_manager::cleanup_all_sessions();
+            }
+            _ => {}
         }
         let _ = app_handle;
     });

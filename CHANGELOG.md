@@ -41,6 +41,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 - **Decoupled Leaf Preview Clock**: Decoupled 1-second interval live ticks into an isolated `PreviewClock` leaf component, eliminating whole-studio re-rendering overhead while preserving real-time elapsed and countdown timers. [PERF]
 
 ### Usability & Updates
+- **Companion Extension Live Telemetry & Engine Overhaul**: Upgraded the bundled Chrome extension with live quest telemetry, real-time animated progress bar, active quest title detection, session completed counts, auto-accept quest enrollment, configurable audio muting, iframe child-frame completion fixes, dual keydown/keyup modal dismissal, and route-resilient auto-advance for standard Discord routes like `/channels/@me`. [EXT]
 - **Minisign Update Recovery**: Added direct 1-click fallback download buttons in `UpdateToast.tsx` so clients upgrading across public key transitions or experiencing minisign verification mismatches can download verified installers directly with zero friction. [UI]
 
 ---

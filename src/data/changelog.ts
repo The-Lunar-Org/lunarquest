@@ -51,6 +51,11 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
         description:
           "Added direct installer download action in UpdateToast for instant recovery if minisign key mismatches occur on older client versions.",
       },
+      {
+        type: "ext",
+        description:
+          "Upgraded Chrome Companion Extension with live quest telemetry, animated progress bar, auto-accept quest enrollment, configurable audio muting, iframe child-frame completion fixes, and route-resilient auto-advance.",
+      },
     ],
   },
   {

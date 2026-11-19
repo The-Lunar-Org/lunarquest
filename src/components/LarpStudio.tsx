@@ -117,6 +117,9 @@ export const CONSOLE_PLATFORMS: Record<
   },
 };
 
+export const OFFICIAL_VALORANT_ICON =
+  "https://cdn.discordapp.com/app-icons/700136079562375258/e55fc8259df1548328f977d302779ab7.png";
+
 export interface ValorantMapOption {
   name: string;
   splash: string;
@@ -153,9 +156,10 @@ export interface ValorantStageOption {
 }
 
 export const VALORANT_STAGE_OPTIONS: ValorantStageOption[] = [
-  { label: "In Match · Overtime", details: "Competitive — Ascent", state: "In Match · Overtime (13 - 12)" },
-  { label: "In Match · Leading", details: "Competitive — Sunset", state: "In Match · Defending (11 - 4)" },
-  { label: "Agent Select", details: "Competitive — Abyss", state: "Agent Select · Locking In" },
+  { label: "In Match · Haven", details: "Competitive (Haven) 0 - 1", state: "" },
+  { label: "In Match · Ascent", details: "Competitive (Ascent) 13 - 12", state: "Overtime" },
+  { label: "In Match · Sunset", details: "Competitive (Sunset) 11 - 4", state: "Defending" },
+  { label: "Agent Select", details: "Competitive (Abyss)", state: "Agent Select · Locking In" },
   { label: "In Lobby · Ready", details: "Competitive — Lobby", state: "In Lobby · Ready" },
   { label: "In Queue", details: "Competitive — Matchmaking", state: "Queueing (01:45)" },
 ];
@@ -218,25 +222,25 @@ export const CURATED_PRESETS: LarpProfile[] = [
   },
   {
     id: "valorant-radiant-ranked",
-    name: "VALORANT · Radiant (Ascent)",
+    name: "VALORANT · Radiant (Official)",
     platform: "desktop",
     appId: "700136079562375258",
     activityName: "VALORANT",
     activityType: 0,
-    details: "Competitive — Ascent",
-    state: "In Match · Overtime (13 - 12)",
-    largeImage: "https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png",
-    largeText: "Ascent",
+    details: "Competitive (Haven) 0 - 1",
+    state: "",
+    largeImage: OFFICIAL_VALORANT_ICON,
+    largeText: "VALORANT",
     smallImage: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png",
     smallText: "Radiant",
     timeMode: "backdated",
     backdateHours: 0,
-    backdateMinutes: 42,
+    backdateMinutes: 2,
     countdownMinutes: 40,
     partyEnabled: true,
-    partyCurrent: 5,
+    partyCurrent: 2,
     partyMax: 5,
-    buttonsEnabled: true,
+    buttonsEnabled: false,
     button1: { label: "Tracker.gg Profile", url: "https://tracker.gg/valorant" },
     button2Enabled: false,
     button2: { label: "Watch Live", url: "https://twitch.tv" },
@@ -250,8 +254,8 @@ export const CURATED_PRESETS: LarpProfile[] = [
     appId: "700136079562375258",
     activityName: "VALORANT",
     activityType: 0,
-    details: "Competitive — Sunset",
-    state: "In Match · Round 18 (11 - 7)",
+    details: "Competitive (Sunset) 11 - 4",
+    state: "In Match · Defending",
     largeImage: "https://media.valorant-api.com/maps/92584fbe-486a-b1b2-9faa-39b0f486b498/splash.png",
     largeText: "Sunset",
     smallImage: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/26/largeicon.png",
@@ -263,7 +267,7 @@ export const CURATED_PRESETS: LarpProfile[] = [
     partyEnabled: true,
     partyCurrent: 5,
     partyMax: 5,
-    buttonsEnabled: true,
+    buttonsEnabled: false,
     button1: { label: "Tracker.gg Profile", url: "https://tracker.gg/valorant" },
     button2Enabled: false,
     button2: { label: "Watch Match", url: "https://twitch.tv" },
@@ -817,11 +821,16 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     }
 
     const timestamps = computeBroadcastTimestamps();
+    // Use statusDisplayType 2 (pure presence) for Valorant and general catalog games to avoid
+    // Discord inserting the storefront "Download" button on profile cards unless explicitly desired
+    const isValorantApp = resolvedAppId === "700136079562375258" || currentName.toUpperCase() === "VALORANT";
+    const statusDisplayType = isValorantApp ? 2 : isCatalogMatched ? 0 : 2;
+
     const payload = {
       clientId: resolvedAppId,
       name: profile.activityName?.trim() || undefined,
       activityType: profile.activityType,
-      statusDisplayType: isCatalogMatched ? 0 : 2,
+      statusDisplayType,
       platform: currentPlat !== "desktop" ? currentPlat : undefined,
       details: profile.details?.trim() || undefined,
       state: profile.state?.trim() || undefined,
@@ -1531,6 +1540,50 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                       </div>
                     </div>
                   )}
+                </div>
+
+                {/* Cover Artwork: Official Red Icon vs Map Splash Art */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+                      Cover Art Style
+                    </span>
+                    <span className="font-mono text-[8px] text-[var(--text-tertiary)]">Riot Official vs Map Splash</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCurrent((prev) => ({
+                          ...prev,
+                          largeImage: OFFICIAL_VALORANT_ICON,
+                          largeText: "VALORANT",
+                        }));
+                      }}
+                      className="larp-chip text-[10px]"
+                      data-active={current.largeImage === OFFICIAL_VALORANT_ICON}
+                    >
+                      <img src={OFFICIAL_VALORANT_ICON} alt="" className="h-3 w-3 shrink-0 rounded object-cover" />
+                      Official Emblem (Red)
+                    </button>
+                    {VALORANT_MAP_OPTIONS.slice(0, 4).map((map) => (
+                      <button
+                        key={map.name}
+                        type="button"
+                        onClick={() => {
+                          setCurrent((prev) => ({
+                            ...prev,
+                            largeImage: map.splash,
+                            largeText: map.name,
+                          }));
+                        }}
+                        className="larp-chip text-[10px]"
+                        data-active={current.largeImage === map.splash}
+                      >
+                        {map.name} Splash
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Match Phase / Stage Quick Selector */}

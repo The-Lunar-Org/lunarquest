@@ -621,6 +621,10 @@ impl DiscordIpcSession {
         }
     }
 
+    pub fn is_connected(&self) -> bool {
+        self.is_connected.load(Ordering::SeqCst)
+    }
+
     async fn write_packet<T: AsyncWriteExt + Unpin>(stream: &mut T, opcode: u32, payload: &str) -> Result<(), String> {
         if payload.len() as u32 > MAX_IPC_PACKET_LEN {
             return Err(format!(
