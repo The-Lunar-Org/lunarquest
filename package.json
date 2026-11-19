@@ -18,6 +18,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "build:runners": "node scripts/build-runners.mjs",
+    "build:linux:remote": "node scripts/build-linux-remote.mjs",
+    "build:windows:remote": "node scripts/build-linux-remote.mjs --windows",
     "tauri:build": "node scripts/build-runners.mjs && tauri build",
     "tauri:dev": "node scripts/build-runners.mjs && tauri dev",
     "cf:build": "pnpm build && node scripts/prepare-cloudflare.mjs",
