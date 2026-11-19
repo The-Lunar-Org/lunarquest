@@ -294,6 +294,16 @@ export const App: React.FC = () => {
     async (next: AppSettings) => {
       const saved = await invoke<AppSettings>("save_app_settings", { settings: next });
       setSettings(saved);
+      if (saved.soundEnabled !== undefined) {
+        questAudio.setEnabled(saved.soundEnabled);
+      }
+      if (saved.machineUsername) {
+        localStorage.setItem("lunarquest_machine_username", saved.machineUsername);
+        localStorage.setItem("lunarquest_leaderboard_handle", saved.machineUsername);
+      }
+      if (saved.leaderboardOptIn !== undefined) {
+        localStorage.setItem("lunarquest_leaderboard_opt_in", saved.leaderboardOptIn ? "true" : "false");
+      }
       return saved;
     },
     []
@@ -582,7 +592,27 @@ export const App: React.FC = () => {
     let cancelled = false;
     void invoke<AppSettings>("get_app_settings")
       .then((loaded) => {
-        if (!cancelled) setSettings(loaded);
+        if (cancelled) return;
+        setSettings(loaded);
+        if (loaded.machineUsername) {
+          localStorage.setItem("lunarquest_machine_username", loaded.machineUsername);
+          localStorage.setItem("lunarquest_leaderboard_handle", loaded.machineUsername);
+        }
+        if (loaded.deviceId) {
+          localStorage.setItem("lunarquest_client_device_id", loaded.deviceId);
+        }
+        if (loaded.erasureToken) {
+          localStorage.setItem("lunarquest_client_erasure_token", loaded.erasureToken);
+        }
+        if (loaded.leaderboardOptIn !== undefined) {
+          localStorage.setItem("lunarquest_leaderboard_opt_in", loaded.leaderboardOptIn ? "true" : "false");
+        }
+        if (loaded.soundEnabled !== undefined) {
+          questAudio.setEnabled(loaded.soundEnabled);
+        }
+        if (loaded.onboardingAccepted === false) {
+          setIsOnboardingModalOpen(true);
+        }
       })
       .catch(() => undefined);
     void invoke<UserState>("get_user_state")
@@ -632,6 +662,7 @@ export const App: React.FC = () => {
       void fetchActiveQuests(false);
       void refreshSystemInfo();
       void refreshConflicts();
+      showToast("LunarQuest v1.8.6 ready · Connected to edge ledger · Zero-token emulation", "info");
     });
   }, [
     fetchActiveQuests,

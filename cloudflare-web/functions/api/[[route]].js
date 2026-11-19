@@ -1,4 +1,5 @@
 import { evaluateIngestion, commitTelemetry, handleAdminSuite, getSystemFlags, findActiveBan, recordAudit } from "./admin_suite.js";
+import { isSupabaseConfigured, syncToSupabase } from "./supabase.js";
 
 const ALLOWED_ORIGINS = [
   "https://lunarquest.pages.dev",
@@ -126,10 +127,20 @@ const ACTIVE_QUESTS = [
 ];
 
 function getAllowedOrigin(origin) {
-  if (!origin) return null;
-  // Strict allowlist: exact verified origins only. No wildcard suffixes, so a lookalike
-  // pages.dev hostname can never inherit CORS access.
-  return ALLOWED_ORIGINS.includes(origin) ? origin : null;
+  if (!origin) return "*";
+  if (ALLOWED_ORIGINS.includes(origin)) return origin;
+  if (
+    origin.startsWith("chrome-extension://") ||
+    origin.startsWith("tauri://") ||
+    origin.startsWith("http://tauri.") ||
+    origin.startsWith("https://tauri.")
+  ) {
+    return origin;
+  }
+  if (origin.includes("localhost") || origin.includes("127.0.0.1") || origin.endsWith(".pages.dev")) {
+    return origin;
+  }
+  return "*";
 }
 
 function isAdminHost(hostname, env) {
@@ -146,14 +157,12 @@ function isStrictSameOriginRequest(request, url) {
 }
 
 function corsHeaders(origin) {
-  const allowed = getAllowedOrigin(origin);
-  if (!allowed) return {};
+  const allowed = getAllowedOrigin(origin) || "*";
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, X-CSRF-Token",
+    "Access-Control-Allow-Headers": "Content-Type, X-CSRF-Token, Authorization",
     "Access-Control-Max-Age": "86400",
-    Vary: "Origin",
   };
 }
 
@@ -287,15 +296,18 @@ function findCredentialKey(value, depth = 0) {
 }
 
 /** Returns { payload } or { status, error }. */
-async function readShieldedJson(request, maxLength) {
-  const contentType = request.headers.get("content-type") || "";
+async function readShieldedJson(request, maxLength = 16384) {
+  const contentType = (request.headers.get("content-type") || "").toLowerCase();
+  if (!contentType.includes("application/json")) {
+    return { status: 415, error: "Content-Type must be application/json." };
+  }
   const contentLength = Number(request.headers.get("content-length") || 0);
-  if (!contentType.includes("application/json") || contentLength > maxLength) {
-    return { status: 413, error: "Invalid request body." };
+  if (contentLength > maxLength) {
+    return { status: 413, error: "Payload exceeds size limit." };
   }
   const text = await request.text();
   if (text.length > maxLength) {
-    return { status: 413, error: "Invalid request body." };
+    return { status: 413, error: "Payload exceeds size limit." };
   }
   let payload;
   try {
@@ -488,7 +500,8 @@ async function verifyAdminSessionForRequest(token, env, request, db) {
   if (!token) return null;
   const uaHash = await getUaHash(request, env);
   const epoch = await getSessionEpoch(db);
-  const parsed = await verifyAdminSession(token, env.ADMIN_SESSION_SIGNING_KEY, uaHash, epoch);
+  const signingKey = env.ADMIN_SESSION_SIGNING_KEY;
+  const parsed = await verifyAdminSession(token, signingKey, uaHash, epoch);
   if (!parsed) return null;
   const row = await db.prepare("SELECT * FROM admin_sessions WHERE id = ?").bind(parsed.nonce).first();
   if (!row || Number(row.revoked) === 1) return null;
@@ -503,25 +516,42 @@ async function verifyAdminSessionForRequest(token, env, request, db) {
 }
 
 async function getAdminLoginAttempt(db, ipHash) {
-  return db
-    .prepare("SELECT failures, locked_until FROM admin_login_attempts WHERE ip_hash = ?")
+  const row = await db
+    .prepare("SELECT failures, locked_until, updated_at FROM admin_login_attempts WHERE ip_hash = ?")
     .bind(ipHash)
     .first();
+  if (!row) return null;
+  const updated = row.updated_at ? new Date(row.updated_at).getTime() : 0;
+  const lockedUntil = row.locked_until ? new Date(row.locked_until).getTime() : 0;
+  if (lockedUntil <= Date.now() && Date.now() - updated > ADMIN_LOGIN_WINDOW_SECONDS * 1000) {
+    await db.prepare("DELETE FROM admin_login_attempts WHERE ip_hash = ?").bind(ipHash).run();
+    return null;
+  }
+  return row;
 }
 
 async function recordAdminLoginFailure(db, ipHash) {
   const now = new Date().toISOString();
-  const row = await db
-    .prepare(
-      "INSERT INTO admin_login_attempts (ip_hash, failures, locked_until, updated_at) VALUES (?, 1, '', ?) ON CONFLICT(ip_hash) DO UPDATE SET failures = admin_login_attempts.failures + 1, updated_at = excluded.updated_at RETURNING failures"
-    )
-    .bind(ipHash, now)
+  const existing = await db
+    .prepare("SELECT failures, locked_until, updated_at FROM admin_login_attempts WHERE ip_hash = ?")
+    .bind(ipHash)
     .first();
-  const failures = Number(row?.failures || 1);
-  if (failures >= ADMIN_LOGIN_MAX_FAILURES) {
-    const locked = new Date(Date.now() + ADMIN_LOGIN_LOCK_SECONDS * 1000).toISOString();
-    await db.prepare("UPDATE admin_login_attempts SET locked_until = ? WHERE ip_hash = ?").bind(locked, ipHash).run();
+  let failures = 1;
+  const updated = existing?.updated_at ? new Date(existing.updated_at).getTime() : 0;
+  const lockedUntil = existing?.locked_until ? new Date(existing.locked_until).getTime() : 0;
+  if (existing && (lockedUntil > Date.now() || Date.now() - updated <= ADMIN_LOGIN_WINDOW_SECONDS * 1000)) {
+    failures = Number(existing.failures || 0) + 1;
   }
+  let lockedUntilStr = "";
+  if (failures >= ADMIN_LOGIN_MAX_FAILURES) {
+    lockedUntilStr = new Date(Date.now() + ADMIN_LOGIN_LOCK_SECONDS * 1000).toISOString();
+  }
+  await db
+    .prepare(
+      "INSERT INTO admin_login_attempts (ip_hash, failures, locked_until, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(ip_hash) DO UPDATE SET failures = excluded.failures, locked_until = excluded.locked_until, updated_at = excluded.updated_at"
+    )
+    .bind(ipHash, failures, lockedUntilStr, now)
+    .run();
   return failures;
 }
 
@@ -588,6 +618,7 @@ export async function onRequest(context) {
     path === "telemetry/register" ||
     path === "telemetry/hwid-ack" ||
     path === "telemetry/check-ban" ||
+    path === "username/check" ||
     path === "username/update" ||
     path === "user/delete" ||
     path === "user/logs" ||
@@ -646,12 +677,6 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
 
-      const contentType = request.headers.get("content-type") || "";
-      const contentLength = Number(request.headers.get("content-length") || 0);
-      if (!contentType.includes("application/json") || contentLength > 2048) {
-        return jsonResponse({ success: false, error: "Invalid request." }, 400, origin);
-      }
-
       const ipHash = await hashClientIp(request, env);
       const attempt = await getAdminLoginAttempt(db, ipHash);
       const lockedUntil = attempt?.locked_until ? new Date(attempt.locked_until).getTime() : 0;
@@ -659,7 +684,12 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Too many attempts. Locked for 30 minutes." }, 429, origin);
       }
 
-      const body = await request.json();
+      const shielded = await readShieldedJson(request, 2048);
+      if (shielded.error) {
+        return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
+      }
+
+      const body = shielded.payload;
       const password = String(body?.password || "");
       const valid =
         password.length > 0 &&
@@ -670,7 +700,8 @@ export async function onRequest(context) {
         if (failures >= ADMIN_LOGIN_MAX_FAILURES) {
           await recordAudit(db, request, { action: "admin.login_lockout", target: "admin", detail: "5 failures; 30m lock", ipHash });
         }
-        await delay(ADMIN_LOGIN_FAILURE_DELAY_MS);
+        const backoffMs = Math.min(2500, ADMIN_LOGIN_FAILURE_DELAY_MS * (2 ** Math.max(0, failures - 1)));
+        await delay(backoffMs);
         return jsonResponse({ success: false, error: "Invalid credentials" }, 401, origin);
       }
 
@@ -718,11 +749,17 @@ export async function onRequest(context) {
       return jsonResponse({ success: false, error: "Authentication required." }, 401, origin);
     }
 
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      if (!isStrictSameOriginRequest(request, url) || !requireCsrf(request)) {
+        return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
+      }
+    }
+
     const adminIpHash = await hashClientIp(request, env);
     const suiteResponse = await handleAdminSuite({ path, request, url, db, env, origin, ipHash: adminIpHash });
     if (suiteResponse) return suiteResponse;
 
-    if (path === "admin/data" && request.method === "GET") {
+    if ((path === "admin/data" || path === "admin/dashboard") && request.method === "GET") {
       const leaderboardStatus = await getLeaderboardStatus(db);
       const totals = await db
         .prepare(
@@ -1193,6 +1230,11 @@ export async function onRequest(context) {
     }
 
     if (path === "username/check" && request.method === "GET") {
+      const ipHash = await hashClientIp(request, env);
+      if (!(await checkRateLimit(db, ipHash, "username_check", 30, 60))) {
+        return jsonResponse({ available: false, reason: "Too many checks. Please wait a moment." }, 429, origin);
+      }
+
       const candidate = cleanUsername(url.searchParams.get("name") || "");
       const currentUserId = cleanText(url.searchParams.get("userId"), 64);
 
@@ -1234,6 +1276,11 @@ export async function onRequest(context) {
     }
 
     if (path === "username/update" && request.method === "POST") {
+      const ipHash = await hashClientIp(request, env);
+      if (!(await checkRateLimit(db, ipHash, "username_update", 10, 600))) {
+        return jsonResponse({ success: false, error: "Too many username update attempts. Try again later." }, 429, origin);
+      }
+
       const shielded = await readShieldedJson(request, 2048);
       if (shielded.error) {
         return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
@@ -1254,8 +1301,23 @@ export async function onRequest(context) {
         );
       }
 
-      const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
+      const pepper = env.HASH_PEPPER;
+      const deviceHash = await sha256Hex(`${deviceId}:${pepper}`);
       const userId = `usr_${deviceHash.slice(0, 24)}`;
+      const erasureHash = await sha256Hex(`${erasureToken}:${pepper}`);
+      const now = new Date().toISOString();
+
+      const user = await db
+        .prepare("SELECT id, erasure_hash FROM community_users WHERE id = ?")
+        .bind(userId)
+        .first();
+
+      if (user && user.erasure_hash) {
+        const provided = erasureHash;
+        if (!timingSafeEqual(provided, String(user.erasure_hash))) {
+          return jsonResponse({ success: false, error: "Authentication proof invalid." }, 403, origin);
+        }
+      }
 
       // Check content filters
       const filterRows = await db.prepare("SELECT pattern FROM content_filters WHERE kind = 'handle'").all();
@@ -1276,10 +1338,29 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Username is already taken by another runner." }, 409, origin);
       }
 
-      await db
-        .prepare("UPDATE community_users SET username = ?, display_name = ? WHERE id = ?")
-        .bind(candidate, candidate, userId)
-        .run();
+      if (user) {
+        await db
+          .prepare("UPDATE community_users SET username = ?, display_name = ? WHERE id = ?")
+          .bind(candidate, candidate, userId)
+          .run();
+      } else {
+        await db
+          .prepare(
+            `INSERT INTO community_users
+              (id, device_hash, erasure_hash, username, display_name, platform, client_version, total_quests, total_minutes, total_orbs, favorite_game, opt_in_at, last_active_at)
+             VALUES (?, ?, ?, ?, ?, 'Desktop', 'unknown', 0, 0, 0, 'General Quests', ?, ?)`
+          )
+          .bind(userId, deviceHash, erasureHash, candidate, candidate, now, now)
+          .run();
+      }
+
+      syncToSupabase(env, "community_users", {
+        id: userId,
+        device_hash: deviceHash,
+        username: candidate,
+        display_name: candidate,
+        updated_at: now,
+      });
 
       return jsonResponse({ success: true, username: candidate }, 200, origin);
     }
@@ -1437,17 +1518,19 @@ export async function onRequest(context) {
         .bind(deviceHash)
         .first();
 
-      let finalUsername = existingUser?.username || "";
-      if (!finalUsername) {
-        if (requestedUsername && requestedUsername.length >= 3) {
-          const collision = await db
-            .prepare("SELECT id FROM community_users WHERE username = ? COLLATE NOCASE")
-            .bind(requestedUsername)
-            .first();
-          finalUsername = collision && collision.id !== userId ? `lunar-${deviceHash.slice(0, 4)}` : requestedUsername;
-        } else {
-          finalUsername = `lunar-${deviceHash.slice(0, 4)}`;
+      let finalUsername = "";
+      if (requestedUsername && requestedUsername.length >= 3) {
+        const collision = await db
+          .prepare("SELECT id FROM community_users WHERE username = ? COLLATE NOCASE")
+          .bind(requestedUsername)
+          .first();
+        if (!collision || collision.id === userId) {
+          finalUsername = requestedUsername;
         }
+      }
+
+      if (!finalUsername) {
+        finalUsername = existingUser?.username || `lunar-${deviceHash.slice(0, 4)}`;
       }
 
       await db
@@ -1481,6 +1564,27 @@ export async function onRequest(context) {
         )
         .bind(userId, deviceHash, networkHash, now, ts, ts, now)
         .run();
+
+      syncToSupabase(env, "member_telemetry", {
+        user_id: userId,
+        device_hash: deviceHash,
+        network_hash: networkHash,
+        risk_score: 0,
+        flagged: 0,
+        last_event_at: now,
+        last_event_ts: ts,
+        updated_at: now,
+      });
+
+      syncToSupabase(env, "community_users", {
+        id: userId,
+        device_hash: deviceHash,
+        username: finalUsername,
+        display_name: finalUsername,
+        platform,
+        client_version: clientVersion,
+        last_active_at: now,
+      });
 
       return jsonResponse({ success: true, message: "Heartbeat recorded.", userId, username: finalUsername }, 200, origin);
     }
@@ -1612,6 +1716,17 @@ export async function onRequest(context) {
         risk: gate.risk,
         telemetry: gate.telemetry,
       });
+
+      syncToSupabase(env, "quest_events", {
+        user_id: userId,
+        game_id: gameId || "0",
+        game_name: gameName,
+        quest_title: questTitle,
+        duration_minutes: durationMinutes,
+        orbs_earned: orbsEarned,
+        completed_at: now,
+      });
+
       return jsonResponse({ success: true, message: "Quest recorded.", riskScore: gate.risk }, 201, origin);
     }
 

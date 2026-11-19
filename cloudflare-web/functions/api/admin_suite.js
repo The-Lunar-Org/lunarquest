@@ -7,6 +7,20 @@
 const TEMP_HOURS = { "1h": 1, "24h": 24, "7d": 168, "30d": 720 };
 const BAN_MODES = new Set(["PERM", "TEMP", "SHADOW"]);
 
+const ALLOWED_ORIGINS = new Set([
+  "https://lunarquest.pages.dev",
+  "https://lunarquest-leaderboard.pages.dev",
+  "https://lunarquest-admin.pages.dev",
+  "http://localhost:1420",
+  "http://localhost:8787",
+  "http://localhost:8788",
+  "tauri://localhost",
+  "https://tauri.localhost",
+  "http://tauri.localhost",
+  "http://ipc.localhost",
+  "https://ipc.localhost",
+]);
+
 function json(body, status, origin) {
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
@@ -14,7 +28,7 @@ function json(body, status, origin) {
     "X-Content-Type-Options": "nosniff",
     "X-Robots-Tag": "noindex, nofollow",
   });
-  if (origin) {
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Vary", "Origin");
   }
@@ -411,8 +425,8 @@ export async function handleAdminSuite(ctx) {
     const where = [];
     const binds = [];
     if (q) {
-      where.push("(u.display_name LIKE ? OR u.device_hash LIKE ?)");
-      binds.push(`%${q}%`, `${q}%`);
+      where.push("(u.username LIKE ? OR u.display_name LIKE ? OR u.device_hash LIKE ?)");
+      binds.push(`%${q}%`, `%${q}%`, `${q}%`);
     }
     if (os === "macos" || os === "windows" || os === "linux") {
       where.push("LOWER(u.platform) LIKE ?");

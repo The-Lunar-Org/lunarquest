@@ -130,11 +130,13 @@ export const LeaderboardHub: React.FC = () => {
     setHandleError(null);
     setIsSavingHandle(true);
     try {
-      const res = await updateMachineUsername(handle);
+      const clean = handle.trim().toLowerCase();
+      const res = await updateMachineUsername(clean);
       if (!res.success) {
         setHandleError(res.error || "Failed to update handle");
       } else {
-        setLeaderboardOptIn(optedIn, handle);
+        setHandle(clean);
+        setLeaderboardOptIn(optedIn, clean);
         flashSaved();
         void fetchEdgeLeaderboard();
       }

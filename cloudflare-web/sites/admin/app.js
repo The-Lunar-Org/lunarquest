@@ -197,6 +197,10 @@ function setSection(section) {
   if (elements.sectionKicker) elements.sectionKicker.textContent = sectionCopy[section][0];
   if (elements.sectionTitle) elements.sectionTitle.textContent = sectionCopy[section][1];
   if (elements.sectionDesc) elements.sectionDesc.textContent = sectionCopy[section][2] || "";
+  if (section === "overview") renderOverview();
+  if (section === "members") renderMembers();
+  if (section === "abuse") renderAbuse();
+  if (section === "audit") renderAudit();
   if (section === "support") renderSupport();
   if (section === "moderation") renderModeration();
   if (section === "catalog") renderCatalog();
@@ -303,7 +307,7 @@ function renderPreviews() {
 }
 
 async function loadOverview() {
-  const [dash, health] = await Promise.all([api("/api/admin/dashboard"), api("/api/admin/health")]);
+  const [dash, health] = await Promise.all([api("/api/admin/data"), api("/api/admin/health")]);
   if (dash.response.status === 401 || health.response.status === 401) {
     showLogin("Session expired. Authenticate again.");
     return;
@@ -545,7 +549,7 @@ async function loadAll() {
   state.loading = true;
   elements.refresh.classList.add("ops-spin");
   try {
-    await Promise.all([loadOverview(), loadSupport(), loadCatalog(), loadRelease()]);
+    await Promise.all([loadOverview(), loadSupport(), loadCatalog(), loadRelease(), loadSuite()]);
     elements.footerState.textContent = "Authenticated / Edge Control";
     elements.footerSync.textContent = `Synced ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
   } finally {

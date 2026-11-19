@@ -157,6 +157,14 @@ export interface AppSettings {
   autoSyncRegistry: boolean;
   /** Safe Pace Mode (default on): one active session, natural jitter, and queue cooldowns. */
   safePace: boolean;
+  machineUsername?: string | null;
+  leaderboardOptIn?: boolean;
+  soundEnabled?: boolean;
+  theme?: string;
+  density?: string;
+  deviceId?: string | null;
+  erasureToken?: string | null;
+  onboardingAccepted?: boolean;
 }
 
 export interface CustomGameRecord {

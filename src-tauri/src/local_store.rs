@@ -49,6 +49,14 @@ pub struct AppSettings {
     pub auto_sync_registry: bool,
     /// Safe Pace Mode (default on): one active session, natural jitter, and queue cooldowns.
     pub safe_pace: bool,
+    pub machine_username: Option<String>,
+    pub leaderboard_opt_in: bool,
+    pub sound_enabled: bool,
+    pub theme: String,
+    pub density: String,
+    pub device_id: Option<String>,
+    pub erasure_token: Option<String>,
+    pub onboarding_accepted: bool,
 }
 
 impl Default for AppSettings {
@@ -58,6 +66,14 @@ impl Default for AppSettings {
             custom_registry_url: None,
             auto_sync_registry: true,
             safe_pace: true,
+            machine_username: None,
+            leaderboard_opt_in: false,
+            sound_enabled: true,
+            theme: "system".to_string(),
+            density: "comfortable".to_string(),
+            device_id: None,
+            erasure_token: None,
+            onboarding_accepted: false,
         }
     }
 }
@@ -67,6 +83,17 @@ impl AppSettings {
         if self.quest_duration_seconds != 0 {
             self.quest_duration_seconds = self.quest_duration_seconds.clamp(60, 86_400);
         }
+
+        self.machine_username = self.machine_username.map(|name| {
+            name.chars()
+                .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+                .take(24)
+                .collect::<String>()
+                .to_lowercase()
+        });
+
+        self.device_id = self.device_id.map(|id| clean_text(&id, 128));
+        self.erasure_token = self.erasure_token.map(|tok| clean_text(&tok, 128));
 
         self.custom_registry_url = match self.custom_registry_url {
             None => None,
@@ -362,6 +389,7 @@ mod tests {
                 custom_registry_url: Some("https://example.com/catalog.json".to_string()),
                 auto_sync_registry: true,
                 safe_pace: true,
+                ..AppSettings::default()
             },
         )
         .expect("saves");

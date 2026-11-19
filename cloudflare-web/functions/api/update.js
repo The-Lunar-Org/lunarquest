@@ -96,9 +96,13 @@ function corsHeaders(request) {
     "tauri://localhost",
     "https://tauri.localhost",
     "http://localhost:1420",
+    "https://lunarquest.pages.dev",
   ];
-  return {
-    "Access-Control-Allow-Origin": allowed.includes(origin) ? origin : "tauri://localhost",
-    "Vary": "Origin",
-  };
+  if (allowed.includes(origin)) {
+    return {
+      "Access-Control-Allow-Origin": origin,
+      "Vary": "Origin",
+    };
+  }
+  return {};
 }

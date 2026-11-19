@@ -32,7 +32,7 @@
         "bridge.js"
       ],
       "run_at": "document_start",
-      "all_frames": true
+      "all_frames": false
     },
     {
       "matches": [
@@ -43,7 +43,7 @@
       ],
       "run_at": "document_idle",
       "world": "MAIN",
-      "all_frames": true
+      "all_frames": false
     }
   ]
 }

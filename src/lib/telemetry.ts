@@ -131,6 +131,21 @@ export function setMachineUsername(username: string): void {
     const clean = username.trim().toLowerCase();
     localStorage.setItem(STORAGE_MACHINE_USERNAME_KEY, clean);
     localStorage.setItem(STORAGE_HANDLE_KEY, clean);
+
+    // Persist to native Rust store asynchronously
+    import("@tauri-apps/api/core")
+      .then(({ invoke }) => {
+        invoke<any>("get_app_settings")
+          .then((current) => {
+            if (current) {
+              invoke("save_app_settings", {
+                settings: { ...current, machineUsername: clean },
+              }).catch(() => undefined);
+            }
+          })
+          .catch(() => undefined);
+      })
+      .catch(() => undefined);
   } catch (err) {
     console.error("Failed to save machine username:", err);
   }
@@ -226,9 +241,31 @@ export function isLeaderboardOptedIn(): boolean {
 export function setLeaderboardOptIn(enabled: boolean, handle?: string): void {
   try {
     localStorage.setItem(STORAGE_OPTIN_KEY, enabled ? "true" : "false");
-    if (handle) {
-      localStorage.setItem(STORAGE_HANDLE_KEY, handle.trim().slice(0, 32));
+    const clean = handle ? handle.trim().slice(0, 32).toLowerCase() : undefined;
+    if (clean) {
+      localStorage.setItem(STORAGE_MACHINE_USERNAME_KEY, clean);
+      localStorage.setItem(STORAGE_HANDLE_KEY, clean);
     }
+
+    // Persist to native Rust store asynchronously
+    import("@tauri-apps/api/core")
+      .then(({ invoke }) => {
+        invoke<any>("get_app_settings")
+          .then((current) => {
+            if (current) {
+              invoke("save_app_settings", {
+                settings: {
+                  ...current,
+                  leaderboardOptIn: enabled,
+                  ...(clean ? { machineUsername: clean } : {}),
+                },
+              }).catch(() => undefined);
+            }
+          })
+          .catch(() => undefined);
+      })
+      .catch(() => undefined);
+
     if (enabled) {
       void sendTelemetryHeartbeat();
     }
@@ -295,7 +332,8 @@ export async function sendTelemetryHeartbeat(
       }
     }
 
-    if (result.username) {
+    const currentHandle = getMachineUsername();
+    if (result.username && (!currentHandle || currentHandle.startsWith("lunar-"))) {
       setMachineUsername(result.username);
     }
 

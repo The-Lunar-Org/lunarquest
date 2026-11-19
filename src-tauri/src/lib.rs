@@ -531,6 +531,7 @@ fn get_active_emulated_games() -> Result<Vec<ActiveGameRecord>, String> {
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 async fn connect_discord_ipc(
+    handle: AppHandle,
     client_id: String,
     details: Option<String>,
     state: Option<String>,
@@ -544,6 +545,10 @@ async fn connect_discord_ipc(
     // client (Vesktop/Legcord/…) are online at the same time.
     socket_slot: Option<u32>,
 ) -> Result<String, String> {
+    if check_hardware_ban(handle).unwrap_or(false) {
+        return Err("Execution halted: this machine is locked due to an active hardware suspension.".to_string());
+    }
+
     // Validate the client id and clamp the timestamp to a sane window before serialising.
     let client_id = discord_ipc::sanitize_client_id(&client_id)?;
     let socket_slot = normalize_socket_slot(socket_slot)?;
@@ -571,7 +576,11 @@ async fn connect_discord_ipc(
 }
 
 #[tauri::command]
-async fn set_larp_activity(payload: serde_json::Value) -> Result<String, String> {
+async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Result<String, String> {
+    if check_hardware_ban(handle).unwrap_or(false) {
+        return Err("Execution halted: this machine is locked due to an active hardware suspension.".to_string());
+    }
+
     // Gracefully handle either camelCase or snake_case without ever failing on duplicate keys
     let sanitized_value = if let serde_json::Value::Object(mut map) = payload {
         if map.contains_key("clientId") && map.contains_key("client_id") {
@@ -830,7 +839,10 @@ async fn get_valorant_live_state() -> Result<ValorantLocalLiveState, String> {
         });
     }
 
-    let raw = lockfile_content.unwrap();
+    let raw = match lockfile_content {
+        Some(content) => content,
+        None => return Err("Riot Client lockfile content unavailable".to_string()),
+    };
     let parts: Vec<&str> = raw.trim().split(':').collect();
     if parts.len() < 4 {
         return Err("Malformed Riot Client lockfile".to_string());

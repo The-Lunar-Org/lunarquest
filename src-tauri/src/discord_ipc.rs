@@ -232,6 +232,15 @@ pub struct DiscordIpcStatus {
 /// Discord expires an inactive presence after a short window, so re-send SET_ACTIVITY on a timer.
 const HEARTBEAT_INTERVAL_SECS: u64 = 30;
 
+#[cfg(windows)]
+fn secure_client_options() -> ClientOptions {
+    let mut options = ClientOptions::new();
+    // SECURITY_SQOS_PRESENT (0x00100000) | SECURITY_IDENTIFICATION (0x00010000)
+    // Prevents rogue local pipe servers from impersonating the client process token.
+    options.security_qos_flags(0x00100000 | 0x00010000);
+    options
+}
+
 pub struct DiscordIpcSession {
     #[cfg(unix)]
     stream: Option<UnixStream>,
@@ -313,7 +322,7 @@ impl DiscordIpcSession {
             // Windows Named Pipes: \\.\pipe\discord-ipc-0 through 9
             for index in 0..10 {
                 let path = format!(r"\\.\pipe\discord-ipc-{}", index);
-                if ClientOptions::new().open(&path).is_ok() {
+                if secure_client_options().open(&path).is_ok() {
                     return Ok(PathBuf::from(path));
                 }
             }
@@ -346,7 +355,7 @@ impl DiscordIpcSession {
         #[cfg(windows)]
         {
             let path = format!(r"\\.\pipe\discord-ipc-{}", slot);
-            if ClientOptions::new().open(&path).is_ok() {
+            if secure_client_options().open(&path).is_ok() {
                 Ok(PathBuf::from(path))
             } else {
                 Err(format!(
@@ -521,7 +530,7 @@ impl DiscordIpcSession {
             let (socket_path, mut pipe) = match payload.socket_slot {
                 Some(slot) => {
                     let path = format!(r"\\.\pipe\discord-ipc-{}", slot);
-                    let client = ClientOptions::new().open(&path).map_err(|e| {
+                    let client = secure_client_options().open(&path).map_err(|e| {
                         format!("Failed to open Discord named pipe at {}: {}", path, e)
                     })?;
                     (path, client)
@@ -530,7 +539,7 @@ impl DiscordIpcSession {
                     let mut found = None;
                     for index in 0..10 {
                         let path = format!(r"\\.\pipe\discord-ipc-{}", index);
-                        if let Ok(client) = ClientOptions::new().open(&path) {
+                        if let Ok(client) = secure_client_options().open(&path) {
                             found = Some((path, client));
                             break;
                         }

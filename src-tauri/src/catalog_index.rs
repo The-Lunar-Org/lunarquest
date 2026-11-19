@@ -128,18 +128,19 @@ fn generate_aliases_and_acronyms(name: &str) -> (Vec<String>, Vec<String>) {
             if !base_acronym.is_empty() {
                 acronyms.push(base_acronym.clone());
 
-                let (val1, val2) = if is_roman {
-                    let arabic = roman_to_arabic(last).unwrap();
-                    (last.as_str(), arabic)
-                } else {
-                    let roman = arabic_to_roman(last).unwrap();
-                    (last.as_str(), roman)
-                };
-
-                acronyms.push(format!("{}{}", base_acronym, val1));
-                acronyms.push(format!("{} {}", base_acronym, val1));
-                acronyms.push(format!("{}{}", base_acronym, val2));
-                acronyms.push(format!("{} {}", base_acronym, val2));
+                if is_roman {
+                    if let Some(arabic) = roman_to_arabic(last) {
+                        acronyms.push(format!("{}{}", base_acronym, last));
+                        acronyms.push(format!("{} {}", base_acronym, last));
+                        acronyms.push(format!("{}{}", base_acronym, arabic));
+                        acronyms.push(format!("{} {}", base_acronym, arabic));
+                    }
+                } else if let Some(roman) = arabic_to_roman(last) {
+                    acronyms.push(format!("{}{}", base_acronym, last));
+                    acronyms.push(format!("{} {}", base_acronym, last));
+                    acronyms.push(format!("{}{}", base_acronym, roman));
+                    acronyms.push(format!("{} {}", base_acronym, roman));
+                }
             }
         }
     }

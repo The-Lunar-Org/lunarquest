@@ -328,12 +328,17 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     setUsernameSaveStatus(null);
     setIsSavingUsername(true);
     try {
-      const res = await updateMachineUsername(machineUsername);
+      const clean = machineUsername.trim().toLowerCase();
+      const res = await updateMachineUsername(clean);
       if (res.success) {
-        setUsernameSaveStatus("Machine username saved & synced with edge ledger.");
+        setUsernameSaveStatus("Username updated.");
+        await onSaveSettings({
+          ...settings,
+          machineUsername: clean,
+        });
         window.setTimeout(() => setUsernameSaveStatus(null), 3000);
       } else {
-        setUsernameSaveStatus(res.error || "Failed to update username");
+        setUsernameSaveStatus(res.error || "Update failed");
       }
     } finally {
       setIsSavingUsername(false);
@@ -431,6 +436,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     setAudioEnabled(enabled);
     questAudio.setEnabled(enabled);
     if (enabled) questAudio.playClaimChime();
+    void onSaveSettings({ ...settings, soundEnabled: enabled });
   };
 
   const runAndClose = (action: () => void) => {

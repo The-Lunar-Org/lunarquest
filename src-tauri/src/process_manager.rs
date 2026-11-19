@@ -567,6 +567,8 @@ pub fn spawn_game_emulation(
         safe_write_binary(&games_dir, &runner_bytes, &target_exe)?;
 
         let mut cmd = std::process::Command::new(&target_exe);
+        // DLL sideloading prevention: pin working directory explicitly to the isolated target directory.
+        cmd.current_dir(&target_dir);
         apply_runner_metadata(&mut cmd, &safe_game_name, &final_exec_name, config.duration_seconds);
         let child = cmd
             .spawn()
@@ -606,6 +608,7 @@ pub fn spawn_game_emulation(
             .map_err(|e| format!("Failed to set permissions: {}", e))?;
 
         let mut cmd = std::process::Command::new(&target_bin);
+        cmd.current_dir(&target_dir);
         apply_runner_metadata(&mut cmd, &safe_game_name, &clean_exec, config.duration_seconds);
         let child = cmd
             .spawn()
