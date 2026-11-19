@@ -112,23 +112,31 @@ function csrfToken() {
 }
 
 async function api(path, options = {}) {
-  const method = options.method || "GET";
-  const response = await fetch(path, {
-    credentials: "same-origin",
-    cache: "no-store",
-    ...options,
-    headers: {
-      Accept: "application/json",
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...(method !== "GET" && method !== "HEAD" ? { "X-Admin-CSRF": csrfToken(), "X-CSRF-Token": csrfToken() } : {}),
-      ...(options.headers || {}),
-    },
-  });
-  const payload = await response.json().catch(() => ({}));
-  return { response, payload };
+  try {
+    const method = options.method || "GET";
+    const response = await fetch(path, {
+      credentials: "same-origin",
+      cache: "no-store",
+      ...options,
+      headers: {
+        Accept: "application/json",
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(method !== "GET" && method !== "HEAD" ? { "X-Admin-CSRF": csrfToken(), "X-CSRF-Token": csrfToken() } : {}),
+        ...(options.headers || {}),
+      },
+    });
+    const payload = await response.json().catch(() => ({}));
+    return { response, payload };
+  } catch (error) {
+    return {
+      response: { ok: false, status: 0, statusText: error?.message || "Network Error" },
+      payload: { success: false, error: error?.message || "Network request failed" },
+    };
+  }
 }
 
 function setHeaderState(label, authenticated = false) {
+  if (!elements.headerState) return;
   elements.headerState.dataset.state = authenticated ? "authenticated" : "restricted";
   const text = elements.headerState.querySelector("span:last-child");
   if (text) text.textContent = label;
@@ -147,24 +155,26 @@ function toast(message) {
 
 function showLogin(message = "") {
   window.scrollTo(0, 0);
-  elements.dashboard.hidden = true;
-  elements.loginView.hidden = false;
-  elements.password.value = "";
-  elements.loginStatus.textContent = message;
+  if (elements.dashboard) elements.dashboard.hidden = true;
+  if (elements.loginView) elements.loginView.hidden = false;
+  if (elements.password) elements.password.value = "";
+  if (elements.loginStatus) elements.loginStatus.textContent = message;
   setHeaderState("RESTRICTED", false);
-  elements.paletteOpen.hidden = true;
-  elements.logout.hidden = true;
-  elements.footerState.textContent = "Restricted / no data loaded";
-  elements.footerSync.textContent = "Awaiting authentication";
-  elements.password.focus();
+  if (elements.paletteOpen) elements.paletteOpen.hidden = true;
+  if (elements.logout) elements.logout.hidden = true;
+  if (elements.footerState) elements.footerState.textContent = "Restricted / no data loaded";
+  if (elements.footerSync) elements.footerSync.textContent = "Awaiting authentication";
+  try {
+    elements.password?.focus();
+  } catch {}
 }
 
 function showDashboard() {
   window.scrollTo(0, 0);
-  elements.loginView.hidden = true;
-  elements.dashboard.hidden = false;
-  elements.paletteOpen.hidden = false;
-  elements.logout.hidden = false;
+  if (elements.loginView) elements.loginView.hidden = true;
+  if (elements.dashboard) elements.dashboard.hidden = false;
+  if (elements.paletteOpen) elements.paletteOpen.hidden = false;
+  if (elements.logout) elements.logout.hidden = false;
   setHeaderState("AUTHENTICATED", true);
 }
 
@@ -465,23 +475,29 @@ async function loadAll() {
       api("/api/admin/catalog"),
       api("/api/admin/release"),
     ]);
-    if ([data, support, health, catalog, release].some((result) => result.response.status === 401)) {
+    if ([data, support, health, catalog, release].some((result) => result.response?.status === 401)) {
       showLogin("Session expired. Authenticate again.");
       return;
     }
-    if (!data.response.ok || !data.payload.success) throw new Error(data.payload.error || "Unable to load mission control.");
+    if (!data.response?.ok || !data.payload?.success) {
+      throw new Error(data.payload?.error || "Unable to load mission control data.");
+    }
     state.data = data.payload;
-    state.support = support.response.ok && support.payload.success ? support.payload.requests || [] : [];
-    state.supportCounts = Object.fromEntries((support.payload.counts || []).map((row) => [row.status, Number(row.count) || 0]));
-    state.health = health.response.ok && health.payload.success ? health.payload : null;
-    state.catalog = catalog.response.ok && catalog.payload.success ? catalog.payload : null;
-    state.release = release.response.ok && release.payload.success ? release.payload : null;
+    state.support = support.response?.ok && support.payload?.success ? support.payload.requests || [] : [];
+    state.supportCounts = Object.fromEntries((support.payload?.counts || []).map((row) => [row.status, Number(row.count) || 0]));
+    state.health = health.response?.ok && health.payload?.success ? health.payload : null;
+    state.catalog = catalog.response?.ok && catalog.payload?.success ? catalog.payload : null;
+    state.release = release.response?.ok && release.payload?.success ? release.payload : null;
     state.selectedSupport.clear();
     renderAll();
     setSection(state.section);
   } catch (error) {
+    console.error("loadAll error:", error);
     toast(error.message || "Unable to load mission control.");
-    elements.footerSync.textContent = "Edge response failed";
+    if (elements.footerSync) elements.footerSync.textContent = "Edge response failed";
+    // Fallback: render available sections so screen is never blank
+    renderAll();
+    setSection(state.section);
   } finally {
     state.loading = false;
     elements.refresh.disabled = false;
@@ -1290,41 +1306,45 @@ function updateKillSwitches() {
 }
 
 async function loadSuite() {
-  const [config, members, bans, flags, audit] = await Promise.all([
-    api("/api/admin/config"),
-    api(`/api/admin/members?${memberQueryString()}`),
-    api("/api/admin/bans"),
-    api("/api/admin/abuse/flags"),
-    api("/api/admin/audit?limit=200"),
-  ]);
-  if ([config, members, bans, flags, audit].some((result) => result.response.status === 401)) {
-    showLogin("Session expired. Authenticate again.");
-    return;
+  try {
+    const [config, members, bans, flags, audit] = await Promise.all([
+      api("/api/admin/config"),
+      api(`/api/admin/members?${memberQueryString()}`),
+      api("/api/admin/bans"),
+      api("/api/admin/abuse/flags"),
+      api("/api/admin/audit?limit=200"),
+    ]);
+    if ([config, members, bans, flags, audit].some((result) => result.response?.status === 401)) {
+      showLogin("Session expired. Authenticate again.");
+      return;
+    }
+    if (config.response?.ok && config.payload?.success) {
+      suiteState.config = config.payload.config;
+      state.release = {
+        ...(state.release || {}),
+        appVersion: suiteState.config?.appVersion,
+        installerVersion: suiteState.config?.installerVersion,
+        channel: suiteState.config?.channel,
+      };
+      state.catalog = {
+        ...(state.catalog || {}),
+        verifiedAt: suiteState.config?.catalogVerifiedAt,
+        checksum: suiteState.config?.catalogChecksum,
+      };
+      renderOverview();
+      renderRelease();
+      updateKillSwitches();
+    }
+    if (members.response?.ok && members.payload?.success) suiteState.members = members.payload.members || [];
+    if (bans.response?.ok && bans.payload?.success) suiteState.bans = bans.payload.bans || [];
+    if (flags.response?.ok && flags.payload?.success) suiteState.flags = flags.payload.flags || [];
+    if (audit.response?.ok && audit.payload?.success) suiteState.audit = audit.payload.logs || [];
+    renderMembers();
+    renderAbuse();
+    renderAudit();
+  } catch (err) {
+    console.error("loadSuite failed:", err);
   }
-  if (config.response.ok && config.payload.success) {
-    suiteState.config = config.payload.config;
-    state.release = {
-      ...(state.release || {}),
-      appVersion: suiteState.config.appVersion,
-      installerVersion: suiteState.config.installerVersion,
-      channel: suiteState.config.channel,
-    };
-    state.catalog = {
-      ...(state.catalog || {}),
-      verifiedAt: suiteState.config.catalogVerifiedAt,
-      checksum: suiteState.config.catalogChecksum,
-    };
-    renderOverview();
-    renderRelease();
-    updateKillSwitches();
-  }
-  if (members.response.ok && members.payload.success) suiteState.members = members.payload.members || [];
-  if (bans.response.ok && bans.payload.success) suiteState.bans = bans.payload.bans || [];
-  if (flags.response.ok && flags.payload.success) suiteState.flags = flags.payload.flags || [];
-  if (audit.response.ok && audit.payload.success) suiteState.audit = audit.payload.logs || [];
-  renderMembers();
-  renderAbuse();
-  renderAudit();
 }
 
 async function applyConfig(patch, message) {
@@ -1509,13 +1529,31 @@ byId("ks-strict-shadow")?.addEventListener("change", (event) =>
 );
 
 async function init() {
-  const { response } = await api("/api/admin/session");
-  if (response.ok) {
-    showDashboard();
-    await loadAll();
-  } else {
+  try {
+    window.scrollTo(0, 0);
+    const { response } = await api("/api/admin/session");
+    if (response && response.ok) {
+      showDashboard();
+      try {
+        await loadAll();
+      } catch (err) {
+        console.error("loadAll failed during init:", err);
+      }
+    } else {
+      showLogin();
+    }
+  } catch (err) {
+    console.error("init failed:", err);
     showLogin();
   }
 }
+
+// Global safety net: never allow unhandled errors to blank the screen
+window.addEventListener("error", (event) => {
+  console.error("Unhandled client error in Mission Control:", event.error || event.message);
+});
+window.addEventListener("unhandledrejection", (event) => {
+  console.error("Unhandled rejection in Mission Control:", event.reason);
+});
 
 init();

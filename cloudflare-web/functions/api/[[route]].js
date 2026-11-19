@@ -573,13 +573,24 @@ export async function onRequest(context) {
   const needsPepper =
     path === "admin/login" ||
     path === "telemetry/quest-complete" ||
+    path === "telemetry/heartbeat" ||
+    path === "telemetry/register" ||
     path === "user/delete" ||
     path === "user/logs" ||
     path === "reports";
   if (needsPepper && !env.HASH_PEPPER) {
     return jsonResponse({ success: false, error: "Service unavailable." }, 503, origin);
   }
-  const needsDatabase = ["stats", "leaderboard", "telemetry/quest-complete", "user/delete", "user/logs", "reports"].includes(path);
+  const needsDatabase = [
+    "stats",
+    "leaderboard",
+    "telemetry/quest-complete",
+    "telemetry/heartbeat",
+    "telemetry/register",
+    "user/delete",
+    "user/logs",
+    "reports",
+  ].includes(path);
   if (needsDatabase && !db) {
     return jsonResponse({ success: false, error: "Leaderboard database is not configured." }, 503, origin);
   }
