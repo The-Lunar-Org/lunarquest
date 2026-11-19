@@ -32,10 +32,17 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
  * `1.8.3` (Dynamic Match Simulation Engine, authentic rank badge migration, Discord IPC asset guarantees, and updater direct-download fallback)
  * `1.8.4` (Official Valorant Presence Alignment, Crisp Hairline Brand Emblem & Background System Tray)
  * `1.8.5` (macOS Dock Tray Hiding, Sidebar Truncation Fix & System Tray Hide Controls)
+* `1.8.6` (Unique Machine Usernames, Swiss Monochrome Redesign, On-Demand HWID Bans & Muted Ad Slot)
 
 ---
 
-## [1.8.5] - 2026-11-19 (Current Release)
+## [1.8.6] - 2026-11-20 (Current Release)
+### Features & Architecture
+- **Globally Unique Machine Usernames & Edge Ledger Sync**: Each machine installation is auto-assigned a unique pseudonym (`lunar-xxxx`) registered with a `UNIQUE COLLATE NOCASE` index in Cloudflare D1. Added real-time edge availability checks and in-app renaming in Settings and Leaderboard with duplicate prevention (`409 Conflict`). Eliminated legacy regex word splitting that caused mismatched usernames. [FEAT]
+- **Swiss Monochrome Redesign & Zero-Emoji Enforcement**: Fully transitioned Leaderboard and UI cards to strict Swiss monochrome (`#050507` canvas, `#0C0D10`–`#121317` surface cards, hairline white borders, and zero emojis). Replaced podium gradients with clean typographic badges (`RANK 01`, `RANK 02`, `RANK 03`) and SVG icons. [UI]
+- **Privacy-First On-Demand Hardware Ban Enforcement (HWID)**: Zero hardware scanning during normal telemetry or heartbeats. When an administrator issues a hardware challenge, the Rust backend computes a one-way salted SHA-256 hardware hash locally to enforce machine-level suspension and immediately lock execution. [SEC]
+- **Feature-Flagged Low-Resource Muted Mini-Ad Slot**: Added an Admin Mission Control toggle and threshold in Release Config. When enabled, a compact, strictly muted, non-intrusive sponsorship container lazy-mounts exclusively during active quests and unmounts immediately when the quest pauses or stops. [FEAT]
+- **Admin-Only Telemetry Isolation**: Private IP hashes, OS version strings, Discord client counts, and challenge states are strictly segregated behind authenticated `/api/admin/*` endpoints with zero public leakage on the public leaderboard. [PRIVACY]
 ### Features & Architecture
 - **macOS Dock Hiding on Minimize to Tray**: Integrated macOS `NSApplicationActivationPolicyAccessory` (`tauri::ActivationPolicy::Accessory`) to completely remove LunarQuest from the macOS Dock when minimized or hidden to the system tray, preventing clutter while preserving active background LARP broadcasts and game runners. Automatically restores Dock icon presence via `tauri::ActivationPolicy::Regular` upon reopening. [FEAT]
 - **Sidebar Header Layout & Truncation Fix**: Redesigned the macOS sidebar header geometry (`pl-[70px] pr-3` with whitespace constraints) to eliminate label truncation ("LunarQuest" no longer truncates to "LunarQu..." and the subtitle "Companion" displays cleanly without wrapping). Increased default sidebar width to 250px for balanced proportions. [UI]

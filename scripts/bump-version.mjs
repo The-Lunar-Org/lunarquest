@@ -103,6 +103,7 @@ for (const runner of ["macos", "windows", "linux"]) {
 // --- Desktop UI / backend strings ------------------------------------------
 replaceAll("src-tauri/src/lib.rs", `LunarQuest-Desktop-App/${current}`, `LunarQuest-Desktop-App/${next}`);
 replaceAll("src-tauri/src/lib.rs", `"version": "${oldV}"`, `"version": "${newV}"`);
+replaceAll("src/data/changelog.ts", `export const CURRENT_VERSION = "${current}";`, `export const CURRENT_VERSION = "${next}";`);
 replaceAll("lunarquest-extension/popup.html", oldV, newV);
 
 // --- Landing content (installer version + derived app version) --------------

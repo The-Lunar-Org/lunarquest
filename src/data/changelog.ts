@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.8.5";
+export const CURRENT_VERSION = "1.8.6";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.8.6",
+    title: "Unique Machine Usernames, Swiss Monochrome Redesign & On-Demand HWID Bans",
+    date: "November 20, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Resolved mismatched usernames by introducing globally unique machine handles registered with SQLite/D1 uniqueness constraints and real-time edge availability checks. Completed strict Swiss monochrome redesign across Leaderboard and UI cards with zero emojis. Added privacy-first on-demand hardware challenge ban enforcement (HWID) with zero normal telemetry, and feature-flagged low-resource muted sponsorship cards.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "Auto-generate unique machine pseudonyms (lunar-xxxx) on install, registered with UNIQUE COLLATE NOCASE in D1 and real-time edge validation.",
+      },
+      {
+        type: "ui",
+        description:
+          "Strict Swiss monochrome overhaul: #050507 canvas, #0C0D10 surfaces, hairline borders, and zero emojis throughout the leaderboard and UI.",
+      },
+      {
+        type: "security",
+        description:
+          "On-demand hardware ban enforcement (HWID challenge) with zero hardware scanning during normal use, computing salted SHA-256 hashes only when challenged.",
+      },
+      {
+        type: "feat",
+        description:
+          "Feature-flagged low-resource muted mini-ad container during active quest emulation with zero background WebViews and instant unmounting.",
+      },
+    ],
+  },
   {
     version: "1.8.5",
     title: "macOS Dock Tray Hiding, Sidebar Truncation Fix & System Tray Controls",
     date: "November 19, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Integrated macOS activation policy management to remove LunarQuest from the macOS Dock when minimized or hidden to the system tray, keeping the desktop uncluttered while background LARP broadcast sessions remain live. Redesigned the sidebar header layout geometry to eliminate text truncation and line wrapping on macOS, and introduced direct Hide to Tray controls.",
     highlights: [

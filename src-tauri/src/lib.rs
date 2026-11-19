@@ -1355,7 +1355,7 @@ async fn submit_in_app_report(
     let mut dispatched = false;
     let mut remote_ticket: Option<String> = None;
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.8.5")
+        .user_agent("LunarQuest-Desktop-App/1.8.6")
         .timeout(std::time::Duration::from_secs(4))
         .build()
     {
@@ -1642,7 +1642,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.8.5"
+        "version": "v1.8.6"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());
