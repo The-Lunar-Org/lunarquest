@@ -183,25 +183,49 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, [actualOs, chromeMode, highContrastActive, os, preferences.theme, theme]);
 
   useEffect(() => {
+    // Pointer input can fire at 120 Hz. Coalesce all spotlight work into one animation frame and
+    // ignore sub-pixel movement so hover never forces a style/layout recalculation per event.
+    let surface: HTMLElement | null = null;
+    let frame = 0;
+    let pending: { clientX: number; clientY: number } | null = null;
+    let lastX = -1;
+    let lastY = -1;
+
+    const flush = () => {
+      frame = 0;
+      if (!surface || !pending) return;
+      const rect = surface.getBoundingClientRect();
+      surface.style.setProperty("--spot-x", `${pending.clientX - rect.left}px`);
+      surface.style.setProperty("--spot-y", `${pending.clientY - rect.top}px`);
+      surface.classList.add("is-spotlighting");
+      pending = null;
+    };
+
     const trackSpotlight = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      const surface = target.closest<HTMLElement>("[data-spotlight]");
+      const next = target.closest<HTMLElement>("[data-spotlight]");
+      if (next !== surface) {
+        surface?.classList.remove("is-spotlighting");
+        surface = next;
+        lastX = -1;
+        lastY = -1;
+      }
       if (!surface) return;
-      const rect = surface.getBoundingClientRect();
-      surface.style.setProperty("--spot-x", `${event.clientX - rect.left}px`);
-      surface.style.setProperty("--spot-y", `${event.clientY - rect.top}px`);
-      surface.classList.add("is-spotlighting");
+      if (Math.abs(event.clientX - lastX) < 2 && Math.abs(event.clientY - lastY) < 2) return;
+      lastX = event.clientX;
+      lastY = event.clientY;
+      pending = { clientX: event.clientX, clientY: event.clientY };
+      if (!frame) frame = window.requestAnimationFrame(flush);
     };
 
     const clearSpotlight = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      const surface = target.closest<HTMLElement>("[data-spotlight]");
       if (!surface) return;
       const related = event.relatedTarget;
       if (!(related instanceof Node) || !surface.contains(related)) {
         surface.classList.remove("is-spotlighting");
+        surface = null;
+        pending = null;
       }
     };
 
@@ -210,7 +234,19 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
     return () => {
       document.removeEventListener("pointermove", trackSpotlight);
       document.removeEventListener("pointerout", clearSpotlight);
+      if (frame) window.cancelAnimationFrame(frame);
     };
+  }, []);
+
+  useEffect(() => {
+    // Pause every CSS animation while the window is hidden/minimized so idle CPU reaches zero.
+    const root = document.documentElement;
+    const update = () => {
+      root.dataset.visibility = document.visibilityState;
+    };
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
   }, []);
 
   useEffect(() => {

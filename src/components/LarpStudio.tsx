@@ -1,13 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Clock,
   Copy,
   Download,
+  FastForward,
   Link2,
   Monitor,
+  Play,
   Plus,
   Radio,
+  RotateCcw,
   Search,
   Sparkles,
   Square,
@@ -365,6 +368,49 @@ function formatClock(totalSeconds: number): string {
   return `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`;
 }
 
+/** Leaf clock so the one-second tick never re-renders the entire Larp studio. */
+const PreviewClock = memo(
+  ({
+    timeMode,
+    backdateHours,
+    backdateMinutes,
+    countdownMinutes,
+    fallback,
+  }: {
+    timeMode: "elapsed" | "backdated" | "countdown" | "off";
+    backdateHours: number;
+    backdateMinutes: number;
+    countdownMinutes: number;
+    fallback: string;
+  }) => {
+    const [now, setNow] = useState(() => Date.now());
+    const anchorRef = useRef(Date.now());
+
+    useEffect(() => {
+      anchorRef.current = Date.now();
+      setNow(Date.now());
+    }, [timeMode, backdateHours, backdateMinutes, countdownMinutes]);
+
+    useEffect(() => {
+      const timer = window.setInterval(() => setNow(Date.now()), 1000);
+      return () => window.clearInterval(timer);
+    }, []);
+
+    if (timeMode === "off") return <>{fallback}</>;
+
+    const drifted = Math.max(0, Math.floor((now - anchorRef.current) / 1000));
+    if (timeMode === "countdown") {
+      const remaining = Math.max(0, (countdownMinutes || 30) * 60 - drifted);
+      return <>{formatClock(remaining)} remaining</>;
+    }
+
+    const offsetSeconds =
+      timeMode === "backdated" ? (backdateHours || 0) * 3600 + (backdateMinutes || 0) * 60 : 0;
+    return <>{formatClock(offsetSeconds + drifted)} elapsed</>;
+  }
+);
+PreviewClock.displayName = "PreviewClock";
+
 export const LarpStudio: React.FC<LarpStudioProps> = ({
   ipcStatus,
   onRefreshIpcStatus,
@@ -383,19 +429,26 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
         if (Array.isArray(parsed) && parsed.length > 0) {
           return parsed.map((p: LarpProfile) => {
             // Requirement 1: NEVER allow Space Marine 2 (1261405904797044819) to stick to GTA VI
+            let updated = { ...p };
             if (
-              p.appId === "1261405904797044819" ||
-              (p.activityName?.toLowerCase().includes("grand theft auto vi") &&
-                p.appId !== "1445160676522856458")
+              updated.appId === "1261405904797044819" ||
+              (updated.activityName?.toLowerCase().includes("grand theft auto vi") &&
+                updated.appId !== "1445160676522856458")
             ) {
-              return {
-                ...p,
-                appId: "1445160676522856458",
-                largeImage:
-                  "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
-              };
+              updated.appId = "1445160676522856458";
+              updated.largeImage =
+                "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png";
             }
-            return p;
+            // Upgrade legacy unsplash rainbow image to authentic radiant rank icon
+            if (
+              updated.smallImage?.includes("photo-1579546929518-9e396f3cc809") ||
+              updated.smallImage?.includes("photo-1511512578047")
+            ) {
+              updated.smallImage =
+                "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png";
+              updated.smallText = "Radiant";
+            }
+            return updated;
           });
         }
       }
@@ -411,19 +464,25 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
       if (stored) {
         const p = JSON.parse(stored);
         if (p?.id && p?.activityName) {
+          let updated = { ...p };
           if (
-            p.appId === "1261405904797044819" ||
-            (p.activityName?.toLowerCase().includes("grand theft auto vi") &&
-              p.appId !== "1445160676522856458")
+            updated.appId === "1261405904797044819" ||
+            (updated.activityName?.toLowerCase().includes("grand theft auto vi") &&
+              updated.appId !== "1445160676522856458")
           ) {
-            return {
-              ...p,
-              appId: "1445160676522856458",
-              largeImage:
-                "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
-            };
+            updated.appId = "1445160676522856458";
+            updated.largeImage =
+              "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png";
           }
-          return p;
+          if (
+            updated.smallImage?.includes("photo-1579546929518-9e396f3cc809") ||
+            updated.smallImage?.includes("photo-1511512578047")
+          ) {
+            updated.smallImage =
+              "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png";
+            updated.smallText = "Radiant";
+          }
+          return updated;
         }
       }
     } catch {
@@ -505,26 +564,28 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   const [isBroadcasting, setIsBroadcasting] = useState(false);
   const [activeBroadcastProfileId, setActiveBroadcastProfileId] = useState<string | null>(null);
 
+  // Dynamic Match Simulation state (advances rounds, scores, and cycles maps)
+  const [dynamicSimState, setDynamicSimState] = useState<{
+    phase: "queue" | "agent_select" | "ingame" | "postgame";
+    mapIndex: number;
+    round: number;
+    allyScore: number;
+    enemyScore: number;
+    secondsInPhase: number;
+    matchStartTime: number;
+  }>({
+    phase: "ingame",
+    mapIndex: 0,
+    round: 1,
+    allyScore: 0,
+    enemyScore: 0,
+    secondsInPhase: 0,
+    matchStartTime: Date.now(),
+  });
+
   // Valorant live client reader state.
   const [isSyncingValorant, setIsSyncingValorant] = useState(false);
   const [valorantLockfileInfo, setValorantLockfileInfo] = useState<string | null>(null);
-
-  // Live clock: re-anchored whenever the time configuration changes, then ticks.
-  const [now, setNow] = useState(() => Date.now());
-  const anchorRef = useRef<number>(Date.now());
-  useEffect(() => {
-    anchorRef.current = Date.now();
-    setNow(Date.now());
-  }, [
-    current.timeMode,
-    current.backdateHours,
-    current.backdateMinutes,
-    current.countdownMinutes,
-  ]);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   const currentPlatform: LarpPlatform = current.platform || "desktop";
 
@@ -652,47 +713,26 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     }, 60);
   };
 
-  // Timestamps actually broadcast to Discord.
-  const broadcastTimestamps = useMemo(() => {
-    const currentUnix = Math.floor(now / 1000);
+  // Computed at broadcast time so the studio no longer re-renders every second.
+  const computeBroadcastTimestamps = useCallback(() => {
+    const currentUnix = Math.floor(Date.now() / 1000);
     switch (current.timeMode) {
       case "elapsed":
-        return { start: currentUnix, end: undefined };
+        return { start: currentUnix, end: undefined as number | undefined };
       case "backdated": {
         const offsetSeconds =
           (current.backdateHours || 0) * 3600 + (current.backdateMinutes || 0) * 60;
-        return { start: currentUnix - offsetSeconds, end: undefined };
+        return { start: currentUnix - offsetSeconds, end: undefined as number | undefined };
       }
       case "countdown": {
         const remainingSeconds = (current.countdownMinutes || 30) * 60;
-        return { start: undefined, end: currentUnix + remainingSeconds };
+        return { start: undefined as number | undefined, end: currentUnix + remainingSeconds };
       }
       case "off":
       default:
-        return { start: undefined, end: undefined };
+        return { start: undefined as number | undefined, end: undefined as number | undefined };
     }
-  }, [current.timeMode, current.backdateHours, current.backdateMinutes, current.countdownMinutes, now]);
-
-  // Ticking preview clock: mirrors what Discord renders, second by second.
-  const previewClock = useMemo(() => {
-    if (current.timeMode === "off") return null;
-    const drifted = Math.max(0, Math.floor((now - anchorRef.current) / 1000));
-
-    if (current.timeMode === "countdown") {
-      const remaining = Math.max(
-        0,
-        (current.countdownMinutes || 30) * 60 - drifted
-      );
-      return `${formatClock(remaining)} remaining`;
-    }
-
-    const offsetSeconds =
-      current.timeMode === "backdated"
-        ? (current.backdateHours || 0) * 3600 + (current.backdateMinutes || 0) * 60
-        : 0;
-    const elapsed = offsetSeconds + drifted;
-    return `${formatClock(elapsed)} elapsed`;
-  }, [current.timeMode, current.backdateHours, current.backdateMinutes, current.countdownMinutes, now]);
+  }, [current.timeMode, current.backdateHours, current.backdateMinutes, current.countdownMinutes]);
 
   // Dynamic console / activity header string.
   const activityHeaderLabel = useMemo(() => {
@@ -708,96 +748,103 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     return action;
   }, [current.activityType, currentPlatform]);
 
+  // Helper to construct and send the presence frame to Discord IPC
+  const sendPresenceUpdate = async (profileOverride?: Partial<LarpProfile>) => {
+    const profile = { ...current, ...(profileOverride || {}) };
+    const currentPlat = profile.platform || "desktop";
+    const buttons: LarpButton[] = [];
+    if (profile.buttonsEnabled && profile.button1.label.trim() && profile.button1.url.trim()) {
+      buttons.push({ label: profile.button1.label.trim(), url: profile.button1.url.trim() });
+    }
+    if (
+      profile.buttonsEnabled &&
+      profile.button2Enabled &&
+      profile.button2.label.trim() &&
+      profile.button2.url.trim()
+    ) {
+      buttons.push({ label: profile.button2.label.trim(), url: profile.button2.url.trim() });
+    }
+
+    const largeText = profile.activityName?.trim() || profile.largeText?.trim() || "LunarQuest";
+    let smallImage = profile.smallImage?.trim() || undefined;
+    let smallText = profile.smallText?.trim() || undefined;
+
+    if (currentPlat !== "desktop") {
+      if (!smallImage || smallImage === CONSOLE_PLATFORMS[currentPlat]?.badgeUrl) {
+        smallImage = CONSOLE_PLATFORMS[currentPlat]?.badgeUrl;
+        smallText = CONSOLE_PLATFORMS[currentPlat]?.badgeText;
+      }
+    } else {
+      // On desktop, if smallImage is set, ensure smallText is never blank
+      if (smallImage && !smallText) {
+        smallText = "Ranked";
+      }
+    }
+
+    if (smallImage?.startsWith("data:") || smallImage?.startsWith("blob:")) {
+      smallImage = undefined;
+    }
+    let largeImage = profile.largeImage?.trim() || undefined;
+    if (largeImage?.startsWith("data:") || largeImage?.startsWith("blob:")) {
+      largeImage = undefined;
+    }
+
+    let resolvedAppId = profile.appId?.trim() || "";
+    const currentName = profile.activityName?.trim() || "";
+    let isCatalogMatched = false;
+
+    const questMatch = activeQuests.find(
+      (q) =>
+        q.name.toLowerCase() === currentName.toLowerCase() ||
+        (resolvedAppId && q.id === resolvedAppId)
+    );
+    if (questMatch) {
+      resolvedAppId = questMatch.id;
+      isCatalogMatched = true;
+    } else if (
+      currentName.toLowerCase().includes("grand theft auto vi") ||
+      currentName.toLowerCase() === "gta vi" ||
+      currentName.toLowerCase() === "gta 6"
+    ) {
+      resolvedAppId = "1445160676522856458";
+      isCatalogMatched = true;
+    } else if (resolvedAppId && resolvedAppId !== "1261405904797044819") {
+      isCatalogMatched = true;
+    }
+
+    if (resolvedAppId === "1261405904797044819") {
+      resolvedAppId = "1445160676522856458";
+    }
+
+    const timestamps = computeBroadcastTimestamps();
+    const payload = {
+      clientId: resolvedAppId,
+      name: profile.activityName?.trim() || undefined,
+      activityType: profile.activityType,
+      statusDisplayType: isCatalogMatched ? 0 : 2,
+      platform: currentPlat !== "desktop" ? currentPlat : undefined,
+      details: profile.details?.trim() || undefined,
+      state: profile.state?.trim() || undefined,
+      largeImageKey: largeImage,
+      largeImageText: largeText,
+      smallImageKey: smallImage,
+      smallImageText: smallText,
+      startTimestamp: timestamps.start,
+      endTimestamp: timestamps.end,
+      partyCurrent: profile.partyEnabled ? profile.partyCurrent : undefined,
+      partyMax: profile.partyEnabled ? profile.partyMax : undefined,
+      buttons: buttons.length > 0 ? buttons : undefined,
+      socketSlot: preferredSocketSlot ?? undefined,
+    };
+
+    return await invoke<string>("set_larp_activity", { payload });
+  };
+
   // Broadcast LARP to Discord via the Rust IPC engine.
   const handleBroadcast = async () => {
     setIsBroadcasting(true);
     try {
-      const buttons: LarpButton[] = [];
-      if (current.buttonsEnabled && current.button1.label.trim() && current.button1.url.trim()) {
-        buttons.push({ label: current.button1.label.trim(), url: current.button1.url.trim() });
-      }
-      if (
-        current.buttonsEnabled &&
-        current.button2Enabled &&
-        current.button2.label.trim() &&
-        current.button2.url.trim()
-      ) {
-        buttons.push({ label: current.button2.label.trim(), url: current.button2.url.trim() });
-      }
-
-      // Tooltips resolve automatically in the backend; only the game name travels.
-      const largeText = current.activityName?.trim() || current.largeText?.trim() || "LunarQuest";
-      let smallImage = current.smallImage?.trim() || undefined;
-      let smallText = current.smallText?.trim() || undefined;
-
-      if (currentPlatform !== "desktop") {
-        if (!smallImage || smallImage === CONSOLE_PLATFORMS[currentPlatform]?.badgeUrl) {
-          smallImage = CONSOLE_PLATFORMS[currentPlatform]?.badgeUrl;
-          smallText = CONSOLE_PLATFORMS[currentPlatform]?.badgeText;
-        }
-      }
-
-      if (smallImage?.startsWith("data:") || smallImage?.startsWith("blob:")) {
-        smallImage = undefined;
-      }
-      let largeImage = current.largeImage?.trim() || undefined;
-      if (largeImage?.startsWith("data:") || largeImage?.startsWith("blob:")) {
-        largeImage = undefined;
-      }
-
-      // Dynamic Real ID lookup first:
-      // a) Check activeQuests (GTA VI has an active campaign with official app id and assets)
-      // b) Check local game catalog / presets
-      let resolvedAppId = current.appId?.trim() || "";
-      const currentName = current.activityName?.trim() || "";
-      let isCatalogMatched = false;
-
-      const questMatch = activeQuests.find(
-        (q) =>
-          q.name.toLowerCase() === currentName.toLowerCase() ||
-          (resolvedAppId && q.id === resolvedAppId)
-      );
-      if (questMatch) {
-        resolvedAppId = questMatch.id;
-        isCatalogMatched = true;
-      } else if (
-        currentName.toLowerCase().includes("grand theft auto vi") ||
-        currentName.toLowerCase() === "gta vi" ||
-        currentName.toLowerCase() === "gta 6"
-      ) {
-        resolvedAppId = "1445160676522856458";
-        isCatalogMatched = true;
-      } else if (resolvedAppId && resolvedAppId !== "1261405904797044819") {
-        isCatalogMatched = true;
-      }
-
-      // Ban Space Marine 2 ID (1261405904797044819) forever from GTA VI or unindexed games
-      if (resolvedAppId === "1261405904797044819") {
-        resolvedAppId = "1445160676522856458";
-      }
-
-      // camelCase payload matching the Rust ActivityPayload aliases 1:1.
-      const payload = {
-        clientId: resolvedAppId,
-        name: current.activityName?.trim() || undefined,
-        activityType: current.activityType,
-        statusDisplayType: isCatalogMatched ? 0 : 2,
-        platform: currentPlatform !== "desktop" ? currentPlatform : undefined,
-        details: current.details?.trim() || undefined,
-        state: current.state?.trim() || undefined,
-        largeImageKey: largeImage,
-        largeImageText: largeText,
-        smallImageKey: smallImage,
-        smallImageText: smallText,
-        startTimestamp: broadcastTimestamps.start,
-        endTimestamp: broadcastTimestamps.end,
-        partyCurrent: current.partyEnabled ? current.partyCurrent : undefined,
-        partyMax: current.partyEnabled ? current.partyMax : undefined,
-        buttons: buttons.length > 0 ? buttons : undefined,
-        socketSlot: preferredSocketSlot ?? undefined,
-      };
-
-      const res = await invoke<string>("set_larp_activity", { payload });
+      const res = await sendPresenceUpdate();
       setActiveBroadcastProfileId(current.id);
       showToast(res || "LARP Rich Presence broadcasted to Discord.", "success");
       await onRefreshIpcStatus();
@@ -840,6 +887,183 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     recommendedSmallText: string;
     lockfilePath?: string;
   }
+
+  // Auto advance rounds & rotate maps logic
+  const advanceSimulationStep = (forceNext = false) => {
+    setDynamicSimState((prev) => {
+      let { phase, mapIndex, round, allyScore, enemyScore, secondsInPhase } = prev;
+      const speed = current.progressionSpeed || "fast";
+      const secondsPerRound = speed === "fast" ? 18 : 95;
+
+      secondsInPhase += 1;
+
+      if (!forceNext && secondsInPhase < secondsPerRound) {
+        return { ...prev, secondsInPhase };
+      }
+
+      // Transition logic
+      secondsInPhase = 0;
+      let newDetails = current.details;
+      let newState = current.state;
+      let newLargeImage = current.largeImage;
+      let newLargeText = current.largeText;
+
+      const isValorant =
+        current.activityName?.toLowerCase().includes("valorant") ||
+        current.appId === "700136079562375258";
+
+      if (phase === "queue") {
+        phase = "agent_select";
+        const mapName = isValorant ? VALORANT_MAP_OPTIONS[mapIndex % VALORANT_MAP_OPTIONS.length].name : "Competitive";
+        newDetails = `Competitive — ${mapName}`;
+        newState = "Agent Select · Locking In";
+      } else if (phase === "agent_select") {
+        phase = "ingame";
+        round = 1;
+        allyScore = Math.random() > 0.4 ? 1 : 0;
+        enemyScore = allyScore === 1 ? 0 : 1;
+        const mapName = isValorant ? VALORANT_MAP_OPTIONS[mapIndex % VALORANT_MAP_OPTIONS.length].name : "Competitive";
+        newDetails = `Competitive — ${mapName}`;
+        newState = `In Match · Round 1 (${allyScore} - ${enemyScore})`;
+      } else if (phase === "ingame") {
+        round += 1;
+        // Weighted scoring for realistic close games
+        if (Math.random() > 0.45) {
+          allyScore += 1;
+        } else {
+          enemyScore += 1;
+        }
+
+        const mapName = isValorant ? VALORANT_MAP_OPTIONS[mapIndex % VALORANT_MAP_OPTIONS.length].name : "Match";
+        newDetails = `Competitive — ${mapName}`;
+
+        // Match end condition (Valorant: first to 13, win by 2 if overtime)
+        const isMatchPoint = (allyScore === 12 || enemyScore === 12) && Math.abs(allyScore - enemyScore) >= 1;
+        const isOvertime = allyScore >= 12 && enemyScore >= 12;
+        const isMatchWon = (allyScore >= 13 || enemyScore >= 13) && Math.abs(allyScore - enemyScore) >= 2;
+
+        if (isMatchWon || round > 28) {
+          phase = "postgame";
+          const outcome = allyScore > enemyScore ? "Victory" : "Defeat";
+          newState = `Match Finished · ${outcome} (${allyScore} - ${enemyScore})`;
+        } else if (isOvertime) {
+          newState = `In Match · Overtime (${allyScore} - ${enemyScore})`;
+        } else if (isMatchPoint) {
+          newState = `In Match · Match Point (${allyScore} - ${enemyScore})`;
+        } else {
+          newState = `In Match · Round ${round} (${allyScore} - ${enemyScore})`;
+        }
+      } else if (phase === "postgame") {
+        // Rotate to next map
+        phase = "queue";
+        mapIndex = (mapIndex + 1) % VALORANT_MAP_OPTIONS.length;
+        round = 1;
+        allyScore = 0;
+        enemyScore = 0;
+
+        if (isValorant && current.autoRotateMaps !== false) {
+          const nextMap = VALORANT_MAP_OPTIONS[mapIndex];
+          newLargeImage = nextMap.splash;
+          newLargeText = nextMap.name;
+          newDetails = `Competitive — Queueing`;
+          newState = `In Queue · Finding Match`;
+        } else {
+          newDetails = "Competitive — Matchmaking";
+          newState = "Queueing (01:15)";
+        }
+      }
+
+      // Update current profile state and silently broadcast over IPC if currently broadcasting
+      setCurrent((old) => ({
+        ...old,
+        details: newDetails,
+        state: newState,
+        largeImage: newLargeImage,
+        largeText: newLargeText,
+      }));
+
+      if (activeBroadcastProfileId !== null && ipcStatus?.is_connected) {
+        sendPresenceUpdate({
+          details: newDetails,
+          state: newState,
+          largeImage: newLargeImage,
+          largeText: newLargeText,
+        }).catch(() => {});
+      }
+
+      return {
+        phase,
+        mapIndex,
+        round,
+        allyScore,
+        enemyScore,
+        secondsInPhase,
+        matchStartTime: prev.matchStartTime,
+      };
+    });
+  };
+
+  // Continuous loop for Dynamic Match Progression and Riot lockfile auto-polling
+  useEffect(() => {
+    if (!current.dynamicProgressionEnabled && !current.autoSyncRiot) {
+      return;
+    }
+
+    const interval = setInterval(async () => {
+      // 1. If live Riot sync enabled, check if live game client is running
+      if (current.autoSyncRiot) {
+        try {
+          const live = await invoke<ValorantLiveStateResult>("get_valorant_live_state");
+          if (live.isRunning) {
+            setCurrent((prev) => {
+              if (
+                prev.details === live.recommendedTopLine &&
+                prev.state === live.recommendedBottomLine &&
+                prev.largeImage === live.recommendedLargeImage
+              ) {
+                return prev;
+              }
+              const updated = {
+                ...prev,
+                details: live.recommendedTopLine,
+                state: live.recommendedBottomLine,
+                largeImage: live.recommendedLargeImage,
+                largeText: live.mapName || "VALORANT",
+                smallImage: live.recommendedSmallImage,
+                smallText: live.recommendedSmallText,
+                partyCurrent: live.partySize,
+                partyMax: live.maxPartySize,
+              };
+              if (activeBroadcastProfileId !== null && ipcStatus?.is_connected) {
+                sendPresenceUpdate(updated).catch(() => {});
+              }
+              return updated;
+            });
+            setValorantLockfileInfo(live.lockfilePath ? `Syncing Live: ${live.sessionState}` : "Live client linked");
+            return; // Live client takes priority over synthetic simulation
+          } else {
+            setValorantLockfileInfo("Live client idle · Running simulation");
+          }
+        } catch {
+          // Ignore polling errors
+        }
+      }
+
+      // 2. Synthetic dynamic match progression
+      if (current.dynamicProgressionEnabled) {
+        advanceSimulationStep(false);
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [
+    current.dynamicProgressionEnabled,
+    current.autoSyncRiot,
+    current.progressionSpeed,
+    current.autoRotateMaps,
+    activeBroadcastProfileId,
+    ipcStatus?.is_connected,
+  ]);
 
   const handleSyncValorantLiveState = async () => {
     setIsSyncingValorant(true);
@@ -1216,6 +1440,99 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                   </div>
                 )}
 
+                {/* Dynamic Match Progression & Map Rotation Controls */}
+                <div className="space-y-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                      <div>
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
+                          Dynamic Match Progression
+                        </span>
+                        <p className="text-[9px] text-[var(--text-tertiary)]">
+                          Auto-advances rounds, scores &amp; rotates maps continuously
+                        </p>
+                      </div>
+                    </div>
+                    <Switch
+                      checked={current.dynamicProgressionEnabled ?? true}
+                      onCheckedChange={(checked) =>
+                        setCurrent((prev) => ({ ...prev, dynamicProgressionEnabled: checked }))
+                      }
+                      label="Enable dynamic match progression"
+                    />
+                  </div>
+
+                  {current.dynamicProgressionEnabled !== false && (
+                    <div className="space-y-2 border-t border-[var(--border-subtle)] pt-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+                          Pacing &amp; Speed
+                        </span>
+                        <div className="flex gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setCurrent((prev) => ({ ...prev, progressionSpeed: "fast" }))}
+                            className="larp-chip text-[9px] py-0.5 px-2"
+                            data-active={(current.progressionSpeed || "fast") === "fast"}
+                          >
+                            Fast Showcase (~18s/rnd)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCurrent((prev) => ({ ...prev, progressionSpeed: "realistic" }))}
+                            className="larp-chip text-[9px] py-0.5 px-2"
+                            data-active={current.progressionSpeed === "realistic"}
+                          >
+                            Realistic (~95s/rnd)
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+                          Auto-Rotate Maps
+                        </span>
+                        <Switch
+                          checked={current.autoRotateMaps ?? true}
+                          onCheckedChange={(checked) =>
+                            setCurrent((prev) => ({ ...prev, autoRotateMaps: checked }))
+                          }
+                          label="Auto-rotate maps when match ends"
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+                          Live Riot Auto-Polling
+                        </span>
+                        <Switch
+                          checked={current.autoSyncRiot ?? false}
+                          onCheckedChange={(checked) =>
+                            setCurrent((prev) => ({ ...prev, autoSyncRiot: checked }))
+                          }
+                          label="Auto-sync from live Riot client lockfile"
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between rounded bg-[var(--surface-raised)] px-2.5 py-1.5 font-mono text-[9.5px]">
+                        <span className="text-[var(--text-secondary)]">
+                          Phase: <span className="text-[var(--accent-primary)] uppercase">{dynamicSimState.phase}</span> (R{dynamicSimState.round} · {dynamicSimState.allyScore}-{dynamicSimState.enemyScore})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => advanceSimulationStep(true)}
+                          className="flex items-center gap-1 rounded bg-[var(--surface-sunken)] px-2 py-0.5 text-[9px] text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                          title="Force next simulated round"
+                        >
+                          <FastForward className="h-3 w-3" />
+                          Next Round
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 {/* Match Phase / Stage Quick Selector */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
@@ -1441,7 +1758,13 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                 </span>
               </div>
               <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
-                {previewClock ?? "Hidden"}
+                <PreviewClock
+                  timeMode={current.timeMode}
+                  backdateHours={current.backdateHours}
+                  backdateMinutes={current.backdateMinutes}
+                  countdownMinutes={current.countdownMinutes}
+                  fallback="Hidden"
+                />
               </span>
             </div>
 
@@ -1973,7 +2296,13 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                     className="larp-preview-click -mx-1 px-1 font-mono text-[11px] text-white/45"
                     title="Click to edit playtime"
                   >
-                    {previewClock ?? "00:00:00 elapsed"}
+                    <PreviewClock
+                      timeMode={current.timeMode}
+                      backdateHours={current.backdateHours}
+                      backdateMinutes={current.backdateMinutes}
+                      countdownMinutes={current.countdownMinutes}
+                      fallback="00:00:00 elapsed"
+                    />
                   </div>
                 </div>
             </div>

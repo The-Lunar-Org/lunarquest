@@ -174,6 +174,11 @@ function loadForceParallel(): boolean {
   }
 }
 
+/** Stable-ish structural comparison for small IPC payloads (avoids poll-driven re-renders). */
+function samePayload(a: unknown, b: unknown): boolean {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+
 /** Run non-critical work only after the first frame has painted. */
 function runAfterFirstPaint(task: () => void) {
   const idle = (window as Window & {
@@ -249,6 +254,10 @@ export const App: React.FC = () => {
   const queueControl = useRef<QueueControl | null>(null);
   const audioEnabled = questAudio.isEnabled();
   const pinnedKeySet = useMemo(() => new Set(userState.pinnedGameIds), [userState.pinnedGameIds]);
+  const activeExecNames = useMemo(
+    () => new Set(activeGames.map((game) => game.exec_name)),
+    [activeGames]
+  );
 
   const { toasts, push: showToast, dismiss: dismissToast } = useToasts();
 
@@ -315,7 +324,7 @@ export const App: React.FC = () => {
   const refreshActiveGames = useCallback(async () => {
     try {
       const records = await invoke<ActiveGameRecord[]>("get_active_emulated_games");
-      setActiveGames(records);
+      setActiveGames((previous) => (samePayload(previous, records) ? previous : records));
     } catch (error) {
       console.error("Failed to query active games:", error);
     }
@@ -324,7 +333,7 @@ export const App: React.FC = () => {
   const refreshIpcStatus = useCallback(async () => {
     try {
       const status = await invoke<DiscordIpcStatus>("get_discord_ipc_status");
-      setIpcStatus(status);
+      setIpcStatus((previous) => (samePayload(previous, status) ? previous : status));
     } catch (error) {
       console.error("Failed to query IPC status:", error);
     }
@@ -345,7 +354,8 @@ export const App: React.FC = () => {
   const refreshConflicts = useCallback(async () => {
     try {
       const active = await invoke<GameConflict[]>("get_active_game_conflicts");
-      setConflicts(Array.isArray(active) ? active : []);
+      const next = Array.isArray(active) ? active : [];
+      setConflicts((previous) => (samePayload(previous, next) ? previous : next));
     } catch (error) {
       console.error("Failed to query active game conflicts:", error);
     }
@@ -354,7 +364,8 @@ export const App: React.FC = () => {
   const refreshIpcFallback = useCallback(async () => {
     try {
       const session = await invoke<IpcFallbackRecord | null>("get_ipc_fallback");
-      setIpcFallback(session ?? null);
+      const next = session ?? null;
+      setIpcFallback((previous) => (samePayload(previous, next) ? previous : next));
     } catch (error) {
       console.error("Failed to query IPC fallback session:", error);
     }
@@ -363,7 +374,7 @@ export const App: React.FC = () => {
   const refreshDiscordStatus = useCallback(async () => {
     try {
       const report = await invoke<DiscordClientReport>("get_discord_clients");
-      setClientReport(report);
+      setClientReport((previous) => (samePayload(previous, report) ? previous : report));
       setDiscordOnline(report.anyRunning || report.availableSlots.length > 0 || report.arpcPorts.length > 0);
     } catch (error) {
       // Fall back to the boolean probe on older/partial runtimes.
@@ -1406,7 +1417,7 @@ export const App: React.FC = () => {
             onLaunchGame={handleLaunchGame}
             onStopGame={handleStopGame}
             onSelectForIpc={handleSelectForIpc}
-            activeExecNames={new Set(activeGames.map((game) => game.exec_name))}
+            activeExecNames={activeExecNames}
             onFetchRemoteList={handleFetchRemoteList}
             isFetchingRemote={isFetchingRemote}
             onAddCustomGame={handleAddCustomGame}

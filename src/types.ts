@@ -39,6 +39,10 @@ export interface LarpProfile {
   button2: LarpButton;
   dualMode: boolean; // Also spawn native sandbox runner
   execName?: string;
+  dynamicProgressionEnabled?: boolean;
+  progressionSpeed?: "realistic" | "fast";
+  autoRotateMaps?: boolean;
+  autoSyncRiot?: boolean;
 }
 
 export interface GameExecutable {

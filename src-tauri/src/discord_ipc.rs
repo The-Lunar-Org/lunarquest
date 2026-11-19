@@ -417,8 +417,10 @@ impl DiscordIpcSession {
             }
             if let Some(key) = small_image_key {
                 assets.insert("small_image".to_string(), Value::String(key));
-            }
-            if let Some(txt) = small_image_text {
+                // Discord requires small_text when small_image is set, otherwise small_image is omitted
+                let tooltip = small_image_text.clone().unwrap_or_else(|| "Ranked".to_string());
+                assets.insert("small_text".to_string(), Value::String(tooltip));
+            } else if let Some(txt) = small_image_text {
                 assets.insert("small_text".to_string(), Value::String(txt));
             }
             activity_map.insert("assets".to_string(), Value::Object(assets));
