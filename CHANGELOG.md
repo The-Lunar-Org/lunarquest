@@ -26,10 +26,28 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.7.1` (Auto-updater multi-tier CDN resiliency and offline false-positive resolution)
 * `1.7.2` (LARP Studio 3-Step Simple Flow UX redesign, 25,296 game search ranking & alias overhaul, external artwork CSP fix, and status bar layout hardening)
 * `1.7.3` (1-Click console platform spoofer, authentic launch-day GTA VI presets, zero dev-bloat UI, and set_larp_activity IPC deserialization fix)
+ * `1.8.0` (Transparent dropdown fix, duplicate clientId broadcast crash, Warhammer fallback ID removal, and native process title runner)
+ * `1.8.1` (Auto-updater CDN resiliency and blank viewport rendering fix)
+ * `1.8.2` (Valorant Dynamic Matchmaker, live Riot lockfile sync, authentic map splash & rank badge assets, and expanded curated presets)
 
 ---
 
-## [1.7.3] - 2026-11-19 (Current Release)
+## [1.8.2] - 2026-11-19 (Current Release)
+### Features & Architecture
+- **Valorant Dynamic Matchmaker**: Added contextual card inside LARP Studio that auto-appears when VALORANT is selected. Provides 1-click stage simulation chips (`In Match · Overtime`, `In Match · Leading`, `Agent Select`, `In Lobby · Ready`, `In Queue`), 7 live map splash quick-picks (Ascent, Sunset, Abyss, Bind, Haven, Split, Lotus), and 6 competitive rank badge selectors (Radiant → Gold 3) sourced from official `valorant-api.com` APIs. [FEAT]
+- **Live Riot Lockfile Reader**: Implemented `get_valorant_live_state` Tauri command that discovers the local Riot Client lockfile on Windows (`%LOCALAPPDATA%\Riot Games\Riot Client\Config\lockfile`) and Wine/macOS paths. Authenticates to the Riot Client local REST endpoint (`https://127.0.0.1:<port>/chat/v4/presences`), decodes the base64 `private` presence payload, and extracts `sessionLoopState`, `partyState`, map name, scores, and party sizes. Auto-fills LARP Studio with live match map, score line, rank badge, and party count with 1 click. [FEAT]
+- **Authentic Valorant Rich Presence Assets**: Replaced generic rainbow placeholder badge and Unsplash artwork with official assets — Valorant map splash art for 7 maps and competitive tier icons for 6 ranks from `media.valorant-api.com`. [FEAT]
+- **Expanded Curated Presets**: Added `VALORANT · Immortal (Sunset)` and `VALORANT · In Queue (Lobby)` presets alongside the updated `VALORANT · Radiant (Ascent)` with correct Ascent splash art and Radiant rank badge. [FEAT]
+- **Official Brand Vector Icons**: Updated `PlayStationIcon` to authentic PlayStation family SVG geometry; added official `ValorantIcon` dual-triangle vector component; replaced Unsplash console badge URLs with official jsdelivr dashboard icons. [FEAT]
+
+### UI & Usability
+- **Sync Live Client Button**: One-click button in the Valorant dynamic card reads the local Riot lockfile and auto-fills the entire LARP configuration from the live match state. [UI]
+- **Dynamic Map Details Auto-Update**: Clicking a map splash quick-pick automatically reformats the Details field (e.g. `Competitive — Ascent`) to stay consistent without user typing. [UI]
+
+---
+
+
+## [1.7.3] - 2026-11-19
 ### Features & Architecture
 - **1-Click Console Platform Spoofer (`PC` | `PS5` | `Xbox Series X|S` | `PS4`)**: Added sleek monochrome platform selector chips directly inside Step 1 · Game & Platform. Automatically updates the live preview header to `PLAYING ON PS5` or `PLAYING ON XBOX` with custom vector console badges. [FEAT]
 - **Dual-Layer Platform Presence**: Dispatches the native `"platform"` attribute in `SET_ACTIVITY` for Vesktop and arRPC clients while automatically mounting crisp hosted console corner badges (`small_image` / `small_text`) so stock Discord desktop and mobile clients render the console badge authentically. [FEAT]

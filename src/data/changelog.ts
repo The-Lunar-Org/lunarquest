@@ -14,15 +14,51 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.8.1";
+export const CURRENT_VERSION = "1.8.2";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.8.2",
+    title: "Valorant Dynamic Matchmaker, Live Riot Lockfile Sync & Authentic Rich Presence Assets",
+    date: "November 19, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Added Valorant Dynamic Matchmaker card with 1-click stage simulation, 7 map splash quick-picks, 6 rank badge selectors from official valorant-api.com assets, and a live Riot lockfile reader that auto-fills LARP Studio from your running Valorant client. Replaced generic rank badges and Unsplash artwork with authentic map splash art and competitive tier icons. Expanded curated presets with Immortal (Sunset) and In Queue (Lobby) variants.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "Valorant Dynamic Matchmaker card auto-appears in LARP Studio when VALORANT is selected, providing 1-click stage chips (In Match · Overtime, Agent Select, In Lobby, In Queue), 7 map splashes, and 6 rank badge selectors — all from official valorant-api.com.",
+      },
+      {
+        type: "feat",
+        description:
+          "Live Riot lockfile reader (get_valorant_live_state Tauri command) discovers the local Riot Client lockfile on Windows and Wine paths, decodes the base64 private presence payload, and auto-fills map, score, party size and phase into LARP Studio with 1 click.",
+      },
+      {
+        type: "feat",
+        description:
+          "Replaced generic rainbow placeholder rank badge with authentic competitive tier icons (Radiant through Gold 3) and replaced Valorant cover art with real in-game map splash artwork matching genuine Discord Rich Presence.",
+      },
+      {
+        type: "feat",
+        description:
+          "Added VALORANT · Immortal (Sunset) and VALORANT · In Queue (Lobby) curated presets alongside updated Radiant (Ascent) with correct Ascent splash and Radiant badge.",
+      },
+      {
+        type: "ui",
+        description:
+          "Updated PlayStationIcon to authentic PlayStation SVG geometry, added ValorantIcon dual-triangle vector component, and replaced Unsplash console badge URLs with official jsdelivr dashboard icons.",
+      },
+    ],
+  },
   {
     version: "1.8.1",
     title: "Real GTA VI Discord Presence, Solid Popovers, Layout Geometry & macOS Insets",
     date: "November 19, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Resolved GTA VI Discord presence resolving to Space Marine 2 by implementing dynamic real Application ID resolution, added status_display_type support for custom names, fixed transparent dropdown menus with solid carbon popovers, corrected Quests tab scroll overlap, removed duplicate preview titles, and added macOS traffic light titlebar inset padding.",
     highlights: [
