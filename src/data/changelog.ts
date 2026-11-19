@@ -14,15 +14,51 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.8.2";
+export const CURRENT_VERSION = "1.8.3";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.8.3",
+    title: "Dynamic Match Progression, Rank Badge Migration & Updater Direct Fallback",
+    date: "November 19, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Integrated dynamic match progression and round simulation into LARP Studio with realistic scoring, automatic map rotation across the active competitive pool, and leaf preview clocks. Automatically cleans and migrates legacy rainbow rank badges in local state to authentic Radiant rank emblems, guarantees Discord IPC tooltip presence for external assets, and adds 1-click direct installer recovery for clients updating across minisign key transitions.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "Dynamic Match Progression simulation engine in LARP Studio cycles match phases (Queue → Agent Select → In Game → Post Game), dynamically advances rounds and scores, and auto-rotates maps when a match concludes.",
+      },
+      {
+        type: "feat",
+        description:
+          "Automatic state migrator purges legacy Unsplash rainbow placeholder badges in stored profiles and vaults, upgrading them to official high-resolution Radiant and competitive rank emblems.",
+      },
+      {
+        type: "fix",
+        description:
+          "Hardened native Discord IPC asset serialization to guarantee tooltip presence for small images, ensuring Discord desktop never drops custom rank badges.",
+      },
+      {
+        type: "perf",
+        description:
+          "Decoupled live playtime and countdown ticking into an isolated leaf PreviewClock component, eliminating whole-studio re-render overhead during broadcasts.",
+      },
+      {
+        type: "ui",
+        description:
+          "Added direct installer download action in UpdateToast for instant recovery if minisign key mismatches occur on older client versions.",
+      },
+    ],
+  },
   {
     version: "1.8.2",
     title: "Valorant Dynamic Matchmaker, Live Riot Lockfile Sync & Authentic Rich Presence Assets",
     date: "November 19, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Added Valorant Dynamic Matchmaker card with 1-click stage simulation, 7 map splash quick-picks, 6 rank badge selectors from official valorant-api.com assets, and a live Riot lockfile reader that auto-fills LARP Studio from your running Valorant client. Replaced generic rank badges and Unsplash artwork with authentic map splash art and competitive tier icons. Expanded curated presets with Immortal (Sunset) and In Queue (Lobby) variants.",
     highlights: [

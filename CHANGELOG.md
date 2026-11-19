@@ -29,10 +29,23 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
  * `1.8.0` (Transparent dropdown fix, duplicate clientId broadcast crash, Warhammer fallback ID removal, and native process title runner)
  * `1.8.1` (Auto-updater CDN resiliency and blank viewport rendering fix)
  * `1.8.2` (Valorant Dynamic Matchmaker, live Riot lockfile sync, authentic map splash & rank badge assets, and expanded curated presets)
+ * `1.8.3` (Dynamic Match Simulation Engine, authentic rank badge migration, Discord IPC asset guarantees, and updater direct-download fallback)
 
 ---
 
-## [1.8.2] - 2026-11-19 (Current Release)
+## [1.8.3] - 2026-11-19 (Current Release)
+### Features & Architecture
+- **Dynamic Match Progression Engine**: Added an active match simulation loop in LARP Studio. Matches cycle realistically through phases (`Queue` → `Agent Select` → `In Game` → `Post Game` → `Queue`) with progressive round-by-round score tracking (Round 1 `1 - 0` through Match Point `12 - 10` to `13 - 10`) and automatic map rotation across the competitive pool (Ascent, Sunset, Abyss, Bind, Haven, Split, Lotus). Includes pacing selection ("Fast Showcase" ~18s vs "Realistic" ~95s per round) and manual round skip. [FEAT]
+- **Authentic Rank Badge State Migration**: Automatically cleans and upgrades legacy cached profiles and saved vaults in `localStorage`, replacing the old rainbow gradient image (`photo-1579546929518-9e396f3cc809`) with official high-resolution Radiant and competitive rank emblems. [FEAT]
+- **Discord IPC Small Asset Guarantee**: Hardened native Discord IPC packet generation in `discord_ipc.rs`. Guaranteed non-empty `small_text` tooltip whenever `small_image` is present, preventing stock Discord desktop clients from omitting external proxy rank badges. [FEAT]
+- **Decoupled Leaf Preview Clock**: Decoupled 1-second interval live ticks into an isolated `PreviewClock` leaf component, eliminating whole-studio re-rendering overhead while preserving real-time elapsed and countdown timers. [PERF]
+
+### Usability & Updates
+- **Minisign Update Recovery**: Added direct 1-click fallback download buttons in `UpdateToast.tsx` so clients upgrading across public key transitions or experiencing minisign verification mismatches can download verified installers directly with zero friction. [UI]
+
+---
+
+## [1.8.2] - 2026-11-19
 ### Features & Architecture
 - **Valorant Dynamic Matchmaker**: Added contextual card inside LARP Studio that auto-appears when VALORANT is selected. Provides 1-click stage simulation chips (`In Match · Overtime`, `In Match · Leading`, `Agent Select`, `In Lobby · Ready`, `In Queue`), 7 live map splash quick-picks (Ascent, Sunset, Abyss, Bind, Haven, Split, Lotus), and 6 competitive rank badge selectors (Radiant → Gold 3) sourced from official `valorant-api.com` APIs. [FEAT]
 - **Live Riot Lockfile Reader**: Implemented `get_valorant_live_state` Tauri command that discovers the local Riot Client lockfile on Windows (`%LOCALAPPDATA%\Riot Games\Riot Client\Config\lockfile`) and Wine/macOS paths. Authenticates to the Riot Client local REST endpoint (`https://127.0.0.1:<port>/chat/v4/presences`), decodes the base64 `private` presence payload, and extracts `sessionLoopState`, `partyState`, map name, scores, and party sizes. Auto-fills LARP Studio with live match map, score line, rank badge, and party count with 1 click. [FEAT]
