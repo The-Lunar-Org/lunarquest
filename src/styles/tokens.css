@@ -27,7 +27,7 @@
   --ui-size: 13px;
   --label-size: 10.5px;
   --titlebar-height: 44px;
-  --sidebar-width: 244px;
+  --sidebar-width: 250px;
   --row-height: 34px;
   --control-height: 30px;
   --content-pad: 28px;
@@ -80,7 +80,7 @@
   --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", sans-serif;
   --font-code: "SF Mono", ui-monospace, Menlo, monospace;
   --titlebar-height: 44px;
-  --sidebar-width: 244px;
+  --sidebar-width: 250px;
   --window-radius: 12px;
   --control-radius: 7px;
 }
@@ -213,7 +213,7 @@
 }
 
 [data-density="compact"][data-os="macos"] {
-  --sidebar-width: 224px;
+  --sidebar-width: 236px;
 }
 
 [data-density="compact"][data-os="windows"] {

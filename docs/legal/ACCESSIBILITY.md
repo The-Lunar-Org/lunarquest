@@ -1,9 +1,9 @@
 # ACCESSIBILITY STATEMENT
 
 **Published by Project Lunar**
-**Last Revised:** November 18, 2026
-**Effective Date:** November 18, 2026
-**Applies to:** LunarQuest desktop application, website, community leaderboard, admin console, and the LunarQuest Video Shield browser extension and bookmarklet.
+**Last Revised:** November 19, 2026
+**Effective Date:** November 19, 2026
+**Applies to:** LunarQuest desktop application (v1.8.5+), website, community leaderboard, admin console, and the LunarQuest Video Shield browser extension and bookmarklet.
 
 ---
 

@@ -14,15 +14,41 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.8.4";
+export const CURRENT_VERSION = "1.8.5";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.8.5",
+    title: "macOS Dock Tray Hiding, Sidebar Truncation Fix & System Tray Controls",
+    date: "November 19, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Integrated macOS activation policy management to remove LunarQuest from the macOS Dock when minimized or hidden to the system tray, keeping the desktop uncluttered while background LARP broadcast sessions remain live. Redesigned the sidebar header layout geometry to eliminate text truncation and line wrapping on macOS, and introduced direct Hide to Tray controls.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "macOS Dock icon is cleanly removed via NSApplicationActivationPolicyAccessory when minimized or hidden to the system tray, and restored when reopened.",
+      },
+      {
+        type: "ui",
+        description:
+          "Fixed sidebar brand header truncation on macOS ('LunarQuest' and 'Companion' display in full without ellipses or multi-line wrapping).",
+      },
+      {
+        type: "feat",
+        description:
+          "Added 'Hide to Tray' context menu option and native hide_to_tray/show_from_tray IPC commands for seamless window state management.",
+      },
+    ],
+  },
   {
     version: "1.8.4",
     title: "Official Valorant Presence Alignment, Crisp Hairline Brand Emblem & Background System Tray",
     date: "November 19, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Aligned Valorant Rich Presence with official Riot Games styling featuring 1-click Official Red Emblem squircle artwork, authentic match detail formatting, and suppression of Discord's storefront download buttons. Restored the razor-sharp hairline architectural geometric crescent brand mark, and integrated native background System Tray minimization during active LARP broadcasts.",
     highlights: [

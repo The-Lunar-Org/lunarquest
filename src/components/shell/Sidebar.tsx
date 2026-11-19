@@ -70,17 +70,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <aside className="sidebar" aria-label="Application navigation">
       <div
         className={`flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] ${
-          isMac ? "h-[72px] pt-5 pl-20 pr-3.5" : "h-[58px] px-3.5"
+          isMac ? "h-[72px] pt-5 pl-[70px] pr-3" : "h-[58px] px-3.5"
         }`}
       >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <LunarMark size={22} className="shrink-0 text-[var(--text-primary)]" />
+        <div className="flex min-w-0 items-center gap-2">
+          <LunarMark size={20} className="shrink-0 text-[var(--text-primary)]" />
           <div className="min-w-0">
-            <div className="truncate text-[13px] font-semibold tracking-tight text-[var(--text-primary)]">
+            <div className="whitespace-nowrap text-[13px] font-semibold tracking-tight text-[var(--text-primary)]">
               LunarQuest
             </div>
-            <div className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--text-tertiary)]">
-              Quest companion
+            <div className="whitespace-nowrap font-mono text-[8.5px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
+              Companion
             </div>
           </div>
         </div>

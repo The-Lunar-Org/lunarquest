@@ -1,12 +1,13 @@
 # LUNARQUEST TERMS OF SERVICE & USER AGREEMENT
 
-**Last Revised: November 18, 2026**  
-**Effective Date: November 18, 2026**
+**Last Revised: November 19, 2026**  
+**Effective Date: November 19, 2026**  
+**Applicable Version: LunarQuest v1.8.5 and later**
 
 ---
 
 ### IMPORTANT NOTICE: BINDING LEGAL AGREEMENT
-PLEASE READ THIS TERMS OF SERVICE AGREEMENT ("AGREEMENT" OR "TERMS") CAREFULLY PRIOR TO DOWNLOADING, INSTALLING, EXECUTING, ACCESSING, OR OTHERWISE UTILIZING THE LUNARQUEST DESKTOP APPLICATION, ITS ANCILLARY RUNNER UTILITIES, THE LUNARQUEST VIDEO SHIELD BROWSER EXTENSION AND BOOKMARKLET, DOCUMENTATION, AND ASSOCIATED SOFTWARE ASSETS (COLLECTIVELY, "LUNARQUEST", THE "APPLICATION", OR THE "SOFTWARE"), DEVELOPED BY PROJECT LUNAR ("PROJECT LUNAR", "WE", "US", OR "LICENSOR").
+PLEASE READ THIS TERMS OF SERVICE AGREEMENT ("AGREEMENT" OR "TERMS") CAREFULLY PRIOR TO DOWNLOADING, INSTALLING, EXECUTING, ACCESSING, OR OTHERWISE UTILIZING THE LUNARQUEST DESKTOP APPLICATION, ITS ANCILLARY RUNNER UTILITIES, SYSTEM TRAY BACKGROUND DAEMON, LARP STUDIO MODULES, THE LUNARQUEST VIDEO SHIELD BROWSER EXTENSION AND BOOKMARKLET, DOCUMENTATION, AND ASSOCIATED SOFTWARE ASSETS (COLLECTIVELY, "LUNARQUEST", THE "APPLICATION", OR THE "SOFTWARE"), DEVELOPED BY PROJECT LUNAR ("PROJECT LUNAR", "WE", "US", OR "LICENSOR").
 
 BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTING OR UTILIZING THE SOFTWARE, YOU ("USER", "LICENSEE", OR "YOU") UNCONDITIONALLY AND IRREVOCABLY ACKNOWLEDGE THAT YOU HAVE READ, UNDERSTOOD, AND COVENANT TO BE LEGALLY BOUND BY ALL TERMS, CONDITIONS, OBLIGATIONS, AND STIPULATIONS CONTAINED HEREIN. 
 
@@ -15,9 +16,9 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 ---
 
 ### 1. RECITALS, PURPOSE, AND NATURE OF THE SOFTWARE
-**1.1 Functional Scope:** LunarQuest is a client-side developer utility, process emulation framework, and desktop companion engineered exclusively to facilitate cross-platform presence bridging, local inter-process communication (IPC) simulation, window title orchestration, and development-stage activity presence simulation across Apple macOS, Microsoft Windows, and GNU/Linux computing environments.
+**1.1 Functional Scope:** LunarQuest is a client-side developer utility, presence simulation framework, and desktop companion engineered exclusively to facilitate cross-platform presence bridging, local inter-process communication (IPC) simulation, window title orchestration, cosmetic roleplay (LARP Studio), match state progression, and development-stage activity presence simulation across Apple macOS, Microsoft Windows, and GNU/Linux computing environments.
 
-**1.2 Independent Nature & Absolute Non-Affiliation:** User expressly recognizes that LunarQuest is an autonomous, standalone software utility completely unaffiliated with Discord Inc., Microsoft Corporation, Valve Corporation, Epic Games Inc., Riot Games Inc., miHoYo Co., Ltd. (HoYoverse), Electronic Arts Inc., Blizzard Entertainment Inc., Sony Interactive Entertainment, or any other commercial entities, platforms, publishers, or game studios.
+**1.2 Independent Nature & Absolute Non-Affiliation:** User expressly recognizes that LunarQuest is an autonomous, standalone software utility completely unaffiliated with Discord Inc., Microsoft Corporation (Xbox), Sony Interactive Entertainment (PlayStation), Valve Corporation, Epic Games Inc., Riot Games Inc., Take-Two Interactive Software Inc. / Rockstar Games, miHoYo Co., Ltd. (HoYoverse), Electronic Arts Inc., Blizzard Entertainment Inc., or any other commercial entities, platforms, publishers, or game studios.
 
 **1.3 Local Interoperability Standard:** The Software operates strictly locally by broadcasting standard local Rich Presence messages to the local Discord desktop client through the standard local IPC socket/pipe interfaces (`discord-ipc-0` through `discord-ipc-9`) and managing local dummy process instances. The Software is provided strictly for lawful administrative, testing, interoperability, and simulation purposes.
 
@@ -29,7 +30,7 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 **2.2 Reservation of Rights:** All rights, title, copyright, ownership, and interest in and to the original code, architectural patterns, visual brand identifiers ("LunarQuest", "Project Lunar"), and user interface styling not expressly granted herein remain exclusively with Project Lunar.
 
 **2.3 Third-Party Trademarks & Nominative Fair Use:**
-- All third-party game names, trademarks, service marks, publisher names, and corporate identifiers referenced in the Software or documentation are the exclusive property of their respective owners.
+- All third-party game names, trademarks, service marks, publisher names, console marks, and corporate identifiers referenced in the Software, LARP presets, or documentation are the exclusive property of their respective owners.
 - Their inclusion within the Software's catalog is purely for **nominative, descriptive, and technical interoperability purposes** (under 15 U.S.C. § 1115(b)(4)) to identify process targets recognizable by Discord's publicly documented Rich Presence protocol.
 - Such use does not imply any sponsorship, endorsement, joint venture, or affiliation with any trademark holder.
 
@@ -43,53 +44,55 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 **3.2 Prohibited Conduct:** User covenants, agrees, and warrants that User shall NOT, directly or indirectly, under any circumstance:
 - (i) Utilize the Software for any unlawful, fraudulent, defamatory, malicious, harassing, or tortious purpose;
 - (ii) Deploy, package, or distribute the Software embedded within or alongside malicious payloads, spyware, Trojan horses, rootkits, cryptominers, ransomware, or other hostile code;
-- (iii) Re-brand, distribute, or market the Software under deceptive or misleading representations suggesting official sponsorship, partnership, affiliation, or endorsement by Discord Inc. or any third-party gaming platform;
-- (iv) Utilize the Software to tamper with, disable, bypass, or circumvent any anti-cheat software (such as Easy Anti-Cheat, BattlEye, Riot Vanguard, Ricochet, VAC), digital rights management (DRM), access controls, or payment mechanisms;
-- (v) Inject code, hook memory, patch binaries, or intercept network traffic belonging to Discord Inc., any digital storefront, or any third-party game publisher;
+- (iii) Re-brand, distribute, or market the Software under deceptive or misleading representations suggesting official sponsorship, partnership, affiliation, or endorsement by Discord Inc., Riot Games, Sony, Microsoft, or any third-party gaming platform;
+- (iv) Utilize the Software to tamper with, disable, hook, bypass, or circumvent any anti-cheat software (such as Riot Vanguard, Easy Anti-Cheat, BattlEye, Ricochet, VAC), digital rights management (DRM), access controls, or payment mechanisms;
+- (v) Inject code, hook memory, patch binaries, or intercept network traffic belonging to Discord Inc., Riot Games, any digital storefront, or any third-party game publisher;
 - (vi) Harvest, extract, capture, intercept, or log any third-party authentication credentials, Discord user tokens, bot tokens, passwords, session cookies, or private communications;
 - (vii) Attempt to interfere with, disrupt, overload, or degrade third-party remote networks, servers, or cloud infrastructure using the Software;
 - (viii) Utilize the Software in any manner that directly violates municipal, state, federal, or international cybercrime laws, including the Computer Fraud and Abuse Act (18 U.S.C. § 1030);
 - (ix) Submit synthetic, replayed, duplicate, rate-flooded, or otherwise falsified quest telemetry to the Community Leaderboard or the Support Queue, or use automated scripts to inflate leaderboard totals or flood support submissions;
 - (x) Attempt to circumvent, evade, or tamper with any leaderboard ban, rate limit, abuse filter, shadow restriction, integrity check, or administrative control;
-- (xi) Submit a handle, alias, or support message that impersonates Project Lunar, Discord, a game publisher, or another person, or that contains hate speech, slurs, harassment, or spam.
+- (xi) Submit a handle, alias, or support message that impersonates Project Lunar, Discord, a game publisher, or another person, or that contains hate speech, slurs, harassment, or spam;
+- (xii) Deploy LARP Studio simulated ranks, badges, or match statistics to commit fraud in esports tournaments, competitive leagues, or commercial broadcasts.
 
 **3.3 Anti-Inducement & Sole Responsibility for Configuration:** Project Lunar does not induce, encourage, or solicit any breach of third-party contracts or platform rules. User retains sole, non-delegable responsibility for the configuration of game identifiers, window titles, activity parameters, and local execution choices.
 
 ---
 
 ### 4. THIRD-PARTY PLATFORM COMPLIANCE & BAN IMMUNITY DISCLAIMER
-**4.1 Third-Party Terms of Service:** User explicitly acknowledges and agrees that third-party platforms (including without limitation Discord Inc., digital storefronts, and game publishers) enforce independent, proprietary Terms of Service, Acceptable Use Policies, Developer Rules, and automated fraud-detection systems governing user accounts and promotional campaigns ("Quests").
+**4.1 Third-Party Terms of Service:** User explicitly acknowledges and agrees that third-party platforms (including without limitation Discord Inc., Riot Games, digital storefronts, and game publishers) enforce independent, proprietary Terms of Service, Acceptable Use Policies, Developer Rules, and automated fraud-detection systems governing user accounts and promotional campaigns ("Quests").
 
 **4.2 Independent Verification Obligation:** User assumes the affirmative and unalterable obligation to independently review, assess, and comply with all third-party rules, contractual obligations, and platform terms governing any external account possessed by User. If using presence simulation tools is restricted or prohibited under any third-party agreement, User is contractually prohibited by Project Lunar from utilizing the Software in that context.
 
 **4.3 Voluntary Assumption of Risk & Zero Ban Immunity:** User acknowledges and knowingly assumes all foreseeable and unforeseeable risks arising out of or relating to the utilization of the Software, including without limitation:
 - (a) Administrative actions taken by third-party platforms, including warnings, temporary suspensions, rate-limiting, forfeitures of virtual rewards, badges, Orbs, or promotional perks, and permanent account terminations;
 - (b) Functional anomalies, socket connection terminations, or local operating system process crashes;
-- (c) Variations in third-party API specifications, schema alterations, or deprecation of local inter-process communication protocols.
+- (c) Variations in third-party API specifications, schema alterations, or deprecation of local inter-process communication protocols;
+- (d) Discrepancies between simulated LARP presence and actual server-side account MMR or match history.
 
 **PROJECT LUNAR, ITS FOUNDERS, MAINTAINERS, CONTRIBUTORS, AND AFFILIATES SHALL INCUR NO LIABILITY WHATSOEVER FOR ANY CONSEQUENCE, DISCIPLINARY SANCTION, BAN, LOSS OF REWARDS, OR INCONVENIENCE SUFFERED BY USER IN RELATION TO ANY THIRD-PARTY PLATFORM ACCOUNT OR SERVICE.**
 
 ---
 
 ### 5. PRIVACY, TELEMETRY, AND DATA PROCESSING
-**5.1 Local Execution Standard:** The Software is architected as an offline-first, local-workstation desktop application. All process emulation, window attribute management, IPC communications, and activity structures are orchestrated exclusively within the memory and network stack of User's local machine.
+**5.1 Local Execution Standard:** The Software is architected as an offline-first, local-workstation desktop application. All process emulation, window attribute management, IPC communications, LARP match progression, and activity structures are orchestrated exclusively within the memory and network stack of User's local machine.
 
 **5.2 Zero Remote Telemetry by Default:** Licensor maintains no compulsory centralized tracking infrastructure. The Software operates in a completely offline, zero-telemetry state unless User voluntarily elects to engage the community leaderboard features described in Section 5.4.
 
 **5.3 Full Privacy Terms Incorporated:** The handling, processing, and boundaries of data are governed in comprehensive detail by the [LunarQuest Privacy Policy](PRIVACY_POLICY.md), which is incorporated herein by reference as an integral component of these Terms.
 
 **5.4 Optional Public Community Leaderboard & Telemetry:**
-- (a) **Voluntary Participation:** User may voluntarily elect to publish non-sensitive quest statistics to the LunarQuest Community Leaderboard (hosted on Cloudflare edge infrastructure). Enabling this feature requires affirmative opt-in consent.
+- (a) **Voluntary Participation:** User may voluntarily elect to publish non-sensitive quest statistics to the LunarQuest Community Leaderboard (hosted on Cloudflare edge infrastructure). Enabling this feature requires affirmative opt-in consent under GDPR Article 6(1)(a).
 - (b) **Submitted Data Standards:** User warrants that any public handle or pseudonym submitted shall not be defamatory, obscene, harassing, hateful, or infringing upon any third-party intellectual property or trademark rights.
 - (c) **License to Public Metrics:** By opting into leaderboard reporting, User grants Project Lunar a royalty-free, worldwide, non-exclusive license to format, aggregate, and publicly display User's submitted alias, OS category, quest completion counts, and game statistics on the public website.
 - (d) **Right of Erasure & Access:** User retains the right to withdraw from the public leaderboard and permanently expunge User's submitted metrics at any time pursuant to GDPR Article 17 and the India DPDP Act 2023 via the self-serve controls in Settings → Privacy, the leaderboard website, or the automated endpoints `POST /api/user/delete` and `GET /api/user/logs`. Erasure and access require the device identifier and the client-generated erasure token, so third parties cannot delete or enumerate another user's record.
 - (e) **No Snowflake Identifiers:** Discord account snowflake identifiers are never requested, accepted in a leaderboard payload, or stored. Only the public alias and the platform category are published.
-- (f) **Absolute Administrative Moderation Rights:** Project Lunar may, at its sole administrative discretion and without prior notice or liability, automatically flag or risk-score submissions; reset, recalculate, or zero leaderboard totals; revoke individual quest events; sanitize or reject offensive, impersonating, or spam handles; temporarily suspend; permanently ban by non-reversible salted device or network integrity hash; or silently shadow-restrict any leaderboard record or handle. Timed bans expire automatically. Silent shadow-restrictions may return a normal success response while discarding the submission. Every enforcement action is recorded in an immutable administrative audit log, and only anonymous salted ban hashes may be retained after erasure to prevent ban-evasion re-registration.
+- (f) **Absolute Administrative Moderation Rights:** Project Lunar may, at its sole administrative discretion and without prior notice or liability, automatically flag or risk-score submissions; reset, recalculate, or zero leaderboard totals; revoke individual quest events; sanitize or reject offensive, impersonating, or spam handles; temporarily suspend; permanently ban by non-reversible salted device or network integrity hash; or silently shadow-restrict any leaderboard record or handle.
 
 ---
 
 ### 6. DISCLAIMER OF ALL WARRANTIES ("AS IS" / "WITH ALL FAULTS")
-**6.1 Absolute Disclaimer:** TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE JURISDICTIONAL LAW, THE SOFTWARE, INCLUDING ALL EXECUTABLE BINARIES, RUNNER COMPILATIONS, GRAPHICAL ASSETS, SCRIPTS, AND DOCUMENTATION, IS PROVIDED ENTIRELY ON AN "AS IS", "WITH ALL FAULTS", AND "AS AVAILABLE" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, WHETHER STATUTORY, EXPRESS, IMPLIED, OR ARISING BY COURSE OF DEALING, USAGE, OR TRADE PRACTICE.
+**6.1 Absolute Disclaimer:** TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE JURISDICTIONAL LAW, THE SOFTWARE, INCLUDING ALL EXECUTABLE BINARIES, RUNNER COMPILATIONS, LARP ASSETS, GRAPHICAL ASSETS, SCRIPTS, AND DOCUMENTATION, IS PROVIDED ENTIRELY ON AN "AS IS", "WITH ALL FAULTS", AND "AS AVAILABLE" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, WHETHER STATUTORY, EXPRESS, IMPLIED, OR ARISING BY COURSE OF DEALING, USAGE, OR TRADE PRACTICE.
 
 **6.2 Specific Exclusions:** WITHOUT LIMITING THE GENERALITY OF THE FOREGOING, PROJECT LUNAR SPECIFICALLY DISCLAIMS ALL IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, SATISFACTORY QUALITY, WORKMANLIKE EFFORT, NON-INFRINGEMENT, QUIET ENJOYMENT, TITLE, ACCURACY, SYSTEM INTEGRATION, COMPATIBILITY, UNINTERRUPTED OPERATION, AND FREEDOM FROM PROGRAMMING ERRORS, BUGS, DEFECTS, OMISSIONS, OR VULNERABILITIES.
 
@@ -105,7 +108,7 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 
 **7.2 Scope of Excluded Heads of Loss:** THE FOREGOING EXCLUSION ENCOMPASSES, WITHOUT LIMITATION: LOSS OF PROFITS, LOSS OF REVENUE, LOSS OF GOODWILL, LOSS OF DATA, CORRUPTION OF OPERATING SYSTEM CONFIGURATIONS, DEVICE SYSTEM INSTABILITY, SUSPENSION OR PERMANENT TERMINATION OF THIRD-PARTY PLATFORM ACCOUNTS, FORFEITURE OF PROMOTIONS OR VIRTUAL ASSETS, COSTS OF PROCURING SUBSTITUTE UTILITIES OR HARDWARE, BUSINESS INTERRUPTION, OR WORK STOPPAGE, EVEN IF PROJECT LUNAR HAS BEEN ADVISED OF, OR REASONABLY COULD HAVE FORESEEN, THE POSSIBILITY OF SUCH LOSSES OR DAMAGES.
 
-**7.3 Aggregate Monetary Liability Cap:** IN THE EVENT THAT ANY JURISDICTION DOES NOT PERMIT THE EXCLUSION OR LIMITATION OF CERTAIN DAMAGES, AND LIABILITY CANNOT BE ENTIRELY WAIVED AS A MATTER OF MANDATORY LAW, USER AGREES THAT PROJECT LUNAR'S AGGREGATE, CUMULATIVE LIABILITY FOR ALL CLAIMS OF ANY KIND ARISING FROM OR RELATED TO THIS AGREEMENT, THE SOFTWARE, OR USER'S USE THEREOF, SHALL IN NO CIRCUMSTANCE EXCEED THE TOTAL SUM OF **ZERO UNITED STATES DOLLARS ($0.00 USD)**, OR MAXIMUM ONE UNITED STATES DOLLAR ($1.00 USD), WHICHEVER IS LESS.
+**7.3 Aggregate Monetary Liability Cap:** IN THE EVENT THAT ANY JURISDICTION DOES NOT PERMIT THE EXCLUSION OR LIMITATION OF CERTAIN DAMAGES, AND LIABILITY CANNOT BE ENTIRELY WAIVED AS A MATTER OF MANDATORY LAW, USER AGREES THAT PROJECT LUNAR'S AGGREGATE, CUMULATIVE LIABILITY FOR ALL CLAIMS OF ANY KIND ARISING FROM OR RELATED TO THIS AGREEMENT, THE SOFTWARE, OR USER'S USE THEREOF, SHALL IN NO CIRCUMSTANCE EXCEED THE TOTAL SUM OF **ZERO UNITED STATES DOLLARS ($0.00 USD)**, OR THE NOMINAL SUM OF ONE UNITED STATES DOLLAR ($1.00 USD), WHICHEVER IS LESS.
 
 ---
 
@@ -115,12 +118,12 @@ User agrees to defend, indemnify, and hold harmless Project Lunar, its creators,
 - (b) User's breach or alleged breach of any term, warranty, covenant, or representation set forth in this Agreement, the EULA, or the Privacy Policy;
 - (c) User's violation of any municipal, state, national, or international statute, treaty, or administrative rule;
 - (d) User's infringement, misappropriation, or violation of any intellectual property, proprietary, privacy, or contractual right of any third-party individual or entity;
-- (e) Any dispute, investigation, litigation, or administrative sanction instituted by a third-party platform (such as Discord Inc. or a game publisher) or governmental regulatory agency concerning User's external account, botting activity, or use of the Software.
+- (e) Any dispute, investigation, litigation, or administrative sanction instituted by a third-party platform (such as Discord Inc., Riot Games, Sony, Microsoft, or a game publisher) or governmental regulatory agency concerning User's external account, presence spoofing, or use of the Software.
 
 ---
 
 ### 9. TERMINATION
-**9.1 Termination by User:** User may terminate this Agreement at any time by permanently halting all use of the Software and deleting all instances, binary installations, and stored copies from User's storage media.
+**9.1 Termination by User:** User may terminate this Agreement at any time by permanently halting all use of the Software, quitting the system tray daemon, and deleting all instances, binary installations, copies, and source repositories from User's storage media.
 
 **9.2 Automatic Termination for Cause:** This Agreement and the limited license granted hereunder shall terminate automatically, immediately, and without necessity of judicial notice or prior written communication from Licensor, if User violates, breaches, or acts in contravention of any provision of this Agreement or challenges Licensor's intellectual property rights.
 
@@ -131,7 +134,7 @@ User agrees to defend, indemnify, and hold harmless Project Lunar, its creators,
 ### 10. DISPUTE RESOLUTION, MANDATORY BINDING ARBITRATION & CLASS ACTION WAIVER
 **10.1 Good-Faith Informal Resolution:** Prior to commencing any formal adjudicative proceeding, User and Project Lunar agree to engage in informal, good-faith consultations for a duration of not less than thirty (30) business days following receipt of written notification specifying the precise nature of the grievance.
 
-**10.2 Mandatory Individual Arbitration:** Any controversy, dispute, claim, or difference of opinion arising out of, connected with, or relating to this Agreement, the breach, termination, enforcement, interpretation, or validity thereof, or the Software, which cannot be settled through informal consultation, shall be resolved exclusively through final and binding individual arbitration administered by **JAMS** under its **Streamlined Arbitration Rules & Procedures** (or, where JAMS is unavailable, the American Arbitration Association under its **Consumer Arbitration Rules**). If neither administrator can hear the dispute, the parties shall agree on a comparable arbitral seat; absent agreement, arbitration shall be seated in the State of California, United States. Either party may instead bring an individual claim in **small-claims court** if the claim qualifies. Nothing in this Section prevents User from exercising a non-waivable statutory right.
+**10.2 Mandatory Individual Arbitration:** Any controversy, dispute, claim, or difference of opinion arising out of, connected with, or relating to this Agreement, the breach, termination, enforcement, interpretation, or validity thereof, or the Software, which cannot be settled through informal consultation, shall be resolved exclusively through final and binding individual arbitration administered by **JAMS** under its **Streamlined Arbitration Rules & Procedures** (or, where JAMS is unavailable, the American Arbitration Association under its **Consumer Arbitration Rules**). Either party may instead bring an individual claim in **small-claims court** if the claim qualifies.
 
 **10.3 CLASS ACTION AND JURY TRIAL WAIVER:** USER AND PROJECT LUNAR MUTUALLY, VOLUNTARILY, AND EXPRESSLY WAIVE ANY RIGHT TO COMMENCE, JOIN, PARTICIPATE IN, OR PROSECUTE ANY LAWSUIT OR PROCEEDING AGAINST THE OTHER PARTY AS A PLAINTIFF, COLLECTIVE CLAIMANT, REPRESENTATIVE, OR CLASS MEMBER IN ANY PURPORTED CLASS ACTION, COLLECTIVE PROCEEDING, MASS LITIGATION, OR PRIVATE ATTORNEY GENERAL ACTION. ALL PROCEEDINGS MUST OCCUR ON A STRICTLY INDIVIDUAL BASIS. USER EXPRESSLY WAIVES ANY STATUTORY OR CONSTITUTIONAL RIGHT TO A TRIAL BY JURY.
 
@@ -146,11 +149,9 @@ User agrees to defend, indemnify, and hold harmless Project Lunar, its creators,
 
 **11.3 Non-Waiver:** No failure, forbearance, or delay by Project Lunar in exercising any legal right, privilege, remedy, or power under this Agreement shall operate as a waiver thereof, nor shall any single or partial exercise preclude any other or subsequent exercise of any right, power, or privilege.
 
-**11.4 Entire Agreement:** This Agreement, together with the End-User License Agreement (`EULA.md`), Privacy Policy (`PRIVACY_POLICY.md`), Disclaimer (`DISCLAIMER.md`), and the Proprietary Software License (`LICENSE`), constitutes the complete, final, and exclusive expression of agreement between User and Project Lunar regarding the subject matter hereof, and supersedes and merges all antecedent or contemporaneous oral, written, electronic, or implied proposals, understandings, negotiations, and representations.
+**11.4 Entire Agreement:** This Agreement, together with the End-User License Agreement (`EULA.md`), Privacy Policy (`PRIVACY_POLICY.md`), Disclaimer (`DISCLAIMER.md`), Data Collection Charter (`LEGAL_DATA_COLLECTION_CHARTER.md`), and the Proprietary Software License (`LICENSE`), constitutes the complete, final, and exclusive expression of agreement between User and Project Lunar regarding the subject matter hereof, and supersedes and merges all antecedent or contemporaneous oral, written, electronic, or implied proposals, understandings, negotiations, and representations.
 
-**11.5 Revisions and Modifications:** Project Lunar reserves the right to amend, revise, update, or replace this Agreement periodically by publishing revised terms at **https://lunarquest.pages.dev/legal/terms/**. User's continued execution, installation, or use of the Software subsequent to the posting of updated Terms constitutes affirmative and binding acceptance of the revised Terms.
-
-**11.6 Consumer Statutory Rights Savings Clause:** Nothing in this Agreement excludes, restricts, or waives any right or remedy User holds under mandatory consumer-protection, accessibility, or data-protection law in User's country of residence, including the **India Digital Personal Data Protection Act, 2023 (DPDP Act)**, the **GDPR (EU/EEA)**, **UK GDPR**, and the **CCPA/CPRA (California)**. Where any provision of this Agreement conflicts with such mandatory law, that law prevails to the minimum extent necessary. Data-subject requests are acknowledged within forty-eight (48) hours at `contact.theraj01@gmail.com`, through the in-app Support & Report Desk, or via the self-serve controls at **https://lunarquest.pages.dev**.
+**11.5 Revisions and Modifications:** Project Lunar reserves the right to amend, revise, update, or replace this Agreement periodically by committing revised terms to the official project repository. User's continued execution, installation, or use of the Software subsequent to the posting of updated Terms constitutes affirmative and binding acceptance of the revised Terms.
 
 ---
 *Questions, legal notices, or inquiries regarding these Terms of Service may be directed to: `contact.theraj01@gmail.com`.*

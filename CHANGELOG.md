@@ -31,10 +31,19 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
  * `1.8.2` (Valorant Dynamic Matchmaker, live Riot lockfile sync, authentic map splash & rank badge assets, and expanded curated presets)
  * `1.8.3` (Dynamic Match Simulation Engine, authentic rank badge migration, Discord IPC asset guarantees, and updater direct-download fallback)
  * `1.8.4` (Official Valorant Presence Alignment, Crisp Hairline Brand Emblem & Background System Tray)
+ * `1.8.5` (macOS Dock Tray Hiding, Sidebar Truncation Fix & System Tray Hide Controls)
 
 ---
 
-## [1.8.4] - 2026-11-19 (Current Release)
+## [1.8.5] - 2026-11-19 (Current Release)
+### Features & Architecture
+- **macOS Dock Hiding on Minimize to Tray**: Integrated macOS `NSApplicationActivationPolicyAccessory` (`tauri::ActivationPolicy::Accessory`) to completely remove LunarQuest from the macOS Dock when minimized or hidden to the system tray, preventing clutter while preserving active background LARP broadcasts and game runners. Automatically restores Dock icon presence via `tauri::ActivationPolicy::Regular` upon reopening. [FEAT]
+- **Sidebar Header Layout & Truncation Fix**: Redesigned the macOS sidebar header geometry (`pl-[70px] pr-3` with whitespace constraints) to eliminate label truncation ("LunarQuest" no longer truncates to "LunarQu..." and the subtitle "Companion" displays cleanly without wrapping). Increased default sidebar width to 250px for balanced proportions. [UI]
+- **Direct System Tray Hide & Show Controls**: Added dedicated "Hide to Tray" action in the system tray context menu and exposed native `hide_to_tray` and `show_from_tray` IPC commands for seamless window state management across platforms. [FEAT]
+
+---
+
+## [1.8.4] - 2026-11-19
 ### Features & Architecture
 - **Official Valorant Red Emblem & Presence Alignment**: Added dedicated 1-click **Official Emblem (Red)** squircle icon option matching genuine Riot client Discord RPC, alongside scenic map splashes. Formatted stage details to authentic Riot strings (`Competitive (Haven) 0 - 1` with squad size `👥 2 of 5`). [FEAT]
 - **Suppressed Storefront Download Button**: Configured presence parameters (`statusDisplayType: 2`) to eliminate Discord's auto-injected storefront "Download" button on user profile cards for pure, authentic gameplay presence. [FEAT]

@@ -1,7 +1,8 @@
 # LUNARQUEST COMPREHENSIVE PRIVACY POLICY
 
-**Last Revised: November 18, 2026**  
-**Effective Date: November 18, 2026**
+**Last Revised: November 19, 2026**  
+**Effective Date: November 19, 2026**  
+**Applicable Version: LunarQuest v1.8.5 and later**
 
 ---
 
@@ -16,10 +17,10 @@ This Privacy Policy ("Policy") provides exhaustive legal disclosure detailing ho
 
 ### 1. SUMMARY OF PRIVACY COMMITMENTS
 - **Zero Account Credentials Ingested:** We do NOT ask for, read, inspect, store, or transmit your Discord credentials, user authentication tokens, email addresses, passwords, or Multi-Factor Authentication (MFA) secrets.
-- **Zero Remote Telemetry & Tracking:** We do NOT incorporate tracking cookies, remote analytics beacons, telemetry daemons, crash collectors, or fingerprinting scripts.
-- **No Centralized Account Database:** Project Lunar operates no account system and no data brokering network. The only remote surface is the optional, opt-in community leaderboard described in Section 7, which is off until you enable it.
-- **100% Local Processing:** Window generation, process orchestration, and IPC socket communications occur strictly on your physical machine.
-- **Auditable & Transparent Architecture:** All process managers and network interfaces are fully documented for user transparency and verification.
+- **Zero Remote Telemetry & Tracking by Default:** We do NOT incorporate tracking cookies, remote analytics beacons, telemetry daemons, crash collectors, or fingerprinting scripts.
+- **No Centralized Account Database:** Project Lunar operates no account system and no data brokering network. The only remote surface is the optional, opt-in community leaderboard described in Section 7, which is strictly disabled until you explicitly enable it.
+- **100% Local Processing:** Window generation, process orchestration, LARP Studio match simulation, and IPC socket communications occur strictly on your physical machine.
+- **Auditable & Transparent Architecture:** All process managers, lockfile readers, and network interfaces are fully documented for user transparency and verification.
 
 ---
 
@@ -33,13 +34,28 @@ LunarQuest performs operations strictly within the perimeter of your local opera
 
 #### 2.2 Local Inter-Process Communication (IPC) Socket Payloads
 - **Nature of Variable:** Discord Application Identifiers (`client_id` / `app_id`), activity presence state descriptions, elapsed Unix epoch timestamps, and asset keys.
-- **Purpose & Scope:** Formatted JSON payloads dispatched to the official local Discord desktop client through the standard local operating system IPC interface (Unix Domain Sockets on macOS/Linux at `/var/folders/.../discord-ipc-0` or Named Pipes on Windows at `\\.\pipe\discord-ipc-0`).
+- **Purpose & Scope:** Formatted JSON payloads dispatched to the official local Discord desktop client through the standard local operating system IPC interface (Unix Domain Sockets on macOS/Linux at `/var/folders/.../discord-ipc-0` through `discord-ipc-9` or Named Pipes on Windows at `\\.\pipe\discord-ipc-0`).
 - **Storage & Transmission:** Data exchange is strictly intra-device (host machine loopback). No external network hop or proxy routing is executed.
 
 #### 2.3 Public API Directory Queries (Direct Client-Side)
 - **Nature of Variable:** HTTP GET requests initiated to publicly accessible catalog endpoints (e.g., Discord's public detectable applications directory at `https://discord.com/api/applications/detectable` or static mirror endpoints).
 - **Purpose & Scope:** To retrieve public lists of recognizable game titles, application IDs, and asset strings for user selection within the catalog user interface.
 - **Storage & Transmission:** Standard client-side HTTPS queries dispatched directly from the user's network stack to the target CDN/server. No intermediary server owned or operated by Project Lunar captures or logs this transaction.
+
+#### 2.4 Local Loopback Game State Inspection (Riot Client Lockfile)
+- **Nature of Variable:** Local port and local authorization password read from the user's local Riot Client lockfile on disk (`%LOCALAPPDATA%\Riot Games\Riot Client\Config\lockfile`), and local player presence JSON queried via `https://127.0.0.1:<port>/chat/v4/presences`.
+- **Purpose & Scope:** Exclusively to auto-populate the local active match map name, score line, and rank badge inside LARP Studio when the user explicitly clicks the "Sync Live Client" button.
+- **Storage & Transmission:** Data exchange occurs **strictly on localhost (127.0.0.1)**. Zero data is transmitted across the internet, zero credentials leave your device, and zero code is injected into Riot Vanguard or game files.
+
+#### 2.5 Software Update Verification Queries
+- **Nature of Variable:** Anonymous client-side HTTPS GET requests dispatched to the official release manifest (hosted on GitHub / Cloudflare Pages).
+- **Purpose & Scope:** To check whether a newer version of LunarQuest is available and verify the update's **Minisign** cryptographic signature.
+- **Storage & Transmission:** Standard anonymous static file fetch. Zero machine identifiers, tokens, personal data, or telemetry variables are appended or transmitted.
+
+#### 2.6 Background System Tray Daemon
+- **Nature of Variable:** Local window visibility and process execution state.
+- **Purpose & Scope:** When minimized to the system tray, the application sustains local IPC presence without keeping an active foreground window open.
+- **Storage & Transmission:** Governed entirely by local operating system APIs. Zero network telemetry is generated.
 
 ---
 
@@ -55,11 +71,11 @@ The compiled executable artifacts are strictly limited to the necessary Tauri / 
 ---
 
 ### 4. LOCAL PERSISTENCE AND ARTIFACT LIFECYCLE
-**4.1 Local User Preferences:** Any configuration settings (such as UI theme selections, recently activated quest profiles, or favorite game templates) are stored exclusively in local user application storage (e.g., `localStorage` or local JSON configuration files within the operating system's designated app support directory).
+**4.1 Local User Preferences:** Any configuration settings (such as UI theme selections, LARP vault loadouts, recently activated quest profiles, or favorite game templates) are stored exclusively in local user application storage (e.g., `localStorage` or local JSON configuration files within the operating system's designated app support directory).
 
 **4.2 Ephemeral Dummy Executable Storage:** When the application generates dummy runner binaries or dummy application bundles to simulate games, these files are written into a dedicated local sandboxed workspace directory. Users maintain absolute control over these files and may delete them manually or utilize the in-app cleanup controls at any time.
 
-**4.3 Total Deletion & Removal:** Complete erasure of the Application and its generated local files can be accomplished at any moment simply by removing the application bundle (`LunarQuest.app`) from `/Applications` or deleting the application directory and associated local app data folders. This removes all local state, including your stored leaderboard opt-in. It does **not** remove a public leaderboard record you previously chose to publish; that record is erased through the self-serve controls described in Section 7.5.
+**4.3 Total Deletion & Removal:** Complete erasure of the Application and its generated local files can be accomplished at any moment simply by quitting the system tray daemon, removing the application bundle (`LunarQuest.app`) from `/Applications` or deleting the application directory and associated local app data folders. This removes all local state, including your stored leaderboard opt-in. It does **not** remove a public leaderboard record you previously chose to publish; that record is erased through the self-serve controls described in Section 7.5.
 
 ---
 
@@ -98,62 +114,52 @@ Consent is revocable at any time: disabling the toggle stops all future transmis
 If you never opt in, no leaderboard record is ever created and the Software never contacts the community ledger.
 
 **7.2 Permitted Telemetry Categories (Strictly Public & Non-Sensitive):**
-Pursuant to the principle of **Data Minimization (GDPR Article 5(1)(c))**, only the following non-sensitive attributes are collected:
-1. **Public Pseudonym / Handle:** The display alias you choose (e.g., `AstroRunner#4021`). This is the only identity field shown publicly.
-2. **Operating System Platform:** High-level platform classification (`macOS`, `Windows`, `Linux`).
-3. **Quest Completion Statistics:** The Discord Application ID, game title (e.g., `Delta Force`), quest campaign name, emulated duration in minutes, and estimated Orbs earned.
-4. **Cumulative Counters:** Total count of completed quests, total minutes emulated, and ISO 8601 timestamps of quest completions.
-5. **Client Version:** Semantic application version string (e.g., `1.5.3`).
-6. **Device Identifier:** A random UUID generated on your device. It is stored only as a server-side one-way salted hash and exists solely so you can erase your own record without an account. It is never displayed and never used for advertising or cross-site tracking.
-7. **Network Integrity Hash:** A non-reversible, daily-salted SHA-256 hash computed at the Cloudflare edge solely for rate-limiting, DDoS/abuse mitigation, and ban enforcement. It cannot be reversed to a plaintext IP address, and no plaintext IP address is ever stored.
-
-**Not collected:** Discord snowflake IDs, avatar glyphs, email addresses, IP addresses in plaintext, chat or direct messages, and any local file paths.
+Pursuant to the principle of **Data Minimization (GDPR Article 5(1)(c))**, only the following non-sensitive attributes are collected when the user voluntarily submits quest activity:
+1. **Public Pseudonym / Handle:** A user-selected display alias (e.g., `AstroRunner#4021`). Users are expressly instructed not to use their legal names or sensitive personal identifiers.
+2. **Avatar Badge:** A non-identifying graphical badge or emoji symbol (e.g., 🌙, 👑, ⚡, 🐧).
+3. **Operating System Platform:** High-level platform architecture classification (e.g., `macOS arm64`, `Windows x64`, `Linux ELF`) for compatibility analytics.
+4. **Quest Completion Statistics:** The Discord Application ID, game title (e.g., `Delta Force`), quest campaign name, emulated duration in minutes, and estimated Orbs earned.
+5. **Cumulative Counters:** Total count of completed quests, total minutes emulated, and ISO 8601 timestamps of quest completions.
+6. **Client Version:** Semantic application version string (e.g., `1.8.4`).
+7. **One-Way Salted Device Identifier Hash:** A client-generated random UUID v4 stored only as a one-way salted hash so you can access and erase your record without an account.
+8. **Client Erasure Token:** A client-generated random secret stored only as a one-way salted hash to authenticate erasure requests.
 
 **7.3 Strictly Prohibited & Protected Secrets (NEVER COLLECTED / ZERO SURVEILLANCE):**
 Under NO circumstance does Project Lunar, LunarQuest, or the Cloudflare API request, intercept, inspect, ingest, or store:
-- **Zero Discord Authentication Credentials:** No user tokens, bot tokens, session cookies, OAuth tokens, or passwords. Attempting to harvest Discord tokens is strictly prohibited by our architecture.
+- **Zero Discord Authentication Credentials:** No user tokens, bot tokens, session cookies, OAuth tokens, or passwords.
 - **Zero Discord Account Messages or Private Graphs:** No direct messages (DMs), guild/server memberships, chat histories, friend lists, or email addresses.
+- **Zero Discord Snowflake Identifiers:** Account snowflakes are never requested or stored.
 - **Zero Personally Identifiable Information (PII):** No real legal names, physical addresses, telephone numbers, or financial details.
-- **Zero Local Filesystem Probing:** No directory listings, username paths, or hardware serial numbers are collected.
+- **Zero Persistent Plaintext IP Addresses:** Cloudflare edge nodes hash client network addresses using daily rotating salts (`anonymizeIp`). Plaintext IP addresses are never written to the database.
+- **Zero LARP Studio Presence or Riot Match Records:** Simulated ranks, custom status text, round progression, and local Riot match readings stay 100% on your local machine and are never transmitted to the leaderboard.
 
-**7.4 Administrative Moderation, Anti-Abuse & Enforcement Actions:**
-Opted-in leaderboard and support submissions are protected by automated anti-abuse and integrity controls. Project Lunar administrators may take any of the following actions against abusive, fraudulent, or impersonating activity:
-- **Automated anomaly flagging & velocity risk scoring:** submissions are scored for implausible telemetry (per-quest Orb bounds above 2,500, unrealistic quest duration, duplicate or replayed payloads, more than one completion within fourteen minutes, or more than 10,000 Orbs in one hour per device or network integrity hash).
-- **Temporary suspensions and permanent cryptographic hash bans:** a ban may be applied to non-reversible, salted device and/or network integrity hashes, with a mandatory reason, UTC expiry for timed bans, and an audit record. Timed bans lift automatically at expiry.
-- **Silent shadow-restrictions:** abusive automated submissions may be discarded server-side while the client receives a normal success response, so bot scripts cannot detect enforcement or rotate identifiers. Shadow-restricted records are excluded from public standings.
-- **Handle sanitization, profanity, impersonation, and spam filtering:** slurs, hate speech, impersonation of Project Lunar, Discord, or a publisher, and spam strings may be rejected or sanitized at opt-in.
-- **Fraudulent quest-event rollbacks and score recalculation:** individual events may be revoked, and cumulative totals recomputed from the verified event ledger.
-- **Immutable administrative audit log:** every login, failed-login lockout, ban or unban, score reset, ticket triage, and configuration toggle is recorded in an append-only D1 audit log.
-- **Zero plaintext IP logging:** Project Lunar never stores persistent plaintext IP addresses. Network integrity hashes are non-reversible, daily-salted SHA-256 values used only for rate-limiting, DDoS mitigation, and ban enforcement; they are never returned by the public API.
+**7.4 Administrative Moderation & Network Abuse Mitigation:**
+To safeguard the community network against DDoS attacks, automated scraping, bot spamming, and fraudulent quest spoofing, Cloudflare edge nodes enforce velocity checks. Project Lunar administrators reserve the right to enforce administrative actions against abusive traffic, including:
+- Immediate disqualification and removal from the public community leaderboard;
+- Non-reversible, anonymous salted ban hashes to prevent ban-evasion re-registration;
+- Discarding synthetic or fraudulent quest submissions.
 
-**7.5 Data Retention and Right to be Forgotten (GDPR Article 17 / CCPA):**
+**7.5 Data Retention and Right to be Forgotten (GDPR Article 17 / CCPA / DPDP §12):**
 Any user may exercise their **Right to Erasure** at any time:
-- **Desktop app:** Settings → Privacy → **Erase my leaderboard data**. This withdraws consent, deletes the local handle and device identifier, and requests edge deletion in one action.
-- **Leaderboard website:** **Erase my handle** in the header, privacy section, or footer opens the same self-serve form.
-- **Automated API:** `POST https://lunarquest.pages.dev/api/user/delete` with `{"deviceId": "<your-device-identifier>", "erasureToken": "<your-erasure-token>"}`. Both values are displayed in the app's Settings → Privacy erasure panel (masked until you press Show).
-- **Right of Access (GDPR Article 15 / DPDP §11):** `GET https://lunarquest.pages.dev/api/user/logs?deviceId=<identifier>&token=<erasure-token>` returns your published profile and quest events. The request is authenticated by the erasure token, so only you can read the record bound to your device.
-- Upon receipt of the request, the public profile, handle, cumulative counters, and associated quest events are permanently and irreversibly expunged from the database, normally within sixty (60) seconds. No email, support ticket, or account is required.
-- **Sealed ban-hash carve-out:** If a device or network hash was previously sanctioned for platform abuse, only the non-reversible, anonymous salted ban hash — containing zero PII, no handle, and no raw identifier — may be retained strictly to prevent ban-evasion re-registration, as permitted by GDPR Article 6(1)(f) and Article 17(3). It cannot be used to reconstruct your profile, activity, or network address.
+- Users may submit a self-service purge request via Settings → Privacy or the automated endpoint `POST /api/user/delete`.
+- Upon receipt of the request authenticated by the device erasure token, all records, handles, cumulative counters, and quest logs associated with the identifier are permanently expunged from Cloudflare D1 within sixty (60) seconds.
 
 ---
 
 ### 8. SECURITY ARCHITECTURE & LOCAL INTEGRITY
-While LunarQuest transmits no data to Project Lunar, the security of the local machine remains of paramount importance:
-- **Zero Privilege Escalation:** LunarQuest executes entirely within standard user-space privileges and does not require administrative (`sudo` / root) elevation for normal operation.
+While LunarQuest transmits no operational data by default, the security of the local machine remains of paramount importance:
+- **Zero Privilege Escalation:** LunarQuest executes entirely within standard user-space privileges and does not require administrative (`sudo` / root / UAC) elevation for normal operation.
 - **Input Sanitization:** Process arguments and window titles are sanitized prior to dispatching to operating system process management routines to prevent command injection vulnerabilities.
+- **Cryptographic Minisign Verification:** All update bundles are cryptographically verified with Minisign public keys before being executed by the auto-updater.
 - **Secure Native IPC:** Communications with the local Discord desktop client utilize standard operating system IPC socket access controls, preventing unauthorized cross-user interference on multi-user systems.
 
 ---
 
 ### 9. AMENDMENTS AND MODIFICATIONS TO THIS POLICY
-Project Lunar reserves the prerogative to amend, revise, or refine this Privacy Policy at intervals to reflect architectural updates, regulatory requirements, or platform modifications. When changes are made, the revised Policy will be published at **https://lunarquest.pages.dev/legal/privacy/** and packaged with subsequent releases of the Software, bearing an updated "Last Revised" date. Users are encouraged to inspect this document periodically.
+Project Lunar reserves the prerogative to amend, revise, or refine this Privacy Policy at intervals to reflect architectural updates, regulatory requirements, or platform modifications. When changes are made, the revised Policy will be published within the repository and packaged with subsequent releases of the Software, bearing an updated "Last Revised" date. Users are encouraged to inspect this document periodically.
 
 ---
 
 ### 10. CONTACT INFORMATION
-For formal legal, security, privacy, or data-handling inquiries regarding this Policy or the architectural safeguards of LunarQuest, contact the compliance team through any of these channels:
-- **Email:** `contact.theraj01@gmail.com`
-- **In-app:** **Settings → Support and report desk** (routes through the in-app Support & Report Desk).
-- **Website:** **https://lunarquest.pages.dev** (Legal Center and self-serve erasure controls).
-
-We acknowledge privacy and data-subject requests within forty-eight (48) hours.
+For privacy questions, data protection inquiries, or statutory rights requests regarding this Privacy Policy:  
+**Email:** `contact.theraj01@gmail.com`

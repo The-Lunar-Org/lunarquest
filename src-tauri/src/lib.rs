@@ -1351,7 +1351,7 @@ async fn submit_in_app_report(
     let mut dispatched = false;
     let mut remote_ticket: Option<String> = None;
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.8.4")
+        .user_agent("LunarQuest-Desktop-App/1.8.5")
         .timeout(std::time::Duration::from_secs(4))
         .build()
     {
@@ -1638,7 +1638,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.8.4"
+        "version": "v1.8.5"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());
@@ -2164,6 +2164,32 @@ fn navigation_guard<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
         .build()
 }
 
+#[tauri::command]
+fn hide_to_tray(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.hide();
+        #[cfg(target_os = "macos")]
+        {
+            let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn show_from_tray(app: tauri::AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+    }
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // On Linux sysinfo keeps `/proc/<pid>/stat` handles open by default; disabling the cache keeps
@@ -2185,19 +2211,33 @@ pub fn run() {
 
             // Setup System Tray
             let show_i = tauri::menu::MenuItem::with_id(app, "tray_show", "Open LunarQuest", true, None::<&str>)?;
+            let hide_i = tauri::menu::MenuItem::with_id(app, "tray_hide", "Hide to Tray", true, None::<&str>)?;
             let stop_i = tauri::menu::MenuItem::with_id(app, "tray_stop", "Stop Active Broadcast", true, None::<&str>)?;
             let quit_i = tauri::menu::MenuItem::with_id(app, "tray_quit", "Quit LunarQuest", true, None::<&str>)?;
-            let tray_menu = TauriMenu::with_items(app, &[&show_i, &stop_i, &quit_i])?;
+            let tray_menu = TauriMenu::with_items(app, &[&show_i, &hide_i, &stop_i, &quit_i])?;
 
             let mut builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
                 .tooltip("LunarQuest — Companion & LARP Studio")
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "tray_show" => {
+                        #[cfg(target_os = "macos")]
+                        {
+                            let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+                        }
                         if let Some(win) = app.get_webview_window("main") {
                             let _ = win.show();
                             let _ = win.unminimize();
                             let _ = win.set_focus();
+                        }
+                    }
+                    "tray_hide" => {
+                        if let Some(win) = app.get_webview_window("main") {
+                            let _ = win.hide();
+                            #[cfg(target_os = "macos")]
+                            {
+                                let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                            }
                         }
                     }
                     "tray_stop" => {
@@ -2224,7 +2264,15 @@ pub fn run() {
                         if let Some(win) = app.get_webview_window("main") {
                             if win.is_visible().unwrap_or(false) {
                                 let _ = win.hide();
+                                #[cfg(target_os = "macos")]
+                                {
+                                    let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                                }
                             } else {
+                                #[cfg(target_os = "macos")]
+                                {
+                                    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+                                }
                                 let _ = win.show();
                                 let _ = win.unminimize();
                                 let _ = win.set_focus();
@@ -2295,7 +2343,9 @@ pub fn run() {
             export_custom_games,
             export_catalog_snapshot,
             export_diagnostics_bundle,
-            scan_installed_games
+            scan_installed_games,
+            hide_to_tray,
+            show_from_tray
         ])
         .build(tauri::generate_context!());
 
@@ -2324,6 +2374,10 @@ pub fn run() {
                     api.prevent_close();
                     if let Some(win) = app_handle.get_webview_window(&label) {
                         let _ = win.hide();
+                        #[cfg(target_os = "macos")]
+                        {
+                            let _ = app_handle.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                        }
                     }
                 }
             }

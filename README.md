@@ -11,14 +11,14 @@
 [![Stack](https://img.shields.io/badge/Stack-Tauri%202%20%2B%20Rust%20%2B%20React%2019-white?style=flat-square&logo=tauri&logoColor=black)](https://tauri.app)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-white?style=flat-square)](#privacy)
 [![License](https://img.shields.io/badge/License-Proprietary-white?style=flat-square)](LICENSE)
-[![Status](https://img.shields.io/badge/Release-v1.8.4-white?style=flat-square)](#)
+[![Status](https://img.shields.io/badge/Release-v1.8.5-white?style=flat-square)](#)
 [![Runners](https://img.shields.io/badge/Runners-Active-white?style=flat-square&logo=cloudflare&logoColor=white)](#)
 
 </div>
 
 ---
 
-## 📥 Downloads (v1.8.4 Release)
+## 📥 Downloads (v1.8.5 Release)
 
 Download verified production binaries from the [LunarQuest downloads page](https://lunarquest.pages.dev/downloads/). The page always lists the latest published (SHA-256 verified) installers and shows an honest in-build state when a newer source version is still being packaged.
 
@@ -177,9 +177,9 @@ Full policy: [PRIVACY_POLICY.md](docs/legal/PRIVACY_POLICY.md) | [Data Collectio
 - [End-User License Agreement](docs/legal/EULA.md)
 - [Disclaimer & Non-Affiliation Notice](docs/legal/DISCLAIMER.md)
 
-> **Non-Affiliation Notice:** LunarQuest is an **independent tool** and is in no way affiliated with, sponsored by, or endorsed by Discord Inc., Microsoft Corporation, Valve Corporation, or any game developer or publisher. All trademarks belong to their respective owners.
+> **Non-Affiliation Notice:** LunarQuest is an **independent tool** and is in no way affiliated with, sponsored by, or endorsed by Discord Inc., Microsoft Corporation (Xbox), Sony Interactive Entertainment (PlayStation), Valve Corporation, Riot Games Inc., Take-Two Interactive / Rockstar Games, or any game developer or publisher. All trademarks belong to their respective owners.
 >
-> **Artwork Attribution:** The LunarQuest emblem illustration (celestial hand and starlight visual) is sourced from Pinterest. All copyrights and intellectual property in the original illustration belong entirely to the original author/creator. Project Lunar claims no ownership over the original artwork. Direct inquiries: `contact.theraj01@gmail.com`.
+> **Brand & Artwork Notice:** The LunarQuest geometric mark (hex-frame, waxing crescent, and guiding star) and user interface styling are original creations of Project Lunar Contributors. All third-party game names, console badges, and brand assets referenced within LARP Studio and the detectable games catalog are the intellectual property of their respective owners, used solely under statutory nominative fair use (15 U.S.C. § 1115(b)(4)) for technical compatibility and descriptive identification. Inquiries: `contact.theraj01@gmail.com`.
 
 ---
 
