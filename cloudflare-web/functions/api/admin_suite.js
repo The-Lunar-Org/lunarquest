@@ -417,8 +417,9 @@ export async function handleAdminSuite(ctx) {
     if (status === "perm") where.push(`${banJoin} = 'PERM'`);
     if (status === "shadow") where.push(`${banJoin} = 'SHADOW'`);
     if (status === "active") {
-      where.push("COALESCE(t.last_event_ts,0) >= ?");
-      binds.push(Date.now() - 7 * 86400 * 1000);
+      const sevenDaysAgoIso = new Date(Date.now() - 7 * 86400 * 1000).toISOString();
+      where.push(`(${banJoin} IS NULL AND COALESCE(t.flagged, 0) = 0 AND (u.last_active_at >= ? OR u.opt_in_at >= ? OR COALESCE(t.last_event_ts, 0) >= ?))`);
+      binds.push(sevenDaysAgoIso, sevenDaysAgoIso, Date.now() - 7 * 86400 * 1000);
     }
 
     const sql = `SELECT u.id, u.device_hash, u.display_name, u.platform, u.client_version, u.total_quests, u.total_minutes, u.total_orbs, u.favorite_game, u.opt_in_at, u.last_active_at,

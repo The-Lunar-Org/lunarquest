@@ -143,9 +143,9 @@ function setHeaderState(label, authenticated = false) {
 }
 
 function toast(message) {
-  document.querySelector(".ad-toast")?.remove();
+  document.querySelector(".ops-toast")?.remove();
   const node = document.createElement("div");
-  node.className = "ad-toast";
+  node.className = "ops-toast";
   node.setAttribute("role", "status");
   node.textContent = message;
   document.body.append(node);
@@ -270,10 +270,10 @@ function renderOverview() {
   elements.supportPreview.replaceChildren();
   const preview = state.support.slice(0, 4);
   if (preview.length === 0) {
-    elements.supportPreview.append(el("div", "ad-empty", "No support requests have reached the queue."));
+    elements.supportPreview.append(el("div", "ops-empty", "No support requests have reached the queue."));
   } else {
     preview.forEach((request) => {
-      const row = el("div", "ad-mini-row");
+      const row = el("div", "ops-mini-row");
       row.append(el("strong", "", `${request.ticket_id} / ${request.title}`));
       row.append(el("span", "", request.status));
       elements.supportPreview.append(row);
@@ -283,10 +283,10 @@ function renderOverview() {
   elements.moderationPreview.replaceChildren();
   const flagged = (data?.users || []).filter((user) => Number(user.flagged) === 1 || user.moderation_status === "banned").slice(0, 4);
   if (flagged.length === 0) {
-    elements.moderationPreview.append(el("div", "ad-empty", "No flagged or banned records in the current ledger."));
+    elements.moderationPreview.append(el("div", "ops-empty", "No flagged or banned records in the current ledger."));
   } else {
     flagged.forEach((user) => {
-      const row = el("div", "ad-mini-row");
+      const row = el("div", "ops-mini-row");
       row.append(el("strong", "", user.display_name));
       row.append(el("span", "", user.moderation_status === "banned" ? "banned" : "review"));
       elements.moderationPreview.append(row);
@@ -313,7 +313,7 @@ function renderSupport() {
     const row = el("tr");
     const cell = el("td");
     cell.colSpan = 7;
-    cell.append(el("div", "ad-empty", state.supportFilter === "open" ? "The open queue is clear." : "No requests match this filter."));
+    cell.append(el("div", "ops-empty", state.supportFilter === "open" ? "The open queue is clear." : "No requests match this filter."));
     row.append(cell);
     elements.supportBody.append(row);
   } else {
@@ -323,7 +323,7 @@ function renderSupport() {
       const checkCell = el("td", "check");
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
-      checkbox.className = "ad-check";
+      checkbox.className = "ops-check";
       checkbox.checked = state.selectedSupport.has(request.id);
       checkbox.setAttribute("aria-label", `Select ${request.ticket_id}`);
       checkbox.addEventListener("change", () => {
@@ -332,18 +332,18 @@ function renderSupport() {
         updateBulkState();
       });
       checkCell.append(checkbox);
-      row.append(checkCell, el("td", "ad-ticket", request.ticket_id), el("td", "ad-type", request.type === "game_request" ? "Game request" : "Bug report"));
+      row.append(checkCell, el("td", "ops-ticket", request.ticket_id), el("td", "ops-type", request.type === "game_request" ? "Game request" : "Bug report"));
       const titleCell = el("td");
-      const title = el("div", "ad-table-title");
+      const title = el("div", "ops-table-title");
       title.append(el("strong", "", request.title || "Untitled report"), el("span", "", `${request.platform || "unknown"} / ${shortDate(request.created_at)}`));
       titleCell.append(title);
       row.append(titleCell);
       row.append(el("td", "", request.platform || "unknown"));
-      const status = el("span", "ad-status", request.status);
+      const status = el("span", "ops-status", request.status);
       status.dataset.status = request.status;
       row.append(el("td").appendChild(status).parentElement);
       const openCell = el("td");
-      const open = el("button", "ad-action-btn", "Open");
+      const open = el("button", "ops-action-btn", "Open");
       open.type = "button";
       open.addEventListener("click", () => openSupport(request.id));
       openCell.append(open);
@@ -370,7 +370,7 @@ function renderModeration() {
     const row = el("tr");
     const cell = el("td");
     cell.colSpan = 8;
-    cell.append(el("div", "ad-empty", "No community records have been created yet."));
+    cell.append(el("div", "ops-empty", "No community records have been created yet."));
     row.append(cell);
     elements.moderationBody.append(row);
     return;
@@ -381,18 +381,18 @@ function renderModeration() {
     row.dataset.banned = String(user.moderation_status === "banned");
 
     const runner = el("td");
-    const title = el("div", "ad-table-title");
+    const title = el("div", "ops-table-title");
     title.append(el("strong", "", user.display_name), el("span", "", `usr_${String(user.id).slice(4, 12)}`));
     runner.append(title);
     row.append(runner, el("td", "", user.platform || "Desktop"), el("td", "num", number(user.total_quests)), el("td", "num", number(user.total_orbs)), el("td", "num", number(user.active_days)));
     row.append(el("td", "", Number(user.flagged) === 1 ? "Review" : "Within bounds"));
-    const status = el("span", "ad-status", user.moderation_status === "banned" ? "banned" : "active");
+    const status = el("span", "ops-status", user.moderation_status === "banned" ? "banned" : "active");
     status.dataset.status = user.moderation_status === "banned" ? "banned" : "active";
     row.append(el("td").appendChild(status).parentElement);
 
     const actions = el("td");
-    const buttons = el("div", "ad-actions");
-    const ban = el("button", "ad-action-btn", user.moderation_status === "banned" ? "Restore" : "Ban");
+    const buttons = el("div", "ops-actions");
+    const ban = el("button", "ops-action-btn", user.moderation_status === "banned" ? "Restore" : "Ban");
     ban.type = "button";
     ban.addEventListener("click", () => {
       const action = user.moderation_status === "banned" ? "clear" : "ban";
@@ -405,7 +405,7 @@ function renderModeration() {
         () => moderate(user.id, action)
       );
     });
-    const reset = el("button", "ad-action-btn", "Reset");
+    const reset = el("button", "ops-action-btn", "Reset");
     reset.type = "button";
     reset.addEventListener("click", () => {
       confirmAction(
@@ -415,7 +415,7 @@ function renderModeration() {
         () => moderate(user.id, "reset")
       );
     });
-    const erase = el("button", "ad-action-btn ad-action-btn--danger", "Erase");
+    const erase = el("button", "ops-action-btn ops-action-btn--danger", "Erase");
     erase.type = "button";
     erase.addEventListener("click", () => {
       confirmAction(
@@ -438,7 +438,7 @@ function renderCatalog() {
   elements.catalogVerified.textContent = catalog?.verifiedAt ? `Verified ${shortDate(catalog.verifiedAt)}` : "Not verified this session";
   elements.catalogList.replaceChildren();
   for (const game of catalog?.games || []) {
-    const row = el("div", "ad-catalog-row");
+    const row = el("div", "ops-catalog-row");
     row.append(el("strong", "", game.name), el("span", "", game.category || "Uncategorized"), el("code", "", game.id), el("span", "", game.reward || "—"));
     elements.catalogList.append(row);
   }
@@ -511,8 +511,8 @@ function openSupport(id) {
   elements.supportDialogTitle.textContent = request.ticket_id;
   elements.supportDetail.replaceChildren();
   const add = (label, value) => {
-    const section = el("div", "ad-detail-section");
-    section.append(el("div", "ad-detail-label", label), el("div", "ad-detail-value", value || "—"));
+    const section = el("div", "ops-detail-section");
+    section.append(el("div", "ops-detail-label", label), el("div", "ops-detail-value", value || "—"));
     elements.supportDetail.append(section);
   };
   add("Request", request.title);
@@ -521,11 +521,11 @@ function openSupport(id) {
   add("Platform", `${request.platform || "unknown"} / ${request.arch || "unknown"}`);
   add("Created", shortDate(request.created_at));
   if (request.application_id) {
-    const section = el("div", "ad-detail-section");
-    section.append(el("div", "ad-detail-label", "Discord application ID"));
-    const row = el("div", "ad-copy-row");
+    const section = el("div", "ops-detail-section");
+    section.append(el("div", "ops-detail-label", "Discord application ID"));
+    const row = el("div", "ops-copy-row");
     row.append(el("code", "", request.application_id));
-    const copy = el("button", "ad-action-btn", "Copy");
+    const copy = el("button", "ops-action-btn", "Copy");
     copy.type = "button";
     copy.addEventListener("click", () => void copyText(request.application_id, "Application ID copied."));
     row.append(copy);
@@ -533,11 +533,11 @@ function openSupport(id) {
     elements.supportDetail.append(section);
   }
   if (request.executable_name) {
-    const section = el("div", "ad-detail-section");
-    section.append(el("div", "ad-detail-label", "Reported executable"));
-    const row = el("div", "ad-copy-row");
+    const section = el("div", "ops-detail-section");
+    section.append(el("div", "ops-detail-label", "Reported executable"));
+    const row = el("div", "ops-copy-row");
     row.append(el("code", "", request.executable_name));
-    const copy = el("button", "ad-action-btn", "Copy");
+    const copy = el("button", "ops-action-btn", "Copy");
     copy.type = "button";
     copy.addEventListener("click", () => void copyText(request.executable_name, "Executable copied."));
     row.append(copy);
@@ -641,11 +641,11 @@ function buildPalette(query) {
   state.paletteIndex = 0;
   elements.paletteList.replaceChildren();
   if (!state.paletteActions.length) {
-    elements.paletteList.append(el("div", "ad-empty", "No matching action."));
+    elements.paletteList.append(el("div", "ops-empty", "No matching action."));
     return;
   }
   state.paletteActions.forEach((action, index) => {
-    const option = el("button", "ad-palette-option");
+    const option = el("button", "ops-palette-option");
     option.type = "button";
     option.setAttribute("role", "option");
     option.dataset.active = String(index === state.paletteIndex);
@@ -658,7 +658,7 @@ function buildPalette(query) {
 }
 
 function selectPalette(index) {
-  const options = [...elements.paletteList.querySelectorAll(".ad-palette-option")];
+  const options = [...elements.paletteList.querySelectorAll(".ops-palette-option")];
   if (!options.length) return;
   state.paletteIndex = (index + options.length) % options.length;
   options.forEach((option, optionIndex) => {
@@ -930,7 +930,7 @@ const suiteState = {
 const byId = (id) => document.getElementById(id);
 
 sectionCopy.members = ["Members & telemetry", "Member directory."];
-sectionCopy.abuse = ["Abuse & bans", "Enforcement engine."];
+sectionCopy.abuse = ["Abuse & bans", "Bans & enforcement."];
 sectionCopy.audit = ["Audit log", "Immutable trail."];
 
 function memberStatus(member) {
@@ -942,7 +942,7 @@ function memberStatus(member) {
 }
 
 function textButton(label, onClick) {
-  const button = el("button", "ad-text-btn", label);
+  const button = el("button", "ops-text-btn", label);
   button.type = "button";
   button.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -977,7 +977,7 @@ function renderMembers() {
   const members = suiteState.members;
   if (members.length === 0) {
     const tr = el("tr");
-    const td = el("td", "ad-empty", "No members match the current filters.");
+    const td = el("td", "ops-empty", "No members match the current filters.");
     td.colSpan = 10;
     tr.append(td);
     body.append(tr);
@@ -987,26 +987,26 @@ function renderMembers() {
       selectCell(tr, member.id, suiteState.selected.has(member.id), `Select ${member.displayName}`);
       const status = memberStatus(member);
       const statusTd = el("td");
-      statusTd.append(el("span", `ad-status-badge ad-status-badge--${status.tone}`, status.label));
+      statusTd.append(el("span", `ops-status-badge ops-status-badge--${status.tone}`, status.label));
       tr.append(statusTd);
       const handleTd = el("td");
       handleTd.append(el("strong", "", member.displayName || "Runner"));
-      handleTd.append(el("span", "ad-mono ad-subtle", member.deviceHash ? `${member.deviceHash.slice(0, 12)}…` : "no hash"));
+      handleTd.append(el("span", "ops-mono ops-subtle", member.deviceHash ? `${member.deviceHash.slice(0, 12)}…` : "no hash"));
       tr.append(handleTd);
       const osTd = el("td");
       osTd.append(el("span", "", member.platform || "Desktop"));
-      osTd.append(el("span", "ad-mono ad-subtle", member.clientVersion || "unknown"));
+      osTd.append(el("span", "ops-mono ops-subtle", member.clientVersion || "unknown"));
       tr.append(osTd);
       tableCell(tr, number(member.totalOrbs), "num");
       const minutes = Number(member.totalMinutes) || 0;
-      tableCell(tr, `${Math.floor(minutes / 60)}h ${minutes % 60}m`, "num ad-mono");
+      tableCell(tr, `${Math.floor(minutes / 60)}h ${minutes % 60}m`, "num ops-mono");
       tableCell(tr, number(member.totalQuests), "num");
       const riskTd = el("td", "num");
       const risk = Number(member.riskScore) || 0;
-      riskTd.append(el("span", `ad-status-badge ad-status-badge--${risk >= 70 ? "danger" : risk >= 40 ? "warn" : "ok"}`, String(risk)));
+      riskTd.append(el("span", `ops-status-badge ops-status-badge--${risk >= 70 ? "danger" : risk >= 40 ? "warn" : "ok"}`, String(risk)));
       tr.append(riskTd);
-      tableCell(tr, shortDate(member.lastActiveAt || member.lastEventAt), "ad-mono");
-      const actions = el("td", "ad-actions-cell");
+      tableCell(tr, shortDate(member.lastActiveAt || member.lastEventAt), "ops-mono");
+      const actions = el("td", "ops-actions-cell");
       actions.append(textButton("Inspect", () => void openMember(member.id)));
       actions.append(textButton("Flag", () => confirmMemberAction(member.id, "flag", "Flag member", "Mark this member as flagged for manual review.", "Flag")));
       actions.append(textButton("Ban", () => quickBan(member.id)));
@@ -1118,8 +1118,8 @@ async function openMember(id) {
   const detailRoot = byId("member-detail");
   detailRoot.replaceChildren();
   const add = (label, value) => {
-    const section = el("div", "ad-detail-section");
-    section.append(el("div", "ad-detail-label", label), el("div", "ad-detail-value", value || "—"));
+    const section = el("div", "ops-detail-section");
+    section.append(el("div", "ops-detail-label", label), el("div", "ops-detail-value", value || "—"));
     detailRoot.append(section);
   };
   add("Public handle", member.displayName);
@@ -1138,18 +1138,18 @@ async function openMember(id) {
     add("Active bans", bans.map((ban) => `${ban.mode}${ban.expires_at ? ` until ${shortDate(ban.expires_at)}` : ""}`).join(", "));
   }
 
-  const timeline = el("div", "ad-detail-section");
-  timeline.append(el("div", "ad-detail-label", `Quest event timeline (${suiteState.events.length})`));
-  const list = el("div", "ad-timeline");
+  const timeline = el("div", "ops-detail-section");
+  timeline.append(el("div", "ops-detail-label", `Quest event timeline (${suiteState.events.length})`));
+  const list = el("div", "ops-timeline");
   if (suiteState.events.length === 0) {
-    list.append(el("div", "ad-empty", "No quest events recorded."));
+    list.append(el("div", "ops-empty", "No quest events recorded."));
   } else {
     suiteState.events.forEach((event) => {
-      const row = el("div", "ad-timeline-row");
+      const row = el("div", "ops-timeline-row");
       row.append(el("strong", "", event.game_name || "Quest"));
-      row.append(el("span", "ad-mono", `APP ${event.game_id || "0"}`));
+      row.append(el("span", "ops-mono", `APP ${event.game_id || "0"}`));
       row.append(el("span", "", `${event.duration_minutes}m / ${event.orbs_earned} orbs`));
-      row.append(el("span", "ad-mono ad-subtle", shortDate(event.completed_at)));
+      row.append(el("span", "ops-mono ops-subtle", shortDate(event.completed_at)));
       row.append(textButton("Revoke", () => void revokeEvent(event.id)));
       list.append(row);
     });
@@ -1219,24 +1219,24 @@ function renderAbuse() {
   bansBody.replaceChildren();
   if (suiteState.bans.length === 0) {
     const tr = el("tr");
-    const td = el("td", "ad-empty", "No bans recorded.");
+    const td = el("td", "ops-empty", "No bans recorded.");
     td.colSpan = 6;
     tr.append(td);
     bansBody.append(tr);
   } else {
     suiteState.bans.forEach((ban) => {
       const tr = el("tr");
-      tableCell(tr, ban.mode, "ad-mono");
+      tableCell(tr, ban.mode, "ops-mono");
       const target = el("td");
-      if (ban.device_hash) target.append(el("span", "ad-mono", `D:${ban.device_hash.slice(0, 14)}…`));
-      if (ban.network_hash) target.append(el("span", "ad-mono ad-subtle", `N:${ban.network_hash.slice(0, 14)}…`));
+      if (ban.device_hash) target.append(el("span", "ops-mono", `D:${ban.device_hash.slice(0, 14)}…`));
+      if (ban.network_hash) target.append(el("span", "ops-mono ops-subtle", `N:${ban.network_hash.slice(0, 14)}…`));
       tr.append(target);
       tableCell(tr, ban.reason);
-      tableCell(tr, ban.mode === "TEMP" ? shortDate(ban.expires_at) : ban.mode === "PERM" ? "Permanent" : "Silent", "ad-mono");
-      tableCell(tr, shortDate(ban.created_at), "ad-mono");
-      const actions = el("td", "ad-actions-cell");
+      tableCell(tr, ban.mode === "TEMP" ? shortDate(ban.expires_at) : ban.mode === "PERM" ? "Permanent" : "Silent", "ops-mono");
+      tableCell(tr, shortDate(ban.created_at), "ops-mono");
+      const actions = el("td", "ops-actions-cell");
       if (Number(ban.active) === 1) actions.append(textButton("Lift ban", () => void liftBan(ban.id)));
-      else actions.append(el("span", "ad-subtle", "lifted"));
+      else actions.append(el("span", "ops-subtle", "lifted"));
       tr.append(actions);
       bansBody.append(tr);
     });
@@ -1249,20 +1249,20 @@ function renderAbuse() {
   flagsBody.replaceChildren();
   if (suiteState.flags.length === 0) {
     const tr = el("tr");
-    const td = el("td", "ad-empty", "No abuse flags recorded.");
+    const td = el("td", "ops-empty", "No abuse flags recorded.");
     td.colSpan = 6;
     tr.append(td);
     flagsBody.append(tr);
   } else {
     suiteState.flags.forEach((flag) => {
       const tr = el("tr");
-      tableCell(tr, flag.kind, "ad-mono");
-      tableCell(tr, flag.user_id || "—", "ad-mono");
+      tableCell(tr, flag.kind, "ops-mono");
+      tableCell(tr, flag.user_id || "—", "ops-mono");
       tableCell(tr, flag.detail);
       tableCell(tr, String(flag.risk_score || 0), "num");
-      tableCell(tr, shortDate(flag.created_at), "ad-mono");
-      const actions = el("td", "ad-actions-cell");
-      if (Number(flag.resolved) === 1) actions.append(el("span", "ad-subtle", "resolved"));
+      tableCell(tr, shortDate(flag.created_at), "ops-mono");
+      const actions = el("td", "ops-actions-cell");
+      if (Number(flag.resolved) === 1) actions.append(el("span", "ops-subtle", "resolved"));
       else actions.append(textButton("Resolve", () => void resolveFlag(flag.id)));
       tr.append(actions);
       flagsBody.append(tr);
@@ -1276,7 +1276,7 @@ function renderAudit() {
   body.replaceChildren();
   if (suiteState.audit.length === 0) {
     const tr = el("tr");
-    const td = el("td", "ad-empty", "No audit entries yet.");
+    const td = el("td", "ops-empty", "No audit entries yet.");
     td.colSpan = 4;
     tr.append(td);
     body.append(tr);
@@ -1284,9 +1284,9 @@ function renderAudit() {
   }
   suiteState.audit.forEach((log) => {
     const tr = el("tr");
-    tableCell(tr, shortDate(log.created_at), "ad-mono");
-    tableCell(tr, log.action, "ad-mono");
-    tableCell(tr, log.target || "—", "ad-mono");
+    tableCell(tr, shortDate(log.created_at), "ops-mono");
+    tableCell(tr, log.action, "ops-mono");
+    tableCell(tr, log.target || "—", "ops-mono");
     tableCell(tr, log.detail || "—");
     body.append(tr);
   });

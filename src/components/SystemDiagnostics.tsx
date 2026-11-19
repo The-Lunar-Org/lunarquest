@@ -17,6 +17,15 @@ import { SystemDiagnosticInfo, DiscordClientReport, DiscordIpcStatus } from "../
 import { usePlatform } from "../platform/PlatformProvider";
 import { toErrorMessage } from "../lib/errors";
 import { Button } from "./ui/Button";
+import {
+  isLeaderboardOptedIn,
+  sendTelemetryHeartbeat,
+  getTelemetryLogs,
+  clearTelemetryLogs,
+  subscribeTelemetryLogs,
+  type TelemetryLogEntry,
+  LEADERBOARD_API_ORIGIN,
+} from "../lib/telemetry";
 
 interface SystemDiagnosticsProps {
   systemInfo: SystemDiagnosticInfo | null;
@@ -248,6 +257,24 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
       ).sort((a, b) => a - b),
     [clientReport, ipcStatus]
   );
+
+  const [telemetryLogs, setTelemetryLogs] = useState<TelemetryLogEntry[]>(() => getTelemetryLogs());
+  const [isPingingTelemetry, setIsPingingTelemetry] = useState(false);
+
+  useEffect(() => {
+    return subscribeTelemetryLogs((nextLogs) => {
+      setTelemetryLogs(nextLogs);
+    });
+  }, []);
+
+  const handlePingTelemetry = async () => {
+    setIsPingingTelemetry(true);
+    try {
+      await sendTelemetryHeartbeat();
+    } finally {
+      setIsPingingTelemetry(false);
+    }
+  };
   const socketReady = ipcReady || availableSlots.length > 0;
   const [isPinging, setIsPinging] = useState(false);
   const [scanningSlot, setScanningSlot] = useState(0);
@@ -634,6 +661,99 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
             </span>
           ))}
           <span className="ml-auto">Read-only detection / no token access</span>
+        </div>
+      </section>
+
+      <section className="surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
+          <div className="flex items-center gap-2">
+            <Radio className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
+            <h2 className="text-[11px] font-semibold text-[var(--text-primary)]">Edge telemetry & ingestion</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className={`rounded border px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] ${
+                isLeaderboardOptedIn()
+                  ? "border-[color-mix(in_srgb,var(--success)_35%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_10%,transparent)] text-[var(--success)]"
+                  : "border-[var(--border-subtle)] text-[var(--text-tertiary)]"
+              }`}
+            >
+              {isLeaderboardOptedIn() ? "Opted in · Ingestion active" : "Local only · Ingestion dormant"}
+            </span>
+            <Button
+              variant="secondary"
+              compact
+              onClick={handlePingTelemetry}
+              disabled={isPingingTelemetry || !isLeaderboardOptedIn()}
+              className="h-6 gap-1 px-2 text-[9px]"
+            >
+              <RefreshCw className={`h-2.5 w-2.5 ${isPingingTelemetry ? "animate-spin" : ""}`} />
+              Ping edge
+            </Button>
+            {telemetryLogs.length > 0 && (
+              <Button
+                variant="ghost"
+                compact
+                onClick={clearTelemetryLogs}
+                className="h-6 px-2 text-[9px] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
+              >
+                Clear log
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {telemetryLogs.some((l) => !l.ok) && (
+          <div className="flex items-center gap-2 border-b border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] px-4 py-2 text-[10px] text-[var(--danger)]">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            <span>Telemetry notice: Recent ingestion dispatch encountered a non-2xx edge response. Check D1 and network status below.</span>
+          </div>
+        )}
+
+        <div className="divide-y divide-[var(--border-subtle)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 font-mono text-[9px] text-[var(--text-tertiary)]">
+            <span>Origin: <span className="text-[var(--text-secondary)]">{LEADERBOARD_API_ORIGIN}</span></span>
+            <span>Buffered logs: <span className="text-[var(--text-secondary)]">{telemetryLogs.length}</span></span>
+          </div>
+
+          {telemetryLogs.length === 0 ? (
+            <div className="px-4 py-4 text-center font-mono text-[9.5px] text-[var(--text-tertiary)]">
+              No edge telemetry dispatches recorded in this session.
+            </div>
+          ) : (
+            <div className="max-h-48 overflow-y-auto divide-y divide-[var(--border-subtle)] font-mono text-[9.5px]">
+              {telemetryLogs.map((log) => (
+                <div key={log.id} className="flex items-center justify-between gap-3 px-4 py-2 hover:bg-[var(--surface-hover)]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`inline-block h-1.5 w-1.5 rounded-full shrink-0 ${
+                        log.ok ? "bg-[var(--success)]" : "bg-[var(--danger)]"
+                      }`}
+                    />
+                    <span className="font-semibold text-[var(--text-secondary)]">{log.method}</span>
+                    <span className="truncate text-[var(--text-primary)]">{log.endpoint}</span>
+                    {log.detail && (
+                      <span className="truncate text-[var(--text-tertiary)]">({log.detail})</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[8.5px] font-semibold ${
+                        log.ok
+                          ? "bg-[color-mix(in_srgb,var(--success)_15%,transparent)] text-[var(--success)]"
+                          : "bg-[color-mix(in_srgb,var(--danger)_15%,transparent)] text-[var(--danger)]"
+                      }`}
+                    >
+                      {log.status}
+                    </span>
+                    <span className="text-[8px] text-[var(--text-tertiary)]">
+                      {new Date(log.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

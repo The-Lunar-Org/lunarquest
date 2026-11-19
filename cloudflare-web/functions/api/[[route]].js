@@ -1171,6 +1171,92 @@ export async function onRequest(context) {
       );
     }
 
+    if ((path === "telemetry/heartbeat" || path === "telemetry/register") && request.method === "POST") {
+      const ipHash = await hashClientIp(request, env);
+      if (!(await checkRateLimit(db, ipHash, "telemetry_heartbeat", 30, 300))) {
+        return jsonResponse({ success: false, error: "Rate limit exceeded." }, 429, origin);
+      }
+
+      const shielded = await readShieldedJson(request, 4096);
+      if (shielded.error) {
+        return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
+      }
+      const payload = shielded.payload;
+      if (payload?.hasOptedIn !== true) {
+        return jsonResponse({ success: false, error: "Explicit consent is required." }, 400, origin);
+      }
+
+      const deviceId = cleanText(payload?.deviceId, 128);
+      const erasureToken = cleanText(payload?.erasureToken, 128);
+      const handle = cleanHandle(payload?.username);
+      const platform = cleanText(payload?.platform, 32) || "Desktop";
+      const clientVersion = cleanText(payload?.clientVersion, 24) || "unknown";
+
+      if (deviceId.length < 16 || erasureToken.length < 16 || handle.length < 2) {
+        return jsonResponse({ success: false, error: "Required fields are missing or invalid." }, 400, origin);
+      }
+
+      const flags = await getSystemFlags(db);
+      if (flags.pauseIngestion) {
+        return jsonResponse({ success: false, error: "Leaderboard ingestion is paused." }, 503, origin);
+      }
+
+      const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
+      const erasureHash = await sha256Hex(`${erasureToken}:${env.HASH_PEPPER}`);
+      const networkHash = ipHash;
+      const userId = `usr_${deviceHash.slice(0, 24)}`;
+      const now = new Date().toISOString();
+
+      const ban = await findActiveBan(db, { deviceHash, networkHash });
+      if (ban) {
+        if (ban.mode === "SHADOW") {
+          return jsonResponse({ success: true, message: "Heartbeat recorded.", userId }, 200, origin);
+        }
+        return jsonResponse({ success: false, error: "Device is banned." }, 403, origin);
+      }
+
+      const moderated = await db
+        .prepare("SELECT status FROM leaderboard_moderation WHERE user_id = ?")
+        .bind(userId)
+        .first();
+      if (moderated?.status === "banned") {
+        return jsonResponse({ success: false, error: "Runner is suspended." }, 403, origin);
+      }
+
+      await db
+        .prepare(
+          `INSERT INTO community_users
+            (id, device_hash, erasure_hash, display_name, platform, client_version, total_quests, total_minutes, total_orbs, favorite_game, opt_in_at, last_active_at)
+           VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, 'General Quests', ?, ?)
+           ON CONFLICT(device_hash) DO UPDATE SET
+             erasure_hash = CASE WHEN community_users.erasure_hash = '' THEN excluded.erasure_hash ELSE community_users.erasure_hash END,
+             display_name = excluded.display_name,
+             platform = excluded.platform,
+             client_version = excluded.client_version,
+             last_active_at = excluded.last_active_at`
+        )
+        .bind(userId, deviceHash, erasureHash, handle, platform, clientVersion, now, now)
+        .run();
+
+      const ts = Date.now();
+      await db
+        .prepare(
+          `INSERT INTO member_telemetry
+            (user_id, device_hash, network_hash, risk_score, flagged, last_event_at, last_event_ts, orbs_1h, orbs_window_start, updated_at)
+           VALUES (?, ?, ?, 0, 0, ?, ?, 0, ?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET
+             device_hash = excluded.device_hash,
+             network_hash = excluded.network_hash,
+             last_event_at = excluded.last_event_at,
+             last_event_ts = excluded.last_event_ts,
+             updated_at = excluded.updated_at`
+        )
+        .bind(userId, deviceHash, networkHash, now, ts, ts, now)
+        .run();
+
+      return jsonResponse({ success: true, message: "Heartbeat recorded.", userId }, 200, origin);
+    }
+
     if (path === "telemetry/quest-complete" && request.method === "POST") {
       const ipHash = await hashClientIp(request, env);
       if (!(await checkRateLimit(db, ipHash, "telemetry", 8, 600))) {

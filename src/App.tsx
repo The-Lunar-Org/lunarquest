@@ -23,6 +23,7 @@ import { QuestCatalog, type QueueState } from "./components/QuestCatalog";
 import { AppShell } from "./components/shell/AppShell";
 import type { SettingsSection } from "./components/shell/SettingsDialog";
 import { ToastViewport, useToasts } from "./components/ui/Toast";
+import { isLeaderboardOptedIn, sendTelemetryHeartbeat } from "./lib/telemetry";
 
 // Secondary views and heavy dialogs are split into their own chunks and fetched on demand.
 const ActiveQuestBar = lazy(() =>
@@ -591,6 +592,10 @@ export const App: React.FC = () => {
     void refreshIpcStatus();
     void refreshIpcFallback();
     void refreshDiscordStatus();
+
+    if (isLeaderboardOptedIn()) {
+      void sendTelemetryHeartbeat();
+    }
 
     invoke<boolean>("check_onboarding_accepted")
       .then((accepted) => {

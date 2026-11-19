@@ -22,6 +22,63 @@ export interface SafeQuestReportPayload {
   erasureToken?: string;
 }
 
+export interface TelemetryLogEntry {
+  id: string;
+  timestamp: string;
+  endpoint: string;
+  method: string;
+  status: number | "ERR";
+  ok: boolean;
+  message: string;
+  detail?: string;
+}
+
+const telemetryLogs: TelemetryLogEntry[] = [];
+type TelemetryListener = (logs: TelemetryLogEntry[]) => void;
+const telemetryListeners = new Set<TelemetryListener>();
+
+export function getTelemetryLogs(): TelemetryLogEntry[] {
+  return [...telemetryLogs];
+}
+
+export function addTelemetryLog(entry: Omit<TelemetryLogEntry, "id" | "timestamp">): TelemetryLogEntry {
+  const fullEntry: TelemetryLogEntry = {
+    ...entry,
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    timestamp: new Date().toISOString(),
+  };
+  telemetryLogs.unshift(fullEntry);
+  if (telemetryLogs.length > 50) {
+    telemetryLogs.pop();
+  }
+  telemetryListeners.forEach((listener) => {
+    try {
+      listener(getTelemetryLogs());
+    } catch {
+      // ignore
+    }
+  });
+  return fullEntry;
+}
+
+export function clearTelemetryLogs(): void {
+  telemetryLogs.length = 0;
+  telemetryListeners.forEach((listener) => {
+    try {
+      listener([]);
+    } catch {
+      // ignore
+    }
+  });
+}
+
+export function subscribeTelemetryLogs(listener: TelemetryListener): () => void {
+  telemetryListeners.add(listener);
+  return () => {
+    telemetryListeners.delete(listener);
+  };
+}
+
 /**
  * Canonical leaderboard API origin. Every surface (desktop app, leaderboard site, admin) must use
  * this same Pages Functions deployment so all reads/writes hit the same D1 database. A host page
@@ -84,8 +141,77 @@ export function setLeaderboardOptIn(enabled: boolean, handle?: string): void {
     if (handle) {
       localStorage.setItem(STORAGE_HANDLE_KEY, handle.trim().slice(0, 32));
     }
+    if (enabled) {
+      void sendTelemetryHeartbeat();
+    }
   } catch (err) {
     console.error("Failed to update opt-in state:", err);
+  }
+}
+
+export async function sendTelemetryHeartbeat(
+  apiUrl: string = `${LEADERBOARD_API_ORIGIN}/api/telemetry/heartbeat`
+): Promise<{ success: boolean; message: string; status?: number }> {
+  if (!isLeaderboardOptedIn()) {
+    return {
+      success: false,
+      message: "Telemetry skipped: User has not opted into the public community leaderboard."
+    };
+  }
+
+  const payload = {
+    deviceId: getDeviceId(),
+    erasureToken: getErasureToken(),
+    hasOptedIn: true,
+    username: getSavedHandle(),
+    platform: typeof navigator !== "undefined" && navigator.platform ? navigator.platform : "Desktop",
+    clientVersion: "1.8.1"
+  };
+
+  try {
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    const result = (await response.json().catch(() => ({}))) as {
+      success?: boolean;
+      message?: string;
+      error?: string;
+      userId?: string;
+    };
+    const ok = response.ok && Boolean(result.success);
+    const message = result.message || result.error || (ok ? "Heartbeat registered." : `HTTP ${response.status}`);
+
+    addTelemetryLog({
+      endpoint: "/api/telemetry/heartbeat",
+      method: "POST",
+      status: response.status,
+      ok,
+      message,
+      detail: ok ? `User registered (${result.userId || "ok"})` : `Failed: ${message}`,
+    });
+
+    return {
+      success: ok,
+      message,
+      status: response.status
+    };
+  } catch (err: any) {
+    const errorMsg = err?.message || "Network request failed";
+    addTelemetryLog({
+      endpoint: "/api/telemetry/heartbeat",
+      method: "POST",
+      status: "ERR",
+      ok: false,
+      message: errorMsg,
+      detail: "Endpoint unreachable or fetch failed",
+    });
+    return {
+      success: false,
+      message: errorMsg
+    };
   }
 }
 
@@ -227,15 +353,33 @@ export async function reportQuestCompletionSafely(
       throw new Error(result.error || `HTTP ${response.status}`);
     }
 
+    addTelemetryLog({
+      endpoint: "/api/telemetry/quest-complete",
+      method: "POST",
+      status: response.status,
+      ok: true,
+      message: result.message || "Quest broadcast successfully.",
+      detail: `${payload.gameName} · ${payload.orbsEarned || 0} orbs`,
+    });
+
     return {
       success: true,
       message: result.message || "Quest broadcast successfully."
     };
   } catch (error: any) {
-    console.warn("[LunarQuest Telemetry] Notice:", error.message);
+    const errorMsg = error?.message || "Failed to broadcast quest";
+    console.warn("[LunarQuest Telemetry] Notice:", errorMsg);
+    addTelemetryLog({
+      endpoint: "/api/telemetry/quest-complete",
+      method: "POST",
+      status: "ERR",
+      ok: false,
+      message: errorMsg,
+      detail: "Non-2xx response or network failure",
+    });
     return {
       success: false,
-      message: error.message
+      message: errorMsg
     };
   }
 }
