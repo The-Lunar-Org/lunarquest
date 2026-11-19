@@ -8,6 +8,14 @@ dist/
 dist-runners/
 dist-release/
 release-assets/
+*.dmg
+*.exe
+*.msi
+*.deb
+*.rpm
+*.AppImage
+*.sig
+!src-tauri/resources/lunarquest-runner-windows.exe
 cloudflare-web/sites/main/releases/*.dmg
 cloudflare-web/sites/main/releases/*.exe
 cloudflare-web/sites/main/releases/*.msi

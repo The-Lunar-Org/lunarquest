@@ -24,7 +24,9 @@
       }
     ],
     "security": {
-      "capabilities": ["default"],
+      "capabilities": [
+        "default"
+      ],
       "freezePrototype": true,
       "dangerousDisableAssetCspModification": false,
       "headers": {
@@ -40,7 +42,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDYzMUJEQjNCRTgxOTZDMDcKUldRSGJCbm9POXNiWThlejJyYlEwaDdtN3U0emR4WlZlVEp4YUFzR1NJSlA3T0kyV3p1WDlNZ3UK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI5MEFFQjNERDMyRUIyQTEKUldTaHNpN1RQZXNLS2VoaE5Wc2hUVUFYL21HaEtxbFRZZ0ZkUjRIY2Rqd2lZQUx4eFJHS25WVUUK",
       "endpoints": [
         "https://lunarquest.pages.dev/releases/latest.json",
         "https://lunarquest.pages.dev/api/update?platform={{target}}&version={{current_version}}"
@@ -55,7 +57,7 @@
     "category": "Utility",
     "shortDescription": "Run Discord quests without installing the game.",
     "longDescription": "LunarQuest is a local-first desktop companion that runs lightweight native game runners and writes local Discord IPC presence on macOS, Windows, and Linux. No tokens, no game downloads, no cloud account.",
-    "copyright": "Copyright © 2026 Project Lunar Contributors",
+    "copyright": "Copyright \u00a9 2026 Project Lunar Contributors",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
