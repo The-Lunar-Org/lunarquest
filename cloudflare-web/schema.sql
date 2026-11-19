@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS system_state (
   value TEXT NOT NULL
 );
 
-INSERT OR IGNORE INTO system_state (key, value) VALUES ('leaderboard_status', 'in_build');
+INSERT OR IGNORE INTO system_state (key, value) VALUES ('leaderboard_status', 'live');
 
 CREATE TABLE IF NOT EXISTS rate_limits (
   rate_key TEXT PRIMARY KEY,

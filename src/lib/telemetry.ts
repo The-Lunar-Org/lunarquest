@@ -8,6 +8,8 @@
  * 3. Transmits ONLY safe, non-sensitive public gameplay metadata.
  */
 
+import { CURRENT_VERSION } from "../data/changelog";
+
 export interface SafeQuestReportPayload {
   username: string;
   avatarBadge?: string;
@@ -165,7 +167,7 @@ export async function sendTelemetryHeartbeat(
     hasOptedIn: true,
     username: getSavedHandle(),
     platform: typeof navigator !== "undefined" && navigator.platform ? navigator.platform : "Desktop",
-    clientVersion: "1.8.1"
+    clientVersion: CURRENT_VERSION
   };
 
   try {
@@ -342,6 +344,7 @@ export async function reportQuestCompletionSafely(
       },
       body: JSON.stringify({
         ...payload,
+        clientVersion: payload.clientVersion || CURRENT_VERSION,
         deviceId: getDeviceId(),
         erasureToken: getErasureToken(),
         hasOptedIn: true

@@ -9,6 +9,9 @@ const ALLOWED_ORIGINS = [
   "http://localhost:8788",
   "tauri://localhost",
   "https://tauri.localhost",
+  "http://tauri.localhost",
+  "http://ipc.localhost",
+  "https://ipc.localhost",
 ];
 
 const ADMIN_SESSION_COOKIE = "__Host-lq_admin_sess";
@@ -204,8 +207,12 @@ async function sha256Hex(value) {
 }
 
 async function getLeaderboardStatus(db) {
-  const row = await db.prepare("SELECT value FROM system_state WHERE key = ?").bind("leaderboard_status").first();
-  return row?.value === "live" ? "live" : "in_build";
+  try {
+    const row = await db.prepare("SELECT value FROM system_state WHERE key = ?").bind("leaderboard_status").first();
+    return row?.value || "live";
+  } catch {
+    return "live";
+  }
 }
 
 async function checkRateLimit(db, ipHash, scope, limit, windowSeconds) {
