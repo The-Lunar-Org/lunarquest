@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.8.3";
+export const CURRENT_VERSION = "1.8.4";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.8.4",
+    title: "Official Valorant Presence Alignment, Crisp Hairline Brand Emblem & Background System Tray",
+    date: "November 19, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Aligned Valorant Rich Presence with official Riot Games styling featuring 1-click Official Red Emblem squircle artwork, authentic match detail formatting, and suppression of Discord's storefront download buttons. Restored the razor-sharp hairline architectural geometric crescent brand mark, and integrated native background System Tray minimization during active LARP broadcasts.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "Official Valorant Red Emblem squircle artwork toggle and authentic Riot presence formatting (Competitive (Haven) 0 - 1 with squad size 👥 2 of 5).",
+      },
+      {
+        type: "feat",
+        description:
+          "Suppressed Discord's auto-injected storefront Download button on user profile cards for authentic gameplay presence.",
+      },
+      {
+        type: "ui",
+        description:
+          "Restored crisp hairline architectural geometric crescent brand mark across sidebar, titlebar, and web components.",
+      },
+      {
+        type: "feat",
+        description:
+          "Native background System Tray support: closing the window during an active LARP broadcast minimizes to tray to keep presence alive.",
+      },
+    ],
+  },
   {
     version: "1.8.3",
     title: "Dynamic Match Progression, Rank Badge Migration & Updater Direct Fallback",
     date: "November 19, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Integrated dynamic match progression and round simulation into LARP Studio with realistic scoring, automatic map rotation across the active competitive pool, and leaf preview clocks. Automatically cleans and migrates legacy rainbow rank badges in local state to authentic Radiant rank emblems, guarantees Discord IPC tooltip presence for external assets, and adds 1-click direct installer recovery for clients updating across minisign key transitions.",
     highlights: [

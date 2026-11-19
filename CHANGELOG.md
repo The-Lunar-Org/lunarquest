@@ -30,10 +30,20 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
  * `1.8.1` (Auto-updater CDN resiliency and blank viewport rendering fix)
  * `1.8.2` (Valorant Dynamic Matchmaker, live Riot lockfile sync, authentic map splash & rank badge assets, and expanded curated presets)
  * `1.8.3` (Dynamic Match Simulation Engine, authentic rank badge migration, Discord IPC asset guarantees, and updater direct-download fallback)
+ * `1.8.4` (Official Valorant Presence Alignment, Crisp Hairline Brand Emblem & Background System Tray)
 
 ---
 
-## [1.8.3] - 2026-11-19 (Current Release)
+## [1.8.4] - 2026-11-19 (Current Release)
+### Features & Architecture
+- **Official Valorant Red Emblem & Presence Alignment**: Added dedicated 1-click **Official Emblem (Red)** squircle icon option matching genuine Riot client Discord RPC, alongside scenic map splashes. Formatted stage details to authentic Riot strings (`Competitive (Haven) 0 - 1` with squad size `👥 2 of 5`). [FEAT]
+- **Suppressed Storefront Download Button**: Configured presence parameters (`statusDisplayType: 2`) to eliminate Discord's auto-injected storefront "Download" button on user profile cards for pure, authentic gameplay presence. [FEAT]
+- **Crisp Razor-Sharp Architectural Brand Mark**: Restored the razor-sharp hairline architectural geometric lunar crescent (`32x32` vector hex-frame, waxing crescent, and guiding star) across the desktop sidebar, titlebar, and web components, eliminating pixelated solid black squares at small scales. [UI]
+- **Background System Tray Integration**: Enabled Tauri v2 `tray-icon`. When a LARP broadcast or native runner game is active, closing the window automatically minimizes LunarQuest to the system tray so game presence continues running uninterrupted in the background. Includes a tray context menu ("Open LunarQuest", "Stop Active Broadcast", "Quit"). [FEAT]
+
+---
+
+## [1.8.3] - 2026-11-19
 ### Features & Architecture
 - **Dynamic Match Progression Engine**: Added an active match simulation loop in LARP Studio. Matches cycle realistically through phases (`Queue` → `Agent Select` → `In Game` → `Post Game` → `Queue`) with progressive round-by-round score tracking (Round 1 `1 - 0` through Match Point `12 - 10` to `13 - 10`) and automatic map rotation across the competitive pool (Ascent, Sunset, Abyss, Bind, Haven, Split, Lotus). Includes pacing selection ("Fast Showcase" ~18s vs "Realistic" ~95s per round) and manual round skip. [FEAT]
 - **Authentic Rank Badge State Migration**: Automatically cleans and upgrades legacy cached profiles and saved vaults in `localStorage`, replacing the old rainbow gradient image (`photo-1579546929518-9e396f3cc809`) with official high-resolution Radiant and competitive rank emblems. [FEAT]
