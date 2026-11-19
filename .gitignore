@@ -22,6 +22,8 @@ cloudflare-web/sites/main/releases/*.msi
 cloudflare-web/sites/main/releases/*.deb
 cloudflare-web/sites/main/releases/*.rpm
 cloudflare-web/sites/main/releases/*.AppImage
+cloudflare-web/sites/main/releases/*.tar.gz
+cloudflare-web/sites/main/releases/*.zip
 **/target/
 .next/
 out/
