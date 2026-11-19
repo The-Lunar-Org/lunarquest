@@ -9,6 +9,8 @@ import { recordLocalCompletion } from "../lib/ledger";
 import { formatDuration } from "../lib/games";
 import { CURRENT_VERSION } from "../data/changelog";
 import { Button } from "./ui/Button";
+import { MutedQuestAdSlot } from "./MutedQuestAdSlot";
+import { LEADERBOARD_API_ORIGIN } from "../lib/telemetry";
 
 interface ActiveQuestBarProps {
   activeGames: ActiveGameRecord[];
@@ -177,6 +179,23 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
   questDurationSeconds = 17 * 60 + 30,
   orbsFor,
 }) => {
+  const [adsEnabled, setAdsEnabled] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    fetch(`${LEADERBOARD_API_ORIGIN}/api/stats`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (isMounted && data?.adsEnabled) {
+          setAdsEnabled(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   if (activeGames.length === 0) return null;
 
   return (
@@ -205,6 +224,7 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
           orbs={orbsFor ? orbsFor(game.app_id) : 0}
         />
       ))}
+      {adsEnabled && <MutedQuestAdSlot />}
     </div>
   );
 };

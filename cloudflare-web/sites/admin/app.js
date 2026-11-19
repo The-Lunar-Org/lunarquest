@@ -1122,8 +1122,10 @@ async function openMember(id) {
     section.append(el("div", "ops-detail-label", label), el("div", "ops-detail-value", value || "—"));
     detailRoot.append(section);
   };
+  add("Unique machine username", member.username || member.displayName);
   add("Public handle", member.displayName);
   add("Device hash (salted)", member.deviceHash);
+  add("Hardware ban enforcement", member.hwidHash ? `LOCKED (HWID: ${member.hwidHash.slice(0, 12)}…)` : member.hwidChallengePending ? "CHALLENGE PENDING" : "Clean / Active");
   add("Network hash (ephemeral)", member.networkHash || "not recorded");
   add("OS / client", `${member.platform || "Desktop"} / ${member.clientVersion || "unknown"}`);
   add("Risk score", `${Number(member.riskScore) || 0} / 100`);
@@ -1159,6 +1161,7 @@ async function openMember(id) {
 
   const actions = byId("member-actions");
   actions.replaceChildren();
+  actions.append(textButton("Issue Hardware Ban", () => confirmMemberAction(member.id, "hwid_ban", "Issue Hardware Ban", "Deploy an on-demand hardware verification challenge to this runner's machine. The client will compute a salted hardware hash, acknowledge the ban ledger, and lock desktop execution.", "Issue HWID Ban")));
   actions.append(textButton("Sanitize Offensive Handle", () => void memberAction("sanitize")));
   actions.append(textButton("Reset Stats to 0", () => confirmMemberAction(member.id, "reset", "Reset stats", "Zero totals and delete all quest events for this member.", "Reset")));
   actions.append(textButton("Recalculate Verified Totals", () => void memberAction("recalculate")));
@@ -1298,9 +1301,13 @@ function updateKillSwitches() {
   const pause = byId("ks-pause-ingestion");
   const support = byId("ks-pause-support");
   const strict = byId("ks-strict-shadow");
+  const ads = byId("ks-ads-enabled");
+  const threshold = byId("ks-ad-threshold");
   if (pause) pause.checked = Boolean(config.pauseIngestion);
   if (support) support.checked = Boolean(config.pauseSupport);
   if (strict) strict.checked = Boolean(config.strictAutoShadowban);
+  if (ads) ads.checked = Boolean(config.adsEnabled);
+  if (threshold) threshold.value = String(config.adActivationUserThreshold || 10000);
   const statePill = byId("killswitch-state");
   if (statePill) statePill.textContent = config.pauseIngestion ? "Ingestion locked" : "Live";
 }
@@ -1526,6 +1533,12 @@ byId("ks-pause-support")?.addEventListener("change", (event) =>
 );
 byId("ks-strict-shadow")?.addEventListener("change", (event) =>
   void applyConfig({ strictAutoShadowban: event.target.checked }, event.target.checked ? "Strict auto-shadowban enabled." : "Strict auto-shadowban disabled.")
+);
+byId("ks-ads-enabled")?.addEventListener("change", (event) =>
+  void applyConfig({ adsEnabled: event.target.checked }, event.target.checked ? "Sponsored mini-ad slot enabled." : "Sponsored mini-ad slot disabled.")
+);
+byId("ks-ad-threshold")?.addEventListener("change", (event) =>
+  void applyConfig({ adActivationUserThreshold: Number(event.target.value) || 0 }, "Ad activation runner threshold updated.")
 );
 
 async function init() {

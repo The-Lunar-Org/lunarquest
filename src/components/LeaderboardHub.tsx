@@ -31,6 +31,8 @@ import {
   isLeaderboardOptedIn,
   LEADERBOARD_API_ORIGIN,
   setLeaderboardOptIn,
+  getMachineUsername,
+  updateMachineUsername,
 } from "../lib/telemetry";
 import { ErasurePanel } from "./ErasurePanel";
 import { Button } from "./ui/Button";
@@ -56,6 +58,7 @@ type SortBy = "quests" | "orbs" | "minutes";
 interface RawLeaderboardUser {
   id?: string;
   display_name?: string;
+  username?: string;
   total_quests?: number;
   total_minutes?: number;
   total_orbs?: number;
@@ -97,7 +100,9 @@ export const LeaderboardHub: React.FC = () => {
   const [showPrivacyTray, setShowPrivacyTray] = useState(false);
   const [optedIn, setOptedIn] = useState(isLeaderboardOptedIn);
   const [consentChecked, setConsentChecked] = useState(isLeaderboardOptedIn);
-  const [handle, setHandle] = useState(getSavedHandle);
+  const [handle, setHandle] = useState(getMachineUsername);
+  const [handleError, setHandleError] = useState<string | null>(null);
+  const [isSavingHandle, setIsSavingHandle] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   // Local ledger state
@@ -120,10 +125,22 @@ export const LeaderboardHub: React.FC = () => {
     flashSaved();
   };
 
-  const saveHandle = (event: React.FormEvent) => {
+  const saveHandle = async (event: React.FormEvent) => {
     event.preventDefault();
-    setLeaderboardOptIn(optedIn, handle);
-    flashSaved();
+    setHandleError(null);
+    setIsSavingHandle(true);
+    try {
+      const res = await updateMachineUsername(handle);
+      if (!res.success) {
+        setHandleError(res.error || "Failed to update handle");
+      } else {
+        setLeaderboardOptIn(optedIn, handle);
+        flashSaved();
+        void fetchEdgeLeaderboard();
+      }
+    } finally {
+      setIsSavingHandle(false);
+    }
   };
 
   const fetchEdgeLeaderboard = async () => {
@@ -146,10 +163,8 @@ export const LeaderboardHub: React.FC = () => {
           if (leaderboardData.success && Array.isArray(leaderboardData.users)) {
             const mappedUsers: LeaderboardUser[] = leaderboardData.users.map((user) => ({
               id: String(user.id ?? ""),
-              displayName: String(user.display_name || "Astronaut Runner")
+              displayName: String(user.username || user.display_name || "Astronaut Runner")
                 .replace(/#\d+$/, "")
-                .replace(/[_-]([a-zA-Z0-9]+)$/, " $1")
-                .replace(/([a-z])([A-Z])/g, "$1 $2")
                 .trim(),
               totalQuests: Number(user.total_quests) || 0,
               totalMinutes: Number(user.total_minutes) || 0,
@@ -368,23 +383,31 @@ export const LeaderboardHub: React.FC = () => {
               ) : (
                 <form onSubmit={saveHandle} className="space-y-1.5">
                   <label className="text-[10px] text-[var(--text-tertiary)]">
-                    Public Handle (Visible on Global Rankings)
+                    Machine Username (Unique on Global Rankings)
                   </label>
                   <div className="flex gap-2">
                     <Input
                       value={handle}
-                      onChange={(event) => setHandle(event.target.value)}
-                      maxLength={32}
+                      onChange={(event) => {
+                        setHandle(event.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""));
+                        setHandleError(null);
+                      }}
+                      maxLength={24}
                       className="font-mono text-[11px]"
-                      placeholder="Astronaut#1337"
+                      placeholder="lunar-xxxx"
                     />
-                    <Button type="submit" compact>
-                      Save
+                    <Button type="submit" compact disabled={isSavingHandle}>
+                      {isSavingHandle ? "Saving…" : "Save"}
                     </Button>
                   </div>
+                  {handleError && (
+                    <p className="font-mono text-[9px] text-[var(--danger)]">
+                      {handleError}
+                    </p>
+                  )}
                   {saveSuccess && (
                     <p className="flex items-center gap-1 font-mono text-[9px] text-[var(--success)]">
-                      <CheckCircle2 className="h-3 w-3" /> Handle updated and broadcasted.
+                      <CheckCircle2 className="h-3 w-3" /> Machine username registered &amp; synced with edge.
                     </p>
                   )}
                 </form>
@@ -512,21 +535,21 @@ export const LeaderboardHub: React.FC = () => {
               {/* Silver #2 */}
               {podiumTop3[1] && (
                 <div
-                  className="surface-card relative overflow-hidden rounded-[var(--control-radius)] border border-slate-700/50 p-4 transition-all hover:border-slate-500/60"
+                  className="surface-card relative overflow-hidden rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-4 transition-all hover:border-[var(--border-strong)]"
                   data-spotlight
                 >
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 rounded-full bg-slate-800/80 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-300 border border-slate-600/40">
-                      <Medal className="h-3.5 w-3.5 text-slate-300" />
-                      RANK #2
+                    <span className="flex items-center gap-1.5 rounded-full bg-[var(--surface-sunken)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+                      <Medal className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                      RANK 02
                     </span>
                     <span className="rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8px] uppercase text-[var(--text-tertiary)]">
                       {podiumTop3[1].platform}
                     </span>
                   </div>
                   <div className="mt-3">
-                    <h3 className="truncate text-[14px] font-semibold text-[var(--text-primary)]">
-                      {podiumTop3[1].displayName}
+                    <h3 className="truncate font-mono text-[14px] font-semibold text-[var(--text-primary)]">
+                      @{podiumTop3[1].displayName}
                     </h3>
                     <p className="truncate text-[10px] text-[var(--text-tertiary)] mt-0.5">
                       {podiumTop3[1].favoriteGame}
@@ -536,8 +559,8 @@ export const LeaderboardHub: React.FC = () => {
                     <span className="text-[var(--text-secondary)]">
                       <strong className="text-[var(--text-primary)]">{podiumTop3[1].totalQuests}</strong> quests
                     </span>
-                    <span className="flex items-center gap-1 text-purple-300 font-semibold">
-                      <Sparkles className="h-3 w-3 text-purple-400" />
+                    <span className="flex items-center gap-1 text-[var(--text-primary)] font-medium">
+                      <Sparkles className="h-3 w-3 text-[var(--text-tertiary)]" />
                       {podiumTop3[1].totalOrbs.toLocaleString()} orbs
                     </span>
                   </div>
@@ -547,32 +570,32 @@ export const LeaderboardHub: React.FC = () => {
               {/* Gold #1 (Champion) */}
               {podiumTop3[0] && (
                 <div
-                  className="surface-card relative overflow-hidden rounded-[var(--control-radius)] border-2 border-amber-500/60 bg-gradient-to-b from-amber-500/10 via-transparent to-transparent p-4 transition-all hover:border-amber-400/80 shadow-[0_0_20px_rgba(245,158,11,0.12)] sm:-translate-y-1"
+                  className="surface-card relative overflow-hidden rounded-[var(--control-radius)] border border-white/20 bg-[var(--surface-active)] p-4 transition-all hover:border-white/40 shadow-sm sm:-translate-y-1"
                   data-spotlight
                 >
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 rounded-full bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300 border border-amber-500/40 shadow-sm">
-                      <Crown className="h-3.5 w-3.5 text-amber-400" />
-                      CHAMPION #1
+                    <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-white border border-white/20">
+                      <Trophy className="h-3.5 w-3.5 text-white" />
+                      RANK 01
                     </span>
-                    <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[8px] uppercase text-amber-300">
+                    <span className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[8px] uppercase text-white font-medium">
                       {podiumTop3[0].platform}
                     </span>
                   </div>
                   <div className="mt-3">
-                    <h3 className="truncate text-[15px] font-bold text-[var(--text-primary)]">
-                      {podiumTop3[0].displayName}
+                    <h3 className="truncate font-mono text-[15px] font-bold text-white">
+                      @{podiumTop3[0].displayName}
                     </h3>
-                    <p className="truncate text-[10.5px] text-amber-300/80 mt-0.5">
+                    <p className="truncate text-[10.5px] text-white/70 mt-0.5">
                       {podiumTop3[0].favoriteGame}
                     </p>
                   </div>
-                  <div className="mt-3.5 flex items-center justify-between border-t border-amber-500/20 pt-2.5 font-mono text-[11.5px]">
-                    <span className="text-[var(--text-secondary)]">
-                      <strong className="text-[var(--text-primary)]">{podiumTop3[0].totalQuests}</strong> quests
+                  <div className="mt-3.5 flex items-center justify-between border-t border-white/10 pt-2.5 font-mono text-[11.5px]">
+                    <span className="text-white/80">
+                      <strong className="text-white">{podiumTop3[0].totalQuests}</strong> quests
                     </span>
-                    <span className="flex items-center gap-1 text-amber-300 font-bold">
-                      <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                    <span className="flex items-center gap-1 text-white font-bold">
+                      <Sparkles className="h-3.5 w-3.5 text-white/70" />
                       {podiumTop3[0].totalOrbs.toLocaleString()} orbs
                     </span>
                   </div>
@@ -582,21 +605,21 @@ export const LeaderboardHub: React.FC = () => {
               {/* Bronze #3 */}
               {podiumTop3[2] && (
                 <div
-                  className="surface-card relative overflow-hidden rounded-[var(--control-radius)] border border-amber-800/40 p-4 transition-all hover:border-amber-700/60"
+                  className="surface-card relative overflow-hidden rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-4 transition-all hover:border-[var(--border-strong)]"
                   data-spotlight
                 >
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 rounded-full bg-amber-900/40 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-500 border border-amber-700/40">
-                      <Medal className="h-3.5 w-3.5 text-amber-600" />
-                      RANK #3
+                    <span className="flex items-center gap-1.5 rounded-full bg-[var(--surface-sunken)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-tertiary)] border border-[var(--border-subtle)]">
+                      <Medal className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
+                      RANK 03
                     </span>
                     <span className="rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8px] uppercase text-[var(--text-tertiary)]">
                       {podiumTop3[2].platform}
                     </span>
                   </div>
                   <div className="mt-3">
-                    <h3 className="truncate text-[14px] font-semibold text-[var(--text-primary)]">
-                      {podiumTop3[2].displayName}
+                    <h3 className="truncate font-mono text-[14px] font-semibold text-[var(--text-primary)]">
+                      @{podiumTop3[2].displayName}
                     </h3>
                     <p className="truncate text-[10px] text-[var(--text-tertiary)] mt-0.5">
                       {podiumTop3[2].favoriteGame}
@@ -606,8 +629,8 @@ export const LeaderboardHub: React.FC = () => {
                     <span className="text-[var(--text-secondary)]">
                       <strong className="text-[var(--text-primary)]">{podiumTop3[2].totalQuests}</strong> quests
                     </span>
-                    <span className="flex items-center gap-1 text-purple-300 font-semibold">
-                      <Sparkles className="h-3 w-3 text-purple-400" />
+                    <span className="flex items-center gap-1 text-[var(--text-primary)] font-medium">
+                      <Sparkles className="h-3 w-3 text-[var(--text-tertiary)]" />
                       {podiumTop3[2].totalOrbs.toLocaleString()} orbs
                     </span>
                   </div>
@@ -714,15 +737,15 @@ export const LeaderboardHub: React.FC = () => {
                             <span
                               className={`inline-flex min-w-6 items-center justify-center rounded px-1.5 py-0.5 font-mono text-[9px] ${
                                 (user.rank ?? 0) === 1
-                                  ? "bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40"
+                                  ? "bg-white/10 text-white font-bold border border-white/20"
                                   : (user.rank ?? 0) === 2
-                                    ? "bg-slate-700/40 text-slate-200 font-bold border border-slate-500/40"
+                                    ? "bg-white/5 text-[var(--text-secondary)] font-semibold border border-[var(--border-subtle)]"
                                     : (user.rank ?? 0) === 3
-                                      ? "bg-amber-900/30 text-amber-500 font-bold border border-amber-700/40"
+                                      ? "bg-white/5 text-[var(--text-tertiary)] font-medium border border-[var(--border-subtle)]"
                                       : "text-[var(--text-tertiary)]"
                               }`}
                             >
-                              #{(user.rank ?? 0)}
+                              {(user.rank ?? 0) < 10 ? `0${user.rank ?? 0}` : user.rank}
                             </span>
                           </td>
                           <td className="px-3 py-2.5">

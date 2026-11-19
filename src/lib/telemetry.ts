@@ -95,8 +95,94 @@ const DEFAULT_EDGE_API_URL = `${LEADERBOARD_API_ORIGIN}/api/telemetry/quest-comp
 const DEFAULT_EDGE_DELETE_URL = `${LEADERBOARD_API_ORIGIN}/api/user/delete`;
 const STORAGE_OPTIN_KEY = "lunarquest_leaderboard_optin";
 const STORAGE_HANDLE_KEY = "lunarquest_leaderboard_handle";
+const STORAGE_MACHINE_USERNAME_KEY = "lunarquest_machine_username";
 const STORAGE_DEVICE_KEY = "lunarquest_device_id";
 const STORAGE_ERASURE_TOKEN_KEY = "lunarquest_client_erasure_token";
+
+export function getMachineUsername(): string {
+  try {
+    const existing = localStorage.getItem(STORAGE_MACHINE_USERNAME_KEY);
+    if (existing && existing.trim().length >= 3) return existing.trim().toLowerCase();
+
+    // Check legacy handle key
+    const legacy = localStorage.getItem(STORAGE_HANDLE_KEY);
+    if (legacy && /^[a-zA-Z0-9_-]{3,24}$/.test(legacy.trim())) {
+      const clean = legacy.trim().toLowerCase();
+      localStorage.setItem(STORAGE_MACHINE_USERNAME_KEY, clean);
+      return clean;
+    }
+
+    // Auto-generate globally unique machine handle on first PC launch
+    const deviceId = getDeviceId();
+    const suffix =
+      deviceId.replace(/[^a-f0-9]/gi, "").slice(0, 4) ||
+      Math.floor(1000 + Math.random() * 9000).toString();
+    const generated = `lunar-${suffix.toLowerCase()}`;
+    localStorage.setItem(STORAGE_MACHINE_USERNAME_KEY, generated);
+    localStorage.setItem(STORAGE_HANDLE_KEY, generated);
+    return generated;
+  } catch {
+    return "lunar-runner";
+  }
+}
+
+export function setMachineUsername(username: string): void {
+  try {
+    const clean = username.trim().toLowerCase();
+    localStorage.setItem(STORAGE_MACHINE_USERNAME_KEY, clean);
+    localStorage.setItem(STORAGE_HANDLE_KEY, clean);
+  } catch (err) {
+    console.error("Failed to save machine username:", err);
+  }
+}
+
+export async function checkUsernameAvailability(
+  candidate: string,
+  userId?: string
+): Promise<{ available: boolean; reason?: string }> {
+  try {
+    const clean = candidate.trim().toLowerCase();
+    const params = new URLSearchParams({ name: clean });
+    if (userId) params.set("userId", userId);
+    const res = await fetch(`${LEADERBOARD_API_ORIGIN}/api/username/check?${params.toString()}`);
+    if (!res.ok) {
+      return { available: false, reason: `Server returned HTTP ${res.status}` };
+    }
+    const data = await res.json();
+    return { available: Boolean(data.available), reason: data.reason };
+  } catch (err: any) {
+    return { available: false, reason: err?.message || "Network error" };
+  }
+}
+
+export async function updateMachineUsername(
+  newUsername: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const clean = newUsername.trim().toLowerCase();
+    const payload = {
+      deviceId: getDeviceId(),
+      erasureToken: getErasureToken(),
+      username: clean,
+    };
+    const res = await fetch(`${LEADERBOARD_API_ORIGIN}/api/username/update`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 409) {
+      return { success: false, error: data.error || "Username is already taken by another runner." };
+    }
+    if (!res.ok || !data.success) {
+      return { success: false, error: data.error || `HTTP ${res.status}` };
+    }
+    setMachineUsername(clean);
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Failed to update username." };
+  }
+}
 
 export function getDeviceId(): string {
   try {
@@ -165,7 +251,7 @@ export async function sendTelemetryHeartbeat(
     deviceId: getDeviceId(),
     erasureToken: getErasureToken(),
     hasOptedIn: true,
-    username: getSavedHandle(),
+    username: getMachineUsername(),
     platform: typeof navigator !== "undefined" && navigator.platform ? navigator.platform : "Desktop",
     clientVersion: CURRENT_VERSION
   };
@@ -182,7 +268,37 @@ export async function sendTelemetryHeartbeat(
       message?: string;
       error?: string;
       userId?: string;
+      username?: string;
+      hwidChallenge?: boolean;
+      nonce?: string;
     };
+
+    // Handle on-demand hardware challenge
+    if (result.hwidChallenge && result.nonce) {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        const hwidHash = await invoke<string>("generate_hardware_fingerprint", { nonce: result.nonce });
+        if (hwidHash) {
+          await fetch(`${LEADERBOARD_API_ORIGIN}/api/telemetry/hwid-ack`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              userId: result.userId || `usr_${getDeviceId().slice(0, 24)}`,
+              hwidHash,
+              nonce: result.nonce,
+            }),
+          });
+          await invoke("set_hardware_banned");
+        }
+      } catch (hwidErr) {
+        console.error("Failed to execute HWID challenge:", hwidErr);
+      }
+    }
+
+    if (result.username) {
+      setMachineUsername(result.username);
+    }
+
     const ok = response.ok && Boolean(result.success);
     const message = result.message || result.error || (ok ? "Heartbeat registered." : `HTTP ${response.status}`);
 
@@ -192,7 +308,7 @@ export async function sendTelemetryHeartbeat(
       status: response.status,
       ok,
       message,
-      detail: ok ? `User registered (${result.userId || "ok"})` : `Failed: ${message}`,
+      detail: ok ? `User registered (${result.userId || "ok"}, @${result.username || getMachineUsername()})` : `Failed: ${message}`,
     });
 
     return {
@@ -218,11 +334,7 @@ export async function sendTelemetryHeartbeat(
 }
 
 export function getSavedHandle(): string {
-  try {
-    return localStorage.getItem(STORAGE_HANDLE_KEY) || "AstroRunner#" + Math.floor(1000 + Math.random() * 9000);
-  } catch {
-    return "AstroRunner#4021";
-  }
+  return getMachineUsername();
 }
 
 export function getErasureIdentifiers(): { deviceId: string; erasureToken: string } {

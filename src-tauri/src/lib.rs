@@ -490,6 +490,10 @@ async fn launch_emulated_game(
         return Err("Security Policy Violation: exec_name must not be empty.".to_string());
     }
 
+    if check_hardware_ban(handle.clone()).unwrap_or(false) {
+        return Err("Execution halted: this machine is locked due to an active hardware suspension.".to_string());
+    }
+
     let config = GameLaunchConfig {
         app_id,
         game_name,
@@ -2190,6 +2194,96 @@ fn show_from_tray(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+fn check_hardware_ban(handle: AppHandle) -> Result<bool, String> {
+    let app_data = resolve_app_data_dir(&handle)?;
+    let sentinel = app_data.join("hwid_ban.lock");
+    Ok(sentinel.exists())
+}
+
+#[tauri::command]
+fn set_hardware_banned(handle: AppHandle, banned: bool) -> Result<(), String> {
+    let app_data = resolve_app_data_dir(&handle)?;
+    let sentinel = app_data.join("hwid_ban.lock");
+    if banned {
+        std::fs::write(&sentinel, b"LOCKED_HWID_BAN")
+            .map_err(|e| format!("Failed to write hardware lock: {}", e))?;
+    } else if sentinel.exists() {
+        let _ = std::fs::remove_file(&sentinel);
+    }
+    Ok(())
+}
+
+fn get_raw_machine_identifier() -> Result<String, String> {
+    #[cfg(target_os = "windows")]
+    {
+        let output = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-Command", "(Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Cryptography' -Name 'MachineGuid').MachineGuid"])
+            .output()
+            .map_err(|e| format!("Failed to read hardware descriptor: {}", e))?;
+        if output.status.success() {
+            let guid = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if !guid.is_empty() {
+                return Ok(guid);
+            }
+        }
+        Err("Unable to resolve system machine descriptor".to_string())
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let output = std::process::Command::new("ioreg")
+            .args(["-rd1", "-c", "IOPlatformExpertDevice"])
+            .output()
+            .map_err(|e| format!("Failed to query platform identifier: {}", e))?;
+        if output.status.success() {
+            let text = String::from_utf8_lossy(&output.stdout);
+            for line in text.lines() {
+                if line.contains("IOPlatformUUID") {
+                    if let Some(uuid) = line.split('"').nth(3) {
+                        return Ok(uuid.trim().to_string());
+                    }
+                }
+            }
+        }
+        Err("Unable to resolve macOS platform identifier".to_string())
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(id) = std::fs::read_to_string("/etc/machine-id") {
+            let trimmed = id.trim().to_string();
+            if !trimmed.is_empty() {
+                return Ok(trimmed);
+            }
+        }
+        if let Ok(id) = std::fs::read_to_string("/var/lib/dbus/machine-id") {
+            let trimmed = id.trim().to_string();
+            if !trimmed.is_empty() {
+                return Ok(trimmed);
+            }
+        }
+        Err("Unable to resolve Linux machine identifier".to_string())
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        Err("Unsupported operating system for hardware verification".to_string())
+    }
+}
+
+#[tauri::command]
+fn generate_hardware_fingerprint(nonce: String) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    let raw_id = get_raw_machine_identifier()?;
+    let mut hasher = Sha256::new();
+    hasher.update(raw_id.as_bytes());
+    hasher.update(b":lunar_hwid_challenge_salt:");
+    hasher.update(nonce.as_bytes());
+    let result = hasher.finalize();
+    Ok(format!("{:x}", result))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // On Linux sysinfo keeps `/proc/<pid>/stat` handles open by default; disabling the cache keeps
@@ -2345,7 +2439,10 @@ pub fn run() {
             export_diagnostics_bundle,
             scan_installed_games,
             hide_to_tray,
-            show_from_tray
+            show_from_tray,
+            check_hardware_ban,
+            set_hardware_banned,
+            generate_hardware_fingerprint
         ])
         .build(tauri::generate_context!());
 

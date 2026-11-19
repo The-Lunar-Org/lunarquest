@@ -136,12 +136,11 @@ Community Leaderboard telemetry is <strong>STRICTLY DISABLED BY DEFAULT</strong>
 <p><strong>7.2 Permitted Telemetry Categories (Strictly Public &amp; Non-Sensitive):</strong>
 Pursuant to the principle of <strong>Data Minimization (GDPR Article 5(1)(c))</strong>, only the following non-sensitive attributes are collected when the user voluntarily submits quest activity:</p>
 <ol>
-<li><strong>Public Pseudonym / Handle:</strong> A user-selected display alias (e.g., <code>AstroRunner#4021</code>). Users are expressly instructed not to use their legal names or sensitive personal identifiers.</li>
-<li><strong>Avatar Badge:</strong> A non-identifying graphical badge or emoji symbol (e.g., , , , ).</li>
+<li><strong>Unique Machine Username / Handle:</strong> A unique lowercase alphanumeric pseudonym (e.g., <code>lunar-a4f2</code>) generated per installation and registered with a unique constraint in Cloudflare D1 to prevent collisions. Users may customize their handle from Settings subject to real-time availability validation.</li>
 <li><strong>Operating System Platform:</strong> High-level platform architecture classification (e.g., <code>macOS arm64</code>, <code>Windows x64</code>, <code>Linux ELF</code>) for compatibility analytics.</li>
 <li><strong>Quest Completion Statistics:</strong> The Discord Application ID, game title (e.g., <code>Delta Force</code>), quest campaign name, emulated duration in minutes, and estimated Orbs earned.</li>
 <li><strong>Cumulative Counters:</strong> Total count of completed quests, total minutes emulated, and ISO 8601 timestamps of quest completions.</li>
-<li><strong>Client Version:</strong> Semantic application version string (e.g., <code>1.8.4</code>).</li>
+<li><strong>Client Version:</strong> Semantic application version string (e.g., <code>1.8.5</code>).</li>
 <li><strong>One-Way Salted Device Identifier Hash:</strong> A client-generated random UUID v4 stored only as a one-way salted hash so you can access and erase your record without an account.</li>
 <li><strong>Client Erasure Token:</strong> A client-generated random secret stored only as a one-way salted hash to authenticate erasure requests.</li>
 </ol>
@@ -152,10 +151,17 @@ Under NO circumstance does Project Lunar, LunarQuest, or the Cloudflare API requ
 <li><strong>Zero Discord Account Messages or Private Graphs:</strong> No direct messages (DMs), guild/server memberships, chat histories, friend lists, or email addresses.</li>
 <li><strong>Zero Discord Snowflake Identifiers:</strong> Account snowflakes are never requested or stored.</li>
 <li><strong>Zero Personally Identifiable Information (PII):</strong> No real legal names, physical addresses, telephone numbers, or financial details.</li>
-<li><strong>Zero Persistent Plaintext IP Addresses:</strong> Cloudflare edge nodes hash client network addresses using daily rotating salts (<code>anonymizeIp</code>). Plaintext IP addresses are never written to the database.</li>
+<li><strong>Zero Persistent Plaintext IP Addresses:</strong> Cloudflare edge nodes hash client network addresses using daily rotating salts (<code>anonymizeIp</code>). Plaintext IP addresses are never written to the public database.</li>
 <li><strong>Zero LARP Studio Presence or Riot Match Records:</strong> Simulated ranks, custom status text, round progression, and local Riot match readings stay 100% on your local machine and are never transmitted to the leaderboard.</li>
 </ul>
-<p><strong>7.4 Administrative Moderation &amp; Network Abuse Mitigation:</strong>
+<p><strong>7.4 On-Demand Hardware Identifier Challenges (Anti-Abuse Enforcement):</strong>
+During normal application usage and standard telemetry heartbeats, hardware identifiers (such as Motherboard serial numbers, CPU identifiers, disk volume serials, or OS machine GUIDs) are <strong>NEVER scanned, collected, hashed, or transmitted</strong>.
+Only in the event of severe platform abuse, rate flooding, or administrative sanctions does the edge server issue a signed cryptographic hardware challenge (<code>hwid_challenge</code>). Upon receiving this challenge, the local Rust engine computes a one-way salted SHA-256 hardware hash (<code>hwid_hash</code>) strictly to enforce machine-level suspension and immediately lock client execution.</p>
+<p><strong>7.5 Admin-Only Telemetry Profiles (Zero Public Leakage):</strong>
+Diagnostic telemetry records (such as client IP network hash, OS platform/version, linked Discord account counts, and total playtime) are strictly segregated behind authenticated administrator credentials (<code>/api/admin/*</code>). The public leaderboard API (<code>/api/leaderboard</code>) strictly exposes only public handles, rank numbers, quest counts, and total orbs.</p>
+<p><strong>7.6 Low-Resource Feature-Flagged In-App Sponsorships:</strong>
+The application may display feature-flagged, non-intrusive, strictly muted sponsorship cards during active quest emulation. Such containers are lazy-loaded exclusively while a quest is running, contain zero unmuted audio, spawn zero background WebViews, and unmount immediately when the quest stops.</p>
+<p><strong>7.7 Administrative Moderation &amp; Network Abuse Mitigation:</strong>
 To safeguard the community network against DDoS attacks, automated scraping, bot spamming, and fraudulent quest spoofing, Cloudflare edge nodes enforce velocity checks. Project Lunar administrators reserve the right to enforce administrative actions against abusive traffic, including:</p>
 <ul>
 <li>Immediate disqualification and removal from the public community leaderboard;</li>

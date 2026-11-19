@@ -2,6 +2,7 @@ CREATE TABLE IF NOT EXISTS community_users (
   id TEXT PRIMARY KEY,
   device_hash TEXT NOT NULL UNIQUE,
   erasure_hash TEXT NOT NULL DEFAULT '',
+  username TEXT NOT NULL UNIQUE COLLATE NOCASE,
   display_name TEXT NOT NULL,
   platform TEXT NOT NULL,
   client_version TEXT NOT NULL DEFAULT 'unknown',

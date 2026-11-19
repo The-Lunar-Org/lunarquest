@@ -211,6 +211,8 @@
                   <label class="ops-switch-row"><span><strong>Pause leaderboard ingestion</strong><small>Read-only lockdown: reject every new quest submission.</small></span><input type="checkbox" id="ks-pause-ingestion" role="switch" /></label>
                   <label class="ops-switch-row"><span><strong>Pause support submissions</strong><small>Stop new reports and game requests at the edge.</small></span><input type="checkbox" id="ks-pause-support" role="switch" /></label>
                   <label class="ops-switch-row"><span><strong>Strict auto-shadowban</strong><small>Silently discard high-risk telemetry without tipping off bots.</small></span><input type="checkbox" id="ks-strict-shadow" role="switch" /></label>
+                  <label class="ops-switch-row"><span><strong>Sponsored mini-ad slot (15-min quest window)</strong><small>Render low-resource muted sponsorship container inside desktop app.</small></span><input type="checkbox" id="ks-ads-enabled" role="switch" /></label>
+                  <label class="ops-switch-row"><span><strong>Ad activation runner threshold</strong><small>Minimum active runners required before ads activate.</small></span><input type="number" id="ks-ad-threshold" class="ops-input ops-mono" style="width: 110px; padding: 4px 8px; margin-left: auto; text-align: right;" min="0" step="500" /></label>
                 </div>
                 <div class="ops-state-actions" role="group" aria-label="Emergency administration">
                   <button type="button" class="ops-btn ops-btn--danger" id="snapshot-export">Export Full D1 Snapshot</button>

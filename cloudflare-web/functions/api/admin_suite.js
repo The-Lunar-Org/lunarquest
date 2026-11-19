@@ -89,6 +89,8 @@ export async function getSystemFlags(db) {
     "release_channel",
     "catalog_verified_at",
     "catalog_checksum",
+    "ads_enabled",
+    "ad_activation_user_threshold",
   ];
   const rows = await db.prepare("SELECT key, value FROM system_state").all();
   const map = Object.fromEntries((rows.results || []).map((row) => [row.key, row.value]));
@@ -104,6 +106,8 @@ export async function getSystemFlags(db) {
     channel: flags.release_channel || "stable",
     catalogVerifiedAt: flags.catalog_verified_at || "",
     catalogChecksum: flags.catalog_checksum || "",
+    adsEnabled: flags.ads_enabled === "1",
+    adActivationUserThreshold: Number(flags.ad_activation_user_threshold) || 10000,
   };
 }
 
@@ -370,6 +374,7 @@ async function restoreProfileIfClean(db, deviceHash, networkHash) {
 function memberRow(row) {
   return {
     id: row.id,
+    username: row.username || row.display_name,
     displayName: row.display_name,
     platform: row.platform,
     clientVersion: row.client_version,
@@ -385,6 +390,8 @@ function memberRow(row) {
     banMode: row.ban_mode || "",
     deviceHash: row.device_hash || "",
     networkHash: row.network_hash || "",
+    hwidHash: row.hwid_hash || "",
+    hwidChallengePending: Boolean(row.hwid_challenge_pending),
   };
 }
 
@@ -422,8 +429,9 @@ export async function handleAdminSuite(ctx) {
       binds.push(sevenDaysAgoIso, sevenDaysAgoIso, Date.now() - 7 * 86400 * 1000);
     }
 
-    const sql = `SELECT u.id, u.device_hash, u.display_name, u.platform, u.client_version, u.total_quests, u.total_minutes, u.total_orbs, u.favorite_game, u.opt_in_at, u.last_active_at,
+    const sql = `SELECT u.id, u.device_hash, u.username, u.display_name, u.platform, u.client_version, u.total_quests, u.total_minutes, u.total_orbs, u.favorite_game, u.opt_in_at, u.last_active_at,
         COALESCE(t.risk_score,0) AS risk_score, COALESCE(t.flagged,0) AS flagged, COALESCE(t.last_event_at,'') AS last_event_at, COALESCE(t.network_hash,'') AS network_hash,
+        COALESCE(t.hwid_hash,'') AS hwid_hash, COALESCE(t.hwid_challenge_pending,0) AS hwid_challenge_pending,
         ${banJoin} AS ban_mode
       FROM community_users u LEFT JOIN member_telemetry t ON t.user_id = u.id
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
@@ -500,6 +508,29 @@ export async function handleAdminSuite(ctx) {
     const user = await lookupUser(db, userId);
     if (!user) return json({ success: false, error: "Member not found." }, 404, origin);
 
+    if (action === "hwid_ban") {
+      const reason = cleanText(body.reason, 200) || "Hardware ban issued by administrator.";
+      await db
+        .prepare("UPDATE member_telemetry SET hwid_challenge_pending = 1, updated_at = ? WHERE user_id = ?")
+        .bind(nowIso(), userId)
+        .run();
+      await db
+        .prepare(
+          "INSERT INTO bans (id, device_hash, network_hash, mode, reason, expires_at, active, created_by, created_at, hwid_hash) VALUES (?, ?, '', 'HWID_PENDING', ?, '', 1, 'admin', ?, '')"
+        )
+        .bind(`ban_${crypto.randomUUID().slice(0, 16)}`, user.device_hash, reason, nowIso())
+        .run();
+      await addAbuseFlag(db, {
+        userId,
+        deviceHash: user.device_hash,
+        networkHash: "",
+        kind: "hwid_challenge",
+        detail: reason,
+        risk: 100,
+      });
+      await audit("member.hwid_ban", userId, reason);
+      return json({ success: true, hwidChallengeIssued: true }, 200, origin);
+    }
     if (action === "flag") {
       await db.prepare("UPDATE member_telemetry SET flagged = 1, updated_at = ? WHERE user_id = ?").bind(nowIso(), userId).run();
       await addAbuseFlag(db, { userId, deviceHash: user.device_hash, networkHash: "", kind: "manual", detail: cleanText(body.reason, 200), risk: 80 });
@@ -680,6 +711,8 @@ export async function handleAdminSuite(ctx) {
     if (typeof body.pauseIngestion === "boolean") await setState(db, "pause_leaderboard_ingestion", body.pauseIngestion ? "1" : "0");
     if (typeof body.pauseSupport === "boolean") await setState(db, "pause_support_submissions", body.pauseSupport ? "1" : "0");
     if (typeof body.strictAutoShadowban === "boolean") await setState(db, "strict_auto_shadowban", body.strictAutoShadowban ? "1" : "0");
+    if (typeof body.adsEnabled === "boolean") await setState(db, "ads_enabled", body.adsEnabled ? "1" : "0");
+    if (body.adActivationUserThreshold !== undefined) await setState(db, "ad_activation_user_threshold", String(Math.max(0, Number(body.adActivationUserThreshold) || 0)));
     if (body.leaderboardStatus === "live" || body.leaderboardStatus === "in_build") {
       await setState(db, "leaderboard_status", body.leaderboardStatus);
     }

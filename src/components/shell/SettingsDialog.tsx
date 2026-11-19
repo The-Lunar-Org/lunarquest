@@ -26,7 +26,12 @@ import {
   Volume2,
 } from "lucide-react";
 import { CURRENT_VERSION } from "../../data/changelog";
-import { isLeaderboardOptedIn } from "../../lib/telemetry";
+import {
+  isLeaderboardOptedIn,
+  getMachineUsername,
+  updateMachineUsername,
+  checkUsernameAvailability,
+} from "../../lib/telemetry";
 import { toErrorMessage } from "../../lib/errors";
 import { formatDuration } from "../../lib/games";
 import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
@@ -280,6 +285,60 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const [importPath, setImportPath] = useState("");
   const [advancedStatus, setAdvancedStatus] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
+
+  const [machineUsername, setMachineUsernameState] = useState(() => getMachineUsername());
+  const [usernameAvailability, setUsernameAvailability] = useState<{
+    checking: boolean;
+    available?: boolean;
+    reason?: string;
+  }>({ checking: false });
+  const [usernameSaveStatus, setUsernameSaveStatus] = useState<string | null>(null);
+  const [isSavingUsername, setIsSavingUsername] = useState(false);
+
+  useEffect(() => {
+    if (!open || section !== "privacy") return;
+    const clean = machineUsername.trim().toLowerCase();
+    if (clean.length < 3 || clean.length > 24 || !/^[a-z0-9_-]+$/.test(clean)) {
+      setUsernameAvailability({
+        checking: false,
+        available: false,
+        reason: "Must be 3-24 characters (lowercase alphanumeric, hyphens, underscores).",
+      });
+      return;
+    }
+    let active = true;
+    setUsernameAvailability({ checking: true });
+    const timer = window.setTimeout(async () => {
+      const res = await checkUsernameAvailability(clean);
+      if (active) {
+        setUsernameAvailability({
+          checking: false,
+          available: res.available,
+          reason: res.reason,
+        });
+      }
+    }, 400);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [machineUsername, open, section]);
+
+  const handleSaveUsername = async () => {
+    setUsernameSaveStatus(null);
+    setIsSavingUsername(true);
+    try {
+      const res = await updateMachineUsername(machineUsername);
+      if (res.success) {
+        setUsernameSaveStatus("Machine username saved & synced with edge ledger.");
+        window.setTimeout(() => setUsernameSaveStatus(null), 3000);
+      } else {
+        setUsernameSaveStatus(res.error || "Failed to update username");
+      }
+    } finally {
+      setIsSavingUsername(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -857,6 +916,54 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 <Button compact onClick={() => runAndClose(onOpenLeaderboard)}>
                   Manage
                 </Button>
+              </div>
+
+              <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="text-[11px] font-medium text-[var(--text-primary)]">
+                    Machine Identity &amp; Unique Handle
+                  </div>
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-[var(--text-tertiary)]">
+                    Edge Registered
+                  </span>
+                </div>
+                <p className="text-[10px] leading-relaxed text-[var(--text-secondary)]">
+                  Each machine installation is assigned a globally unique pseudonym on the Cloudflare ledger. You can customize your handle below.
+                </p>
+                <div className="flex gap-2">
+                  <Input
+                    value={machineUsername}
+                    onChange={(e) => {
+                      setMachineUsernameState(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""));
+                      setUsernameSaveStatus(null);
+                    }}
+                    maxLength={24}
+                    className="font-mono text-[11px]"
+                    placeholder="lunar-xxxx"
+                    aria-label="Machine username"
+                  />
+                  <Button
+                    compact
+                    disabled={isSavingUsername || usernameAvailability.checking || !usernameAvailability.available}
+                    onClick={() => void handleSaveUsername()}
+                  >
+                    {isSavingUsername ? "Saving…" : "Save Identity"}
+                  </Button>
+                </div>
+                <div className="flex items-center justify-between text-[9px] font-mono">
+                  {usernameAvailability.checking ? (
+                    <span className="text-[var(--text-tertiary)]">Checking availability…</span>
+                  ) : usernameAvailability.available ? (
+                    <span className="text-[var(--success)]">✓ Handle available &amp; valid</span>
+                  ) : (
+                    <span className="text-[var(--danger)]">{usernameAvailability.reason || "Invalid handle"}</span>
+                  )}
+                  {usernameSaveStatus && (
+                    <span className={usernameSaveStatus.includes("saved") ? "text-[var(--success)]" : "text-[var(--danger)]"}>
+                      {usernameSaveStatus}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <ErasurePanel onErased={() => setTelemetryEnabled(false)} />

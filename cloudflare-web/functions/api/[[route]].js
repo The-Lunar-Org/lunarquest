@@ -195,6 +195,10 @@ function cleanHandle(value) {
   return cleanText(value, 24).replace(/[^\w# .-]/g, "");
 }
 
+function cleanUsername(value) {
+  return cleanText(value, 24).toLowerCase().replace(/[^a-z0-9_-]/g, "");
+}
+
 function toInteger(value, min, max, fallback) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return fallback;
@@ -582,6 +586,9 @@ export async function onRequest(context) {
     path === "telemetry/quest-complete" ||
     path === "telemetry/heartbeat" ||
     path === "telemetry/register" ||
+    path === "telemetry/hwid-ack" ||
+    path === "telemetry/check-ban" ||
+    path === "username/update" ||
     path === "user/delete" ||
     path === "user/logs" ||
     path === "reports";
@@ -591,9 +598,13 @@ export async function onRequest(context) {
   const needsDatabase = [
     "stats",
     "leaderboard",
+    "username/check",
+    "username/update",
     "telemetry/quest-complete",
     "telemetry/heartbeat",
     "telemetry/register",
+    "telemetry/hwid-ack",
+    "telemetry/check-ban",
     "user/delete",
     "user/logs",
     "reports",
@@ -1067,6 +1078,7 @@ export async function onRequest(context) {
   try {
     if (path === "stats" && request.method === "GET") {
       const leaderboardStatus = await getLeaderboardStatus(db);
+      const flags = await getSystemFlags(db);
       const totals = await db
         .prepare(
           `SELECT
@@ -1096,11 +1108,13 @@ export async function onRequest(context) {
       const totalUsers = Number(totals?.totalUsers) || 0;
       const extensionUsers = Math.min(totalUsers, Number(totals?.extensionUsers) || 0);
       const totalMinutes = Number(totals?.totalMinutes) || 0;
+      const adsEnabled = Boolean(flags.adsEnabled && totalUsers >= (flags.adActivationUserThreshold || 10000));
 
       return jsonResponse(
         {
           success: true,
           leaderboardStatus,
+          adsEnabled,
           stats: {
             totalUsers,
             desktopRunners: totalUsers - extensionUsers,
@@ -1128,7 +1142,7 @@ export async function onRequest(context) {
       if (!cutoff) {
         result = await db
           .prepare(
-            `SELECT u.id, u.display_name, u.platform, u.total_quests, u.total_minutes, u.total_orbs,
+            `SELECT u.id, COALESCE(NULLIF(u.username, ''), u.display_name) AS display_name, u.username, u.platform, u.total_quests, u.total_minutes, u.total_orbs,
                     u.favorite_game, u.last_active_at,
                     (SELECT COUNT(DISTINCT substr(completed_at, 1, 10)) FROM quest_events WHERE user_id = u.id) AS active_days
              FROM community_users u
@@ -1143,7 +1157,7 @@ export async function onRequest(context) {
       } else {
         result = await db
           .prepare(
-            `SELECT u.id, u.display_name, u.platform, u.favorite_game,
+            `SELECT u.id, COALESCE(NULLIF(u.username, ''), u.display_name) AS display_name, u.username, u.platform, u.favorite_game,
                     COUNT(e.id) AS total_quests,
                     COALESCE(SUM(e.duration_minutes), 0) AS total_minutes,
                     COALESCE(SUM(e.orbs_earned), 0) AS total_orbs,
@@ -1178,6 +1192,164 @@ export async function onRequest(context) {
       );
     }
 
+    if (path === "username/check" && request.method === "GET") {
+      const candidate = cleanUsername(url.searchParams.get("name") || "");
+      const currentUserId = cleanText(url.searchParams.get("userId"), 64);
+
+      if (!candidate || candidate.length < 3 || candidate.length > 24) {
+        return jsonResponse(
+          { available: false, reason: "Username must be between 3 and 24 characters." },
+          200,
+          origin
+        );
+      }
+      if (!/^[a-z0-9_-]+$/.test(candidate)) {
+        return jsonResponse(
+          { available: false, reason: "Only lowercase letters, numbers, hyphens, and underscores are allowed." },
+          200,
+          origin
+        );
+      }
+
+      // Check content filters
+      const filterRows = await db.prepare("SELECT pattern FROM content_filters WHERE kind = 'handle'").all();
+      const patterns = (filterRows.results || []).map((r) => String(r.pattern || "").toLowerCase());
+      for (const pat of patterns) {
+        if (pat && candidate.includes(pat)) {
+          return jsonResponse({ available: false, reason: "Username contains restricted or reserved terms." }, 200, origin);
+        }
+      }
+
+      // Check uniqueness in D1
+      const existing = await db
+        .prepare("SELECT id FROM community_users WHERE username = ? COLLATE NOCASE")
+        .bind(candidate)
+        .first();
+
+      if (existing && existing.id !== currentUserId) {
+        return jsonResponse({ available: false, reason: "Username is already taken by another runner." }, 200, origin);
+      }
+
+      return jsonResponse({ available: true, username: candidate }, 200, origin);
+    }
+
+    if (path === "username/update" && request.method === "POST") {
+      const shielded = await readShieldedJson(request, 2048);
+      if (shielded.error) {
+        return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
+      }
+      const payload = shielded.payload;
+      const deviceId = cleanText(payload?.deviceId, 128);
+      const erasureToken = cleanText(payload?.erasureToken, 128);
+      const candidate = cleanUsername(payload?.username || "");
+
+      if (deviceId.length < 16 || erasureToken.length < 16) {
+        return jsonResponse({ success: false, error: "Authentication proof required." }, 400, origin);
+      }
+      if (!candidate || candidate.length < 3 || candidate.length > 24 || !/^[a-z0-9_-]+$/.test(candidate)) {
+        return jsonResponse(
+          { success: false, error: "Username must be 3-24 characters (alphanumeric, hyphens, underscores)." },
+          400,
+          origin
+        );
+      }
+
+      const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
+      const userId = `usr_${deviceHash.slice(0, 24)}`;
+
+      // Check content filters
+      const filterRows = await db.prepare("SELECT pattern FROM content_filters WHERE kind = 'handle'").all();
+      const patterns = (filterRows.results || []).map((r) => String(r.pattern || "").toLowerCase());
+      for (const pat of patterns) {
+        if (pat && candidate.includes(pat)) {
+          return jsonResponse({ success: false, error: "Username contains restricted or reserved terms." }, 400, origin);
+        }
+      }
+
+      // Check collision
+      const collision = await db
+        .prepare("SELECT id FROM community_users WHERE username = ? COLLATE NOCASE")
+        .bind(candidate)
+        .first();
+
+      if (collision && collision.id !== userId) {
+        return jsonResponse({ success: false, error: "Username is already taken by another runner." }, 409, origin);
+      }
+
+      await db
+        .prepare("UPDATE community_users SET username = ?, display_name = ? WHERE id = ?")
+        .bind(candidate, candidate, userId)
+        .run();
+
+      return jsonResponse({ success: true, username: candidate }, 200, origin);
+    }
+
+    if (path === "telemetry/hwid-ack" && request.method === "POST") {
+      const shielded = await readShieldedJson(request, 4096);
+      if (shielded.error) return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
+      const payload = shielded.payload;
+      const deviceId = cleanText(payload?.deviceId, 128);
+      const hwidHash = cleanText(payload?.hwidHash, 128);
+
+      if (deviceId.length < 16 || !hwidHash) {
+        return jsonResponse({ success: false, error: "Invalid challenge acknowledgment." }, 400, origin);
+      }
+
+      const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
+      const userId = `usr_${deviceHash.slice(0, 24)}`;
+      const now = new Date().toISOString();
+
+      await db
+        .prepare("UPDATE member_telemetry SET hwid_hash = ?, hwid_challenge_pending = 0, updated_at = ? WHERE user_id = ?")
+        .bind(hwidHash, now, userId)
+        .run();
+
+      await db
+        .prepare(
+          "INSERT INTO bans (id, device_hash, network_hash, mode, reason, expires_at, active, created_by, created_at, hwid_hash) VALUES (?, ?, '', 'HWID_ACTIVE', 'Hardware ban enforced', '', 1, 'system', ?, ?)"
+        )
+        .bind(`ban_${crypto.randomUUID().slice(0, 16)}`, deviceHash, now, hwidHash)
+        .run();
+
+      await db
+        .prepare(
+          "INSERT INTO leaderboard_moderation (user_id, status, reason, updated_at) VALUES (?, 'banned', 'Hardware banned', ?) ON CONFLICT(user_id) DO UPDATE SET status='banned', reason='Hardware banned', updated_at=excluded.updated_at"
+        )
+        .bind(userId, now)
+        .run();
+
+      return jsonResponse({ success: true, banned: true, message: "Hardware ban locked." }, 200, origin);
+    }
+
+    if (path === "telemetry/check-ban" && request.method === "POST") {
+      const shielded = await readShieldedJson(request, 2048);
+      if (shielded.error) return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
+      const payload = shielded.payload;
+      const deviceId = cleanText(payload?.deviceId, 128);
+      const hwidHash = cleanText(payload?.hwidHash, 128);
+      const deviceHash = deviceId ? await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`) : "";
+
+      if (hwidHash) {
+        const hwidBan = await db
+          .prepare("SELECT id FROM bans WHERE hwid_hash = ? AND active = 1")
+          .bind(hwidHash)
+          .first();
+        if (hwidBan) return jsonResponse({ banned: true, reason: "Hardware ban active." }, 200, origin);
+      }
+
+      if (deviceHash) {
+        const deviceBan = await db
+          .prepare("SELECT id, mode FROM bans WHERE device_hash = ? AND active = 1")
+          .bind(deviceHash)
+          .first();
+        if (deviceBan && deviceBan.mode !== "SHADOW") {
+          return jsonResponse({ banned: true, reason: "Device ban active." }, 200, origin);
+        }
+      }
+
+      return jsonResponse({ banned: false }, 200, origin);
+    }
+
     if ((path === "telemetry/heartbeat" || path === "telemetry/register") && request.method === "POST") {
       const ipHash = await hashClientIp(request, env);
       if (!(await checkRateLimit(db, ipHash, "telemetry_heartbeat", 30, 300))) {
@@ -1195,11 +1367,10 @@ export async function onRequest(context) {
 
       const deviceId = cleanText(payload?.deviceId, 128);
       const erasureToken = cleanText(payload?.erasureToken, 128);
-      const handle = cleanHandle(payload?.username);
       const platform = cleanText(payload?.platform, 32) || "Desktop";
       const clientVersion = cleanText(payload?.clientVersion, 24) || "unknown";
 
-      if (deviceId.length < 16 || erasureToken.length < 16 || handle.length < 2) {
+      if (deviceId.length < 16 || erasureToken.length < 16) {
         return jsonResponse({ success: false, error: "Required fields are missing or invalid." }, 400, origin);
       }
 
@@ -1213,6 +1384,35 @@ export async function onRequest(context) {
       const networkHash = ipHash;
       const userId = `usr_${deviceHash.slice(0, 24)}`;
       const now = new Date().toISOString();
+
+      // Check on-demand HWID challenge
+      const telemetryRow = await db
+        .prepare("SELECT hwid_challenge_pending, hwid_hash FROM member_telemetry WHERE user_id = ?")
+        .bind(userId)
+        .first();
+
+      if (telemetryRow?.hwid_challenge_pending === 1) {
+        return jsonResponse(
+          {
+            success: false,
+            hwidChallenge: true,
+            nonce: crypto.randomUUID(),
+            error: "Security verification challenge required.",
+          },
+          403,
+          origin
+        );
+      }
+
+      if (telemetryRow?.hwid_hash) {
+        const hwidBan = await db
+          .prepare("SELECT id FROM bans WHERE hwid_hash = ? AND active = 1")
+          .bind(telemetryRow.hwid_hash)
+          .first();
+        if (hwidBan) {
+          return jsonResponse({ success: false, error: "Hardware ban active. Machine access suspended." }, 403, origin);
+        }
+      }
 
       const ban = await findActiveBan(db, { deviceHash, networkHash });
       if (ban) {
@@ -1230,19 +1430,40 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Runner is suspended." }, 403, origin);
       }
 
+      // Resolve unique username
+      let requestedUsername = cleanUsername(payload?.username || payload?.displayName || "");
+      const existingUser = await db
+        .prepare("SELECT id, username, display_name FROM community_users WHERE device_hash = ?")
+        .bind(deviceHash)
+        .first();
+
+      let finalUsername = existingUser?.username || "";
+      if (!finalUsername) {
+        if (requestedUsername && requestedUsername.length >= 3) {
+          const collision = await db
+            .prepare("SELECT id FROM community_users WHERE username = ? COLLATE NOCASE")
+            .bind(requestedUsername)
+            .first();
+          finalUsername = collision && collision.id !== userId ? `lunar-${deviceHash.slice(0, 4)}` : requestedUsername;
+        } else {
+          finalUsername = `lunar-${deviceHash.slice(0, 4)}`;
+        }
+      }
+
       await db
         .prepare(
           `INSERT INTO community_users
-            (id, device_hash, erasure_hash, display_name, platform, client_version, total_quests, total_minutes, total_orbs, favorite_game, opt_in_at, last_active_at)
-           VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, 'General Quests', ?, ?)
+            (id, device_hash, erasure_hash, username, display_name, platform, client_version, total_quests, total_minutes, total_orbs, favorite_game, opt_in_at, last_active_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 'General Quests', ?, ?)
            ON CONFLICT(device_hash) DO UPDATE SET
              erasure_hash = CASE WHEN community_users.erasure_hash = '' THEN excluded.erasure_hash ELSE community_users.erasure_hash END,
+             username = excluded.username,
              display_name = excluded.display_name,
              platform = excluded.platform,
              client_version = excluded.client_version,
              last_active_at = excluded.last_active_at`
         )
-        .bind(userId, deviceHash, erasureHash, handle, platform, clientVersion, now, now)
+        .bind(userId, deviceHash, erasureHash, finalUsername, finalUsername, platform, clientVersion, now, now)
         .run();
 
       const ts = Date.now();
@@ -1261,7 +1482,7 @@ export async function onRequest(context) {
         .bind(userId, deviceHash, networkHash, now, ts, ts, now)
         .run();
 
-      return jsonResponse({ success: true, message: "Heartbeat recorded.", userId }, 200, origin);
+      return jsonResponse({ success: true, message: "Heartbeat recorded.", userId, username: finalUsername }, 200, origin);
     }
 
     if (path === "telemetry/quest-complete" && request.method === "POST") {
