@@ -967,7 +967,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   {usernameAvailability.checking ? (
                     <span className="text-[var(--text-tertiary)]">Checking availability…</span>
                   ) : usernameAvailability.available ? (
-                    <span className="text-[var(--success)]">✓ Handle available &amp; valid</span>
+                    <span className="text-[var(--success)]">Handle available &amp; valid</span>
                   ) : (
                     <span className="text-[var(--danger)]">{usernameAvailability.reason || "Invalid handle"}</span>
                   )}

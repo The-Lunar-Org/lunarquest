@@ -368,7 +368,7 @@ export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
     summary:
       "Aligned Valorant Rich Presence with official Riot Games styling featuring 1-click Official Red Emblem squircle artwork, authentic match detail formatting, and suppression of Discord's storefront download buttons. Restored the razor-sharp hairline architectural geometric crescent brand mark, and integrated native background System Tray minimization during active LARP broadcasts.",
     highlights: [
-      { type: "feat", description: "Official Valorant Red Emblem squircle artwork toggle and authentic Riot presence formatting (Competitive (Haven) 0 - 1 with squad size 👥 2 of 5)." },
+      { type: "feat", description: "Official Valorant Red Emblem squircle artwork toggle and authentic Riot presence formatting (Competitive (Haven) 0 - 1 with squad size (2 of 5))." },
       { type: "feat", description: "Suppressed Discord's auto-injected storefront Download button on user profile cards for authentic gameplay presence." },
       { type: "ui", description: "Restored crisp hairline architectural geometric crescent brand mark across sidebar, titlebar, and web components." },
     ],

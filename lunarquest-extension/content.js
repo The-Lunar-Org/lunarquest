@@ -195,7 +195,18 @@
   let handledComplete = false;
   let pendingAdvance  = false;
   let advanceTicks    = 0;
+  // Bounded: quest cards are capped per session; evict oldest when full so a
+  // long Discord session can never grow this set without limit.
   const doneKeys = new Set();
+  const DONE_KEYS_MAX = 300;
+  function rememberDoneKey(key) {
+    if (!key) return;
+    doneKeys.add(key);
+    if (doneKeys.size > DONE_KEYS_MAX) {
+      const oldest = doneKeys.values().next().value;
+      doneKeys.delete(oldest);
+    }
+  }
 
   function semanticContainer(node) {
     try {
@@ -273,15 +284,22 @@
   // ---------------------------------------------------------------------------
   // hCaptcha / Congratulations guard — pause the sequencer when these appear.
   // ---------------------------------------------------------------------------
+  // Cheap DOM probes run every tick; the innerText scans force a synchronous
+  // layout on Discord's heavy DOM, so they run at most once every ~2.1 s.
+  let textScanTick = 0;
   function isCaptchaOrRewardBlocking() {
     try {
-      // hCaptcha iframe
+      // hCaptcha iframe (cheap attribute check)
       if (document.querySelector('iframe[src*="hcaptcha"]')) return true;
-      // "Wait! Are you human?" text anywhere on the page
-      const bodyText = document.body && document.body.innerText ? document.body.innerText : '';
-      if (/are you human/i.test(bodyText)) return true;
+      textScanTick += 1;
+      if (textScanTick % 3 !== 0) return false;
+      // Scope the expensive innerText read to the visible dialog when one exists;
+      // falling back to body only when no dialog is mounted.
+      const scope = document.querySelector('[role="dialog"]') || document.body;
+      const text = scope && scope.innerText ? scope.innerText : '';
+      if (/are you human/i.test(text)) return true;
       // "Congratulations!" reward modal — present but claim NOT yet clicked
-      if (/congratulations/i.test(bodyText) && document.querySelector('[role="dialog"]')) return true;
+      if (/congratulations/i.test(text) && document.querySelector('[role="dialog"]')) return true;
     } catch (_) {}
     return false;
   }
@@ -448,7 +466,7 @@
       return;
     }
     const key = buttonKey(nextBtn);
-    if (key) doneKeys.add(key);
+    rememberDoneKey(key);
     pendingAdvance = false;
     advanceTicks   = 0;
     toast('NEXT QUEST', 'Starting the next video quest…');
@@ -526,7 +544,7 @@
         pendingAdvance  = true;
         advanceTicks    = 0;
         const key = questKey(video);
-        if (key) doneKeys.add(key);
+        rememberDoneKey(key);
 
         if (isTopFrame) {
           toast(
@@ -597,7 +615,7 @@
     const mark = document.createElement('div');
     mark.style.cssText =
       'width:24px;height:24px;border-radius:6px;background:#18181b;border:1px solid rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;';
-    mark.textContent = '\u263D';
+    mark.textContent = 'LQ';
 
     const copy = document.createElement('div');
     const titleEl = document.createElement('div');

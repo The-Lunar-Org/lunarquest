@@ -991,17 +991,20 @@ pub fn extend_game_emulation(exec_name: &str, extra_seconds: u32) -> Result<Acti
 pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
     let (_, clean_filename) = parse_executable_path(exec_name);
 
-    // 1. Terminate matching sessions by exact PID and remember their sandbox folders.
-    let matching_sandboxes: Vec<PathBuf> = {
+    // 1. Collect matching sessions first — never run terminate_pid (SIGTERM+grace
+    // period+SIGKILL on Unix, taskkill on Windows) while holding the sessions lock,
+    // or every other session command stalls behind the kill window.
+    let (matching_sandboxes, matching_pids): (Vec<PathBuf>, Vec<u32>) = {
         let lock = active_games_lock();
         lock.iter()
             .filter(|g| is_record_match(g, exec_name, &clean_filename))
-            .map(|g| {
-                terminate_pid(g.runner_pid);
-                g.sandbox_dir.clone()
-            })
-            .collect()
+            .map(|g| (g.sandbox_dir.clone(), g.runner_pid))
+            .unzip()
     };
+
+    for pid in matching_pids {
+        terminate_pid(pid);
+    }
 
     // 2. Best-effort fallback scoped to the sandbox folders: catches a runner that escaped the
     // PID table without ever matching a real game install elsewhere on the system.
@@ -1022,15 +1025,19 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
 /// Terminate every active session and delete all temporary sandbox copies. Called on app exit so
 /// the process table and `%APPDATA%`/App Support sandbox are left clean.
 pub fn cleanup_all_sessions() {
-    let sandboxes: Vec<PathBuf> = {
+    // Snapshot pids/sandboxes under the lock, then terminate outside it — the panic
+    // hook and every exit path call this, and blocking kills must not serialize
+    // behind (or deadlock with) other session-table access.
+    let (pids, sandboxes): (Vec<u32>, Vec<PathBuf>) = {
         let lock = active_games_lock();
         lock.iter()
-            .map(|g| {
-                terminate_pid(g.runner_pid);
-                g.sandbox_dir.clone()
-            })
-            .collect()
+            .map(|g| (g.runner_pid, g.sandbox_dir.clone()))
+            .unzip()
     };
+
+    for pid in pids {
+        terminate_pid(pid);
+    }
 
     {
         let mut lock = active_games_lock();

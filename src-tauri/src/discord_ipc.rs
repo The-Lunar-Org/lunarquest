@@ -791,9 +791,24 @@ pub fn ipc_socket_available() -> bool {
 }
 
 /// Windows Named Pipe discovery: probe every `discord-ipc-0..9` pipe, so a future Discord
-/// packaging change that moves the pipe index never breaks presence.
+/// packaging change that moves the pipe index never breaks presence. Results are cached for
+/// >=1s (same as the Unix path) because each probe is a synchronous pipe open and callers such
+/// as `get_status()` invoke this while holding the session lock on every UI poll.
 #[cfg(windows)]
 pub fn ipc_socket_slots() -> Vec<u32> {
+    type SlotsCache =
+        once_cell::sync::Lazy<std::sync::Mutex<Option<(std::time::Instant, Vec<u32>)>>>;
+    static SLOTS_CACHE: SlotsCache =
+        once_cell::sync::Lazy::new(|| std::sync::Mutex::new(None));
+
+    if let Ok(cache) = SLOTS_CACHE.lock() {
+        if let Some((scanned_at, slots)) = cache.as_ref() {
+            if scanned_at.elapsed() < SOCKET_SCAN_COOLDOWN {
+                return slots.clone();
+            }
+        }
+    }
+
     let mut slots = Vec::new();
     for index in 0..10 {
         let path = format!(r"\\.\pipe\discord-ipc-{}", index);
@@ -805,6 +820,10 @@ pub fn ipc_socket_slots() -> Vec<u32> {
         {
             slots.push(index);
         }
+    }
+
+    if let Ok(mut cache) = SLOTS_CACHE.lock() {
+        *cache = Some((std::time::Instant::now(), slots.clone()));
     }
     slots
 }

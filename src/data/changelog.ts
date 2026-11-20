@@ -235,7 +235,7 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "feat",
         description:
-          "Official Valorant Red Emblem squircle artwork toggle and authentic Riot presence formatting (Competitive (Haven) 0 - 1 with squad size 👥 2 of 5).",
+          "Official Valorant Red Emblem squircle artwork toggle and authentic Riot presence formatting (Competitive (Haven) 0 - 1 with squad size (2 of 5)).",
       },
       {
         type: "feat",
