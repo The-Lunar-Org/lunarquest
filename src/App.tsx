@@ -96,7 +96,7 @@ import { isQuestExpired } from "./lib/activeQuests";
 import { recordLocalCompletion } from "./lib/ledger";
 
 // 15-minute quest + 2m30s buffer for Discord's batched heartbeat (the first tick can take ~90s).
-const DEFAULT_QUEST_DURATION_SECONDS = 17 * 60 + 30;
+const DEFAULT_QUEST_DURATION_SECONDS = 15 * 60; // 15:00 exact standard quest length
 
 const DEFAULT_SETTINGS: AppSettings = {
   questDurationSeconds: DEFAULT_QUEST_DURATION_SECONDS,
@@ -145,14 +145,14 @@ const QUEUE_GAP_MS = 3_000;
 const FORCE_PARALLEL_KEY = "lunarquest_force_parallel";
 const IPC_SLOT_STORAGE_KEY = "lunarquest_ipc_slot_v1";
 
-/** Natural completion tail (+15s to +75s) so sessions never stop on an exact robotic mark. */
+/** Natural completion tail (+5s to +15s) so sessions never stop on an exact robotic mark. */
 function safePaceJitterSeconds(): number {
-  return 15 + Math.floor(Math.random() * 61);
+  return 5 + Math.floor(Math.random() * 11);
 }
 
-/** Natural human transition pause (45s to 95s) between sequential queue slots. */
+/** Natural transition pause (5s to 12s) between sequential queue slots. */
 function safePaceCooldownSeconds(): number {
-  return 45 + Math.floor(Math.random() * 51);
+  return 5 + Math.floor(Math.random() * 8);
 }
 
 /** Apply Safe Pace jitter to a finite session; continuous (0) sessions are left untouched. */

@@ -279,9 +279,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [registryUrl, setRegistryUrl] = useState(settings.customRegistryUrl ?? "");
   const [customMinutes, setCustomMinutes] = useState(
-    String(Math.max(1, Math.round((settings.questDurationSeconds || 1050) / 60)))
+    String(Math.max(1, Math.round((settings.questDurationSeconds || 900) / 60)))
   );
-  const [timerMode, setTimerMode] = useState("1050");
+  const [timerMode, setTimerMode] = useState("900");
   const [importPath, setImportPath] = useState("");
   const [advancedStatus, setAdvancedStatus] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -351,7 +351,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     setAudioEnabled(questAudio.isEnabled());
     setTelemetryEnabled(isLeaderboardOptedIn());
     setRegistryUrl(settings.customRegistryUrl ?? "");
-    setCustomMinutes(String(Math.max(1, Math.round((settings.questDurationSeconds || 1050) / 60))));
+    setCustomMinutes(String(Math.max(1, Math.round((settings.questDurationSeconds || 900) / 60))));
     setTimerMode(
       settings.questDurationSeconds === 0
         ? "continuous"
@@ -761,9 +761,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   <div>
                     <div className="text-[11px] font-medium text-[var(--text-primary)]">Quest session timer</div>
                     <div className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">
-                      Default {formatDuration(settings.questDurationSeconds)} (15m quest + 2.5m heartbeat
-                      buffer). Discord's quest % updates in 60–90s batches, so the buffer guarantees 100%
-                      before the queue advances.
+                      Standard quest duration is {formatDuration(settings.questDurationSeconds)}. Discord quest completion triggers at 15:00.
                     </div>
                   </div>
                 </div>
@@ -778,9 +776,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     });
                   }}
                   options={[
-                    { value: "1050", label: "15m +2.5m" },
+                    { value: "900", label: "15 min (Standard)" },
                     { value: "600", label: "10 min" },
-                    { value: "900", label: "15 min" },
+                    { value: "1050", label: "15m +2.5m buffer" },
                     { value: "1800", label: "30 min" },
                     { value: "3600", label: "60 min" },
                     { value: "custom", label: "Custom" },

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-const DEFAULT_DURATION_SECS: u32 = 17 * 60 + 30;
+const DEFAULT_DURATION_SECS: u32 = 15 * 60;
 const WINDOW_W: u32 = 380;
 const WINDOW_H: u32 = 175;
 

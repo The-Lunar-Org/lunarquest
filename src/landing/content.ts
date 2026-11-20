@@ -312,6 +312,18 @@ export interface ChangelogPreviewEntry {
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
   {
+    version: "1.8.7",
+    title: "Exact 15:00 Quest Timing & Zero-Lag Transition Fix",
+    date: "November 20, 2026",
+    summary:
+      "Eliminated the 16m-17m delay and slow queue transitions. Standardized default quest duration to exact 15:00 (900s) across all native runners (Windows, macOS, Linux) and the desktop companion. Slashed Safe Pace queue cooldowns from 45s-95s down to 5s-12s for near-instant progression.",
+    highlights: [
+      { type: "perf", description: "Standardized default quest duration to exact 15:00 (900s) across all native runners, eliminating unintended 16:15 / 17:30 delays." },
+      { type: "fix", description: "Slashed Safe Pace queue cooldown gaps from 45s-95s down to 5s-12s for fast queue transitions." },
+      { type: "ui", description: "Defaulted Settings timer to 15 min (Standard), retaining 15m +2.5m buffer as an optional choice." },
+    ],
+  },
+  {
     version: "1.8.6",
     title: "Unique Machine Usernames, Swiss Monochrome Redesign & On-Demand HWID Bans",
     date: "November 20, 2026",

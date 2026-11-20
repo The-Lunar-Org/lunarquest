@@ -7,7 +7,7 @@ use winit::event::{Event, WindowEvent};
 use winit::event_loop::{ControlFlow, EventLoop};
 use winit::window::WindowBuilder;
 
-const DEFAULT_DURATION_SECS: u32 = 17 * 60 + 30;
+const DEFAULT_DURATION_SECS: u32 = 15 * 60;
 
 const BG: u32 = 0x0009090b;
 const CARD: u32 = 0x000c0c0e;

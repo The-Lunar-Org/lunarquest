@@ -39,7 +39,7 @@ const DOT: u32 = 0x00E7E7E7;
 
 const WINDOW_W: i32 = 380;
 const WINDOW_H: i32 = 175;
-const DEFAULT_DURATION: u32 = 17 * 60 + 30;
+const DEFAULT_DURATION: u32 = 15 * 60;
 const SPI_GETWORKAREA: u32 = 0x0030;
 const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
 const IDYES: i32 = 6;

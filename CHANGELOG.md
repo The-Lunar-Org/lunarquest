@@ -33,10 +33,19 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
  * `1.8.4` (Official Valorant Presence Alignment, Crisp Hairline Brand Emblem & Background System Tray)
  * `1.8.5` (macOS Dock Tray Hiding, Sidebar Truncation Fix & System Tray Hide Controls)
 * `1.8.6` (Unique Machine Usernames, Swiss Monochrome Redesign, On-Demand HWID Bans & Muted Ad Slot)
+* `1.8.7` (Exact 15:00 Quest Timing & Zero-Lag Transition Fix)
 
 ---
 
-## [1.8.6] - 2026-11-20 (Current Release)
+## [1.8.7] - 2026-11-20 (Current Release)
+### Performance & Fixes
+- **Exact 15:00 Standard Quest Timing**: Standardized default quest duration to exact 15:00 (900s) across all native runner engines (Windows, macOS, Linux) and the desktop companion, eliminating unintended 16:15 and 17:30 delays. [PERF]
+- **Zero-Lag Queue Transitions**: Slashed Safe Pace queue cooldowns from 45s–95s down to a rapid 5s–12s, minimizing session downtime while maintaining natural variance. [FIX]
+- **Settings Timer Preset Alignment**: Defaulted Settings to 15 min (Standard), retaining 15m +2.5m buffer as an explicit selectable option for users on slow or fluctuating network connections. [UI]
+
+---
+
+## [1.8.6] - 2026-11-20
 ### Features & Architecture
 - **Globally Unique Machine Usernames & Edge Ledger Sync**: Each machine installation is auto-assigned a unique pseudonym (`lunar-xxxx`) registered with a `UNIQUE COLLATE NOCASE` index in Cloudflare D1. Added real-time edge availability checks and in-app renaming in Settings and Leaderboard with duplicate prevention (`409 Conflict`). Eliminated legacy regex word splitting that caused mismatched usernames. [FEAT]
 - **Swiss Monochrome Redesign & Zero-Emoji Enforcement**: Fully transitioned Leaderboard and UI cards to strict Swiss monochrome (`#050507` canvas, `#0C0D10`–`#121317` surface cards, hairline white borders, and zero emojis). Replaced podium gradients with clean typographic badges (`RANK 01`, `RANK 02`, `RANK 03`) and SVG icons. [UI]

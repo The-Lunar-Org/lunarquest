@@ -97,7 +97,7 @@ fn sanitize_arg(value: &str, max_len: usize) -> String {
 
 /// Default quest target: the 15-minute quest plus a 2m30s buffer for Discord's batched heartbeat
 /// (the client can take 60–90s before its first tick), so the quest always reaches 100%.
-const DEFAULT_RUNNER_DURATION_SECS: u32 = 17 * 60 + 30;
+const DEFAULT_RUNNER_DURATION_SECS: u32 = 15 * 60;
 
 /// Session length: 0 means continuous, everything else is clamped to 1 minute – 24 hours.
 fn normalize_duration(value: Option<u32>) -> u32 {
@@ -1367,7 +1367,7 @@ async fn submit_in_app_report(
     let mut dispatched = false;
     let mut remote_ticket: Option<String> = None;
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.8.6")
+        .user_agent("LunarQuest-Desktop-App/1.8.7")
         .timeout(std::time::Duration::from_secs(4))
         .build()
     {
@@ -1654,7 +1654,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.8.6"
+        "version": "v1.8.7"
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());

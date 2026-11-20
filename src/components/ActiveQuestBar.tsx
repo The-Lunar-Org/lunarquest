@@ -176,7 +176,7 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
   onExtend,
   onStopAll,
   isStopping,
-  questDurationSeconds = 17 * 60 + 30,
+  questDurationSeconds = 15 * 60,
   orbsFor,
 }) => {
   const [adsEnabled, setAdsEnabled] = useState(false);

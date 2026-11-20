@@ -14,15 +14,41 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.8.6";
+export const CURRENT_VERSION = "1.8.7";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.8.7",
+    title: "Exact 15:00 Quest Timing & Zero-Lag Transition Fix",
+    date: "November 20, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Eliminated the 16m-17m delay and slow queue transitions. Standardized the default quest duration to the exact 15:00 Discord completion target across all native runners (Windows, macOS, Linux) and the desktop companion. Slashed Safe Pace queue cooldowns from 45s-95s down to a rapid 5s-12s, with minimal jitter.",
+    highlights: [
+      {
+        type: "perf",
+        description:
+          "Standardized default quest duration to exact 15:00 (900s) across all runners and app settings, eliminating unintended 16:15 / 17:30 delays.",
+      },
+      {
+        type: "fix",
+        description:
+          "Slashed Safe Pace queue dwell and cooldown gaps from 45s-95s down to 5s-12s for near-instant queue advancement.",
+      },
+      {
+        type: "ui",
+        description:
+          "Updated Settings timer options to feature 15 min (Standard) as default, keeping 15m +2.5m buffer as an optional choice.",
+      },
+    ],
+  },
   {
     version: "1.8.6",
     title: "Unique Machine Usernames, Swiss Monochrome Redesign & On-Demand HWID Bans",
     date: "November 20, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Resolved mismatched usernames by introducing globally unique machine handles registered with SQLite/D1 uniqueness constraints and real-time edge availability checks. Completed strict Swiss monochrome redesign across Leaderboard and UI cards with zero emojis. Added privacy-first on-demand hardware challenge ban enforcement (HWID) with zero normal telemetry, and feature-flagged low-resource muted sponsorship cards.",
     highlights: [

@@ -253,7 +253,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   onRequestFullCatalog,
   pinnedGameIds,
   onTogglePin,
-  questDurationSeconds = 17 * 60 + 30,
+  questDurationSeconds = 15 * 60,
   compatibilityNotice = null,
   onDismissCompatibility,
 }) => {
