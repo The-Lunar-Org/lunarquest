@@ -743,27 +743,29 @@ fn pkill_under_path(path: &Path) {
 }
 
 /// Windows equivalent: kill only processes whose executable path lives under the sandbox
-/// folder. `taskkill /IM` matches by image name alone and would also kill a real game that
-/// happens to share the emulated executable's name.
+/// folder. Uses sysinfo to enumerate processes by their exe path so we never spawn PowerShell.
 #[cfg(windows)]
 fn kill_under_path(path: &Path) {
-    let raw = path.to_string_lossy().replace('\\', "/");
-    // PowerShell -like wildcards must be escaped; everything else is literal.
-    // str::replace has no closure form, so escape char-by-char like pkill_under_path.
-    let mut like = String::with_capacity(raw.len() * 2);
-    for ch in raw.chars() {
-        if matches!(ch, '[' | ']' | '*' | '?') {
-            like.push('`');
-        }
-        like.push(ch);
-    }
-    let script = format!(
-        "Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -like '{}*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}",
-        like
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+    let canonical_prefix = match std::fs::canonicalize(path) {
+        Ok(p) => p,
+        Err(_) => path.to_path_buf(),
+    };
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet),
     );
-    let _ = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-        .output();
+    for (pid, proc) in sys.processes() {
+        if let Some(exe) = proc.exe() {
+            if let Ok(canonical_exe) = std::fs::canonicalize(exe) {
+                if canonical_exe.starts_with(&canonical_prefix) {
+                    terminate_pid(pid.as_u32());
+                }
+            }
+        }
+    }
 }
 
 fn kill_sandbox_processes(sandboxes: &[PathBuf]) {

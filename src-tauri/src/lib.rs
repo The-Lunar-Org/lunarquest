@@ -2311,6 +2311,51 @@ pub fn run() {
     // the app's file-descriptor count flat while we poll.
     let _ = sysinfo::set_open_files_limit(0);
 
+    // Install a panic hook that writes a crash report to the platform log directory before
+    // terminating. This ensures panics leave a diagnostic trace instead of silently vanishing,
+    // and prevents any child runner processes from surviving a Rust panic — cleanup_all_sessions
+    // is not async and is safe to call from a panic context.
+    std::panic::set_hook(Box::new(|info| {
+        // Best-effort: kill any live runner children so they don't outlive the crash.
+        process_manager::cleanup_all_sessions();
+
+        let msg = info.to_string();
+        let log_line = format!("[LunarQuest PANIC] {}\n", msg);
+
+        // Write to stderr so the OS/console captures it even if file I/O fails.
+        eprintln!("{}", log_line.trim());
+
+        // Attempt to write a crash log alongside the application log directory.
+        // We cannot use app.path() here (no AppHandle in a panic hook), so we
+        // fall back to the platform-specific well-known location.
+        let log_dir = {
+            #[cfg(target_os = "macos")]
+            {
+                std::env::var("HOME")
+                    .ok()
+                    .map(|home| std::path::PathBuf::from(home).join("Library/Logs/LunarQuest"))
+            }
+            #[cfg(target_os = "windows")]
+            {
+                std::env::var("APPDATA")
+                    .ok()
+                    .map(|appdata| std::path::PathBuf::from(appdata).join("LunarQuest\\logs"))
+            }
+            #[cfg(target_os = "linux")]
+            {
+                std::env::var("HOME")
+                    .ok()
+                    .map(|home| std::path::PathBuf::from(home).join(".local/share/LunarQuest/logs"))
+            }
+        };
+
+        if let Some(dir) = log_dir {
+            let _ = std::fs::create_dir_all(&dir);
+            let crash_path = dir.join("lunarquest-crash.log");
+            let _ = std::fs::write(&crash_path, &log_line);
+        }
+    }));
+
     let app_build = tauri::Builder::default()
         .manage(RuntimeState::new())
         .plugin(tauri_plugin_updater::Builder::new().build())

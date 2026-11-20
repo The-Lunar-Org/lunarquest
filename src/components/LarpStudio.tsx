@@ -707,7 +707,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   };
 
   const focusInput = (ref: React.RefObject<HTMLInputElement | HTMLDivElement | null>) => {
-    setTimeout(() => {
+    const id = setTimeout(() => {
       if (ref.current) {
         ref.current.scrollIntoView({ behavior: "smooth", block: "center" });
         if ("focus" in ref.current && typeof ref.current.focus === "function") {
@@ -715,6 +715,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
         }
       }
     }, 60);
+    return id;
   };
 
   // Computed at broadcast time so the studio no longer re-renders every second.
