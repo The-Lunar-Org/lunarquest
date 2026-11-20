@@ -543,13 +543,6 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     onStartQueue(queueTargets);
   };
 
-  const coverage = [
-    { label: "macOS", count: games.filter((game) => game.executables.some((executable) => executable.os === "darwin")).length },
-    { label: "Windows", count: games.filter((game) => game.executables.some((executable) => executable.os === "win32")).length },
-    { label: "Linux", count: games.filter((game) => game.executables.some((executable) => executable.os === "linux")).length },
-  ];
-  const coverageMax = Math.max(1, ...coverage.map((entry) => entry.count));
-  const activeExecs = Array.from(activeExecNames);
   const queuedGame = queue ? games.find((game) => game.name === queue.currentName) ?? null : null;
   const queueDurationLabel = formatDuration(durationFor(queuedGame, questDurationSeconds));
 
@@ -565,58 +558,66 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   return (
     <div className="flex flex-1 flex-col h-full overflow-hidden">
       <div className="shrink-0 flex flex-col gap-3 pb-3 border-b border-[var(--border-subtle)]">
-        <header className="flex flex-col gap-4 border-b border-[var(--border-subtle)] pb-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <span className="eyebrow">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                (isLiveView ? liveQuests.length : pinnedGames.length) > 0
-                  ? "bg-[var(--success)]"
-                  : "bg-[var(--text-tertiary)]"
-              }`}
-            />
-            {isLiveView ? "Live Discord quests · zero token" : "Local quest queue"}
-            <span className="eyebrow-rule" aria-hidden="true" />
-            <span className="text-[var(--text-secondary)]">
-              {catalogTotal ? `${catalogTotal.toLocaleString()} indexed` : "indexing…"}
-            </span>
-          </span>
-          <h1 className="mt-2 max-w-3xl text-[20px] font-semibold leading-tight tracking-tight text-[var(--text-primary)]">
-            {isLiveView ? liveGameSummary : pinnedGameSummary}
-          </h1>
-          <p className="mt-1 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">
-            {isLiveView
-              ? "Live campaigns matched to verified executables. Nothing here reads, requests, or transmits your Discord token."
-              : pinnedGames.length === 0
-                ? "Pin any title to build a timeless local queue. Nothing here expires when the servers go away."
-                : forceParallel
-                  ? "Parallel mode launches every pinned quest at once (advanced testing)."
-                  : "Sequential queue runs one pinned quest at a time — each for its own timer, then the next."}
-          </p>
-        </div>
-        {queue ? (
-          <Button
-            variant="danger"
-            icon={<Square className="h-3.5 w-3.5 fill-current" />}
-            onClick={onStopQueue}
-          >
-            Stop queue
-          </Button>
-        ) : (
-          <Button
-            variant="primary"
-            icon={<Play className="h-3.5 w-3.5 fill-current" />}
-            disabled={queueTargets.length === 0}
-            onClick={handleStartAllActive}
-          >
-            {isLiveView
-              ? `Queue all (${queueTargets.length})`
-              : forceParallel
-                ? `Start all (${queueTargets.length})`
-                : `Start queue (${queueTargets.length})`}
-          </Button>
-        )}
-      </header>
+        <header className="flex flex-col gap-3 pb-1 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  (isLiveView ? liveQuests.length : pinnedGames.length) > 0
+                    ? "bg-[var(--success)] live-dot"
+                    : "bg-[var(--text-tertiary)]"
+                }`}
+              />
+              <h1 className="text-[17px] font-semibold tracking-tight text-[var(--text-primary)]">
+                {isLiveView
+                  ? "Live Quests"
+                  : selectedFilter === "active"
+                    ? "Quest Queue"
+                    : selectedFilter === "popular"
+                      ? "Popular Quests"
+                      : "Game Catalog"}
+              </h1>
+              <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono text-[9px] text-[var(--text-secondary)]">
+                {isLiveView
+                  ? `${liveQuests.length} live`
+                  : selectedFilter === "active"
+                    ? `${pinnedGames.length} queued`
+                    : `${filteredGames.length.toLocaleString()} titles`}
+              </span>
+            </div>
+            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+              {isLiveView
+                ? "Active Discord campaigns ready to automate"
+                : selectedFilter === "active"
+                  ? (forceParallel ? "Parallel queue: starts all games at once" : "Sequential queue: runs games in order")
+                  : "Search and launch games for Discord quest verification"}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {queue ? (
+              <Button
+                variant="danger"
+                icon={<Square className="h-3.5 w-3.5 fill-current" />}
+                onClick={onStopQueue}
+              >
+                Stop queue
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                icon={<Play className="h-3.5 w-3.5 fill-current" />}
+                disabled={queueTargets.length === 0}
+                onClick={handleStartAllActive}
+              >
+                {isLiveView
+                  ? `Queue all (${queueTargets.length})`
+                  : forceParallel
+                    ? `Start all (${queueTargets.length})`
+                    : `Start queue (${queueTargets.length})`}
+              </Button>
+            )}
+          </div>
+        </header>
 
       {queue && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-2">
@@ -752,47 +753,36 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         </div>
       )}
 
-      {isLiveView && (
-        <div className="flex items-start gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-2 text-[10px] leading-5 text-[var(--text-secondary)]">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" aria-hidden="true" />
-          <span>
-            <strong className="font-medium text-[var(--text-primary)]">Step 1:</strong> Click{" "}
-            <span className="font-mono text-[9.5px] text-[var(--text-primary)]">
-              Play Now / Accept Quest → Desktop
-            </span>{" "}
-            in Discord. <span className="mx-1 text-[var(--border-strong)]" aria-hidden="true">·</span>
-            <strong className="font-medium text-[var(--text-primary)]">Step 2:</strong> Click{" "}
-            <span className="font-mono text-[9.5px] text-[var(--text-primary)]">Start quest</span> below.
-          </span>
-        </div>
-      )}
-
-      <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
         <SearchInput
           value={searchQuery}
           onChange={handleSearchChange}
-          placeholder="Search live quests, 25,296 titles, or App ID..."
-          wrapperClassName="min-w-[260px] flex-1"
-          inputClassName="font-mono"
+          placeholder={isLiveView ? "Search live quests..." : "Search games by name or ID..."}
+          wrapperClassName="min-w-[220px] flex-1"
+          inputClassName="font-mono text-[12px]"
           ariaLabel="Search games"
         />
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <Button
+            compact
             icon={<RefreshCw className={`h-3.5 w-3.5 ${isRefreshingActive ? "animate-spin" : ""}`} />}
             disabled={isRefreshingActive}
             onClick={onRefreshActiveQuests}
+            title="Refresh live quest status"
           >
-            {isRefreshingActive ? "Refreshing" : "Refresh"}
+            Refresh
           </Button>
-          <Button
-            icon={<RefreshCw className={`h-3.5 w-3.5 ${isFetchingRemote ? "animate-spin" : ""}`} />}
+          <IconButton
+            label="Sync Discord library"
+            tooltip="Sync library database"
             disabled={isFetchingRemote}
             onClick={() => void onFetchRemoteList()}
           >
-            {isFetchingRemote ? "Syncing" : "Sync library"}
-          </Button>
-          <Button
-            icon={<MessageSquarePlus className="h-3.5 w-3.5" />}
+            <RefreshCw className={`h-3.5 w-3.5 ${isFetchingRemote ? "animate-spin" : ""}`} />
+          </IconButton>
+          <IconButton
+            label="Report or request a missing game"
+            tooltip="Request missing game"
             onClick={() => {
               if (openDiscordModal) {
                 openDiscordModal();
@@ -802,41 +792,40 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               }
             }}
           >
-            Missing game
-          </Button>
+            <MessageSquarePlus className="h-3.5 w-3.5" />
+          </IconButton>
           <Button
-            variant="primary"
+            compact
+            variant="secondary"
             icon={<Plus className="h-3.5 w-3.5" />}
             onClick={() => setAddDialogOpen(true)}
           >
-            Custom game
+            Custom
           </Button>
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)] pb-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex flex-wrap items-center gap-2 overflow-x-auto pb-1">
+      <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
           <SegmentedControl
             ariaLabel="Filter games"
             value={selectedFilter}
             onChange={handleFilterChange}
             options={[
-              { value: "live", label: `Active (${liveQuests.length})` },
+              { value: "live", label: `Live (${liveQuests.length})` },
               { value: "active", label: `Queue (${pinnedGames.length})` },
-              { value: "all", label: `All (${catalogTotal ? catalogTotal.toLocaleString() : "…"})` },
               { value: "popular", label: "Popular" },
-              { value: "darwin", label: "macOS" },
-              { value: "win32", label: "Windows" },
-              { value: "linux", label: "Linux" },
+              { value: "all", label: `All (${catalogTotal ? catalogTotal.toLocaleString() : "…"})` },
             ]}
           />
+          <div className="h-4 w-px bg-[var(--border-subtle)] mx-0.5 hidden sm:block" />
           <button
             type="button"
             aria-pressed={autoPlayableOnly}
             onClick={() =>
               toggleStoredFlag(AUTO_PLAYABLE_STORAGE_KEY, !autoPlayableOnly, setAutoPlayableOnly)
             }
-            title="Hide in-app Discord Activity mini-games; show only quests LunarQuest can automate"
+            title="Show only quests LunarQuest can automate"
             className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.06em] transition-colors ${
               autoPlayableOnly
                 ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--text-inverted)]"
@@ -851,7 +840,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             type="button"
             aria-pressed={videoOnly}
             onClick={() => toggleStoredFlag(VIDEO_ONLY_STORAGE_KEY, !videoOnly, setVideoOnly)}
-            title="Show only video / stream watch quests"
+            title="Show only video quests"
             className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.06em] transition-colors ${
               videoOnly
                 ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--text-inverted)]"
@@ -859,7 +848,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             }`}
           >
             <Film className="h-3 w-3" />
-            Video
+            <span>Video</span>
           </button>
         </div>
         <div className="flex shrink-0 items-center gap-2 font-mono text-[10px] text-[var(--text-tertiary)]">
@@ -875,9 +864,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       </div>
     </div>
 
-    <div className="flex-1 overflow-y-auto pt-4 pb-8 pr-1 space-y-4">
+    <div className="flex-1 overflow-y-auto pt-3 pb-8 pr-1 space-y-4">
       {pageGames.length > 0 ? (
-        <div className="quest-catalog-grid grid grid-cols-1 gap-2.5 md:grid-cols-2 min-[1500px]:grid-cols-3">
+        <div className="quest-catalog-grid grid grid-cols-1 gap-3.5 md:grid-cols-2 min-[1500px]:grid-cols-3">
           {pageGames.map((game, index) => {
             const selectedExec = selectedExecs[game.id];
             const nativeOptions = nativeExecutables(game, userPlatform);
@@ -927,198 +916,176 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 key={gameKey(game)}
                 style={{ animationDelay: `${Math.min(index, 8) * 22}ms` }}
                 data-spotlight
-                className={`catalog-card quest-card relative flex min-w-0 flex-col justify-between rounded-[var(--control-radius)] border p-3 ${
+                className={`catalog-card quest-card relative flex min-w-0 flex-col justify-between rounded-[var(--window-radius)] border p-3.5 transition-all ${
                   isCurrentlyActive
-                    ? "is-running border-[color-mix(in_srgb,var(--success)_28%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_4%,var(--surface-raised))]"
+                    ? "is-running border-[color-mix(in_srgb,var(--success)_32%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_5%,var(--surface-raised))]"
                     : "border-[var(--border-subtle)] bg-[var(--surface-raised)] hover:border-[var(--border-strong)]"
                 }`}
               >
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <GameBadge
-                    name={normalized.title}
-                    iconUrl={game.iconUrl}
-                    appId={game.id}
-                    size={40}
-                    className="relative shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        <h2 className="truncate text-[12px] font-semibold leading-tight text-[var(--text-primary)]">
+                <div>
+                  <div className="flex min-w-0 items-start gap-3">
+                    <GameBadge
+                      name={normalized.title}
+                      iconUrl={game.iconUrl}
+                      appId={game.id}
+                      size={42}
+                      className="relative shrink-0 rounded-lg shadow-sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-1.5">
+                        <h2 className="truncate text-[13px] font-semibold text-[var(--text-primary)]" title={normalized.title}>
                           {normalized.title}
                         </h2>
-                        <TagBadge>{taskPill}</TagBadge>
-                        <TagBadge tone={support.tone === "native" ? "live" : "fallback"}>
-                          {isIpcFallback ? "IPC" : "Native"}
-                        </TagBadge>
-                        {normalized.isRegional && <TagBadge>JP / Regional</TagBadge>}
+                        {game.questReward && (
+                          <span
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-[var(--text-primary)]"
+                            title={game.questReward}
+                          >
+                            <span className="h-1.5 w-1.5 rounded-full bg-[var(--warning)]" />
+                            <span className="max-w-[90px] truncate">{game.questReward}</span>
+                          </span>
+                        )}
                       </div>
-                      <span className="inline-flex min-w-0 max-w-[44%] shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--text-secondary)]">
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--text-tertiary)]" />
-                        <span className="min-w-0 truncate" title={game.questReward || undefined}>
-                          {game.questReward ||
-                            (isPinned
-                              ? formatDuration(durationFor(game, questDurationSeconds))
-                              : game.isPopular
-                                ? "Catalog"
-                                : "Custom")}
+
+                      <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+                        <span className="truncate">
+                          {normalized.subtitle || game.category || "Discord campaign"}
                         </span>
-                      </span>
-                    </div>
-                    {/* Promotional / campaign copy lives here as a muted subtitle. */}
-                    <div className="mt-0.5 flex min-w-0 items-center justify-between gap-1 text-[10px]">
-                      <span className="truncate text-[var(--text-secondary)]">
-                        {normalized.subtitle || game.category || "Discord detectable"}
-                      </span>
-                      {isVideo && (
-                        <span className="flex shrink-0 items-center gap-1 font-mono text-[8px] uppercase tracking-[0.05em] text-[var(--text-tertiary)]">
-                          <Film className="h-3 w-3" />
-                          Stream task
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[9.5px] text-[var(--text-tertiary)]">
-                      <span className="truncate font-mono">ID {game.id}</span>
-                      {formatQuestEnd(game.endsAt) && (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[8px] uppercase text-[var(--text-secondary)]">
-                          {formatQuestEnd(game.endsAt)}
-                        </span>
-                      )}
-                      {isLiveView && (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[8px] uppercase text-[var(--text-tertiary)]">
-                          {questSourceLabel(game.source)}
-                        </span>
-                      )}
+                        {formatQuestEnd(game.endsAt) && (
+                          <span className="shrink-0 font-mono text-[8.5px] uppercase text-[var(--text-tertiary)]">
+                            {formatQuestEnd(game.endsAt)}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {isVideo && (
-                  <div className="my-2.5 flex flex-col gap-2">
-                    <div className="flex items-center gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1.5 font-mono text-[9.5px] text-[var(--text-secondary)]">
-                      <Film className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
-                      Video / Stream task
+                  {isVideo && (
+                    <div className="mt-3 flex flex-col gap-2">
+                      <div className="flex items-center gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 py-1.5 font-mono text-[9.5px] text-[var(--text-secondary)]">
+                        <Film className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
+                        Video / Stream quest
+                      </div>
+                      <Button
+                        compact
+                        variant="secondary"
+                        className="w-full"
+                        icon={<Film className="h-3 w-3" />}
+                        onClick={onOpenVideoQuests}
+                      >
+                        Open Video Quests
+                      </Button>
                     </div>
-                    <Button
-                      compact
-                      variant="secondary"
-                      className="w-full"
-                      icon={<Film className="h-3 w-3" />}
-                      onClick={onOpenVideoQuests}
-                    >
-                      Open Video Quests
-                    </Button>
-                  </div>
-                )}
-
-                <div className={isVideo ? "hidden" : "relative my-2.5"}>
-                  <button
-                    type="button"
-                    aria-expanded={pickerOpen}
-                    aria-haspopup="listbox"
-                    onClick={(event) => {
-                      if (pickerOpen) {
-                        closePicker();
-                      } else {
-                        pickerAnchorRef.current = event.currentTarget;
-                        setPickerGameId(game.id);
-                      }
-                    }}
-                    className="flex w-full min-w-0 items-center justify-between gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1.5 text-left transition-colors hover:border-[var(--border-strong)]"
-                  >
-                    <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] text-[var(--text-secondary)]">
-                      {isIpcFallback ? (
-                        <Radio className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
-                      ) : (
-                        <Terminal className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
-                      )}
-                      <span className="truncate select-text" title={targetExec || support.detail}>
-                        {displayExec}
-                      </span>
-                    </span>
-                    <span className="shrink-0 font-mono text-[8px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
-                      {selectedExec || manualIpc ? "Manual" : "Auto"} · Change
-                    </span>
-                  </button>
-                </div>
-
-                {sessionStartedAt && (
-                  <SessionTimer startedAt={sessionStartedAt} durationSeconds={sessionDurationSeconds} />
-                )}
-
-                <div className={isVideo ? "hidden" : "flex items-center gap-1.5"}>
-                  {isIpcFallback ? (
-                    <Button
-                      compact
-                      variant={isIpcActive ? "danger" : "secondary"}
-                      className="flex-1"
-                      icon={
-                        isIpcActive ? (
-                          <Square className="h-3 w-3 fill-current" />
-                        ) : (
-                          <Radio className="h-3 w-3" />
-                        )
-                      }
-                      onClick={() => {
-                        void (isIpcActive ? onStopIpcFallback() : onStartIpcFallback(game));
-                      }}
-                    >
-                      {isIpcActive ? "Stop IPC" : "Start via IPC"}
-                    </Button>
-                  ) : (
-                    <Button
-                      compact
-                      variant={isCurrentlyActive ? "danger" : "secondary"}
-                      className="flex-1"
-                      icon={
-                        isCurrentlyActive ? (
-                          <Square className="h-3 w-3 fill-current" />
-                        ) : (
-                          <Play className="h-3 w-3" />
-                        )
-                      }
-                      onClick={() =>
-                        isCurrentlyActive ? void onStopGame?.(targetExec) : void onLaunchGame(game, targetExec)
-                      }
-                    >
-                      {isCurrentlyActive ? "Stop session" : "Start quest"}
-                    </Button>
                   )}
-                  <Button
-                    compact
-                    variant="ghost"
-                    onClick={() => onTogglePin?.(game)}
-                    className={isPinned ? "text-[var(--text-primary)]" : undefined}
-                    icon={
-                      isPinned ? (
-                        <BookmarkCheck className="h-3.5 w-3.5" />
-                      ) : (
-                        <Bookmark className="h-3.5 w-3.5" />
-                      )
-                    }
-                  >
-                    {isPinned ? "Queued" : "Queue"}
-                  </Button>
-                  <IconButton
-                    label={`Inspect ${totalCount} executables for ${game.name}`}
-                    tooltip={`${totalCount} registered executables`}
-                    onClick={() => setSelectedGameForExecModal(game)}
-                    className="relative"
-                  >
-                    <Layers className="h-3.5 w-3.5" />
-                    {totalCount > 1 && (
-                      <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-raised)] px-0.5 font-mono text-[8px] text-[var(--text-secondary)]">
-                        {totalCount}
-                      </span>
+
+                  {!isVideo && (
+                    <div className="mt-2.5">
+                      <button
+                        type="button"
+                        aria-expanded={pickerOpen}
+                        aria-haspopup="listbox"
+                        onClick={(event) => {
+                          if (pickerOpen) {
+                            closePicker();
+                          } else {
+                            pickerAnchorRef.current = event.currentTarget;
+                            setPickerGameId(game.id);
+                          }
+                        }}
+                        className="flex w-full min-w-0 items-center justify-between gap-2 rounded-[calc(var(--control-radius)-1px)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 py-1 text-left transition-colors hover:border-[var(--border-strong)]"
+                      >
+                        <span className="flex min-w-0 items-center gap-1.5 font-mono text-[9.5px] text-[var(--text-secondary)]">
+                          {isIpcFallback ? (
+                            <Radio className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
+                          ) : (
+                            <Terminal className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
+                          )}
+                          <span className="truncate select-text" title={targetExec || support.detail}>
+                            {displayExec}
+                          </span>
+                        </span>
+                        <span className="shrink-0 font-mono text-[8.5px] text-[var(--text-tertiary)]">
+                          Change
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-3">
+                  {sessionStartedAt && (
+                    <SessionTimer startedAt={sessionStartedAt} durationSeconds={sessionDurationSeconds} />
+                  )}
+
+                  <div className={isVideo ? "hidden" : "flex items-center gap-1.5"}>
+                    {isIpcFallback ? (
+                      <Button
+                        compact
+                        variant={isIpcActive ? "danger" : "secondary"}
+                        className="flex-1"
+                        icon={
+                          isIpcActive ? (
+                            <Square className="h-3 w-3 fill-current" />
+                          ) : (
+                            <Radio className="h-3 w-3" />
+                          )
+                        }
+                        onClick={() => {
+                          void (isIpcActive ? onStopIpcFallback() : onStartIpcFallback(game));
+                        }}
+                      >
+                        {isIpcActive ? "Stop IPC" : "Start via IPC"}
+                      </Button>
+                    ) : (
+                      <Button
+                        compact
+                        variant={isCurrentlyActive ? "danger" : isLiveView ? "primary" : "secondary"}
+                        className="flex-1"
+                        icon={
+                          isCurrentlyActive ? (
+                            <Square className="h-3 w-3 fill-current" />
+                          ) : (
+                            <Play className="h-3 w-3" />
+                          )
+                        }
+                        onClick={() =>
+                          isCurrentlyActive ? void onStopGame?.(targetExec) : void onLaunchGame(game, targetExec)
+                        }
+                      >
+                        {isCurrentlyActive ? "Stop session" : "Start quest"}
+                      </Button>
                     )}
-                  </IconButton>
-                  <IconButton
-                    label={`Open ${game.name} in LARP Studio`}
-                    tooltip="Open in LARP Studio"
-                    onClick={() => onSelectForIpc(game)}
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                  </IconButton>
+                    <Button
+                      compact
+                      variant="ghost"
+                      onClick={() => onTogglePin?.(game)}
+                      className={isPinned ? "text-[var(--text-primary)]" : undefined}
+                      icon={
+                        isPinned ? (
+                          <BookmarkCheck className="h-3.5 w-3.5 text-[var(--success)]" />
+                        ) : (
+                          <Bookmark className="h-3.5 w-3.5" />
+                        )
+                      }
+                      title={isPinned ? "Remove from queue" : "Add to queue"}
+                    >
+                      {isPinned ? "Queued" : "Queue"}
+                    </Button>
+                    <IconButton
+                      label={`Inspect executables`}
+                      tooltip={`${totalCount} executable${totalCount === 1 ? "" : "s"}`}
+                      onClick={() => setSelectedGameForExecModal(game)}
+                    >
+                      <Layers className="h-3.5 w-3.5" />
+                    </IconButton>
+                    <IconButton
+                      label={`Open in LARP Studio`}
+                      tooltip="LARP Studio"
+                      onClick={() => onSelectForIpc(game)}
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                    </IconButton>
+                  </div>
                 </div>
 
                 {sessionStartedAt && (
@@ -1192,106 +1159,6 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           </div>
         </div>
       )}
-
-      <section
-        className="surface-card mt-auto flex min-h-[188px] flex-1 flex-col overflow-hidden rounded-[var(--window-radius)]"
-        data-spotlight
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
-          <div>
-            <div className="section-label">Catalog posture</div>
-            <div
-              className="mt-1 text-[11px] text-[var(--text-secondary)]"
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-            >
-              {filteredGames.length.toLocaleString()} matching titles /{" "}
-              {catalogTotal ? `${catalogTotal.toLocaleString()} locally indexed` : "indexing the library…"}
-            </div>
-          </div>
-          <span className="flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isFetchingRemote ? "bg-[var(--text-primary)] animate-pulse" : "live-dot bg-[var(--success)]"
-              }`}
-            />
-            {isFetchingRemote ? "Synchronizing" : "Library ready"}
-          </span>
-        </div>
-
-        <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-[var(--border-subtle)] lg:grid-cols-[0.8fr_1.15fr_1.25fr] lg:divide-x lg:divide-y-0">
-          <div className="flex flex-col justify-between p-4">
-            <div className="flex items-start justify-between gap-2">
-              <span className="section-label">Indexed library</span>
-              <Database className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
-            </div>
-            <div className="mt-2 font-mono text-[28px] leading-none tracking-[-0.05em] text-[var(--text-primary)]">
-              {catalogTotal ? catalogTotal.toLocaleString() : "…"}
-            </div>
-            <div className="mt-1 text-[9px] text-[var(--text-tertiary)]">
-              Detectable entries indexed on this host
-            </div>
-            <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-              <span>{pinnedGames.length} pinned</span>
-              <span>{validPage} / {totalPages}</span>
-            </div>
-          </div>
-
-          <div className="min-h-0 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="section-label">Platform coverage</span>
-              <span className="font-mono text-[8px] text-[var(--text-tertiary)]">executables</span>
-            </div>
-            <div className="mt-3 space-y-2.5">
-              {coverage.map((entry) => (
-                <div key={entry.label}>
-                  <div className="flex items-center justify-between gap-2 font-mono text-[8.5px] text-[var(--text-secondary)]">
-                    <span>{entry.label}</span>
-                    <span className="tabular-nums text-[var(--text-tertiary)]">{entry.count.toLocaleString()}</span>
-                  </div>
-                  <div className="mt-1 h-[3px] overflow-hidden rounded-full bg-[var(--surface-sunken)]">
-                    <div
-                      className="h-full rounded-full bg-[var(--text-secondary)] transition-[width] duration-500"
-                      style={{ width: `${Math.max(2, Math.round((entry.count / coverageMax) * 100))}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex min-h-0 flex-col p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="section-label">Active execution</span>
-              <span className="flex items-center gap-1 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-                <Activity className="h-3 w-3" />
-                {activeExecs.length} sessions
-              </span>
-            </div>
-            <div className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">
-              {activeExecs.length === 0 ? (
-                <div className="flex h-full min-h-14 flex-col justify-center rounded border border-dashed border-[var(--border-subtle)] px-3 py-2 text-[9px] leading-5 text-[var(--text-tertiary)]">
-                  No runner sessions are active. Start a quest from the catalog above.
-                </div>
-              ) : (
-                activeExecs.slice(0, 5).map((execName) => (
-                  <div
-                    key={execName}
-                    className="flex items-center justify-between gap-3 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 py-1.5"
-                  >
-                    <span className="flex min-w-0 items-center gap-1.5 font-mono text-[8.5px] text-[var(--text-secondary)]">
-                      <span className="live-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--success)]" />
-                      <span className="truncate">{execName}</span>
-                    </span>
-                    <span className="font-mono text-[7px] uppercase text-[var(--text-primary)]">running</span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
     </div>
 
       <Popover

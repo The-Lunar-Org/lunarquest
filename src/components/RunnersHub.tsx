@@ -216,7 +216,7 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
           <div className="w-[140px]">
             <select
               value={platformFilter}
-              onChange={(e) => setPlatformFilter(e.target.value as any)}
+              onChange={(e) => setPlatformFilter(e.target.value as "all" | "windows" | "macos" | "linux")}
               className="ui-select"
               aria-label="Filter runners by platform"
             >

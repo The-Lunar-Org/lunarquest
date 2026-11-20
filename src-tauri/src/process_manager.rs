@@ -548,9 +548,7 @@ pub fn spawn_game_emulation(
             sandbox_dir: app_folder.clone(),
         };
 
-        let mut lock = active_games_lock();
-        lock.retain(|g| g.exec_name != record.exec_name);
-        lock.push(record.clone());
+        replace_session(record.clone());
 
         Ok(record)
     }
@@ -587,9 +585,7 @@ pub fn spawn_game_emulation(
             sandbox_dir: app_folder.clone(),
         };
 
-        let mut lock = active_games_lock();
-        lock.retain(|g| g.exec_name != record.exec_name);
-        lock.push(record.clone());
+        replace_session(record.clone());
 
         Ok(record)
     }
@@ -626,9 +622,7 @@ pub fn spawn_game_emulation(
             sandbox_dir: app_folder.clone(),
         };
 
-        let mut lock = active_games_lock();
-        lock.retain(|g| g.exec_name != record.exec_name);
-        lock.push(record.clone());
+        replace_session(record.clone());
 
         return Ok(record);
     }
@@ -685,6 +679,25 @@ fn attach_kill_on_close_job(child: &std::process::Child) -> Result<(), String> {
     Ok(())
 }
 
+/// Insert a session, replacing any live session for the same `exec_name`. The displaced
+/// runner is terminated and its sandbox reclaimed — silently dropping the record would orphan
+/// the process and leak the sandbox folder.
+fn replace_session(record: ActiveGameRecord) {
+    let displaced: Vec<ActiveGameRecord> = {
+        let mut lock = active_games_lock();
+        let (kept, removed): (Vec<_>, Vec<_>) = lock
+            .drain(..)
+            .partition(|g| g.exec_name != record.exec_name);
+        *lock = kept;
+        lock.push(record);
+        removed
+    };
+    for old in displaced {
+        terminate_pid(old.runner_pid);
+        remove_unused_sandbox(&old.sandbox_dir);
+    }
+}
+
 fn terminate_pid(pid: u32) {
     if pid == 0 {
         return;
@@ -705,6 +718,55 @@ fn terminate_pid(pid: u32) {
         let _ = std::process::Command::new("taskkill")
             .args(["/F", "/PID", &pid.to_string()])
             .output();
+    }
+}
+
+/// `pkill -f` interprets its argument as an ERE, so every character that is not a plain path
+/// literal must be escaped — otherwise a game filename containing `.`/`(`/`)` could widen the
+/// match and kill unrelated user processes.
+#[cfg(unix)]
+fn pkill_under_path(path: &Path) {
+    let raw = path.to_string_lossy();
+    let mut pattern = String::with_capacity(raw.len() * 2);
+    for ch in raw.chars() {
+        if ch.is_ascii_alphanumeric() || matches!(ch, '/' | '-' | '_') {
+            pattern.push(ch);
+        } else {
+            pattern.push('\\');
+            pattern.push(ch);
+        }
+    }
+    let _ = std::process::Command::new("pkill")
+        .arg("-f")
+        .arg(&pattern)
+        .output();
+}
+
+/// Windows equivalent: kill only processes whose executable path lives under the sandbox
+/// folder. `taskkill /IM` matches by image name alone and would also kill a real game that
+/// happens to share the emulated executable's name.
+#[cfg(windows)]
+fn kill_under_path(path: &Path) {
+    let raw = path.to_string_lossy().replace('\\', "/");
+    // PowerShell -like wildcards must be escaped; everything else is literal.
+    let like = raw.replace(['[', ']', '*', '?'], |m| format!("`{}", m));
+    let script = format!(
+        "Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -like '{}*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}",
+        like
+    );
+    let _ = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .output();
+}
+
+fn kill_sandbox_processes(sandboxes: &[PathBuf]) {
+    for sandbox in sandboxes {
+        if sandbox.exists() {
+            #[cfg(unix)]
+            pkill_under_path(sandbox);
+            #[cfg(windows)]
+            kill_under_path(sandbox);
+        }
     }
 }
 
@@ -781,11 +843,6 @@ pub fn extend_game_emulation(exec_name: &str, extra_seconds: u32) -> Result<Acti
 
 pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
     let (_, clean_filename) = parse_executable_path(exec_name);
-    #[cfg_attr(windows, allow(unused_variables))]
-    let binary_name_no_ext = clean_filename
-        .strip_suffix(".app")
-        .or_else(|| clean_filename.strip_suffix(".exe"))
-        .unwrap_or(&clean_filename);
 
     // 1. Terminate matching sessions by exact PID and remember their sandbox folders.
     let matching_sandboxes: Vec<PathBuf> = {
@@ -799,47 +856,9 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
             .collect()
     };
 
-    // 2. Best-effort fallback by process name for any runner that escaped the PID table.
-    #[cfg(target_os = "macos")]
-    {
-        let _ = std::process::Command::new("pkill")
-            .arg("-x")
-            .arg(binary_name_no_ext)
-            .output();
-
-        let _ = std::process::Command::new("pkill")
-            .arg("-x")
-            .arg(&clean_filename)
-            .output();
-
-        let pattern = format!("{}/Contents/MacOS", clean_filename);
-        let _ = std::process::Command::new("pkill")
-            .arg("-f")
-            .arg(&pattern)
-            .output();
-    }
-
-    #[cfg(target_os = "windows")]
-    {
-        let win_target = if clean_filename.to_lowercase().ends_with(".exe") {
-            clean_filename.clone()
-        } else {
-            format!("{}.exe", clean_filename)
-        };
-        let _ = std::process::Command::new("taskkill")
-            .arg("/F")
-            .arg("/IM")
-            .arg(&win_target)
-            .output();
-    }
-
-    #[cfg(target_os = "linux")]
-    {
-        let _ = std::process::Command::new("pkill")
-            .arg("-f")
-            .arg(binary_name_no_ext)
-            .output();
-    }
+    // 2. Best-effort fallback scoped to the sandbox folders: catches a runner that escaped the
+    // PID table without ever matching a real game install elsewhere on the system.
+    kill_sandbox_processes(&matching_sandboxes);
 
     // 3. Drop matching records, then clean up the sandbox copies they owned.
     {

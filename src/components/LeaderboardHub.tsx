@@ -135,9 +135,18 @@ export const LeaderboardHub: React.FC = () => {
       if (!res.success) {
         setHandleError(res.error || "Failed to update handle");
       } else {
+        const oldHandle = currentHandleClean;
         setHandle(clean);
         setLeaderboardOptIn(optedIn, clean);
         flashSaved();
+        setUsers((prev) =>
+          prev.map((u) => {
+            if (oldHandle && u.displayName.toLowerCase().includes(oldHandle)) {
+              return { ...u, displayName: clean };
+            }
+            return u;
+          })
+        );
         void fetchEdgeLeaderboard();
       }
     } finally {
@@ -153,9 +162,10 @@ export const LeaderboardHub: React.FC = () => {
 
       for (const host of hosts) {
         try {
+          const t = Date.now();
           const [leaderboardResponse, statsResponse] = await Promise.all([
-            fetch(`${host}/api/leaderboard`),
-            fetch(`${host}/api/stats`),
+            fetch(`${host}/api/leaderboard?_t=${t}`, { cache: "no-store" }),
+            fetch(`${host}/api/stats?_t=${t}`, { cache: "no-store" }),
           ]);
           if (!leaderboardResponse.ok || !statsResponse.ok) continue;
 
@@ -708,13 +718,13 @@ export const LeaderboardHub: React.FC = () => {
                 <table className="w-full text-left text-[11px]">
                   <thead>
                     <tr className="border-b border-[var(--border-subtle)] bg-[var(--surface-sunken)] font-mono text-[8.5px] uppercase tracking-[0.09em] text-[var(--text-tertiary)]">
-                      <th className="w-12 px-3 py-2.5 text-center">Rank</th>
-                      <th className="px-3 py-2.5">Runner</th>
-                      <th className="px-3 py-2.5">Platform</th>
-                      <th className="px-3 py-2.5 text-center">Quests</th>
-                      <th className="px-3 py-2.5">Time</th>
-                      <th className="px-3 py-2.5">Orbs Earned</th>
-                      <th className="px-3 py-2.5">Featured Game</th>
+                      <th className="w-12 px-3 py-2.5 text-center whitespace-nowrap">Rank</th>
+                      <th className="min-w-[140px] px-3 py-2.5 whitespace-nowrap">Runner</th>
+                      <th className="min-w-[80px] px-3 py-2.5 whitespace-nowrap">Platform</th>
+                      <th className="min-w-[70px] px-3 py-2.5 text-center whitespace-nowrap">Quests</th>
+                      <th className="min-w-[80px] px-3 py-2.5 whitespace-nowrap">Time</th>
+                      <th className="min-w-[90px] px-3 py-2.5 whitespace-nowrap">Orbs</th>
+                      <th className="min-w-[140px] px-3 py-2.5 whitespace-nowrap">Featured Game</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -732,7 +742,7 @@ export const LeaderboardHub: React.FC = () => {
                               : ""
                           }`}
                         >
-                          <td className="px-3 py-2.5 text-center">
+                          <td className="px-3 py-2.5 text-center whitespace-nowrap">
                             <span
                               className={`inline-flex min-w-6 items-center justify-center rounded px-1.5 py-0.5 font-mono text-[9px] ${
                                 (user.rank ?? 0) === 1
@@ -747,7 +757,7 @@ export const LeaderboardHub: React.FC = () => {
                               {(user.rank ?? 0) < 10 ? `0${user.rank ?? 0}` : user.rank}
                             </span>
                           </td>
-                          <td className="px-3 py-2.5">
+                          <td className="px-3 py-2.5 whitespace-nowrap">
                             <div className="flex items-center gap-2">
                               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)]">
                                 {user.platform === "Extension" ? (
@@ -768,24 +778,24 @@ export const LeaderboardHub: React.FC = () => {
                               </div>
                             </div>
                           </td>
-                          <td className="px-3 py-2.5">
+                          <td className="px-3 py-2.5 whitespace-nowrap">
                             <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[8.5px] text-[var(--text-tertiary)]">
                               {user.platform === "Extension" ? "Extension" : "Desktop"}
                             </span>
                           </td>
-                          <td className="px-3 py-2.5 text-center font-mono font-semibold text-[var(--text-primary)]">
+                          <td className="px-3 py-2.5 text-center font-mono font-semibold text-[var(--text-primary)] whitespace-nowrap">
                             {user.totalQuests}
                           </td>
-                          <td className="px-3 py-2.5 font-mono text-[var(--text-secondary)]">
+                          <td className="px-3 py-2.5 font-mono text-[var(--text-secondary)] whitespace-nowrap">
                             {Math.floor(user.totalMinutes / 60)}h {user.totalMinutes % 60}m
                           </td>
-                          <td className="px-3 py-2.5 font-mono text-purple-300 font-semibold">
+                          <td className="px-3 py-2.5 font-mono text-purple-300 font-semibold whitespace-nowrap">
                             <span className="flex items-center gap-1">
                               <Sparkles className="h-3 w-3 text-purple-400" />
                               {user.totalOrbs.toLocaleString()}
                             </span>
                           </td>
-                          <td className="max-w-[200px] truncate px-3 py-2.5 text-[var(--text-secondary)]">
+                          <td className="max-w-[200px] truncate px-3 py-2.5 text-[var(--text-secondary)] whitespace-nowrap">
                             <span className="rounded bg-[var(--surface-sunken)] px-1.5 py-0.5 border border-[var(--border-subtle)] text-[10px]">
                               {user.favoriteGame}
                             </span>
@@ -892,10 +902,10 @@ export const LeaderboardHub: React.FC = () => {
                 <table className="w-full text-left text-[11px]">
                   <thead>
                     <tr className="border-b border-[var(--border-subtle)] bg-[var(--surface-sunken)] font-mono text-[8.5px] uppercase tracking-[0.09em] text-[var(--text-tertiary)]">
-                      <th className="px-3 py-2.5">Game Title</th>
-                      <th className="px-3 py-2.5">Completed Date</th>
-                      <th className="px-3 py-2.5 text-center">Session Duration</th>
-                      <th className="px-3 py-2.5 text-right">Orbs Claimed</th>
+                      <th className="min-w-[140px] px-3 py-2.5 whitespace-nowrap">Game Title</th>
+                      <th className="min-w-[130px] px-3 py-2.5 whitespace-nowrap">Completed Date</th>
+                      <th className="min-w-[90px] px-3 py-2.5 text-center whitespace-nowrap">Duration</th>
+                      <th className="min-w-[90px] px-3 py-2.5 text-right whitespace-nowrap">Orbs</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-subtle)]">

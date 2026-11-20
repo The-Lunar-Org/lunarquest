@@ -7,12 +7,19 @@ import {
   Info,
   Scale,
   ShieldCheck,
+  User,
   Video,
   Volume2,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import { questAudio } from "../utils/audioChime";
+import {
+  getMachineUsername,
+  setMachineUsername,
+  isLeaderboardOptedIn,
+  setLeaderboardOptIn,
+} from "../lib/telemetry";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 
@@ -35,10 +42,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   );
   const [agreeEula, setAgreeEula] = useState(false);
   const [agreeDisclaimer, setAgreeDisclaimer] = useState(false);
+  const [handle, setHandle] = useState(() => getMachineUsername());
+  const [optInLeaderboard, setOptInLeaderboard] = useState(() => isLeaderboardOptedIn());
 
   useEffect(() => {
     if (!isOpen) return;
     setCurrentStep(0);
+    setHandle(getMachineUsername());
+    setOptInLeaderboard(isLeaderboardOptedIn());
     invoke<boolean>("check_onboarding_accepted")
       .then((accepted) => {
         const localAccepted = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
@@ -93,6 +104,43 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               <span className="text-[var(--text-primary)]">0 Read · 0 Transmitted</span>
             </div>
           </div>
+        </div>
+      ),
+    },
+    {
+      title: "Machine Handle & Privacy",
+      subtitle: "Unique local installation handle",
+      icon: User,
+      content: (
+        <div className="space-y-3">
+          <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3 space-y-2">
+            <label className="text-[10px] text-[var(--text-tertiary)] block font-mono">
+              MACHINE USERNAME
+            </label>
+            <input
+              type="text"
+              value={handle}
+              onChange={(e) => setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))}
+              maxLength={24}
+              className="w-full rounded border border-[var(--border-subtle)] bg-[var(--surface-raised)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--text-primary)] focus:border-[var(--border-strong)] focus:outline-none"
+              placeholder="lunar-xxxx"
+            />
+            <p className="font-mono text-[9px] text-[var(--text-tertiary)]">
+              An anonymous machine handle. No Discord accounts or passwords are accessed.
+            </p>
+          </div>
+
+          <label className="flex cursor-pointer items-start gap-2 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-2.5">
+            <input
+              type="checkbox"
+              checked={optInLeaderboard}
+              onChange={(e) => setOptInLeaderboard(e.target.checked)}
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[var(--accent)]"
+            />
+            <span className="text-[10px] leading-relaxed text-[var(--text-secondary)]">
+              Opt into community leaderboard rankings with this machine handle.
+            </span>
+          </label>
         </div>
       ),
     },
@@ -201,13 +249,24 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     }
     if (!agreeEula || !agreeDisclaimer) return;
 
+    const clean = handle.trim().toLowerCase() || getMachineUsername();
+    setMachineUsername(clean);
+    setLeaderboardOptIn(optInLeaderboard, clean);
+
     localStorage.setItem("lunarquest_eula_accepted_v1", "true");
     localStorage.setItem("lunarquest_eula_accepted_timestamp", new Date().toISOString());
     localStorage.setItem("lunarquest_onboarding_completed", "true");
     invoke("save_onboarding_accepted", { accepted: true }).catch(() => undefined);
     invoke<any>("get_app_settings").then((current) => {
       if (current) {
-        invoke("save_app_settings", { settings: { ...current, onboardingAccepted: true } }).catch(() => undefined);
+        invoke("save_app_settings", {
+          settings: {
+            ...current,
+            onboardingAccepted: true,
+            machineUsername: clean,
+            leaderboardOptIn: optInLeaderboard,
+          },
+        }).catch(() => undefined);
       }
     }).catch(() => undefined);
     setHasPreviouslyAccepted(true);

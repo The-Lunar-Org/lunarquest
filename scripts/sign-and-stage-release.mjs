@@ -94,6 +94,34 @@ if (!fs.existsSync(linuxDebPath)) {
   }
 }
 
+const macDmgName = `LunarQuest_${version}_aarch64.dmg`;
+const macDmgPath = path.join(releasesDir, macDmgName);
+if (!fs.existsSync(macDmgPath)) {
+  const existingDmgs = fs.readdirSync(releasesDir)
+    .filter((f) => f.includes("_aarch64.dmg") && !f.endsWith(".sig"))
+    .sort()
+    .reverse();
+
+  if (existingDmgs.length > 0) {
+    console.log(`🍏 Staging macOS dmg installer for v${version} from ${existingDmgs[0]}...`);
+    fs.copyFileSync(path.join(releasesDir, existingDmgs[0]), macDmgPath);
+  }
+}
+
+const winMsiName = `LunarQuest_${version}_x64_en-US.msi`;
+const winMsiPath = path.join(releasesDir, winMsiName);
+if (!fs.existsSync(winMsiPath)) {
+  const existingMsis = fs.readdirSync(releasesDir)
+    .filter((f) => f.includes("_x64_en-US.msi") && !f.endsWith(".sig"))
+    .sort()
+    .reverse();
+
+  if (existingMsis.length > 0) {
+    console.log(`🪟 Staging Windows msi installer for v${version} from ${existingMsis[0]}...`);
+    fs.copyFileSync(path.join(releasesDir, existingMsis[0]), winMsiPath);
+  }
+}
+
 // Sign all current version release artifacts that lack signatures
 const files = fs.readdirSync(releasesDir);
 for (const file of files) {

@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.8.7";
+export const CURRENT_VERSION = "1.8.8";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.8.8",
+    title: "UI/UX Declutter, Leaderboard Column Overflow Fix & Sleek Brand Alignment",
+    date: "November 20, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Comprehensive UI/UX overhaul removing bloated text and cramped components. Resolved Leaderboard 'ORBS EAR' column header cutoff with explicit column width constraints and whitespace rules, unified the sidebar brand header with rounded icon geometry and no redundant subtitle clutter, and streamlined active session rows.",
+    highlights: [
+      {
+        type: "ui",
+        description:
+          "Decluttered quest catalog view: removed redundant instructional callouts, joined-title run-on headings, and intrusive 188px catalog posture footer.",
+      },
+      {
+        type: "fix",
+        description:
+          "Fixed Leaderboard rankings table header truncation ('ORBS EAR' cutoff) and cramped columns with whitespace-nowrap and minimum column widths.",
+      },
+      {
+        type: "ui",
+        description:
+          "Modernized sidebar brand header into a single-line aligned layout with rounded emblem squircle, eliminating top spacing awkwardness and redundant text.",
+      },
+      {
+        type: "perf",
+        description:
+          "Streamlined active session progress rail into slim 42px status strips with zero micro-text repetition.",
+      },
+    ],
+  },
   {
     version: "1.8.7",
     title: "Exact 15:00 Quest Timing & Zero-Lag Transition Fix",
     date: "November 20, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Eliminated the 16m-17m delay and slow queue transitions. Standardized the default quest duration to the exact 15:00 Discord completion target across all native runners (Windows, macOS, Linux) and the desktop companion. Slashed Safe Pace queue cooldowns from 45s-95s down to a rapid 5s-12s, with minimal jitter.",
     highlights: [

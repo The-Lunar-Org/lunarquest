@@ -34,10 +34,20 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
  * `1.8.5` (macOS Dock Tray Hiding, Sidebar Truncation Fix & System Tray Hide Controls)
 * `1.8.6` (Unique Machine Usernames, Swiss Monochrome Redesign, On-Demand HWID Bans & Muted Ad Slot)
 * `1.8.7` (Exact 15:00 Quest Timing & Zero-Lag Transition Fix)
+* `1.8.8` (UI/UX Declutter, Leaderboard Column Overflow Fix & Sleek Brand Alignment)
 
 ---
 
-## [1.8.7] - 2026-11-20 (Current Release)
+## [1.8.8] - 2026-11-20 (Current Release)
+### UI & UX Overhaul
+- **Comprehensive UI/UX Clean-Up**: Stripped repetitive micro-text and bloated instructional callouts across the desktop workspace. Eliminated cramped layouts by expanding card gaps and giving navigation elements breathing room. [UI]
+- **Leaderboard Table Truncation Fix**: Resolved `ORBS EAR` column header cutoff on the community and local rankings. Added explicit whitespace constraints, minimum column widths, and balanced alignment across Quests, Time, and Orbs. [FIX]
+- **Sleek Sidebar Brand Geometry**: Streamlined the sidebar header into a clean single-row layout with an icon squircle, prominent LunarQuest typography, and version badge, removing redundant subtitle clutter and awkward top spacing. [UI]
+- **Active Quest Rail & Catalog Polish**: Streamlined active session rows into slim 42px status strips, removed the intrusive 188px+ "Catalog Posture" section from the bottom of the quest catalog, and decluttered quest cards by removing raw numeric Discord snowflakes and lineage tags. [UI]
+
+---
+
+## [1.8.7] - 2026-11-20
 ### Performance & Fixes
 - **Exact 15:00 Standard Quest Timing**: Standardized default quest duration to exact 15:00 (900s) across all native runner engines (Windows, macOS, Linux) and the desktop companion, eliminating unintended 16:15 and 17:30 delays. [PERF]
 - **Zero-Lag Queue Transitions**: Slashed Safe Pace queue cooldowns from 45s–95s down to a rapid 5s–12s, minimizing session downtime while maintaining natural variance. [FIX]

@@ -350,6 +350,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     setSection(initialSection);
     setAudioEnabled(questAudio.isEnabled());
     setTelemetryEnabled(isLeaderboardOptedIn());
+    setMachineUsernameState(getMachineUsername());
     setRegistryUrl(settings.customRegistryUrl ?? "");
     setCustomMinutes(String(Math.max(1, Math.round((settings.questDurationSeconds || 900) / 60))));
     setTimerMode(

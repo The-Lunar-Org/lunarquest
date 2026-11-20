@@ -94,21 +94,21 @@ export const LEADERBOARD_API_ORIGIN =
 const DEFAULT_EDGE_API_URL = `${LEADERBOARD_API_ORIGIN}/api/telemetry/quest-complete`;
 const DEFAULT_EDGE_DELETE_URL = `${LEADERBOARD_API_ORIGIN}/api/user/delete`;
 const STORAGE_OPTIN_KEY = "lunarquest_leaderboard_optin";
+const STORAGE_ALT_OPTIN_KEY = "lunarquest_leaderboard_opt_in";
 const STORAGE_HANDLE_KEY = "lunarquest_leaderboard_handle";
 const STORAGE_MACHINE_USERNAME_KEY = "lunarquest_machine_username";
 const STORAGE_DEVICE_KEY = "lunarquest_device_id";
+const STORAGE_ALT_DEVICE_KEY = "lunarquest_client_device_id";
 const STORAGE_ERASURE_TOKEN_KEY = "lunarquest_client_erasure_token";
+const STORAGE_ALT_ERASURE_TOKEN_KEY = "lunarquest_erasure_token";
 
 export function getMachineUsername(): string {
   try {
-    const existing = localStorage.getItem(STORAGE_MACHINE_USERNAME_KEY);
-    if (existing && existing.trim().length >= 3) return existing.trim().toLowerCase();
-
-    // Check legacy handle key
-    const legacy = localStorage.getItem(STORAGE_HANDLE_KEY);
-    if (legacy && /^[a-zA-Z0-9_-]{3,24}$/.test(legacy.trim())) {
-      const clean = legacy.trim().toLowerCase();
+    const existing = localStorage.getItem(STORAGE_MACHINE_USERNAME_KEY) || localStorage.getItem(STORAGE_HANDLE_KEY);
+    if (existing && existing.trim().length >= 3) {
+      const clean = existing.trim().toLowerCase();
       localStorage.setItem(STORAGE_MACHINE_USERNAME_KEY, clean);
+      localStorage.setItem(STORAGE_HANDLE_KEY, clean);
       return clean;
     }
 
@@ -165,8 +165,8 @@ export async function checkUsernameAvailability(
     }
     const data = await res.json();
     return { available: Boolean(data.available), reason: data.reason };
-  } catch (err: any) {
-    return { available: false, reason: err?.message || "Network error" };
+  } catch (err: unknown) {
+    return { available: false, reason: err instanceof Error ? err.message : "Network error" };
   }
 }
 
@@ -194,17 +194,36 @@ export async function updateMachineUsername(
     }
     setMachineUsername(clean);
     return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err?.message || "Failed to update username." };
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Failed to update username." };
   }
 }
 
 export function getDeviceId(): string {
   try {
-    const existing = localStorage.getItem(STORAGE_DEVICE_KEY);
-    if (existing) return existing;
+    const existing = localStorage.getItem(STORAGE_DEVICE_KEY) || localStorage.getItem(STORAGE_ALT_DEVICE_KEY);
+    if (existing) {
+      localStorage.setItem(STORAGE_DEVICE_KEY, existing);
+      localStorage.setItem(STORAGE_ALT_DEVICE_KEY, existing);
+      return existing;
+    }
     const next = crypto.randomUUID();
     localStorage.setItem(STORAGE_DEVICE_KEY, next);
+    localStorage.setItem(STORAGE_ALT_DEVICE_KEY, next);
+
+    // Save to native settings store
+    import("@tauri-apps/api/core")
+      .then(({ invoke }) => {
+        invoke<any>("get_app_settings")
+          .then((current) => {
+            if (current && !current.deviceId) {
+              invoke("save_app_settings", { settings: { ...current, deviceId: next } }).catch(() => undefined);
+            }
+          })
+          .catch(() => undefined);
+      })
+      .catch(() => undefined);
+
     return next;
   } catch {
     return "anonymous-session";
@@ -218,10 +237,29 @@ export function getDeviceId(): string {
  */
 export function getErasureToken(): string {
   try {
-    const existing = localStorage.getItem(STORAGE_ERASURE_TOKEN_KEY);
-    if (existing) return existing;
+    const existing = localStorage.getItem(STORAGE_ERASURE_TOKEN_KEY) || localStorage.getItem(STORAGE_ALT_ERASURE_TOKEN_KEY);
+    if (existing) {
+      localStorage.setItem(STORAGE_ERASURE_TOKEN_KEY, existing);
+      localStorage.setItem(STORAGE_ALT_ERASURE_TOKEN_KEY, existing);
+      return existing;
+    }
     const next = crypto.randomUUID();
     localStorage.setItem(STORAGE_ERASURE_TOKEN_KEY, next);
+    localStorage.setItem(STORAGE_ALT_ERASURE_TOKEN_KEY, next);
+
+    // Save to native settings store
+    import("@tauri-apps/api/core")
+      .then(({ invoke }) => {
+        invoke<any>("get_app_settings")
+          .then((current) => {
+            if (current && !current.erasureToken) {
+              invoke("save_app_settings", { settings: { ...current, erasureToken: next } }).catch(() => undefined);
+            }
+          })
+          .catch(() => undefined);
+      })
+      .catch(() => undefined);
+
     return next;
   } catch {
     return "anonymous-erasure-token";
@@ -230,7 +268,7 @@ export function getErasureToken(): string {
 
 export function isLeaderboardOptedIn(): boolean {
   try {
-    const val = localStorage.getItem(STORAGE_OPTIN_KEY);
+    const val = localStorage.getItem(STORAGE_OPTIN_KEY) || localStorage.getItem(STORAGE_ALT_OPTIN_KEY);
     // Strict Opt-In under GDPR Art. 6(1)(a): Must default to false until user explicitly opts in
     return val === "true";
   } catch {
@@ -240,7 +278,9 @@ export function isLeaderboardOptedIn(): boolean {
 
 export function setLeaderboardOptIn(enabled: boolean, handle?: string): void {
   try {
-    localStorage.setItem(STORAGE_OPTIN_KEY, enabled ? "true" : "false");
+    const str = enabled ? "true" : "false";
+    localStorage.setItem(STORAGE_OPTIN_KEY, str);
+    localStorage.setItem(STORAGE_ALT_OPTIN_KEY, str);
     const clean = handle ? handle.trim().slice(0, 32).toLowerCase() : undefined;
     if (clean) {
       localStorage.setItem(STORAGE_MACHINE_USERNAME_KEY, clean);
@@ -325,7 +365,7 @@ export async function sendTelemetryHeartbeat(
               nonce: result.nonce,
             }),
           });
-          await invoke("set_hardware_banned");
+          await invoke("set_hardware_banned", { banned: true });
         }
       } catch (hwidErr) {
         console.error("Failed to execute HWID challenge:", hwidErr);
@@ -354,8 +394,8 @@ export async function sendTelemetryHeartbeat(
       message,
       status: response.status
     };
-  } catch (err: any) {
-    const errorMsg = err?.message || "Network request failed";
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : "Network request failed";
     addTelemetryLog({
       endpoint: "/api/telemetry/heartbeat",
       method: "POST",
@@ -519,8 +559,8 @@ export async function reportQuestCompletionSafely(
       success: true,
       message: result.message || "Quest broadcast successfully."
     };
-  } catch (error: any) {
-    const errorMsg = error?.message || "Failed to broadcast quest";
+  } catch (error: unknown) {
+    const errorMsg = error instanceof Error ? error.message : "Failed to broadcast quest";
     console.warn("[LunarQuest Telemetry] Notice:", errorMsg);
     addTelemetryLog({
       endpoint: "/api/telemetry/quest-complete",

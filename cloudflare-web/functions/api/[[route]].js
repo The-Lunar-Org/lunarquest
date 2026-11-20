@@ -653,6 +653,12 @@ export async function onRequest(context) {
     if (!isAdminHost(url.hostname, env)) {
       return jsonResponse({ success: false, error: "Endpoint not found." }, 404, origin);
     }
+    // The admin API is only ever consumed by the same-origin Mission Control SPA. Sibling
+    // *.pages.dev tenants share the pages.dev site, so SameSite=Strict cookies would still be
+    // sent cross-origin — reject any request whose Origin is not exactly this host.
+    if (origin && origin !== url.origin) {
+      return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
+    }
     if (!db) {
       return jsonResponse({ success: false, error: "Admin database is unavailable." }, 503, origin);
     }
@@ -994,6 +1000,8 @@ export async function onRequest(context) {
         await db.batch([
           db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(userId),
           db.prepare("DELETE FROM leaderboard_moderation WHERE user_id = ?").bind(userId),
+          db.prepare("DELETE FROM member_telemetry WHERE user_id = ?").bind(userId),
+          db.prepare("DELETE FROM abuse_flags WHERE user_id = ?").bind(userId),
           db.prepare("DELETE FROM community_users WHERE id = ?").bind(userId),
         ]);
       } else if (action === "reset") {
@@ -1378,6 +1386,11 @@ export async function onRequest(context) {
     }
 
     if (path === "telemetry/hwid-ack" && request.method === "POST") {
+      const ipHash = await hashClientIp(request, env);
+      if (!(await checkRateLimit(db, ipHash, "hwid_ack", 10, 600))) {
+        return jsonResponse({ success: false, error: "Rate limit exceeded." }, 429, origin);
+      }
+
       const shielded = await readShieldedJson(request, 4096);
       if (shielded.error) return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
       const payload = shielded.payload;
@@ -1391,6 +1404,17 @@ export async function onRequest(context) {
       const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
       const userId = `usr_${deviceHash.slice(0, 24)}`;
       const now = new Date().toISOString();
+
+      // The ack is only honored while an administrator-issued HWID challenge is pending for
+      // this member. Without this gate the endpoint was an unauthenticated ban oracle: anyone
+      // who learned a deviceId could lock that member's hardware and leaderboard record.
+      const challenge = await db
+        .prepare("SELECT hwid_challenge_pending FROM member_telemetry WHERE user_id = ?")
+        .bind(userId)
+        .first();
+      if (challenge?.hwid_challenge_pending !== 1) {
+        return jsonResponse({ success: false, error: "No hardware verification is pending." }, 403, origin);
+      }
 
       await db
         .prepare("UPDATE member_telemetry SET hwid_hash = ?, hwid_challenge_pending = 0, updated_at = ? WHERE user_id = ?")

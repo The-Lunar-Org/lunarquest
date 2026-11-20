@@ -184,20 +184,30 @@ fn main() {
         });
     }
 
-    let event_loop = EventLoop::new().expect("LunarQuest: failed to initialize event loop");
+    let event_loop = EventLoop::new().unwrap_or_else(|e| {
+        eprintln!("LunarQuest runner: failed to initialize event loop: {e}");
+        std::process::exit(1);
+    });
     let window = Rc::new(
         WindowBuilder::new()
             .with_title(config.title.clone())
             .with_inner_size(winit::dpi::LogicalSize::new(380.0, 175.0))
             .with_resizable(false)
             .build(&event_loop)
-            .expect("LunarQuest: failed to build window"),
+            .unwrap_or_else(|e| {
+                eprintln!("LunarQuest runner: failed to build window: {e}");
+                std::process::exit(1);
+            }),
     );
 
-    let context =
-        softbuffer::Context::new(window.clone()).expect("Failed to create softbuffer context");
-    let mut surface =
-        softbuffer::Surface::new(&context, window.clone()).expect("Failed to create surface");
+    let context = softbuffer::Context::new(window.clone()).unwrap_or_else(|e| {
+        eprintln!("LunarQuest runner: failed to create softbuffer context: {e}");
+        std::process::exit(1);
+    });
+    let mut surface = softbuffer::Surface::new(&context, window.clone()).unwrap_or_else(|e| {
+        eprintln!("LunarQuest runner: failed to create surface: {e}");
+        std::process::exit(1);
+    });
 
     window.request_redraw();
     event_loop
@@ -250,9 +260,9 @@ fn main() {
                         };
                         let complete = duration_secs > 0 && elapsed >= duration_secs;
 
-                        // Background: obsidian.
-                        for x in 0..width {
-                            for y in 0..height {
+                        // Background: obsidian. Row-major order keeps writes cache-friendly.
+                        for y in 0..height {
+                            for x in 0..width {
                                 buffer[y * width + x] = BG;
                             }
                         }

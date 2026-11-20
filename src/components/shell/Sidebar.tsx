@@ -71,19 +71,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div
         data-tauri-drag-region
         className={`window-drag-region flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] ${
-          isMac ? "h-[72px] pt-5 pl-[70px] pr-3" : "h-[58px] px-3.5"
+          isMac ? "h-[64px] pt-4 pl-[70px] pr-3" : "h-[46px] px-3.5"
         }`}
       >
-        <div className="pointer-events-none flex min-w-0 items-center gap-2">
-          <LunarMark size={20} className="shrink-0 text-[var(--text-primary)]" />
-          <div className="min-w-0">
-            <div className="whitespace-nowrap text-[13px] font-semibold tracking-tight text-[var(--text-primary)]">
-              LunarQuest
-            </div>
-            <div className="whitespace-nowrap font-mono text-[8.5px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
-              Companion
-            </div>
-          </div>
+        <div className="pointer-events-none flex min-w-0 items-center gap-2.5">
+          <LunarMark size={20} className="shrink-0 text-[var(--text-primary)] rounded-[5px]" />
+          <span className="whitespace-nowrap text-[13px] font-semibold tracking-tight text-[var(--text-primary)]">
+            LunarQuest
+          </span>
         </div>
         <span className="no-drag shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-tertiary)]">
           v{CURRENT_VERSION}

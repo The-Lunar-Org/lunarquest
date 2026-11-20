@@ -19,12 +19,13 @@ export const LunarMark: React.FC<LunarMarkProps> = ({ size = 24, className = "" 
     aria-label="LunarQuest"
     className={className}
   >
-    <rect width="1024" height="1024" fill="#000000" />
+    <rect width="1024" height="1024" rx="200" fill="#000000" />
     <rect
       x="12"
       y="12"
       width="1000"
       height="1000"
+      rx="190"
       stroke="#FFFFFF"
       strokeOpacity="0.18"
       strokeWidth="24"

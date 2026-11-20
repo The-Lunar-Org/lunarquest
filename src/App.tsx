@@ -301,8 +301,18 @@ export const App: React.FC = () => {
         localStorage.setItem("lunarquest_machine_username", saved.machineUsername);
         localStorage.setItem("lunarquest_leaderboard_handle", saved.machineUsername);
       }
+      if (saved.deviceId) {
+        localStorage.setItem("lunarquest_device_id", saved.deviceId);
+        localStorage.setItem("lunarquest_client_device_id", saved.deviceId);
+      }
+      if (saved.erasureToken) {
+        localStorage.setItem("lunarquest_client_erasure_token", saved.erasureToken);
+        localStorage.setItem("lunarquest_erasure_token", saved.erasureToken);
+      }
       if (saved.leaderboardOptIn !== undefined) {
-        localStorage.setItem("lunarquest_leaderboard_opt_in", saved.leaderboardOptIn ? "true" : "false");
+        const val = saved.leaderboardOptIn ? "true" : "false";
+        localStorage.setItem("lunarquest_leaderboard_optin", val);
+        localStorage.setItem("lunarquest_leaderboard_opt_in", val);
       }
       return saved;
     },
@@ -594,19 +604,46 @@ export const App: React.FC = () => {
       .then((loaded) => {
         if (cancelled) return;
         setSettings(loaded);
-        if (loaded.machineUsername) {
-          localStorage.setItem("lunarquest_machine_username", loaded.machineUsername);
-          localStorage.setItem("lunarquest_leaderboard_handle", loaded.machineUsername);
+        // Dual-synchronize identity and settings
+        const localDevice = localStorage.getItem("lunarquest_device_id") || localStorage.getItem("lunarquest_client_device_id");
+        const activeDevice = loaded.deviceId || localDevice;
+        if (activeDevice) {
+          localStorage.setItem("lunarquest_device_id", activeDevice);
+          localStorage.setItem("lunarquest_client_device_id", activeDevice);
         }
-        if (loaded.deviceId) {
-          localStorage.setItem("lunarquest_client_device_id", loaded.deviceId);
+
+        const localErasure = localStorage.getItem("lunarquest_client_erasure_token") || localStorage.getItem("lunarquest_erasure_token");
+        const activeErasure = loaded.erasureToken || localErasure;
+        if (activeErasure) {
+          localStorage.setItem("lunarquest_client_erasure_token", activeErasure);
+          localStorage.setItem("lunarquest_erasure_token", activeErasure);
         }
-        if (loaded.erasureToken) {
-          localStorage.setItem("lunarquest_client_erasure_token", loaded.erasureToken);
+
+        const localUser = localStorage.getItem("lunarquest_machine_username") || localStorage.getItem("lunarquest_leaderboard_handle");
+        const activeUser = loaded.machineUsername || localUser;
+        if (activeUser) {
+          localStorage.setItem("lunarquest_machine_username", activeUser);
+          localStorage.setItem("lunarquest_leaderboard_handle", activeUser);
         }
+
         if (loaded.leaderboardOptIn !== undefined) {
-          localStorage.setItem("lunarquest_leaderboard_opt_in", loaded.leaderboardOptIn ? "true" : "false");
+          const val = loaded.leaderboardOptIn ? "true" : "false";
+          localStorage.setItem("lunarquest_leaderboard_optin", val);
+          localStorage.setItem("lunarquest_leaderboard_opt_in", val);
         }
+
+        // Backfill missing fields into native settings
+        if ((!loaded.deviceId && activeDevice) || (!loaded.erasureToken && activeErasure) || (!loaded.machineUsername && activeUser)) {
+          invoke("save_app_settings", {
+            settings: {
+              ...loaded,
+              deviceId: activeDevice || undefined,
+              erasureToken: activeErasure || undefined,
+              machineUsername: activeUser || undefined,
+            },
+          }).catch(() => undefined);
+        }
+
         if (loaded.soundEnabled !== undefined) {
           questAudio.setEnabled(loaded.soundEnabled);
         }
