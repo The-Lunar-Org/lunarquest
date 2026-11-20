@@ -50,6 +50,37 @@ export function displayExecName(raw: string): string {
   return parts[parts.length - 1] || stripped;
 }
 
+/** List of anti-cheat protected executable names and stems (case-insensitive) */
+export const ANTI_CHEAT_PROTECTED_STEMS = [
+  "valorant-win64-shipping.exe",
+  "valorant.exe",
+  "league of legends.exe",
+  "leagueclient.exe",
+  "vgc.exe",
+  "vgtray.exe",
+  "easyanticheat.exe",
+  "easyanticheat_eos.exe",
+  "beservice.exe",
+  "beservice_x64.exe",
+  "faceitclient.exe",
+  "eaanticheat.gameservice.exe",
+  "cod.exe",
+  "cs2.exe",
+  "r5apex.exe",
+  "fortniteclient-win64-shipping.exe",
+  "destiny2.exe",
+];
+
+export function isAntiCheatProtected(execName?: string): boolean {
+  if (!execName) return false;
+  const lower = execName.toLowerCase().trim();
+  const filename = displayExecName(lower);
+  const stem = filename.endsWith(".exe") ? filename : `${filename}.exe`;
+  return ANTI_CHEAT_PROTECTED_STEMS.some(
+    (protectedStem) => filename === protectedStem || stem === protectedStem || lower.endsWith(protectedStem)
+  );
+}
+
 /** Decide how a Quest should actually be run on this host. */
 export function resolveLaunch(
   game: GameEntry,
@@ -59,6 +90,10 @@ export function resolveLaunch(
   const native = nativeExecutables(game, platform);
   if (native.length > 0) {
     const chosen = (preferred && native.find((executable) => executable.name === preferred)) || native[0];
+    // Anti-Cheat Hardening: Never attempt native runner spawning for anti-cheat protected titles.
+    if (isAntiCheatProtected(chosen.name) || isAntiCheatProtected(game.name)) {
+      return { kind: "ipc-fallback", reason: "no-native" };
+    }
     return { kind: "native", execName: chosen.name, platform };
   }
 

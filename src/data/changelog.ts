@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.9.0";
+export const CURRENT_VERSION = "1.9.1";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.9.1",
+    title: "Anti-Cheat Compatibility Hardening & Clean Uninstaller Suite",
+    date: "November 20, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Full kernel-level anti-cheat compatibility hardening for Vanguard, Easy Anti-Cheat, BattlEye, Ricochet, and FACEIT, unprivileged standard-user manifest, active session detection with automatic Direct IPC routing, and 100% clean installation and uninstallation hooks across Windows, macOS, and Linux.",
+    highlights: [
+      {
+        type: "security",
+        description:
+          "Hard-blocked runner disk emulation for all anti-cheat protected game binaries and actively running anti-cheat sessions, automatically routing through Direct Discord IPC.",
+      },
+      {
+        type: "arch",
+        description:
+          "Enforced unprivileged asInvoker execution level in Windows application manifest, strictly preventing UAC prompts and invasive Win32 process handles.",
+      },
+      {
+        type: "feat",
+        description:
+          "Added custom NSIS installer/uninstaller hooks terminating running processes and thoroughly purging AppData, LocalAppData, WebView2 cache, and registry keys.",
+      },
+      {
+        type: "feat",
+        description:
+          "Introduced Settings 'Uninstall & Wipe Local Data' utility with two-step confirmation to completely erase local data, cache, and sandbox environments.",
+      },
+    ],
+  },
   {
     version: "1.9.0",
     title: "Universal Cross-Platform Auto-Updater & Full Ecosystem Hardening",
     date: "November 20, 2026",
     releaseType: "minor",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Permanent auto-updater resolution across macOS (.app.tar.gz), Windows (.exe NSIS / .msi), and Linux. Clean updater retry flow, Minisign signature version binding, resilient panic hooks, and seamless multi-OS background updates.",
     highlights: [

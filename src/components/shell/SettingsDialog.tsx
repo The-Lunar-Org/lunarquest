@@ -24,6 +24,8 @@ import {
   Timer,
   Upload,
   Volume2,
+  Trash2,
+  AlertTriangle,
 } from "lucide-react";
 import { useAppVersion } from "../../lib/appVersion";
 import {
@@ -295,6 +297,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   }>({ checking: false });
   const [usernameSaveStatus, setUsernameSaveStatus] = useState<string | null>(null);
   const [isSavingUsername, setIsSavingUsername] = useState(false);
+
+  // Uninstall & Wipe Local Data state (two-step confirmation)
+  const [wipeStep, setWipeStep] = useState<0 | 1 | 2>(0);
+  const [isWiping, setIsWiping] = useState(false);
+  const [wipeStatus, setWipeStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || section !== "privacy") return;
@@ -1092,6 +1099,104 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   Exports land in your Downloads folder. Diagnostics never include Discord tokens, credentials,
                   sandbox paths, or filesystem contents.
                 </p>
+              </div>
+
+              {/* ── Complete Local Data Purge / Uninstall Helper ── */}
+              <div className="space-y-3 rounded-[var(--control-radius)] border border-[var(--danger)]/30 bg-[var(--surface-sunken)] p-3">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--danger)]" />
+                  <div>
+                    <div className="text-[11px] font-semibold text-[var(--text-primary)]">
+                      Uninstall &amp; Wipe Local Data
+                    </div>
+                    <p className="mt-0.5 text-[10px] leading-4 text-[var(--text-secondary)]">
+                      Terminates all active quest runners, deletes the GameLaunchers sandbox folder, and expunges all
+                      local settings, cache, logs, and state files cleanly.
+                    </p>
+                  </div>
+                </div>
+
+                {wipeStep === 0 && (
+                  <Button
+                    compact
+                    variant="danger"
+                    icon={<Trash2 className="h-3.5 w-3.5" />}
+                    onClick={() => setWipeStep(1)}
+                  >
+                    Wipe all local data…
+                  </Button>
+                )}
+
+                {wipeStep === 1 && (
+                  <div className="space-y-2 rounded border border-[var(--danger)]/50 bg-[var(--surface-raised)] p-2.5">
+                    <p className="text-[10px] font-medium text-[var(--danger)]">
+                      Step 1 of 2: Are you sure? This action cannot be reversed.
+                    </p>
+                    <div className="flex gap-2">
+                      <Button
+                        compact
+                        variant="danger"
+                        onClick={() => setWipeStep(2)}
+                      >
+                        Confirm wipe
+                      </Button>
+                      <Button
+                        compact
+                        variant="ghost"
+                        onClick={() => setWipeStep(0)}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {wipeStep === 2 && (
+                  <div className="space-y-2 rounded border border-[var(--danger)] bg-[var(--surface-raised)] p-2.5">
+                    <p className="text-[10px] font-medium text-[var(--danger)]">
+                      Final confirmation: Click &quot;Execute complete purge&quot; to expunge all local data now.
+                    </p>
+                    <div className="flex gap-2">
+                      <Button
+                        compact
+                        variant="danger"
+                        disabled={isWiping}
+                        onClick={async () => {
+                          setIsWiping(true);
+                          setWipeStatus(null);
+                          try {
+                            const res = await invoke<string>("wipe_local_application_data");
+                            setWipeStatus(res || "Local data purged cleanly.");
+                            setWipeStep(0);
+                            setTimeout(() => {
+                              window.location.reload();
+                            }, 1500);
+                          } catch (err) {
+                            setWipeStatus(`Wipe failed: ${toErrorMessage(err)}`);
+                          } finally {
+                            setIsWiping(false);
+                          }
+                        }}
+                      >
+                        {isWiping ? "Purging…" : "Execute complete purge"}
+                      </Button>
+                      <Button
+                        compact
+                        variant="ghost"
+                        disabled={isWiping}
+                        onClick={() => setWipeStep(0)}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {wipeStatus && (
+                  <p className="text-[10px] text-[var(--text-secondary)] font-mono">
+                    {wipeStatus}
+                  </p>
+                )}
               </div>
 
               {(settingsError || advancedStatus) && (

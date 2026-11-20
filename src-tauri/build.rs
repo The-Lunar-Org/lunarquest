@@ -63,5 +63,8 @@ fn main() {
         std::fs::write(&target, compressed).expect("write bundled registry baseline");
     }
 
-    tauri_build::build();
+    let windows_attrs = tauri_build::WindowsAttributes::new()
+        .app_manifest(include_str!("windows-manifest.xml"));
+    let attrs = tauri_build::Attributes::new().windows_attributes(windows_attrs);
+    tauri_build::try_build(attrs).expect("failed to run tauri-build");
 }

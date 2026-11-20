@@ -12,6 +12,7 @@ use discord_ipc::{ActivityPayload, DiscordIpcStatus, DISCORD_SESSION};
 use process_manager::{ActiveGameRecord, GameLaunchConfig};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Mutex as StdMutex;
 use std::time::{Duration, Instant};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
@@ -465,6 +466,139 @@ fn build_macos_menu<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>>
         .build()?;
 
     Menu::with_items(handle, &[&app_menu, &edit_menu, &view_menu, &help_menu])
+}
+
+#[tauri::command]
+fn check_anti_cheat_status() -> Result<Option<String>, String> {
+    Ok(process_manager::detect_live_anti_cheat_session())
+}
+
+#[tauri::command]
+fn is_anti_cheat_protected(exec_name: String) -> Result<bool, String> {
+    Ok(process_manager::is_anti_cheat_protected_executable(&exec_name))
+}
+
+#[tauri::command]
+fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
+    // 1. Terminate all running game emulators first and remove GameLaunchers
+    process_manager::cleanup_all_sessions();
+
+    let app_data = handle.path().app_data_dir().ok();
+    let local_data = handle.path().local_data_dir().ok();
+    let app_cache = handle.path().app_cache_dir().ok();
+    let app_config = handle.path().app_config_dir().ok();
+    let app_log = handle.path().app_log_dir().ok();
+
+    let mut wiped_targets = Vec::new();
+
+    // Clean GameLaunchers directory under local data
+    if let Some(ref l_dir) = local_data {
+        let game_launchers = l_dir.join("GameLaunchers");
+        if game_launchers.exists() {
+            let _ = std::fs::remove_dir_all(&game_launchers);
+            wiped_targets.push("GameLaunchers");
+        }
+    }
+
+    // Clean App Cache Dir
+    if let Some(ref c_dir) = app_cache {
+        if c_dir.exists() {
+            let _ = std::fs::remove_dir_all(c_dir);
+            wiped_targets.push("AppCache");
+        }
+    }
+
+    // Clean App Log Dir
+    if let Some(ref log_dir) = app_log {
+        if log_dir.exists() {
+            let _ = std::fs::remove_dir_all(log_dir);
+            wiped_targets.push("AppLogs");
+        }
+    }
+
+    // Clean App Config Dir
+    if let Some(ref cfg_dir) = app_config {
+        if cfg_dir.exists() {
+            let _ = std::fs::remove_dir_all(cfg_dir);
+            wiped_targets.push("AppConfig");
+        }
+    }
+
+    // Clean App Data Dir (settings.json, user_state.json, ledger, etc.)
+    if let Some(ref a_dir) = app_data {
+        if a_dir.exists() {
+            let _ = std::fs::remove_dir_all(a_dir);
+            wiped_targets.push("AppData");
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+            let bundle_id = "com.projectlunar.lunarquest";
+            let targets = [
+                home.join("Library/Application Support").join(bundle_id),
+                home.join("Library/Caches").join(bundle_id),
+                home.join("Library/Preferences").join(format!("{}.plist", bundle_id)),
+                home.join("Library/Logs").join(bundle_id),
+                home.join("Library/LaunchAgents").join(format!("{}.plist", bundle_id)),
+                home.join("GameLaunchers"),
+            ];
+            for t in &targets {
+                if t.exists() {
+                    if t.is_dir() {
+                        let _ = std::fs::remove_dir_all(t);
+                    } else {
+                        let _ = std::fs::remove_file(t);
+                    }
+                }
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+            let targets = [
+                home.join(".config/lunarquest"),
+                home.join(".local/share/lunarquest"),
+                home.join(".cache/lunarquest"),
+                home.join(".config/autostart/lunarquest.desktop"),
+                home.join("GameLaunchers"),
+            ];
+            for t in &targets {
+                if t.exists() {
+                    if t.is_dir() {
+                        let _ = std::fs::remove_dir_all(t);
+                    } else {
+                        let _ = std::fs::remove_file(t);
+                    }
+                }
+            }
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(appdata) = std::env::var_os("APPDATA").map(PathBuf::from) {
+            let t = appdata.join("com.projectlunar.lunarquest");
+            if t.exists() {
+                let _ = std::fs::remove_dir_all(&t);
+            }
+        }
+        if let Some(localappdata) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+            let t = localappdata.join("LunarQuest");
+            if t.exists() {
+                let _ = std::fs::remove_dir_all(&t);
+            }
+            let t2 = localappdata.join("GameLaunchers");
+            if t2.exists() {
+                let _ = std::fs::remove_dir_all(&t2);
+            }
+        }
+    }
+
+    Ok(format!("Local data cleanly wiped: {:?}", wiped_targets))
 }
 
 #[tauri::command]
@@ -2509,7 +2643,10 @@ pub fn run() {
             show_from_tray,
             check_hardware_ban,
             set_hardware_banned,
-            generate_hardware_fingerprint
+            generate_hardware_fingerprint,
+            check_anti_cheat_status,
+            is_anti_cheat_protected,
+            wipe_local_application_data
         ])
         .build(tauri::generate_context!());
 

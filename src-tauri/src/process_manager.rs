@@ -58,6 +58,127 @@ fn active_games_lock() -> std::sync::MutexGuard<'static, Vec<ActiveGameRecord>> 
 /// resolved so cleanup routines can prove a delete target actually lives inside it.
 static SANDBOX_ROOT: OnceLock<PathBuf> = OnceLock::new();
 
+/// Built-in Anti-Cheat Protected Executable Denylist.
+/// Spawning a sandboxed native binary matching any of these protected anti-cheat clients,
+/// launchers, or services is hard-blocked to eliminate any potential triggers with
+/// Vanguard, Easy Anti-Cheat, BattlEye, Ricochet, FACEIT, or EA Javelin.
+pub const ANTI_CHEAT_PROTECTED_EXECUTABLES: &[&str] = &[
+    // Riot Vanguard (VALORANT / League of Legends)
+    "valorant-win64-shipping.exe",
+    "valorant.exe",
+    "league of legends.exe",
+    "leagueclient.exe",
+    "leagueclientux.exe",
+    "leagueclientuxrender.exe",
+    "riotclientux.exe",
+    "riotclientservices.exe",
+    "vgc.exe",
+    "vgtray.exe",
+    // Easy Anti-Cheat (EAC)
+    "easyanticheat.exe",
+    "easyanticheat_eos.exe",
+    "easyanticheat_setup.exe",
+    "start_protected_game.exe",
+    // BattlEye
+    "beservice.exe",
+    "beservice_x64.exe",
+    "bedaisy.sys",
+    // FACEIT
+    "faceitclient.exe",
+    "faceitservice.exe",
+    // Call of Duty / Ricochet
+    "cod.exe",
+    "bootstrapper.exe",
+    "randgrid.sys",
+    // EA Javelin / EA Anti-Cheat
+    "eaanticheat.gameservice.exe",
+    "eaanticheat.gameservicelauncher.exe",
+    "eaconnect_x64.exe",
+    // Valve Anti-Cheat / CS2
+    "cs2.exe",
+    "vac.exe",
+    // Rainbow Six / Ubisoft
+    "rainbowsix.exe",
+    "rainbowsix_vulkan.exe",
+    // Apex Legends
+    "r5apex.exe",
+    // Fortnite
+    "fortniteclient-win64-shipping.exe",
+    "fortnitelauncher.exe",
+    // Destiny 2
+    "destiny2.exe",
+];
+
+/// Actively monitored live anti-cheat processes.
+/// If any of these are running in the system process table, native runner binary spawning
+/// is automatically blocked to ensure 100% safety and zero anti-cheat conflict.
+pub const LIVE_ANTI_CHEAT_PROCESSES: &[&str] = &[
+    "valorant-win64-shipping.exe",
+    "valorant.exe",
+    "league of legends.exe",
+    "vgc.exe",
+    "vgtray.exe",
+    "easyanticheat.exe",
+    "easyanticheat_eos.exe",
+    "beservice.exe",
+    "beservice_x64.exe",
+    "faceitclient.exe",
+    "faceitservice.exe",
+    "eaanticheat.gameservice.exe",
+    "eaanticheat.gameservicelauncher.exe",
+    "cod.exe",
+    "r5apex.exe",
+    "fortniteclient-win64-shipping.exe",
+    "destiny2.exe",
+    "cs2.exe",
+];
+
+/// Returns true if the given executable name matches any protected anti-cheat title.
+pub fn is_anti_cheat_protected_executable(exec_name: &str) -> bool {
+    let lower = exec_name.trim().to_lowercase();
+    let (_, clean) = parse_executable_path(&lower);
+    let clean_lower = clean.to_lowercase();
+    let base_lower = clean_lower.strip_suffix(".app").unwrap_or(&clean_lower);
+    let with_exe = if base_lower.ends_with(".exe") {
+        base_lower.to_string()
+    } else {
+        format!("{}.exe", base_lower)
+    };
+
+    ANTI_CHEAT_PROTECTED_EXECUTABLES.iter().any(|&item| {
+        clean_lower == item || with_exe == item || lower.ends_with(item)
+    })
+}
+
+/// Checks the local system process table for any active anti-cheat protected game sessions.
+/// Returns the name of the first active anti-cheat process detected, if any.
+pub fn detect_live_anti_cheat_session() -> Option<String> {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::nothing()
+            .with_exe(UpdateKind::OnlyIfNotSet),
+    );
+
+    for process in sys.processes().values() {
+        let name_lower = process.name().to_string_lossy().to_lowercase();
+        let exe_name_lower = process
+            .exe()
+            .and_then(|p| p.file_name())
+            .map(|f| f.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+
+        for &ac_proc in LIVE_ANTI_CHEAT_PROCESSES {
+            if name_lower == ac_proc || exe_name_lower == ac_proc {
+                return Some(ac_proc.to_string());
+            }
+        }
+    }
+    None
+}
+
 /// Hard cap on any single component (filename or folder) materialised inside the sandbox.
 const MAX_PATH_COMPONENT: usize = 128;
 /// Hard cap on any argument handed to a spawned runner process.
@@ -416,6 +537,23 @@ pub fn spawn_game_emulation(
                 )
             });
         }
+    }
+
+    // Enforce anti-cheat safety denylist: protected game binaries must never be spawned on disk.
+    if is_anti_cheat_protected_executable(&safe_exec_name) {
+        return Err(format!(
+            "Anti-Cheat Safety Guard: Executable {:?} is on the anti-cheat protected denylist (Vanguard/EAC/BattlEye/FACEIT/Ricochet/Javelin). Direct Discord IPC must be used instead.",
+            config.exec_name
+        ));
+    }
+
+    // Live Anti-Cheat Safety Guard: If a live anti-cheat session is active on the machine,
+    // block spawning native binaries to eliminate any potential conflict.
+    if let Some(active_ac) = detect_live_anti_cheat_session() {
+        return Err(format!(
+            "Active anti-cheat session detected ({}): native runner spawning is paused to prevent conflicts with Vanguard/EAC/BattlEye. Direct IPC mode must be used.",
+            active_ac
+        ));
     }
 
     let runner_src = resolve_runner_resource(handle)?;
@@ -916,4 +1054,38 @@ fn chrono_timestamp_now() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_anti_cheat_denylist_catches_vanguard_and_eac() {
+        assert!(is_anti_cheat_protected_executable("VALORANT-Win64-Shipping.exe"));
+        assert!(is_anti_cheat_protected_executable("valorant.exe"));
+        assert!(is_anti_cheat_protected_executable("League of Legends.exe"));
+        assert!(is_anti_cheat_protected_executable("vgc.exe"));
+        assert!(is_anti_cheat_protected_executable("vgtray.exe"));
+        assert!(is_anti_cheat_protected_executable("EasyAntiCheat.exe"));
+        assert!(is_anti_cheat_protected_executable("EasyAntiCheat_EOS.exe"));
+        assert!(is_anti_cheat_protected_executable("BEService.exe"));
+        assert!(is_anti_cheat_protected_executable("faceitclient.exe"));
+        assert!(is_anti_cheat_protected_executable("cod.exe"));
+        assert!(is_anti_cheat_protected_executable("cs2.exe"));
+        assert!(is_anti_cheat_protected_executable("r5apex.exe"));
+        assert!(is_anti_cheat_protected_executable("fortniteclient-win64-shipping.exe"));
+        assert!(is_anti_cheat_protected_executable("destiny2.exe"));
+        assert!(is_anti_cheat_protected_executable("EAAntiCheat.GameService.exe"));
+        // Path prefixed
+        assert!(is_anti_cheat_protected_executable("Riot Games/VALORANT/live/VALORANT-Win64-Shipping.exe"));
+    }
+
+    #[test]
+    fn test_anti_cheat_denylist_allows_normal_games() {
+        assert!(!is_anti_cheat_protected_executable("GenshinImpact.exe"));
+        assert!(!is_anti_cheat_protected_executable("Warframe.x64.exe"));
+        assert!(!is_anti_cheat_protected_executable("Cyberpunk2077.exe"));
+        assert!(!is_anti_cheat_protected_executable("ZenlessZoneZero.exe"));
+    }
 }

@@ -37,6 +37,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.8.8` (UI/UX Declutter, Leaderboard Column Overflow Fix & Sleek Brand Alignment)
 * `1.8.9` (Universal Cross-Platform Auto-Updater & Machine Identity Hardening)
 * `1.9.0` (Universal Cross-Platform Auto-Updater & Full Ecosystem Hardening)
+* `1.9.1` (Anti-Cheat Compatibility Hardening & Clean Uninstaller Suite)
 
 ---
 

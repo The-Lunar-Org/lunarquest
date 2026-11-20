@@ -783,6 +783,21 @@ export const App: React.FC = () => {
     }
     // A native quest was started: arm the wrapper-client advisor for this session.
     setAdvisorArmed(true);
+    // Anti-cheat safety check: if live anti-cheat session is active, route to Direct IPC
+    try {
+      const activeAc = await invoke<string | null>("check_anti_cheat_status");
+      if (activeAc) {
+        showToast(
+          `Active anti-cheat session detected (${activeAc}) — using Direct IPC mode only to prevent conflicts`,
+          "info"
+        );
+        handleSelectForIpc(game);
+        return;
+      }
+    } catch {
+      // Backend probe fallback
+    }
+
     try {
       const appIdNum = Number.parseInt(game.id, 10) || 0;
       const durationSeconds = withSafePaceDuration(
@@ -955,6 +970,29 @@ export const App: React.FC = () => {
   };
 
   const launchQueueSlot = async (game: GameEntry, durationSeconds: number): Promise<QueueSession> => {
+    // Check if live anti-cheat session is active
+    try {
+      const activeAc = await invoke<string | null>("check_anti_cheat_status");
+      if (activeAc) {
+        showToast(
+          `Active anti-cheat session detected (${activeAc}) — using Direct IPC mode only to prevent conflicts`,
+          "info"
+        );
+        const record = await invoke<IpcFallbackRecord>("start_ipc_fallback", {
+          appId: game.id,
+          gameName: game.name,
+          durationSeconds,
+          socketSlot: preferredSocketSlot ?? undefined,
+        });
+        await refreshIpcStatus();
+        await refreshIpcFallback();
+        setIpcFallback(record);
+        return { kind: "ipc" };
+      }
+    } catch {
+      // Backend check fallback
+    }
+
     const strategy = resolveLaunch(game, hostPlatform);
     if (strategy.kind === "native") {
       return launchNativeSlot(game, strategy.execName, durationSeconds);
