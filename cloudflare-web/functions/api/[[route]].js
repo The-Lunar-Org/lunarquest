@@ -1,4 +1,4 @@
-import { evaluateIngestion, commitTelemetry, handleAdminSuite, getSystemFlags, findActiveBan, recordAudit } from "./admin_suite.js";
+import { evaluateIngestion, commitTelemetry, handleAdminSuite, getSystemFlags, findActiveBan, recordAudit, addAbuseFlag } from "./admin_suite.js";
 import { isSupabaseConfigured, syncToSupabase } from "./supabase.js";
 
 const ALLOWED_ORIGINS = [
@@ -297,6 +297,23 @@ function findCredentialKey(value, depth = 0) {
 }
 
 /** Returns { payload } or { status, error }. */
+const MAX_JSON_DEPTH = 16;
+
+// Iterative depth check — a recursive walk could itself overflow the stack on hostile input.
+function jsonTooDeep(value) {
+  const stack = [[value, 0]];
+  while (stack.length) {
+    const [node, depth] = stack.pop();
+    if (depth > MAX_JSON_DEPTH) return true;
+    if (node && typeof node === "object") {
+      for (const key of Object.keys(node)) {
+        stack.push([node[key], depth + 1]);
+      }
+    }
+  }
+  return false;
+}
+
 async function readShieldedJson(request, maxLength = 16384) {
   const contentType = (request.headers.get("content-type") || "").toLowerCase();
   if (!contentType.includes("application/json")) {
@@ -315,6 +332,9 @@ async function readShieldedJson(request, maxLength = 16384) {
     payload = JSON.parse(text);
   } catch {
     return { status: 400, error: "Invalid JSON body." };
+  }
+  if (jsonTooDeep(payload)) {
+    return { status: 400, error: "JSON nesting exceeds limit." };
   }
   if (CREDENTIAL_PATTERNS.some((pattern) => pattern.test(text)) || findCredentialKey(payload)) {
     return {
@@ -1690,6 +1710,49 @@ export async function onRequest(context) {
         .first();
       if (moderated?.status === "banned") {
         return jsonResponse({ success: false, error: "This runner is not eligible for submission." }, 403, origin);
+      }
+
+      // Economy integrity: server-side rolling windows. A single device cannot accumulate more
+      // quest minutes than real elapsed wall-clock time, nor more orbs/events than plausible.
+      // The dedup key is already server-derived (deviceHash:gameId:day), but gameId is client
+      // controlled, so unlimited fresh keys are possible — these caps are the real bound.
+      const dayAgoIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const hourAgoIso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const windowAgg = await db
+        .prepare(
+          `SELECT
+             COUNT(*) FILTER (WHERE completed_at >= ?) AS events_24h,
+             COALESCE(SUM(CASE WHEN completed_at >= ? THEN duration_minutes ELSE 0 END), 0) AS minutes_24h,
+             COALESCE(SUM(CASE WHEN completed_at >= ? THEN orbs_earned ELSE 0 END), 0) AS orbs_24h,
+             COALESCE(SUM(CASE WHEN completed_at >= ? THEN duration_minutes ELSE 0 END), 0) AS minutes_1h
+           FROM quest_events
+           WHERE user_id = ?`
+        )
+        .bind(dayAgoIso, dayAgoIso, dayAgoIso, hourAgoIso, userId)
+        .first();
+
+      const events24h = Number(windowAgg?.events_24h) || 0;
+      const minutes24h = Number(windowAgg?.minutes_24h) || 0;
+      const orbs24h = Number(windowAgg?.orbs_24h) || 0;
+      const minutes1h = Number(windowAgg?.minutes_1h) || 0;
+
+      // 1440 min/day and 120 min/hour are hard physical ceilings for one device; 50000 orbs/day
+      // and 48 events/day are generous-but-finite bounds (~70 quests/day at ~700 orbs each).
+      if (
+        events24h >= 48 ||
+        minutes24h + durationMinutes > 1440 ||
+        minutes1h + durationMinutes > 120 ||
+        orbs24h + orbsEarned > 50000
+      ) {
+        await addAbuseFlag(db, {
+          userId,
+          deviceHash,
+          networkHash,
+          kind: "economy-cap",
+          detail: `events=${events24h} min24h=${minutes24h}+${durationMinutes} min1h=${minutes1h}+${durationMinutes} orbs24h=${orbs24h}+${orbsEarned}`,
+          risk: 90,
+        });
+        return jsonResponse({ success: false, error: "Submission exceeds daily integrity limits." }, 429, origin);
       }
 
       try {

@@ -35,10 +35,20 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.8.6` (Unique Machine Usernames, Swiss Monochrome Redesign, On-Demand HWID Bans & Muted Ad Slot)
 * `1.8.7` (Exact 15:00 Quest Timing & Zero-Lag Transition Fix)
 * `1.8.8` (UI/UX Declutter, Leaderboard Column Overflow Fix & Sleek Brand Alignment)
+* `1.8.9` (Universal Cross-Platform Auto-Updater & Machine Identity Hardening)
 
 ---
 
-## [1.8.8] - 2026-11-20 (Current Release)
+## [1.8.9] - 2026-11-20 (Current Release)
+### Auto-Updater & Identity Hardening
+- **Universal Cross-Platform Auto-Updater**: Enforced `.app.tar.gz` for macOS updates, eliminating GzDecoder extraction failures. Verified all platform signatures with Minisign version-binding comments across macOS, Windows, and Linux. [FIX]
+- **Resilient Update Retry Flow**: Raised the anti-loop threshold to 3 consecutive failures and added a dedicated in-app Retry Update button that clears stalled attempt tokens. [FIX]
+- **Native Settings & Machine Handle Durability**: Bi-directional synchronization between localStorage and Rust `settings.json` ensures usernames, device IDs, and erasure tokens never reset across app restarts. [ARCH]
+- **Dedicated Onboarding Machine Handle Step**: Added a new setup step on first launch for users to inspect and customize their anonymous handle before entering the app. [UI]
+
+---
+
+## [1.8.8] - 2026-11-20
 ### UI & UX Overhaul
 - **Comprehensive UI/UX Clean-Up**: Stripped repetitive micro-text and bloated instructional callouts across the desktop workspace. Eliminated cramped layouts by expanding card gaps and giving navigation elements breathing room. [UI]
 - **Leaderboard Table Truncation Fix**: Resolved `ORBS EAR` column header cutoff on the community and local rankings. Added explicit whitespace constraints, minimum column widths, and balanced alignment across Quests, Time, and Orbs. [FIX]

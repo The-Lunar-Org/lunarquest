@@ -73,6 +73,7 @@ export const UpdatePanel: React.FC<UpdatePanelProps> = ({
   checkForUpdates,
   downloadAndInstall,
   relaunchApp,
+  retryUpdate,
   dismissError,
   dismissUpdate,
   isDev,
@@ -262,6 +263,14 @@ export const UpdatePanel: React.FC<UpdatePanelProps> = ({
                 Check install folder.
               </p>
               <div className="mt-1.5 flex gap-2">
+                <Button
+                  compact
+                  variant="secondary"
+                  icon={<RotateCw className="h-3 w-3" strokeWidth={1.5} />}
+                  onClick={() => void retryUpdate()}
+                >
+                  Retry
+                </Button>
                 <Button
                   compact
                   variant="secondary"

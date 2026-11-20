@@ -14,15 +14,45 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.8.8";
+export const CURRENT_VERSION = "1.8.9";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.8.9",
+    title: "Universal Cross-Platform Auto-Updater & Machine Identity Hardening",
+    date: "November 20, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Permanent auto-updater resolution across macOS (Apple Silicon & Intel), Windows, and Linux. Delivers proper .app.tar.gz decompression bundles, Minisign trusted comment version binding, bidirectional identity and settings persistence, and unblocked updater retry flows.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Enforced .app.tar.gz archives for macOS updater endpoints, eliminating GzDecoder extraction failures caused by .dmg images.",
+      },
+      {
+        type: "fix",
+        description:
+          "Replaced premature install-mismatch lockout with a resilient 3-strike threshold and added direct in-app update retry capability.",
+      },
+      {
+        type: "arch",
+        description:
+          "Hardened bidirectional synchronization between localStorage and native Rust settings.json for device IDs, erasure tokens, and machine handles.",
+      },
+      {
+        type: "ui",
+        description:
+          "Introduced a dedicated Machine Handle & Privacy step during initial onboarding, allowing instant alias customization.",
+      },
+    ],
+  },
   {
     version: "1.8.8",
     title: "UI/UX Declutter, Leaderboard Column Overflow Fix & Sleek Brand Alignment",
     date: "November 20, 2026",
     releaseType: "patch",
-    isLatest: true,
     summary:
       "Comprehensive UI/UX overhaul removing bloated text and cramped components. Resolved Leaderboard 'ORBS EAR' column header cutoff with explicit column width constraints and whitespace rules, unified the sidebar brand header with rounded icon geometry and no redundant subtitle clutter, and streamlined active session rows.",
     highlights: [

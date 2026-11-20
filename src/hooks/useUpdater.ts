@@ -34,6 +34,7 @@ export interface UseUpdaterReturn {
   checkForUpdates: () => Promise<void>;
   downloadAndInstall: () => Promise<void>;
   relaunchApp: () => Promise<void>;
+  retryUpdate: () => Promise<void>;
   dismissError: () => void;
   dismissUpdate: () => void;
   isDev: boolean;
@@ -214,11 +215,9 @@ export function useUpdater(): UseUpdaterReturn {
         return;
       }
 
-      // Anti-loop guard: we already installed this exact target and the running
-      // binary is still older — the update landed somewhere else (or was stale).
-      // Halt auto-prompting and surface a diagnostic instead of looping forever.
+      // Anti-loop guard: only surface mismatch if at least 3 attempts failed to prevent endless loops.
       const attempt = readUpdateAttempt();
-      if (attempt && attempt.version === update.version && !isSemverAtLeast(currentVersion, attempt.version)) {
+      if (attempt && attempt.attempts >= 3 && attempt.version === update.version && !isSemverAtLeast(currentVersion, attempt.version)) {
         pendingUpdate.current = null;
         setState({
           phase: "install-mismatch",
@@ -366,6 +365,11 @@ export function useUpdater(): UseUpdaterReturn {
     }
   }, []);
 
+  const retryUpdate = useCallback(async (): Promise<void> => {
+    clearUpdateAttempt();
+    await checkForUpdates();
+  }, [checkForUpdates]);
+
   // -------------------------------------------------------------------------
   // dismissError / dismissUpdate
   // -------------------------------------------------------------------------
@@ -409,6 +413,7 @@ export function useUpdater(): UseUpdaterReturn {
     checkForUpdates,
     downloadAndInstall,
     relaunchApp,
+    retryUpdate,
     dismissError,
     dismissUpdate,
     isDev,

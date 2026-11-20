@@ -277,9 +277,9 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               <Button
                 icon={<RefreshCw className="h-3.5 w-3.5" />}
                 disabled={checking}
-                onClick={() => void updater?.checkForUpdates()}
+                onClick={() => void (updater?.retryUpdate ? updater.retryUpdate() : updater?.checkForUpdates())}
               >
-                Check again
+                Retry update
               </Button>
               <Button variant="ghost" onClick={onClose}>
                 Close

@@ -66,6 +66,22 @@ async function sha256Hex(value) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+const MAX_JSON_DEPTH = 16;
+
+function jsonTooDeep(value) {
+  const stack = [[value, 0]];
+  while (stack.length) {
+    const [node, depth] = stack.pop();
+    if (depth > MAX_JSON_DEPTH) return true;
+    if (node && typeof node === "object") {
+      for (const key of Object.keys(node)) {
+        stack.push([node[key], depth + 1]);
+      }
+    }
+  }
+  return false;
+}
+
 async function readJson(request, maxLength = 16384) {
   const type = request.headers.get("content-type") || "";
   const length = Number(request.headers.get("content-length") || 0);
@@ -73,7 +89,8 @@ async function readJson(request, maxLength = 16384) {
   const text = await request.text();
   if (text.length > maxLength) return null;
   try {
-    return JSON.parse(text);
+    const parsed = JSON.parse(text);
+    return jsonTooDeep(parsed) ? null : parsed;
   } catch {
     return null;
   }
@@ -182,7 +199,7 @@ async function matchContentFilter(db, handle) {
   return null;
 }
 
-async function addAbuseFlag(db, { userId, deviceHash, networkHash, kind, detail, risk }) {
+export async function addAbuseFlag(db, { userId, deviceHash, networkHash, kind, detail, risk }) {
   try {
     await db
       .prepare(

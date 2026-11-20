@@ -55,3 +55,33 @@ jobs:
         run: |
           cargo check
           cargo test --verbose
+
+  # Compiles every #[cfg(target_os = ...)] block natively on each OS so Windows/Linux/macOS-only
+  # code can never silently rot between tagged releases.
+  cross-platform-check:
+    name: "Cross-Platform Rust cfg Check (${{ matrix.os }})"
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Install Linux System Dependencies for Tauri
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev build-essential
+
+      - name: Cargo Check + Clippy (native target)
+        working-directory: ./src-tauri
+        run: |
+          cargo check
+          cargo clippy -- -D warnings
