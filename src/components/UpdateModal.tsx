@@ -207,7 +207,9 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
               <div className="min-w-0">
                 <div className="text-[11.5px] font-medium text-[var(--text-primary)]">
-                  Release channel unreachable
+                  {/network|unreachable|fetch|connect|timeout/i.test(state.message)
+                    ? "Release channel unreachable"
+                    : "Update encountered an issue"}
                 </div>
                 <p className="mt-1 break-words text-[10px] leading-5 text-[var(--text-secondary)]">
                   {state.message}
@@ -215,6 +217,13 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button
+                variant="primary"
+                icon={<DownloadCloud className="h-3.5 w-3.5" />}
+                onClick={() => void openUrl(downloadsUrl)}
+              >
+                Download Standalone Installer
+              </Button>
               <Button
                 icon={<RefreshCw className="h-3.5 w-3.5" />}
                 disabled={checking}
@@ -231,8 +240,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               </Button>
             </div>
             <p className="text-[9.5px] leading-4 text-[var(--text-tertiary)]">
-              Offline is fine: quests, runners, and local IPC keep working. Installers are also hosted on the
-              public downloads page.
+              Offline or failed updates will not affect your running quests, runners, or local IPC. You can update anytime via the standalone installer.
             </p>
           </div>
         )}

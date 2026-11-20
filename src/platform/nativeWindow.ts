@@ -109,8 +109,13 @@ export async function minimizeWindow(): Promise<void> {
   await getCurrentWindow().minimize().catch(() => undefined);
 }
 
+let lastToggleTime = 0;
+
 export async function toggleMaximizeWindow(): Promise<void> {
   if (!isTauriRuntime()) return;
+  const now = Date.now();
+  if (now - lastToggleTime < 500) return;
+  lastToggleTime = now;
   await getCurrentWindow().toggleMaximize().catch(() => undefined);
 }
 

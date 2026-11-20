@@ -26,7 +26,7 @@ const walk = (current) => {
   for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
     const full = path.join(current, entry.name);
     if (entry.isDirectory()) walk(full);
-    else if (/\.(dmg|exe|msi|deb|rpm|appimage)$/i.test(entry.name)) artifacts.push(full);
+    else if (/\.(dmg|exe|msi|deb|rpm|appimage|tar\.gz)$/i.test(entry.name)) artifacts.push(full);
   }
 };
 walk(directory);
@@ -35,6 +35,7 @@ const rows = [];
 for (const file of artifacts) {
   const name = path.basename(file);
   const extension = path.extname(name).toLowerCase();
+  const isTarGz = name.endsWith(".tar.gz");
   const size = fs.statSync(file).size;
   const descriptor = fs.openSync(file, "r");
   const head = Buffer.alloc(8);
@@ -42,7 +43,10 @@ for (const file of artifacts) {
   let magicOk = true;
   let magic = "";
 
-  if (extension === ".exe") {
+  if (isTarGz) {
+    magic = "gzip";
+    magicOk = head[0] === 0x1f && head[1] === 0x8b;
+  } else if (extension === ".exe") {
     magic = "MZ";
     magicOk = head[0] === 0x4d && head[1] === 0x5a;
   } else if (extension === ".deb") {
@@ -80,6 +84,7 @@ if (requirePrimary) {
   const required = [
     `LunarQuest_${version}_aarch64.dmg`,
     `LunarQuest_${version}_x64-setup.exe`,
+    `LunarQuest_${version}_aarch64.app.tar.gz`,
   ];
   for (const name of required) {
     if (!artifacts.some((file) => path.basename(file) === name)) {

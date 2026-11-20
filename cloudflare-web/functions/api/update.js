@@ -41,12 +41,17 @@ export async function onRequestGet(context) {
         });
       }
 
-      // Filter out any platform that has an empty or missing signature
+      // Filter out any platform that has an empty/missing signature or an invalid archive type (e.g. DMG on macOS)
       const validPlatforms = {};
       for (const [target, data] of Object.entries(manifest.platforms || {})) {
-        if (data && typeof data.signature === "string" && data.signature.trim().length > 0) {
-          validPlatforms[target] = data;
+        if (!data || typeof data.signature !== "string" || data.signature.trim().length === 0) {
+          continue;
         }
+        if (target.startsWith("darwin") && typeof data.url === "string" && data.url.endsWith(".dmg")) {
+          // Tauri macOS updater engine requires .app.tar.gz archives, never disk images (.dmg)
+          continue;
+        }
+        validPlatforms[target] = data;
       }
 
       // If targeted platform is requested but lacks a valid signature, don't serve a broken update
@@ -92,17 +97,27 @@ export async function onRequestGet(context) {
 
 function corsHeaders(request) {
   const origin = request.headers.get("Origin") ?? "";
+  if (!origin) {
+    return {
+      "Access-Control-Allow-Origin": "*",
+    };
+  }
   const allowed = [
     "tauri://localhost",
     "https://tauri.localhost",
+    "http://tauri.localhost",
+    "http://ipc.localhost",
+    "https://ipc.localhost",
     "http://localhost:1420",
     "https://lunarquest.pages.dev",
   ];
-  if (allowed.includes(origin)) {
+  if (allowed.includes(origin) || origin.endsWith(".pages.dev") || origin.includes("localhost")) {
     return {
       "Access-Control-Allow-Origin": origin,
       "Vary": "Origin",
     };
   }
-  return {};
+  return {
+    "Access-Control-Allow-Origin": "*",
+  };
 }

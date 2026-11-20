@@ -100,72 +100,71 @@ const SingleActiveGameRow: React.FC<{
   const seconds = (elapsedSeconds % 60).toString().padStart(2, "0");
 
   return (
-    <div className="flex min-h-[46px] items-center gap-3 border-b border-[var(--border-subtle)] py-1.5 last:border-b-0">
-      <GameBadge name={game.game_name} appId={String(game.app_id)} size={28} />
-      <div className="min-w-0 flex-1">
+    <div className="flex min-h-[42px] items-center gap-3 border-b border-[var(--border-subtle)] py-2 last:border-b-0">
+      <GameBadge name={game.game_name} appId={String(game.app_id)} size={30} className="shrink-0 rounded-md" />
+      <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-[11.5px] font-medium text-[var(--text-primary)]">
+          <span className="truncate text-[12px] font-semibold text-[var(--text-primary)]">
             {game.game_name}
           </span>
-          <span className="flex shrink-0 items-center gap-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--success)]">
+          <span className="flex shrink-0 items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-[var(--success)]">
             <span className={`h-1.5 w-1.5 rounded-full bg-[var(--success)] ${complete ? "" : "live-dot"}`} />
             {complete ? "Ready" : "Active"}
           </span>
-          <span className="hidden shrink-0 font-mono text-[9px] text-[var(--text-tertiary)] sm:inline">
-            PID {game.runner_pid || "sys"}
-          </span>
         </div>
-        <div className="mt-1 flex items-center gap-2.5">
-          <div className="h-[3px] min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--surface-active)]">
+        <div className="flex items-center gap-3 sm:max-w-[340px] flex-1">
+          <div className="h-[4px] min-w-[80px] flex-1 overflow-hidden rounded-full bg-[var(--surface-active)]">
             <div
               className={`h-full rounded-full transition-[width] duration-500 ${complete ? "bg-[var(--success)]" : "bg-[var(--text-secondary)]"}`}
               style={{ width: `${progress}%` }}
             />
           </div>
-          <span className="flex shrink-0 items-center gap-1 font-mono text-[9px] tabular-nums text-[var(--text-tertiary)]">
-            <Timer className="h-3 w-3" />
+          <span
+            className="flex shrink-0 items-center gap-1 font-mono text-[9.5px] tabular-nums text-[var(--text-secondary)]"
+            title="Discord updates quest % in batches (~60-90s)"
+          >
+            <Timer className="h-3 w-3 text-[var(--text-tertiary)]" />
             {minutes}:{seconds} / {continuous ? "continuous" : formatDuration(targetSeconds)}
           </span>
-          <span className={`w-8 shrink-0 text-right font-mono text-[9px] ${complete ? "text-[var(--success)]" : "text-[var(--text-secondary)]"}`}>
+          <span className={`w-9 shrink-0 text-right font-mono text-[9.5px] font-medium ${complete ? "text-[var(--success)]" : "text-[var(--text-primary)]"}`}>
             {progress}%
           </span>
-        </div>
-        <div className="mt-1 truncate font-mono text-[8px] leading-3 text-[var(--text-tertiary)]">
-          Includes +2:30 sync buffer · Discord updates quest % in 60–90s batches (first tick ~90s)
         </div>
       </div>
       {complete && (
         <span
           role="status"
           aria-live="polite"
-          className="flex shrink-0 items-center gap-1 rounded border border-[var(--success)] px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--success)]"
+          className="hidden md:flex shrink-0 items-center gap-1 rounded border border-[var(--success)] bg-[var(--success)]/10 px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.08em] text-[var(--success)]"
         >
           <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
           Ready to claim
         </span>
       )}
-      {onExtend && !continuous && (
+      <div className="flex items-center gap-1 shrink-0">
+        {onExtend && !continuous && (
+          <Button
+            compact
+            variant="ghost"
+            disabled={isStopping}
+            onClick={() => void onExtend(game.exec_name, 120)}
+            aria-label={`Extend ${game.game_name} by 2 minutes`}
+            title="Add 2 minutes buffer"
+          >
+            +2m
+          </Button>
+        )}
         <Button
           compact
           variant="ghost"
+          icon={<Square className="h-3 w-3 fill-current text-[var(--danger)]" />}
           disabled={isStopping}
-          onClick={() => void onExtend(game.exec_name, 120)}
-          aria-label={`Extend ${game.game_name} by 2 minutes`}
-          title="Add 2 minutes for a delayed Discord heartbeat"
+          onClick={() => void onStop(game.exec_name)}
+          aria-label={`Stop session for ${game.game_name}`}
         >
-          +2m
+          Stop
         </Button>
-      )}
-      <Button
-        compact
-        variant="ghost"
-        icon={<Square className="h-3 w-3 fill-current" />}
-        disabled={isStopping}
-        onClick={() => void onStop(game.exec_name)}
-        aria-label={`Stop session for ${game.game_name}`}
-      >
-        Stop
-      </Button>
+      </div>
     </div>
   );
 };
@@ -201,15 +200,15 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
   if (activeGames.length === 0) return null;
 
   return (
-    <div className="surface-card overflow-hidden rounded-[var(--window-radius)] px-3" data-spotlight>
+    <div className="surface-card overflow-hidden rounded-[var(--window-radius)] px-3 py-0.5 border border-[var(--border-subtle)]" data-spotlight>
       {activeGames.length > 1 && (
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] py-2">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] py-1.5 px-0.5">
           <span className="flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-            <Layers className="h-3 w-3" />
-            {activeGames.length} concurrent sessions
+            <Layers className="h-3.5 w-3.5 text-[var(--success)]" />
+            {activeGames.length} active sessions
           </span>
           {onStopAll && (
-            <Button compact variant="ghost" disabled={isStopping} onClick={() => void onStopAll()}>
+            <Button compact variant="ghost" disabled={isStopping} onClick={() => void onStopAll()} className="text-[var(--danger)] hover:bg-[var(--danger)]/10">
               Stop all
             </Button>
           )}

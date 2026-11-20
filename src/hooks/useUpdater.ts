@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { check as tauriCheck, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { isTauriRuntime } from "../platform/detect";
+import { CURRENT_VERSION } from "../data/changelog";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -54,9 +55,21 @@ export function isPackaged(): boolean {
 }
 
 function formatError(err: unknown): string {
-  if (err instanceof Error) return err.message;
+  if (err instanceof Error) {
+    const msg = err.message;
+    if (/signature|minisign|crypto/i.test(msg)) {
+      return "Signature verification failed: update signature does not match publisher public key.";
+    }
+    if (/gzip|tar|archive|decoder|extract/i.test(msg)) {
+      return "Update archive format incompatible. Please download the standalone installer.";
+    }
+    if (/permission|access denied|operation not permitted|eacces/i.test(msg)) {
+      return "Installation blocked by OS permissions or security software. Try running as administrator.";
+    }
+    return msg;
+  }
   if (typeof err === "string") return err;
-  return "Unknown error — check network connectivity and try again.";
+  return "Unable to complete update check. Check network connectivity or download directly.";
 }
 
 // ---------------------------------------------------------------------------
@@ -79,7 +92,7 @@ export function useUpdater(): UseUpdaterReturn {
       await new Promise((r) => setTimeout(r, 600));
       setState({
         phase: "not-available",
-        currentVersion: "1.6.1 (dev mode)",
+        currentVersion: `${CURRENT_VERSION} (dev mode)`,
       });
       return;
     }

@@ -39,6 +39,9 @@ export const TitleBar: React.FC<TitleBarProps> = ({ activeView, onOpenPalette })
       className="titlebar window-drag-region relative flex shrink-0 items-center border-b border-[var(--border-subtle)] px-2.5"
       onDoubleClick={(event) => {
         if ((event.target as HTMLElement).closest("button, a, input")) return;
+        // On macOS, AppKit handles double-clicking the titlebar/drag region natively (zoom/fill).
+        // Triggering toggleMaximizeWindow from the webview produces an instant double-toggle bounce.
+        if (actualOs === "macos") return;
         void toggleMaximizeWindow();
       }}
     >

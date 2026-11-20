@@ -8,10 +8,12 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   AlertCircle,
   Check,
   Download,
+  ExternalLink,
   RotateCw,
   Terminal,
 } from "lucide-react";
@@ -258,6 +260,14 @@ export const UpdatePanel: React.FC<UpdatePanelProps> = ({
                 {state.message.slice(0, 200)}
               </p>
               <div className="mt-1.5 flex gap-2">
+                <Button
+                  compact
+                  variant="secondary"
+                  icon={<ExternalLink className="h-3 w-3" strokeWidth={1.5} />}
+                  onClick={() => void openUrl("https://lunarquest.pages.dev/downloads/")}
+                >
+                  Downloads
+                </Button>
                 {state.retryable && (
                   <Button compact variant="ghost" onClick={() => void checkForUpdates()}>
                     Retry

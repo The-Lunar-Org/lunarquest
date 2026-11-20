@@ -25,8 +25,8 @@ const targetDir = targetDirArg
   : path.join(root, "cloudflare-web", "sites", "main", "releases");
 
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-const version = `v${pkg.version}`;
 const bareVersion = pkg.version;
+const version = bareVersion; // REQUIRED: bare semver for Tauri v2 updater engine
 const pubDate = new Date().toISOString();
 const origin = "https://lunarquest.pages.dev";
 
@@ -38,36 +38,35 @@ const files = fs.readdirSync(targetDir);
 
 /**
  * Tauri v2 updater targets:
- * - macOS Apple Silicon: darwin-aarch64
- * - Windows x64: windows-x86_64
- * - Linux x64: linux-x86_64
- * - macOS Intel fallback: darwin-x86_64 (can mirror aarch64 if universal/rosetta, or x64)
+ * - macOS Apple Silicon: darwin-aarch64 (STRICTLY .app.tar.gz, NEVER .dmg)
+ * - Windows x64: windows-x86_64 (.exe installer or .nsis.zip)
+ * - Linux x64: linux-x86_64 (.AppImage.tar.gz or .deb)
+ * - macOS Intel: darwin-x86_64 (STRICTLY .app.tar.gz, NEVER .dmg)
  */
 const TARGET_ASSET_PATTERNS = {
   "darwin-aarch64": [
     `LunarQuest_${bareVersion}_aarch64.app.tar.gz`,
-    `LunarQuest_${bareVersion}_aarch64.dmg`,
-    "aarch64.dmg",
-    "arm64.dmg",
+    "LunarQuest.app.tar.gz",
+    "_aarch64.app.tar.gz",
+    ".app.tar.gz",
   ],
   "windows-x86_64": [
     `LunarQuest_${bareVersion}_x64-setup.exe`,
+    `LunarQuest_${bareVersion}_x64-setup.nsis.zip`,
     `LunarQuest_${bareVersion}_x64_en-US.msi`,
     "-setup.exe",
-    ".exe",
   ],
   "linux-x86_64": [
     `LunarQuest_${bareVersion}_amd64.AppImage.tar.gz`,
     `LunarQuest_${bareVersion}_amd64.deb`,
     "amd64.deb",
-    ".AppImage",
+    ".AppImage.tar.gz",
   ],
   "darwin-x86_64": [
     `LunarQuest_${bareVersion}_x64.app.tar.gz`,
-    `LunarQuest_${bareVersion}_x64.dmg`,
-    `LunarQuest_${bareVersion}_aarch64.dmg`,
-    "x64.dmg",
-    "aarch64.dmg",
+    `LunarQuest_${bareVersion}_aarch64.app.tar.gz`,
+    "LunarQuest.app.tar.gz",
+    ".app.tar.gz",
   ],
 };
 
@@ -88,6 +87,16 @@ function validateMinisignSignature(sigStr, fileName) {
     if (!lines[2].startsWith("trusted comment:")) {
       return { ok: false, error: `Missing 'trusted comment:' header on line 3: ${lines[2]}` };
     }
+    const verMatch = lines[2].match(/version:([^\s]+)/);
+    if (!verMatch) {
+      return { ok: false, error: `Missing 'version:' in trusted comment on line 3: ${lines[2]}` };
+    }
+    if (verMatch[1].replace(/^v/, "") !== bareVersion) {
+      return {
+        ok: false,
+        error: `Signature binds version "${verMatch[1]}" which does not match manifest version "${bareVersion}"`,
+      };
+    }
     return { ok: true, signature: cleanSig };
   } catch (err) {
     return { ok: false, error: `Base64 decode failed: ${err.message}` };
@@ -95,6 +104,7 @@ function validateMinisignSignature(sigStr, fileName) {
 }
 
 function findFile(patterns) {
+  // 1. Exact match for current bareVersion with existing .sig
   for (const pattern of patterns) {
     const versionMatch = files.find(
       (name) =>
@@ -104,8 +114,38 @@ function findFile(patterns) {
         !name.endsWith(".txt") &&
         !name.endsWith(".json")
     );
-    if (versionMatch) return versionMatch;
+    if (versionMatch && files.includes(`${versionMatch}.sig`)) return versionMatch;
+  }
 
+  // 2. Highest available version candidate with existing .sig
+  const candidates = [];
+  for (const pattern of patterns) {
+    for (const name of files) {
+      if (
+        name.includes(pattern) &&
+        !name.endsWith(".sig") &&
+        !name.endsWith(".txt") &&
+        !name.endsWith(".json") &&
+        files.includes(`${name}.sig`)
+      ) {
+        const verMatch = name.match(/(\d+\.\d+\.\d+)/);
+        const ver = verMatch ? verMatch[1] : "0.0.0";
+        candidates.push({ name, ver });
+      }
+    }
+  }
+
+  if (candidates.length > 0) {
+    candidates.sort((a, b) => {
+      const pa = a.ver.split(".").map(Number);
+      const pb = b.ver.split(".").map(Number);
+      return pb[0] - pa[0] || pb[1] - pa[1] || pb[2] - pa[2];
+    });
+    return candidates[0].name;
+  }
+
+  // 3. Fallback to any file matching pattern without sig
+  for (const pattern of patterns) {
     const found = files.find(
       (name) =>
         name.includes(pattern) &&
@@ -115,6 +155,7 @@ function findFile(patterns) {
     );
     if (found) return found;
   }
+
   return null;
 }
 
@@ -134,6 +175,11 @@ for (const [target, patterns] of Object.entries(TARGET_ASSET_PATTERNS)) {
   const binary = findFile(patterns);
   if (!binary) {
     errors.push(`[${target}] No installer file found matching patterns: ${patterns.join(", ")}`);
+    continue;
+  }
+
+  if (target.startsWith("darwin") && binary.endsWith(".dmg")) {
+    errors.push(`[${target}] FATAL: ${binary} is a DMG disk image. Tauri updater on macOS strictly requires an .app.tar.gz archive.`);
     continue;
   }
 

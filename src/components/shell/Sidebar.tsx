@@ -69,11 +69,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside className="sidebar" aria-label="Application navigation">
       <div
-        className={`flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] ${
+        data-tauri-drag-region
+        className={`window-drag-region flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] ${
           isMac ? "h-[72px] pt-5 pl-[70px] pr-3" : "h-[58px] px-3.5"
         }`}
       >
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="pointer-events-none flex min-w-0 items-center gap-2">
           <LunarMark size={20} className="shrink-0 text-[var(--text-primary)]" />
           <div className="min-w-0">
             <div className="whitespace-nowrap text-[13px] font-semibold tracking-tight text-[var(--text-primary)]">
@@ -84,7 +85,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           </div>
         </div>
-        <span className="shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-tertiary)]">
+        <span className="no-drag shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-tertiary)]">
           v{CURRENT_VERSION}
         </span>
       </div>
