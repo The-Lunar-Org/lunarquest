@@ -482,33 +482,30 @@ export const LeaderboardHub: React.FC = () => {
             {[
               {
                 label: "Total quests completed",
-                value: stats.totalQuests > 0 ? stats.totalQuests.toLocaleString() : "—",
+                value: stats.totalQuests.toLocaleString(),
                 icon: Award,
-                detail: stats.totalQuests > 0 ? "Verified edge completions" : "Awaiting sync",
+                detail: "Verified edge completions",
                 color: "text-amber-400",
               },
               {
                 label: "Community orbs claimed",
-                value: stats.totalOrbs > 0 ? stats.totalOrbs.toLocaleString() : "—",
+                value: stats.totalOrbs.toLocaleString(),
                 icon: Sparkles,
-                detail: stats.totalOrbs > 0 ? "Total rewards unlocked" : "Awaiting sync",
+                detail: "Total rewards unlocked",
                 color: "text-purple-400",
               },
               {
                 label: "Active community runners",
-                value: stats.totalUsers > 0 ? stats.totalUsers.toLocaleString() : "—",
+                value: stats.totalUsers > 0 ? stats.totalUsers.toLocaleString() : "0",
                 icon: Users,
-                detail:
-                  stats.totalUsers > 0
-                    ? `${stats.desktopRunners} desktop · ${stats.extensionUsers} extension`
-                    : "Awaiting sync",
+                detail: `${stats.desktopRunners} desktop · ${stats.extensionUsers} extension`,
                 color: "text-blue-400",
               },
               {
                 label: "Emulated time",
-                value: stats.totalHours > 0 ? `${stats.totalHours.toLocaleString()}h` : "—",
+                value: `${stats.totalHours.toLocaleString()}h`,
                 icon: Clock,
-                detail: stats.totalHours > 0 ? "Total verified playtime" : "Awaiting sync",
+                detail: "Total verified playtime",
                 color: "text-emerald-400",
               },
             ].map((metric) => (

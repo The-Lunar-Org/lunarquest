@@ -182,6 +182,8 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
   const [adsEnabled, setAdsEnabled] = useState(false);
 
   useEffect(() => {
+    // Zero-network rule: When not opted into leaderboard, never open outbound connections during questing
+    if (!isLeaderboardOptedIn()) return;
     let isMounted = true;
     fetch(`${LEADERBOARD_API_ORIGIN}/api/stats`)
       .then((res) => res.json())

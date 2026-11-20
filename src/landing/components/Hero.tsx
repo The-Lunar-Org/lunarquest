@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowDown, ArrowUpRight, Check, Download, Laptop, Monitor, Terminal } from "lucide-react";
 import { AppReplica } from "./app/AppReplica";
 import { Reveal } from "./Reveal";
@@ -36,14 +36,8 @@ export const Hero: React.FC = () => {
     setManualPlatform(true);
     setActivePlatform(platform);
   };
-  const rawRotate = useTransform(scrollYProgress, [0, 1], [11, 0]);
-  const rawScale = useTransform(scrollYProgress, [0, 1], [0.945, 1]);
-  const rawY = useTransform(scrollYProgress, [0, 1], [28, 0]);
-  const rawGlow = useTransform(scrollYProgress, [0, 1], [0.18, 0.72]);
-  const rotateX = useSpring(rawRotate, { stiffness: 90, damping: 25, mass: 0.7 });
-  const scale = useSpring(rawScale, { stiffness: 90, damping: 25, mass: 0.7 });
-  const y = useSpring(rawY, { stiffness: 90, damping: 25, mass: 0.7 });
-  const glow = useSpring(rawGlow, { stiffness: 90, damping: 25, mass: 0.7 });
+  const scale = useTransform(scrollYProgress, [0, 1], [0.97, 1]);
+  const y = useTransform(scrollYProgress, [0, 1], [24, 0]);
   const selectedInfo = PLATFORMS[activePlatform];
 
   return (
@@ -173,18 +167,12 @@ export const Hero: React.FC = () => {
               reduceMotion
                 ? undefined
                 : {
-                    rotateX,
                     scale,
                     y,
-                    transformPerspective: 1600,
                   }
             }
           >
-            <motion.div
-              className="lq-app-rim"
-              aria-hidden="true"
-              style={reduceMotion ? undefined : { opacity: glow }}
-            />
+            <div className="lq-app-rim" aria-hidden="true" />
             <AppReplica os={activePlatform} />
           </motion.div>
 

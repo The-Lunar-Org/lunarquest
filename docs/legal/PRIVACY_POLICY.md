@@ -98,7 +98,7 @@ The compiled executable artifacts are strictly limited to the necessary Tauri / 
 
 **6.3 India Digital Personal Data Protection Act, 2023 (DPDP Act) & Global Statutory Rights:**
 - Where the DPDP Act 2023 applies, Project Lunar acts as a Data Fiduciary only for the optional leaderboard data you explicitly consent to publish, and processes it solely for the purpose described in Section 7. Consent is free, specific, informed, unconditional, and revocable at any time under Section 6 of the DPDP Act 2023.
-- You may exercise rights of access, correction, erasure, grievance redressal, and nomination through the self-serve controls in Section 7.5 or by contacting `contact.theraj01@gmail.com`.
+- You may exercise rights of access, correction, erasure, grievance redressal, and nomination through the self-serve controls in Section 7.8 or by contacting `contact.theraj01@gmail.com`.
 - **Consumer Statutory Rights Savings Clause:** Nothing in this Policy limits any non-waivable right you hold under applicable consumer-protection, accessibility, or data-protection law in your country of residence, including the DPDP Act 2023 (India), GDPR (EU/EEA), UK GDPR, CCPA/CPRA (California), and the Australian Privacy Principles.
 
 ---
@@ -109,7 +109,7 @@ Community Leaderboard telemetry is **STRICTLY DISABLED BY DEFAULT**. On a fresh 
 
 Opt-in requires an affirmative, informed act: enabling the **Community leaderboard** control after confirming the consent statement *"I agree to share my public alias, platform, and completed quest statistics on the public LunarQuest leaderboard."* This matches the lawful basis in the Terms of Service (§5.2 and §5.4(a)) and the Data Collection Charter (§4) under **GDPR Article 6(1)(a)**.
 
-Consent is revocable at any time: disabling the toggle stops all future transmission immediately, and the self-serve erasure controls in Section 7.5 remove any record already published. **No sensitive credentials, passwords, tokens, or personal communications are ever transmitted.**
+Consent is revocable at any time: disabling the toggle stops all future transmission immediately, and the self-serve erasure controls in Section 7.8 remove any record already published. **No sensitive credentials, passwords, tokens, or personal communications are ever transmitted.**
 
 If you never opt in, no leaderboard record is ever created and the Software never contacts the community ledger.
 
@@ -148,7 +148,7 @@ To safeguard the community network against DDoS attacks, automated scraping, bot
 - Non-reversible, anonymous salted ban hashes to prevent ban-evasion re-registration;
 - Discarding synthetic or fraudulent quest submissions.
 
-**7.5 Data Retention and Right to be Forgotten (GDPR Article 17 / CCPA / DPDP §12):**
+**7.8 Data Retention and Right to be Forgotten (GDPR Article 17 / CCPA / DPDP §12):**
 Any user may exercise their **Right to Erasure** at any time:
 - Users may submit a self-service purge request via Settings → Privacy or the automated endpoint `POST /api/user/delete`.
 - Upon receipt of the request authenticated by the device erasure token, all records, handles, cumulative counters, and quest logs associated with the identifier are permanently expunged from Cloudflare D1 within sixty (60) seconds.

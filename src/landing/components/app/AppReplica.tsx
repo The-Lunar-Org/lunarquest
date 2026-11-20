@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Search,
   Settings2,
+  Sparkles,
   Square,
   Terminal,
   Trophy,
@@ -29,13 +30,13 @@ const SIDEBAR_GROUPS = [
     items: [
       { id: "catalog", label: "Quests", icon: Laptop, shortcut: 1 },
       { id: "video", label: "Video Quests", icon: Film, shortcut: 2 },
+      { id: "leaderboard", label: "Leaderboard", icon: Trophy, shortcut: 3 },
     ],
   },
   {
     label: "Discord",
     items: [
-      { id: "ipc", label: "Direct IPC", icon: Radio, shortcut: 3 },
-      { id: "leaderboard", label: "Leaderboard", icon: Trophy, shortcut: 4 },
+      { id: "larp", label: "LARP Studio", icon: Sparkles, shortcut: 4 },
     ],
   },
   {
@@ -91,11 +92,28 @@ const TrafficLights: React.FC = () => (
 );
 
 const CommandButton: React.FC<{ os: PlatformKey }> = ({ os }) => (
-  <span className="lq-command-key" aria-hidden="true">
-    <Search className="h-3 w-3" />
-    <span>Command</span>
-    <span className="lq-key">{formatShortcut(os, "K")}</span>
-  </span>
+  <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+    <span
+      className="lq-machine-chip"
+      style={{
+        fontSize: "8px",
+        fontFamily: "var(--lq-mono)",
+        padding: "2px 6px",
+        borderRadius: "4px",
+        border: "1px solid var(--lq-line)",
+        background: "var(--lq-hover)",
+        color: "var(--lq-label)",
+        letterSpacing: "0.04em",
+      }}
+    >
+      lunar-9a2f
+    </span>
+    <span className="lq-command-key" aria-hidden="true">
+      <Search className="h-3 w-3" />
+      <span>Command</span>
+      <span className="lq-key">{formatShortcut(os, "K")}</span>
+    </span>
+  </div>
 );
 
 const AppTitleBar: React.FC<{ os: PlatformKey }> = ({ os }) => {
@@ -223,7 +241,7 @@ const MobileAppNav: React.FC = () => (
     {[
       { label: "Quests", icon: Laptop, active: true },
       { label: "Video", icon: Film },
-      { label: "IPC", icon: Radio },
+      { label: "LARP", icon: Sparkles },
       { label: "Board", icon: Trophy },
       { label: "Runners", icon: Terminal },
       { label: "Diagnostics", icon: Activity },
@@ -550,9 +568,12 @@ export const AppReplica: React.FC<AppReplicaProps> = ({ os, className = "" }) =>
             </span>
             <span className="lq-status-item lq-status-item--hide-sm">
               <span className="lq-status-dot" aria-hidden="true" />
-              Discord detected
+              Machine: lunar-9a2f
             </span>
             <span className="lq-status-spacer" />
+            <span className="lq-status-item lq-status-item--hide-sm">
+              Tray: dock hidden on minimize
+            </span>
             <span>{OS_LABEL[os]} · native</span>
             <span>v{APP_VERSION}</span>
           </div>

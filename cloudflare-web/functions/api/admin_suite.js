@@ -55,6 +55,7 @@ function cleanHandle(value) {
 }
 
 function toInt(value, min, max, fallback) {
+  if (value === null || value === undefined || value === "") return fallback;
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(min, Math.round(parsed)));

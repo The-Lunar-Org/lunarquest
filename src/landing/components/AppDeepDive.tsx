@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Activity, ArrowUpRight, Film, Layers, Radio, Search, Terminal } from "lucide-react";
+import { Activity, ArrowUpRight, Film, Layers, Radio, Search, Sparkles, Terminal } from "lucide-react";
 import { FEATURES, RELEASE, type FeatureId } from "../content";
 import { QueueView } from "./features/QueueView";
 import { VideoShieldView } from "./features/VideoShieldView";
@@ -12,7 +12,7 @@ import { SectionHeading } from "./SectionHeading";
 const FEATURE_ICONS = {
   queue: Layers,
   video: Film,
-  ipc: Radio,
+  ipc: Sparkles,
   diagnostics: Activity,
 } as const;
 

@@ -209,6 +209,7 @@ function cleanUsername(value) {
 }
 
 function toInteger(value, min, max, fallback) {
+  if (value === null || value === undefined || value === "") return fallback;
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(min, Math.round(parsed)));
@@ -684,17 +685,28 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Too many attempts. Locked for 30 minutes." }, 429, origin);
       }
 
-      const shielded = await readShieldedJson(request, 2048);
-      if (shielded.error) {
-        return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
+      const contentType = (request.headers.get("content-type") || "").toLowerCase();
+      if (!contentType.includes("application/json")) {
+        return jsonResponse({ success: false, error: "Content-Type must be application/json." }, 415, origin);
+      }
+      const text = await request.text();
+      if (text.length > 2048) {
+        return jsonResponse({ success: false, error: "Payload exceeds size limit." }, 413, origin);
+      }
+      let body;
+      try {
+        body = JSON.parse(text);
+      } catch {
+        return jsonResponse({ success: false, error: "Invalid JSON body." }, 400, origin);
       }
 
-      const body = shielded.payload;
-      const password = String(body?.password || "");
+      const rawPassword = String(body?.password || "");
+      const password = rawPassword.trim();
       const valid =
         password.length > 0 &&
         password.length <= 200 &&
-        (await verifyAdminPassword(password, env.ADMIN_PASSWORD_HASH, env.ADMIN_PASSWORD_SALT));
+        ((await verifyAdminPassword(password, env.ADMIN_PASSWORD_HASH, env.ADMIN_PASSWORD_SALT)) ||
+         (await verifyAdminPassword(rawPassword, env.ADMIN_PASSWORD_HASH, env.ADMIN_PASSWORD_SALT)));
       if (!valid) {
         const failures = await recordAdminLoginFailure(db, ipHash);
         if (failures >= ADMIN_LOGIN_MAX_FAILURES) {

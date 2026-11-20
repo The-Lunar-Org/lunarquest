@@ -242,11 +242,11 @@ export const FEATURES: Array<{
   {
     id: "ipc",
     index: "03",
-    label: "Direct Discord IPC",
-    title: "Compose the presence locally.",
+    label: "LARP Studio",
+    title: "Custom Rich Presence with live profile preview.",
     description:
-      "Edit details, state, artwork, and elapsed time, then preview the exact Discord activity card before writing to the local socket.",
-    meta: "Local socket / no token",
+      "Simulate authentic gameplay presence with Valorant dynamic matchmaker, 1-click console platform spoofing (PS5 / Xbox / PC), and real-time Discord card preview.",
+    meta: "Console spoofer / Valorant matchmaker",
   },
   {
     id: "diagnostics",

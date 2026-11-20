@@ -34,9 +34,24 @@ const SECURITY_POINTS = [
     detail: "It only reads standard OS process tables and writes to the local Discord IPC socket.",
   },
   {
+    icon: Fingerprint,
+    title: "Unique machine handles",
+    detail: "Auto-assigned pseudonyms (lunar-xxxx) prevent collision with zero personal data or email requirement.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "On-demand HWID defense",
+    detail: "Zero continuous hardware scanning. One-way salted hashes protect platform integrity only on verified challenges.",
+  },
+  {
+    icon: Laptop,
+    title: "Dock-free background tray",
+    detail: "Minimizing to system tray completely removes the app from the macOS Dock while keeping quests alive.",
+  },
+  {
     icon: Network,
     title: "No required cloud",
-    detail: "The core flows run on your machine. The privacy leaderboard is optional and off by default.",
+    detail: "The core emulation runs 100% locally. The Swiss monochrome leaderboard is strictly opt-in.",
   },
 ] as const;
 
