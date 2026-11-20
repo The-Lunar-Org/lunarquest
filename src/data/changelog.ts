@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.8.9";
+export const CURRENT_VERSION = "1.9.0";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.9.0",
+    title: "Universal Cross-Platform Auto-Updater & Full Ecosystem Hardening",
+    date: "November 20, 2026",
+    releaseType: "minor",
+    isLatest: true,
+    summary:
+      "Permanent auto-updater resolution across macOS (.app.tar.gz), Windows (.exe NSIS / .msi), and Linux. Clean updater retry flow, Minisign signature version binding, resilient panic hooks, and seamless multi-OS background updates.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Enforced .app.tar.gz archives for macOS updates and native NSIS currentUser silent updates on Windows.",
+      },
+      {
+        type: "fix",
+        description:
+          "Eliminated install-mismatch lockout loops with 3-attempt resilience and instant manual retry.",
+      },
+      {
+        type: "arch",
+        description:
+          "Pre-update process tree termination ensures runner child processes are cleanly severed before update replacement.",
+      },
+      {
+        type: "perf",
+        description:
+          "Zero-delay update notifications and direct signed release feeds across Cloudflare Pages edge network.",
+      },
+    ],
+  },
   {
     version: "1.8.9",
     title: "Universal Cross-Platform Auto-Updater & Machine Identity Hardening",
     date: "November 20, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Permanent auto-updater resolution across macOS (Apple Silicon & Intel), Windows, and Linux. Delivers proper .app.tar.gz decompression bundles, Minisign trusted comment version binding, bidirectional identity and settings persistence, and unblocked updater retry flows.",
     highlights: [

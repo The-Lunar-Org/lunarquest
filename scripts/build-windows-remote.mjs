@@ -40,11 +40,11 @@ if (!activeHost) {
 console.log(`🚀 Connected to Windows builder at ${USER}@${activeHost}!`);
 console.log(`📦 Updating repository and building LunarQuest v${version}...`);
 
-const remoteCmd = `powershell -Command "cd '${REMOTE_PATH}'; git fetch origin; git checkout main; git pull origin main; npx tauri build --bundles nsis msi"`;
-execSync(`ssh ${USER}@${activeHost} "${remoteCmd}"`, { stdio: "inherit" });
+const remoteCmd = `powershell -NoProfile -Command "cd '${REMOTE_PATH}'; git fetch origin; git checkout main; git reset --hard origin/main; pnpm tauri build --no-sign"`;
+execFileSync("ssh", ["-o", "BatchMode=yes", `${USER}@${activeHost}`, remoteCmd], { stdio: "inherit" });
 
-const nsisRemote = `${REMOTE_PATH}\\src-tauri\\target\\release\\bundle\\nsis\\LunarQuest_${version}_x64-setup.exe`;
-const msiRemote = `${REMOTE_PATH}\\src-tauri\\target\\release\\bundle\\msi\\LunarQuest_${version}_x64_en-US.msi`;
+const nsisRemote = `C:/Users/thera/Projects/lunarquest/src-tauri/target/release/bundle/nsis/LunarQuest_${version}_x64-setup.exe`;
+const msiRemote = `C:/Users/thera/Projects/lunarquest/src-tauri/target/release/bundle/msi/LunarQuest_${version}_x64_en-US.msi`;
 const targetDir = path.join(root, "cloudflare-web", "sites", "main", "releases");
 
 console.log("📥 Copying Windows installer artifacts back to local release staging...");

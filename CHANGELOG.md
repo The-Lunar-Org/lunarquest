@@ -36,10 +36,20 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.8.7` (Exact 15:00 Quest Timing & Zero-Lag Transition Fix)
 * `1.8.8` (UI/UX Declutter, Leaderboard Column Overflow Fix & Sleek Brand Alignment)
 * `1.8.9` (Universal Cross-Platform Auto-Updater & Machine Identity Hardening)
+* `1.9.0` (Universal Cross-Platform Auto-Updater & Full Ecosystem Hardening)
 
 ---
 
-## [1.8.9] - 2026-11-20 (Current Release)
+## [1.9.0] - 2026-11-20 (Current Release)
+### Universal Auto-Updater & Ecosystem Hardening
+- **Universal Multi-OS Auto-Updater**: Delivers `.app.tar.gz` for macOS Apple Silicon and Intel, currentUser NSIS `.exe` installers for Windows, and signed packages for Linux. [FIX]
+- **Anti-Looping Resilient Retry Flow**: Guards against install-mismatch loops with a 3-attempt ceiling and dedicated in-app retry action that purges old attempt metadata. [FIX]
+- **Orphan Child Process Cleansing**: Ensures background runner processes are terminated prior to updater execution, preventing file locking on Windows and macOS. [ARCH]
+- **Minisign Cryptographic Integrity**: Releases signed with Minisign headers binding the target application version directly into trusted comments. [SEC]
+
+---
+
+## [1.8.9] - 2026-11-20
 ### Auto-Updater & Identity Hardening
 - **Universal Cross-Platform Auto-Updater**: Enforced `.app.tar.gz` for macOS updates, eliminating GzDecoder extraction failures. Verified all platform signatures with Minisign version-binding comments across macOS, Windows, and Linux. [FIX]
 - **Resilient Update Retry Flow**: Raised the anti-loop threshold to 3 consecutive failures and added a dedicated in-app Retry Update button that clears stalled attempt tokens. [FIX]
