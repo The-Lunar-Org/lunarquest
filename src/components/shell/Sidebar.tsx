@@ -7,7 +7,7 @@ import {
   Settings2,
 } from "lucide-react";
 import { VIEWS } from "../../app/views";
-import { CURRENT_VERSION } from "../../data/changelog";
+import { useAppVersion } from "../../lib/appVersion";
 import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
 import { usePlatform } from "../../platform/PlatformProvider";
 import { formatShortcut } from "../../platform/shortcuts";
@@ -47,6 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenUpdate,
 }) => {
   const { os } = usePlatform();
+  const appVersion = useAppVersion();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const navRef = useRef<HTMLElement>(null);
   const activeIndicator = useSlidingIndicator(navRef, activeView);
@@ -81,7 +82,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </span>
         </div>
         <span className="no-drag shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-tertiary)]">
-          v{CURRENT_VERSION}
+          v{appVersion}
         </span>
       </div>
 
@@ -206,7 +207,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button type="button" className="sidebar-item" onClick={onOpenChangelog}>
           <History className="h-4 w-4" />
           <span className="min-w-0 flex-1 truncate">Changelog</span>
-          <span className="font-mono text-[9px] text-[var(--text-tertiary)]">v{CURRENT_VERSION}</span>
+          <span className="font-mono text-[9px] text-[var(--text-tertiary)]">v{appVersion}</span>
         </button>
       </div>
     </aside>

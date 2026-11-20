@@ -1,6 +1,6 @@
 import React from "react";
 import { usePlatform } from "../../platform/PlatformProvider";
-import { CURRENT_VERSION } from "../../data/changelog";
+import { useAppVersion } from "../../lib/appVersion";
 
 interface StatusBarProps {
   activeCount: number;
@@ -27,6 +27,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   onOpenSettings,
 }) => {
   const { actualOs, os, isPreviewProfile, arch } = usePlatform();
+  const appVersion = useAppVersion();
   const platformName = os === "macos" ? "macOS" : os === "windows" ? "Windows" : "Linux";
   const actualName = actualOs === "macos" ? "macOS" : actualOs === "windows" ? "Windows" : "Linux";
   const detectedLabel = clientLabel && clientLabel !== "Discord offline" ? clientLabel : "Discord";
@@ -84,7 +85,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           {platformName} · {arch === "unknown" ? "native" : arch}
           {actualName !== platformName ? ` · host ${actualName}` : ""}
         </button>
-        <span>v{CURRENT_VERSION}</span>
+        <span>v{appVersion}</span>
       </span>
     </footer>
   );

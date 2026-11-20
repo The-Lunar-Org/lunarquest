@@ -3,6 +3,7 @@
  * Hard release gate. Every installer must be multi-megabyte and carry the right magic bytes.
  * Refuses to let a binary-less or HTML-masquerading release reach Cloudflare Pages.
  */
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -79,6 +80,47 @@ for (const file of artifacts) {
 }
 
 if (artifacts.length === 0) failures.push(`No installer artifacts found in ${path.relative(root, directory)}`);
+
+// Anti-stale-binary guards. A renamed older installer is byte-identical to the
+// original, so identical SHA-256 across differently-versioned filenames is a
+// hard failure — this is what caused the v1.8.7→"v1.8.8" Windows update loop.
+const hashToNames = new Map();
+for (const file of artifacts) {
+  const name = path.basename(file);
+  // Only versioned filenames participate: unversioned aliases may legitimately
+  // mirror the current release and carry no version to contradict.
+  if (!/\d+\.\d+\.\d+/.test(name)) continue;
+  const hash = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  const list = hashToNames.get(hash) ?? [];
+  list.push(name);
+  hashToNames.set(hash, list);
+}
+for (const names of hashToNames.values()) {
+  const distinctVersions = new Set(names.map((n) => n.match(/\d+\.\d+\.\d+/)[0]));
+  if (names.length > 1 && distinctVersions.size > 1) {
+    failures.push(
+      `Duplicate installer payload: ${names.join(", ")} are byte-identical — ` +
+        `a stale binary was renamed to a new version`
+    );
+  }
+}
+
+// Embedded version metadata for current-version NSIS/MSI installers.
+for (const file of artifacts) {
+  const name = path.basename(file);
+  const fileVersion = name.match(/(\d+\.\d+\.\d+)/)?.[1];
+  if (fileVersion !== version) continue;
+  const lower = name.toLowerCase();
+  const buf = fs.readFileSync(file);
+  const embedded = lower.endsWith(".exe")
+    ? buf.includes(Buffer.from(version, "utf16le"))
+    : lower.endsWith(".msi")
+      ? buf.includes(Buffer.from(version, "ascii"))
+      : true;
+  if (!embedded) {
+    failures.push(`${name}: embedded version metadata does not match v${version} (renamed stale build?)`);
+  }
+}
 
 if (requirePrimary) {
   const required = [

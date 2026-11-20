@@ -1367,7 +1367,7 @@ async fn submit_in_app_report(
     let mut dispatched = false;
     let mut remote_ticket: Option<String> = None;
     if let Ok(client) = reqwest::Client::builder()
-        .user_agent("LunarQuest-Desktop-App/1.8.8")
+        .user_agent(concat!("LunarQuest-Desktop-App/", env!("CARGO_PKG_VERSION")))
         .timeout(std::time::Duration::from_secs(4))
         .build()
     {
@@ -1654,7 +1654,7 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        "version": "v1.8.8"
+        "version": format!("v{}", env!("CARGO_PKG_VERSION"))
     });
     if let Some(path) = get_user_onboarding_path() {
         let _ = std::fs::write(&path, payload.to_string());
@@ -2296,6 +2296,15 @@ fn generate_hardware_fingerprint(nonce: String) -> Result<String, String> {
     Ok(format!("{:x}", result))
 }
 
+/// Terminate every emulated runner child before the updater spawns NSIS.
+/// plugin-updater exits via std::process::exit(0) on Windows, which bypasses
+/// RunEvent::Exit — so runner cleanup must run while the app is still alive or
+/// lunarquest-runner processes keep files locked and the silent update fails.
+#[tauri::command]
+fn prepare_for_update() {
+    process_manager::cleanup_all_sessions();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // On Linux sysinfo keeps `/proc/<pid>/stat` handles open by default; disabling the cache keeps
@@ -2439,6 +2448,7 @@ pub fn run() {
             submit_in_app_report,
             check_onboarding_accepted,
             save_onboarding_accepted,
+            prepare_for_update,
             get_app_settings,
             save_app_settings,
             get_user_state,
@@ -2471,6 +2481,11 @@ pub fn run() {
 
     app.run(|app_handle, event| {
         match event {
+            tauri::RunEvent::ExitRequested { .. } => {
+                // Belt-and-suspenders: kill runner children on every graceful exit
+                // path, not only the ones that reach RunEvent::Exit below.
+                process_manager::cleanup_all_sessions();
+            }
             tauri::RunEvent::WindowEvent {
                 label,
                 event: tauri::WindowEvent::CloseRequested { api, .. },

@@ -25,7 +25,7 @@ import {
   Upload,
   Volume2,
 } from "lucide-react";
-import { CURRENT_VERSION } from "../../data/changelog";
+import { useAppVersion } from "../../lib/appVersion";
 import {
   isLeaderboardOptedIn,
   getMachineUsername,
@@ -270,6 +270,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   updater,
 }) => {
   const platform = usePlatform();
+  const appVersion = useAppVersion();
   const [section, setSection] = useState<SettingsSection>(initialSection);
   const navRef = useRef<HTMLElement>(null);
   const navIndicator = useSlidingIndicator(navRef, open ? section : "closed");
@@ -459,7 +460,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         <DialogActions
           leading={
             <span className="font-mono text-[10px] text-[var(--text-tertiary)]">
-              {OS_LABEL[platform.actualOs]} · {platform.arch} · v{CURRENT_VERSION}
+              {OS_LABEL[platform.actualOs]} · {platform.arch} · v{appVersion}
             </span>
           }
           primary={<Button onClick={() => onOpenChange(false)}>Done</Button>}
@@ -1115,7 +1116,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   in place and verify their signature before applying.
                 </p>
               </header>
-              <UpdatePanel {...updater} currentVersion={CURRENT_VERSION} />
+              <UpdatePanel {...updater} currentVersion={appVersion} />
             </div>
           )}
 
@@ -1131,7 +1132,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-4">
                 <div className="section-label">Build</div>
                 <div className="mt-1 font-mono text-[22px] tracking-tight text-[var(--text-primary)]">
-                  v{CURRENT_VERSION}
+                  v{appVersion}
                 </div>
                 <div className="mt-1 text-[10.5px] text-[var(--text-tertiary)]">
                   {OS_LABEL[platform.actualOs]} · {platform.arch} · {platform.runtime === "tauri" ? "Tauri" : "Web preview"}

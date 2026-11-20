@@ -46,7 +46,10 @@
       "endpoints": [
         "https://lunarquest.pages.dev/releases/latest.json",
         "https://lunarquest.pages.dev/api/update?platform={{target}}&version={{current_version}}"
-      ]
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   },
   "bundle": {
@@ -71,6 +74,11 @@
     "macOS": {
       "minimumSystemVersion": "11.0",
       "signingIdentity": "-"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
     }
   }
 }

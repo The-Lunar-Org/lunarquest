@@ -54,8 +54,18 @@ assertVersion("src/landing/content.ts", "export const INSTALLER_VERSION");
 assertVersion("lunarquest-extension/manifest.json", `"version": "${version}"`);
 assertVersion("cloudflare-web/package.json", `"version": "${version}"`);
 assertVersion("lunarquest-extension/popup.html", `v${version}`);
-assertVersion("src-tauri/src/lib.rs", `LunarQuest-Desktop-App/${version}`);
-assertVersion("src-tauri/src/lib.rs", `"version": "v${version}"`);
+assert(
+  read("src-tauri/src/lib.rs").includes('env!("CARGO_PKG_VERSION")'),
+  'src-tauri/src/lib.rs must derive runtime version strings from env!("CARGO_PKG_VERSION"), not literals'
+);
+assert(
+  !read("src-tauri/src/lib.rs").includes(`LunarQuest-Desktop-App/${version}`),
+  "src-tauri/src/lib.rs must not hardcode the user-agent version"
+);
+assert(
+  !/"version":\s*"v\d+\.\d+\.\d+"/.test(read("src-tauri/src/lib.rs")),
+  "src-tauri/src/lib.rs must not hardcode the onboarding payload version"
+);
 const installSh = read("cloudflare-web/public/install.sh");
 assert(
   installSh.includes("SHA256SUMS.txt") && installSh.includes("LunarQuest_"),

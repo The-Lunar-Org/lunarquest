@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
+  AlertTriangle,
   ArrowDownCircle,
   Check,
   CheckCircle2,
@@ -59,6 +60,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   const available = phase === "available";
   const upToDate = phase === "not-available";
   const errored = phase === "error";
+  const mismatch = phase === "install-mismatch";
 
   const downloadsUrl = "https://lunarquest.pages.dev/downloads/";
 
@@ -242,6 +244,47 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             <p className="text-[9.5px] leading-4 text-[var(--text-tertiary)]">
               Offline or failed updates will not affect your running quests, runners, or local IPC. You can update anytime via the standalone installer.
             </p>
+          </div>
+        )}
+
+        {/* Anti-loop diagnostic — an install was attempted but the running
+            binary is still older, so auto-update prompting is halted. */}
+        {mismatch && state?.phase === "install-mismatch" && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-[var(--control-radius)] border border-[var(--border-strong)] bg-[var(--surface-sunken)] px-3.5 py-3">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+              <div className="min-w-0">
+                <div className="text-[11.5px] font-medium text-[var(--text-primary)]">
+                  Update install mismatch
+                </div>
+                <p className="mt-1 break-words text-[10px] leading-5 text-[var(--text-secondary)]">
+                  Update v{state.version} installed to a different path or version mismatch
+                  detected
+                  {state.currentVersion ? ` — this app still reports v${state.currentVersion}` : ""}.
+                  Check install folder. Automatic update prompts are paused to prevent a loop;
+                  reinstall manually from the downloads page if needed.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="primary"
+                icon={<ExternalLink className="h-3.5 w-3.5" />}
+                onClick={() => void openUrl(downloadsUrl)}
+              >
+                Download Standalone Installer
+              </Button>
+              <Button
+                icon={<RefreshCw className="h-3.5 w-3.5" />}
+                disabled={checking}
+                onClick={() => void updater?.checkForUpdates()}
+              >
+                Check again
+              </Button>
+              <Button variant="ghost" onClick={onClose}>
+                Close
+              </Button>
+            </div>
           </div>
         )}
 

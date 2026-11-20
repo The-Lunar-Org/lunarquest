@@ -101,8 +101,8 @@ for (const runner of ["macos", "windows", "linux"]) {
 }
 
 // --- Desktop UI / backend strings ------------------------------------------
-replaceAll("src-tauri/src/lib.rs", `LunarQuest-Desktop-App/${current}`, `LunarQuest-Desktop-App/${next}`);
-replaceAll("src-tauri/src/lib.rs", `"version": "${oldV}"`, `"version": "${newV}"`);
+// lib.rs derives its version strings from env!("CARGO_PKG_VERSION") at compile
+// time, so Cargo.toml is the only bump surface needed on the Rust side.
 replaceAll("src/data/changelog.ts", `export const CURRENT_VERSION = "${current}";`, `export const CURRENT_VERSION = "${next}";`);
 replaceAll("lunarquest-extension/popup.html", oldV, newV);
 

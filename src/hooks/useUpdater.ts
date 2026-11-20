@@ -9,6 +9,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { check as tauriCheck, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { isTauriRuntime } from "../platform/detect";
@@ -25,6 +26,7 @@ export type UpdatePhase =
   | { phase: "not-available"; currentVersion: string }
   | { phase: "downloading"; percent: number; bytesDownloaded: number; totalBytes: number; bytesPerSec: number }
   | { phase: "downloaded"; version: string }
+  | { phase: "install-mismatch"; version: string; currentVersion: string }
   | { phase: "error"; message: string; retryable: boolean };
 
 export interface UseUpdaterReturn {
@@ -48,6 +50,95 @@ const PERIODIC_INTERVAL_MS = 4 * 60 * 60 * 1_000; // 4 hours
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/** Parse "vX.Y.Z(-prerelease)" into [major, minor, patch]. Returns null on garbage. */
+function parseSemver(version: string): [number, number, number] | null {
+  const match = version
+    .trim()
+    .replace(/^v/i, "")
+    .match(/^(\d+)\.(\d+)\.(\d+)/);
+  if (!match) return null;
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+/** True when a is strictly greater than b. Unparseable versions never compare greater. */
+export function isSemverGreater(a: string, b: string): boolean {
+  const left = parseSemver(a);
+  const right = parseSemver(b);
+  if (!left || !right) return false;
+  for (let i = 0; i < 3; i += 1) {
+    if (left[i] !== right[i]) return left[i] > right[i];
+  }
+  return false;
+}
+
+/** True when a >= b numerically. Unparseable versions fall back to string equality. */
+function isSemverAtLeast(a: string, b: string): boolean {
+  const left = parseSemver(a);
+  const right = parseSemver(b);
+  if (!left || !right) return a === b;
+  for (let i = 0; i < 3; i += 1) {
+    if (left[i] !== right[i]) return left[i] > right[i];
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Update-attempt persistence (anti-loop safeguard)
+//
+// When the updater finishes staging an install we record the target version.
+// If the app relaunches and the running binary is STILL older than that target,
+// the installer wrote to a different path or the payload was stale — prompting
+// again would loop forever, so we surface a diagnostic instead.
+// ---------------------------------------------------------------------------
+
+const ATTEMPT_STORAGE_KEY = "lunarquest:update-attempt";
+
+interface UpdateAttempt {
+  version: string;
+  attempts: number;
+  attemptedAt: number;
+}
+
+function readUpdateAttempt(): UpdateAttempt | null {
+  try {
+    const raw = localStorage.getItem(ATTEMPT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<UpdateAttempt>;
+    if (typeof parsed.version !== "string" || typeof parsed.attempts !== "number") {
+      return null;
+    }
+    return {
+      version: parsed.version,
+      attempts: parsed.attempts,
+      attemptedAt: typeof parsed.attemptedAt === "number" ? parsed.attemptedAt : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeUpdateAttempt(version: string): void {
+  try {
+    const previous = readUpdateAttempt();
+    const attempt: UpdateAttempt = {
+      version,
+      attempts: previous?.version === version ? previous.attempts + 1 : 1,
+      attemptedAt: Date.now(),
+    };
+    localStorage.setItem(ATTEMPT_STORAGE_KEY, JSON.stringify(attempt));
+  } catch {
+    // Storage unavailable — the safeguard degrades to a single-session check.
+  }
+}
+
+function clearUpdateAttempt(): void {
+  try {
+    localStorage.removeItem(ATTEMPT_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 export function isPackaged(): boolean {
   if (import.meta.env.DEV) return false;
@@ -101,10 +192,39 @@ export function useUpdater(): UseUpdaterReturn {
 
     try {
       const update = await tauriCheck();
+      const currentVersion = update?.currentVersion || CURRENT_VERSION;
 
       if (!update?.available) {
         pendingUpdate.current = null;
-        setState({ phase: "not-available", currentVersion: update?.currentVersion ?? "" });
+        // A previously attempted install that never materialised is now moot —
+        // either the channel moved on or the user is already current.
+        const attempt = readUpdateAttempt();
+        if (attempt && isSemverAtLeast(currentVersion, attempt.version)) {
+          clearUpdateAttempt();
+        }
+        setState({ phase: "not-available", currentVersion });
+        return;
+      }
+
+      // Strict semver gate: only prompt when the remote build is genuinely newer.
+      // String inequality ("1.8.10" !== "1.8.9") would misfire on equal or older builds.
+      if (!isSemverGreater(update.version, currentVersion)) {
+        pendingUpdate.current = null;
+        setState({ phase: "not-available", currentVersion });
+        return;
+      }
+
+      // Anti-loop guard: we already installed this exact target and the running
+      // binary is still older — the update landed somewhere else (or was stale).
+      // Halt auto-prompting and surface a diagnostic instead of looping forever.
+      const attempt = readUpdateAttempt();
+      if (attempt && attempt.version === update.version && !isSemverAtLeast(currentVersion, attempt.version)) {
+        pendingUpdate.current = null;
+        setState({
+          phase: "install-mismatch",
+          version: update.version,
+          currentVersion,
+        });
         return;
       }
 
@@ -144,7 +264,7 @@ export function useUpdater(): UseUpdaterReturn {
         await new Promise((r) => setTimeout(r, 350));
       }
       downloadingRef.current = false;
-      setState({ phase: "downloaded", version: "1.6.0" });
+      setState({ phase: "downloaded", version: CURRENT_VERSION });
       return;
     }
 
@@ -155,6 +275,7 @@ export function useUpdater(): UseUpdaterReturn {
     const downloadedVersion = update.version;
     let downloadStartTime = Date.now();
     let lastBytes = 0;
+    let attemptRecorded = false;
 
     setState({
       phase: "downloading",
@@ -165,6 +286,10 @@ export function useUpdater(): UseUpdaterReturn {
     });
 
     try {
+      // Kill emulated runner children BEFORE install: on Windows the updater
+      // exits via process::exit and NSIS overwrites LunarQuest.exe — any
+      // surviving child process or locked file makes the update silently fail.
+      await invoke("prepare_for_update").catch(() => undefined);
       await update.downloadAndInstall((event) => {
         switch (event.event) {
           case "Started": {
@@ -197,12 +322,19 @@ export function useUpdater(): UseUpdaterReturn {
             break;
           }
           case "Finished": {
+            // Record the install attempt BEFORE relaunch so a post-relaunch
+            // version check can detect a silent install failure.
+            attemptRecorded = true;
+            writeUpdateAttempt(downloadedVersion);
             setState({ phase: "downloaded", version: downloadedVersion });
             break;
           }
         }
       });
 
+      if (!attemptRecorded) {
+        writeUpdateAttempt(downloadedVersion);
+      }
       setState({ phase: "downloaded", version: downloadedVersion });
     } catch (err) {
       setState({

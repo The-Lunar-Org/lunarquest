@@ -244,6 +244,40 @@ export const UpdatePanel: React.FC<UpdatePanelProps> = ({
           </motion.div>
         )}
 
+        {/* install-mismatch — anti-loop diagnostic (monochrome) */}
+        {state.phase === "install-mismatch" && (
+          <motion.div
+            key="install-mismatch"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.15 }}
+            className="mt-3 flex items-start gap-2"
+          >
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" strokeWidth={1.5} />
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] leading-5 text-[var(--text-secondary)]">
+                Update v{state.version} installed to a different path or version mismatch detected
+                {state.currentVersion ? ` — this app still reports v${state.currentVersion}` : ""}.
+                Check install folder.
+              </p>
+              <div className="mt-1.5 flex gap-2">
+                <Button
+                  compact
+                  variant="secondary"
+                  icon={<ExternalLink className="h-3 w-3" strokeWidth={1.5} />}
+                  onClick={() => void openUrl("https://lunarquest.pages.dev/downloads/")}
+                >
+                  Downloads
+                </Button>
+                <Button compact variant="ghost" onClick={dismissUpdate}>
+                  Dismiss
+                </Button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
         {/* error */}
         {state.phase === "error" && (
           <motion.div
@@ -323,7 +357,7 @@ export const UpdatePanel: React.FC<UpdatePanelProps> = ({
               onClick={() =>
                 setDevState({
                   phase: "available",
-                  version: "1.6.0",
+                  version: currentVersion,
                   notes: "• Automated updater pipeline integrated\n• Signed binary distribution\n• Performance enhancements",
                   pubDate: new Date().toISOString(),
                 })
@@ -349,7 +383,7 @@ export const UpdatePanel: React.FC<UpdatePanelProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setDevState({ phase: "downloaded", version: "1.6.0" })}
+              onClick={() => setDevState({ phase: "downloaded", version: currentVersion })}
               className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-tertiary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
             >
               downloaded

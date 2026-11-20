@@ -44,9 +44,11 @@ const files = fs.readdirSync(targetDir);
  * - macOS Intel: darwin-x86_64 (STRICTLY .app.tar.gz, NEVER .dmg)
  */
 const TARGET_ASSET_PATTERNS = {
+  // Every pattern must resolve to a VERSIONED filename — unversioned aliases
+  // (e.g. LunarQuest.app.tar.gz) are overwritten each release and get stuck in
+  // CDN caches, serving stale binaries to the updater.
   "darwin-aarch64": [
     `LunarQuest_${bareVersion}_aarch64.app.tar.gz`,
-    "LunarQuest.app.tar.gz",
     "_aarch64.app.tar.gz",
     ".app.tar.gz",
   ],
@@ -55,6 +57,7 @@ const TARGET_ASSET_PATTERNS = {
     `LunarQuest_${bareVersion}_x64-setup.nsis.zip`,
     `LunarQuest_${bareVersion}_x64_en-US.msi`,
     "-setup.exe",
+    ".nsis.zip",
   ],
   "linux-x86_64": [
     `LunarQuest_${bareVersion}_amd64.AppImage.tar.gz`,
@@ -65,7 +68,6 @@ const TARGET_ASSET_PATTERNS = {
   "darwin-x86_64": [
     `LunarQuest_${bareVersion}_x64.app.tar.gz`,
     `LunarQuest_${bareVersion}_aarch64.app.tar.gz`,
-    "LunarQuest.app.tar.gz",
     ".app.tar.gz",
   ],
 };
@@ -175,6 +177,16 @@ for (const [target, patterns] of Object.entries(TARGET_ASSET_PATTERNS)) {
   const binary = findFile(patterns);
   if (!binary) {
     errors.push(`[${target}] No installer file found matching patterns: ${patterns.join(", ")}`);
+    continue;
+  }
+
+  // Hard rule: the manifest may ONLY reference an artifact whose filename carries
+  // the exact manifest version. A renamed older binary must never be published.
+  if (!binary.includes(bareVersion)) {
+    errors.push(
+      `[${target}] FATAL: ${binary} does not contain version ${bareVersion} in its filename — ` +
+        `refusing to publish a possibly stale/renamed installer.`
+    );
     continue;
   }
 

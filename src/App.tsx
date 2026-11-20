@@ -68,7 +68,7 @@ const SettingsDialog = lazy(() =>
 import { Button } from "./components/ui/Button";
 import { UpdateToast } from "./components/UpdateToast";
 import { useUpdater } from "./hooks/useUpdater";
-import { CURRENT_VERSION } from "./data/changelog";
+import { getAppVersion, useAppVersion } from "./lib/appVersion";
 import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
 import { toErrorMessage } from "./lib/errors";
 import { normalizePlatform, resolveLaunch } from "./lib/executables";
@@ -219,6 +219,7 @@ export const App: React.FC = () => {
   const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const updater = useUpdater();
+  const appVersion = useAppVersion();
   const [isDiscordModalOpen, setIsDiscordModalOpen] = useState(false);
   const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
   const [isChangelogModalOpen, setIsChangelogModalOpen] = useState(false);
@@ -699,7 +700,9 @@ export const App: React.FC = () => {
       void fetchActiveQuests(false);
       void refreshSystemInfo();
       void refreshConflicts();
-      showToast("LunarQuest v1.8.6 ready · Connected to edge ledger · Zero-token emulation", "info");
+      void getAppVersion().then((version) => {
+        showToast(`LunarQuest v${version} ready · Connected to edge ledger · Zero-token emulation`, "info");
+      });
     });
   }, [
     fetchActiveQuests,
@@ -1689,7 +1692,7 @@ export const App: React.FC = () => {
           <UpdateModal
             isOpen
             onClose={() => setIsUpdateModalOpen(false)}
-            currentVersion={CURRENT_VERSION}
+            currentVersion={appVersion}
             openChangelog={() => setIsChangelogModalOpen(true)}
             updater={updater}
           />

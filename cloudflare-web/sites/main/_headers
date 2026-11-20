@@ -59,10 +59,15 @@
   Content-Type: text/plain; charset=utf-8
   Cache-Control: no-store
 
+/releases/latest.json
+  Content-Type: application/json; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-store, max-age=0, must-revalidate
+
 /releases/*.json
   Content-Type: application/json; charset=utf-8
   Access-Control-Allow-Origin: *
-  Cache-Control: public, max-age=60, stale-while-revalidate=30
+  Cache-Control: no-store, max-age=0, must-revalidate
 
 /install.sh
   Content-Type: text/plain; charset=utf-8
