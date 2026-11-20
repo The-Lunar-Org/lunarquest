@@ -585,7 +585,7 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
     let sanitized_value = if let serde_json::Value::Object(mut map) = payload {
         if map.contains_key("clientId") && map.contains_key("client_id") {
             let snake_val = map.remove("client_id");
-            if map.get("clientId").map_or(true, |v| v.as_str().map_or(false, |s| s.trim().is_empty())) {
+            if map.get("clientId").is_none_or(|v| v.as_str().is_some_and(|s| s.trim().is_empty())) {
                 if let Some(v) = snake_val {
                     map.insert("clientId".to_string(), v);
                 }
@@ -593,7 +593,7 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
         }
         if map.contains_key("activityType") && map.contains_key("activity_type") {
             let snake_val = map.remove("activity_type");
-            if map.get("activityType").map_or(true, |v| v.is_null()) {
+            if map.get("activityType").is_none_or(|v| v.is_null()) {
                 if let Some(v) = snake_val {
                     map.insert("activityType".to_string(), v);
                 }
@@ -601,7 +601,7 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
         }
         if map.contains_key("activityType") && map.contains_key("type") {
             let snake_val = map.remove("type");
-            if map.get("activityType").map_or(true, |v| v.is_null()) {
+            if map.get("activityType").is_none_or(|v| v.is_null()) {
                 if let Some(v) = snake_val {
                     map.insert("activityType".to_string(), v);
                 }
@@ -609,7 +609,7 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
         }
         if map.contains_key("largeImageKey") && map.contains_key("large_image_key") {
             let snake_val = map.remove("large_image_key");
-            if map.get("largeImageKey").map_or(true, |v| v.is_null() || v.as_str().map_or(false, |s| s.trim().is_empty())) {
+            if map.get("largeImageKey").is_none_or(|v| v.is_null() || v.as_str().is_some_and(|s| s.trim().is_empty())) {
                 if let Some(v) = snake_val {
                     map.insert("largeImageKey".to_string(), v);
                 }
@@ -617,7 +617,7 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
         }
         if map.contains_key("largeImageText") && map.contains_key("large_image_text") {
             let snake_val = map.remove("large_image_text");
-            if map.get("largeImageText").map_or(true, |v| v.is_null() || v.as_str().map_or(false, |s| s.trim().is_empty())) {
+            if map.get("largeImageText").is_none_or(|v| v.is_null() || v.as_str().is_some_and(|s| s.trim().is_empty())) {
                 if let Some(v) = snake_val {
                     map.insert("largeImageText".to_string(), v);
                 }
@@ -625,7 +625,7 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
         }
         if map.contains_key("smallImageKey") && map.contains_key("small_image_key") {
             let snake_val = map.remove("small_image_key");
-            if map.get("smallImageKey").map_or(true, |v| v.is_null() || v.as_str().map_or(false, |s| s.trim().is_empty())) {
+            if map.get("smallImageKey").is_none_or(|v| v.is_null() || v.as_str().is_some_and(|s| s.trim().is_empty())) {
                 if let Some(v) = snake_val {
                     map.insert("smallImageKey".to_string(), v);
                 }
@@ -633,7 +633,7 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
         }
         if map.contains_key("smallImageText") && map.contains_key("small_image_text") {
             let snake_val = map.remove("small_image_text");
-            if map.get("smallImageText").map_or(true, |v| v.is_null() || v.as_str().map_or(false, |s| s.trim().is_empty())) {
+            if map.get("smallImageText").is_none_or(|v| v.is_null() || v.as_str().is_some_and(|s| s.trim().is_empty())) {
                 if let Some(v) = snake_val {
                     map.insert("smallImageText".to_string(), v);
                 }
@@ -641,7 +641,7 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
         }
         if map.contains_key("startTimestamp") && map.contains_key("start_timestamp") {
             let snake_val = map.remove("start_timestamp");
-            if map.get("startTimestamp").map_or(true, |v| v.is_null()) {
+            if map.get("startTimestamp").is_none_or(|v| v.is_null()) {
                 if let Some(v) = snake_val {
                     map.insert("startTimestamp".to_string(), v);
                 }
@@ -649,7 +649,7 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
         }
         if map.contains_key("endTimestamp") && map.contains_key("end_timestamp") {
             let snake_val = map.remove("end_timestamp");
-            if map.get("endTimestamp").map_or(true, |v| v.is_null()) {
+            if map.get("endTimestamp").is_none_or(|v| v.is_null()) {
                 if let Some(v) = snake_val {
                     map.insert("endTimestamp".to_string(), v);
                 }
@@ -657,7 +657,7 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
         }
         if map.contains_key("partyCurrent") && map.contains_key("party_current") {
             let snake_val = map.remove("party_current");
-            if map.get("partyCurrent").map_or(true, |v| v.is_null()) {
+            if map.get("partyCurrent").is_none_or(|v| v.is_null()) {
                 if let Some(v) = snake_val {
                     map.insert("partyCurrent".to_string(), v);
                 }
@@ -665,7 +665,7 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
         }
         if map.contains_key("partyMax") && map.contains_key("party_max") {
             let snake_val = map.remove("party_max");
-            if map.get("partyMax").map_or(true, |v| v.is_null()) {
+            if map.get("partyMax").is_none_or(|v| v.is_null()) {
                 if let Some(v) = snake_val {
                     map.insert("partyMax".to_string(), v);
                 }
@@ -673,7 +673,7 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
         }
         if map.contains_key("socketSlot") && map.contains_key("socket_slot") {
             let snake_val = map.remove("socket_slot");
-            if map.get("socketSlot").map_or(true, |v| v.is_null()) {
+            if map.get("socketSlot").is_none_or(|v| v.is_null()) {
                 if let Some(v) = snake_val {
                     map.insert("socketSlot".to_string(), v);
                 }
@@ -692,7 +692,7 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
     // Auto-resolve client_id if missing, empty, or not a valid snowflake, or if Space Marine 2 ID was passed
     let raw_client_id = sanitized.client_id.trim();
     let is_space_marine = raw_client_id == "1261405904797044819";
-    let is_gta_vi = sanitized.name.as_deref().map_or(false, |n| {
+    let is_gta_vi = sanitized.name.as_deref().is_some_and(|n| {
         let n_lower = n.trim().to_lowercase();
         n_lower.contains("grand theft auto vi") || n_lower == "gta vi" || n_lower == "gta 6"
     });
@@ -725,10 +725,10 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
     };
 
     // Auto-resolve tooltips if not provided
-    if sanitized.large_image_text.as_ref().map_or(true, |t| t.trim().is_empty()) {
+    if sanitized.large_image_text.as_ref().is_none_or(|t| t.trim().is_empty()) {
         sanitized.large_image_text = sanitized.name.clone().or_else(|| Some("LunarQuest".to_string()));
     }
-    if sanitized.small_image_key.is_some() && sanitized.small_image_text.as_ref().map_or(true, |t| t.trim().is_empty()) {
+    if sanitized.small_image_key.is_some() && sanitized.small_image_text.as_ref().is_none_or(|t| t.trim().is_empty()) {
         sanitized.small_image_text = Some("VERIFIED".to_string());
     }
 
@@ -900,7 +900,7 @@ async fn get_valorant_live_state() -> Result<ValorantLocalLiveState, String> {
                             }
                             if let Some(m) = priv_json.get("matchMap").and_then(|v| v.as_str()) {
                                 // Extract map stem (e.g. "/Game/Maps/Ascent/Ascent" -> "Ascent")
-                                let stem = m.split('/').last().unwrap_or(m);
+                                let stem = m.split('/').next_back().unwrap_or(m);
                                 map_name = Some(stem.to_string());
                             }
                             if let Some(score) = priv_json.get("partyOwnerMatchScoreAllyTeam").and_then(|v| v.as_u64()) {

@@ -321,8 +321,8 @@ pub fn with_games<R>(app_data_dir: &Path, f: impl FnOnce(&[DetectableGame]) -> R
 /// - Word-prefix match (title starts with needle or word starts with needle): 800
 /// - Whole-word match: 500
 /// - Title substring: 100
-/// - Executable name match (ONLY IF needle contains ".exe"): 600 (exact) or 200 (substring)
-/// If needle does NOT contain ".exe", executable names are NEVER matched!
+/// - Executable name match (ONLY IF needle contains ".exe"): 600 (exact) or 200 (substring).
+///   If needle does NOT contain ".exe", executable names are NEVER matched!
 fn calculate_match_score(item: &IndexedItem, needle: &str, is_exe_search: bool) -> u32 {
     let mut score = 0u32;
 

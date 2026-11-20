@@ -30,7 +30,6 @@ const SOCKET_SCAN_COOLDOWN: std::time::Duration = std::time::Duration::from_mill
 /// Maximum length of a Rich Presence text field.
 const MAX_RICH_PRESENCE_TEXT: usize = 128;
 /// Maximum length of an external asset URL or key (supports animated GIFs and Discord CDN URLs).
-
 pub const DEFAULT_FALLBACK_CLIENT_ID: &str = "1445160676522856458";
 
 /// Validate a Discord application id (snowflake: 17–20 ASCII digits).

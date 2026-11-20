@@ -116,7 +116,7 @@ export function getMachineUsername(): string {
     const deviceId = getDeviceId();
     const suffix =
       deviceId.replace(/[^a-f0-9]/gi, "").slice(0, 4) ||
-      Math.floor(1000 + Math.random() * 9000).toString();
+      crypto.randomUUID().replace(/[^a-f0-9]/gi, "").slice(0, 4);
     const generated = `lunar-${suffix.toLowerCase()}`;
     localStorage.setItem(STORAGE_MACHINE_USERNAME_KEY, generated);
     localStorage.setItem(STORAGE_HANDLE_KEY, generated);
