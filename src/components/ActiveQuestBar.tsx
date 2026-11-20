@@ -77,7 +77,10 @@ const SingleActiveGameRow: React.FC<{
     };
 
     updateElapsed();
-    const interval = window.setInterval(updateElapsed, 1000);
+    const interval = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      updateElapsed();
+    }, 1000);
     return () => window.clearInterval(interval);
   }, [continuous, game, hasCelebrated, orbs, targetSeconds]);
 

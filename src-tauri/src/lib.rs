@@ -2363,12 +2363,38 @@ fn set_hardware_banned(handle: AppHandle, banned: bool) -> Result<(), String> {
 fn get_raw_machine_identifier() -> Result<String, String> {
     #[cfg(target_os = "windows")]
     {
-        let output = std::process::Command::new("powershell")
-            .args(["-NoProfile", "-Command", "(Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Cryptography' -Name 'MachineGuid').MachineGuid"])
-            .output()
-            .map_err(|e| format!("Failed to read hardware descriptor: {}", e))?;
-        if output.status.success() {
-            let guid = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        use windows_sys::Win32::System::Registry::{
+            RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ,
+        };
+        use std::ffi::OsStr;
+        use std::os::windows::ffi::OsStrExt;
+
+        let subkey: Vec<u16> = OsStr::new("SOFTWARE\\Microsoft\\Cryptography")
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let value: Vec<u16> = OsStr::new("MachineGuid")
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let mut buf = vec![0u16; 64];
+        let mut buf_size = (buf.len() * std::mem::size_of::<u16>()) as u32;
+
+        let rc = unsafe {
+            RegGetValueW(
+                HKEY_LOCAL_MACHINE,
+                subkey.as_ptr(),
+                value.as_ptr(),
+                RRF_RT_REG_SZ,
+                std::ptr::null_mut(),
+                buf.as_mut_ptr() as *mut _,
+                &mut buf_size,
+            )
+        };
+
+        if rc == 0 {
+            let char_len = (buf_size as usize / std::mem::size_of::<u16>()).saturating_sub(1);
+            let guid = String::from_utf16_lossy(&buf[..char_len]).trim().to_string();
             if !guid.is_empty() {
                 return Ok(guid);
             }
@@ -2441,6 +2467,22 @@ fn prepare_for_update() {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "windows")]
+    {
+        // Force WebView2 off MPO/GPU compositing so msedgewebview2.exe
+        // never competes with fullscreen games for Windows overlay planes.
+        // WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS is read by WebView2 at
+        // process creation time — must be set before Builder::default().
+        let existing = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").unwrap_or_default();
+        if !existing.contains("--disable-gpu-compositing") {
+            let args = format!(
+                "{} --disable-gpu-compositing --disable-features=msEdgeMPO,CalculateNativeWinOcclusion",
+                existing
+            ).trim().to_string();
+            std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", args);
+        }
+    }
+
     // On Linux sysinfo keeps `/proc/<pid>/stat` handles open by default; disabling the cache keeps
     // the app's file-descriptor count flat while we poll.
     let _ = sysinfo::set_open_files_limit(0);

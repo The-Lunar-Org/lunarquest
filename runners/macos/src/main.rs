@@ -211,7 +211,7 @@ fn main() {
 
     window.request_redraw();
     event_loop
-        .set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(80)));
+        .set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(1000)));
 
     let exec_name = config
         .exec_name
@@ -438,7 +438,7 @@ fn main() {
                 }
 
                 elwt.set_control_flow(
-                    ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(80)),
+                    ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(1000)),
                 );
             }
             _ => (),

@@ -155,7 +155,10 @@ const SessionRing: React.FC<{ progress: number }> = ({ progress }) => {
 const SessionTimer = memo(({ startedAt, durationSeconds }: { startedAt: number; durationSeconds: number }) => {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    const interval = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      setNow(Date.now());
+    }, 1000);
     return () => window.clearInterval(interval);
   }, []);
 
@@ -184,7 +187,10 @@ SessionTimer.displayName = "SessionTimer";
 const SessionProgressBar = memo(({ startedAt, durationSeconds }: { startedAt: number; durationSeconds: number }) => {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    const interval = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      setNow(Date.now());
+    }, 1000);
     return () => window.clearInterval(interval);
   }, []);
 
