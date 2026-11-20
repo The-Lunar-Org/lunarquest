@@ -101,7 +101,7 @@ export async function onRequest(context) {
         status: 200,
         headers: {
           "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "public, max-age=60, stale-while-revalidate=30",
+          "Cache-Control": "no-store, max-age=0, must-revalidate",
           "Access-Control-Allow-Origin": "*",
         },
       });
@@ -113,7 +113,7 @@ export async function onRequest(context) {
       status: 200,
       headers: {
         "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "public, max-age=60, stale-while-revalidate=30",
+        "Cache-Control": "no-store, max-age=0, must-revalidate",
         "Access-Control-Allow-Origin": "*",
       },
     });
