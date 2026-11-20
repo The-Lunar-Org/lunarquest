@@ -260,6 +260,16 @@ async function hashClientIp(request, env) {
 }
 
 /**
+ * Persistent non-rotating network-ban hash. This hash does NOT rotate daily,
+ * so network bans survive midnight UTC. The prefix "net:" namespaces it away
+ * from rate-limit keys and device hashes (Charter §3.1 — Persistent Ban Hash).
+ * Plaintext IP is never stored; only this irreversible hash reaches D1.
+ */
+async function hashClientNetwork(request, env) {
+  return sha256Hex(`net:${getClientIp(request)}:${env.HASH_PEPPER}`);
+}
+
+/**
  * Charter §6.2 credential shield. Reject payloads that carry Discord tokens,
  * bearer credentials, passwords, or authorization headers before they reach D1.
  */
@@ -1518,7 +1528,7 @@ export async function onRequest(context) {
 
       const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
       const erasureHash = await sha256Hex(`${erasureToken}:${env.HASH_PEPPER}`);
-      const networkHash = ipHash;
+      const networkHash = await hashClientNetwork(request, env);
       const userId = `usr_${deviceHash.slice(0, 24)}`;
       const now = new Date().toISOString();
 
@@ -1684,7 +1694,7 @@ export async function onRequest(context) {
       const dedupKey = await sha256Hex(`${deviceHash}:${gameId}:${day}`);
       const userId = `usr_${deviceHash.slice(0, 24)}`;
       const now = new Date().toISOString();
-      const networkHash = ipHash; // ephemeral daily-salted network hash; never plaintext
+      const networkHash = await hashClientNetwork(request, env); // persistent non-rotating ban hash; never plaintext IP
       const gate = await evaluateIngestion(db, {
         userId,
         deviceHash,
@@ -1994,7 +2004,8 @@ export async function onRequest(context) {
       if (supportFlags.pauseSupport) {
         return jsonResponse({ success: false, error: "Support submissions are paused." }, 503, origin);
       }
-      const supportBan = await findActiveBan(db, { deviceHash: "", networkHash: ipHash });
+      const networkBanHash = await hashClientNetwork(request, env);
+      const supportBan = await findActiveBan(db, { deviceHash: "", networkHash: networkBanHash });
       if (supportBan) {
         if (supportBan.mode === "SHADOW") {
           return jsonResponse({ success: true, ticketId: "LQ-SHADOW", delivered: false, message: "Report queued." }, 202, origin);

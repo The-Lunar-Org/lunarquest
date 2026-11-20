@@ -678,12 +678,13 @@ export const App: React.FC = () => {
 
     invoke<boolean>("check_onboarding_accepted")
       .then((accepted) => {
-        if (accepted) {
+        const localEula = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
+        const localTosRisk = localStorage.getItem("lunarquest_tos_risk_accepted_v1") === "true";
+        if (accepted && localTosRisk) {
           localStorage.setItem("lunarquest_eula_accepted_v1", "true");
           setIsOnboardingModalOpen(false);
         } else {
-          const localAccepted = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
-          if (localAccepted) {
+          if (localEula && localTosRisk) {
             invoke("save_onboarding_accepted", { accepted: true }).catch(() => undefined);
             setIsOnboardingModalOpen(false);
           } else {
@@ -692,7 +693,9 @@ export const App: React.FC = () => {
         }
       })
       .catch(() => {
-        setIsOnboardingModalOpen(localStorage.getItem("lunarquest_eula_accepted_v1") !== "true");
+        const localEula = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
+        const localTosRisk = localStorage.getItem("lunarquest_tos_risk_accepted_v1") === "true";
+        setIsOnboardingModalOpen(!localEula || !localTosRisk);
       });
 
     // Defer process-table scans and remote feeds until the window has painted.

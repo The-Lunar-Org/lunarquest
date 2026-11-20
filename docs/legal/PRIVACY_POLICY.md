@@ -129,7 +129,7 @@ Under NO circumstance does Project Lunar, LunarQuest, or the Cloudflare API requ
 - **Zero Discord Account Messages or Private Graphs:** No direct messages (DMs), guild/server memberships, chat histories, friend lists, or email addresses.
 - **Zero Discord Snowflake Identifiers:** Account snowflakes are never requested or stored.
 - **Zero Personally Identifiable Information (PII):** No real legal names, physical addresses, telephone numbers, or financial details.
-- **Zero Persistent Plaintext IP Addresses:** Cloudflare edge nodes hash client network addresses using daily rotating salts (`anonymizeIp`). Plaintext IP addresses are never written to the public database.
+- **Zero Persistent Plaintext IP Addresses:** Cloudflare edge nodes hash client network addresses using one-way SHA-256 algorithms. Plaintext IP addresses are never written to any database table. Two distinct hashed representations are used: (1) a daily-rotating rate-limit hash (`hashClientIp`) that rotates at midnight UTC and cannot be linked across days, and (2) a persistent network ban hash (`net:<ip>:<pepper>`) used exclusively to enforce network-level bans without ever storing or revealing your raw IP address.
 - **Zero LARP Studio Presence or Riot Match Records:** Simulated ranks, custom status text, round progression, and local Riot match readings stay 100% on your local machine and are never transmitted to the leaderboard.
 
 **7.4 On-Demand Hardware Identifier Challenges (Anti-Abuse Enforcement):**
@@ -143,9 +143,9 @@ Diagnostic telemetry records (such as client IP network hash, OS platform/versio
 The application may display feature-flagged, non-intrusive, strictly muted sponsorship cards during active quest emulation. Such containers are lazy-loaded exclusively while a quest is running, contain zero unmuted audio, spawn zero background WebViews, and unmount immediately when the quest stops.
 
 **7.7 Administrative Moderation & Network Abuse Mitigation:**
-To safeguard the community network against DDoS attacks, automated scraping, bot spamming, and fraudulent quest spoofing, Cloudflare edge nodes enforce velocity checks. Project Lunar administrators reserve the right to enforce administrative actions against abusive traffic, including:
+To safeguard the community network against DDoS attacks, automated scraping, bot spamming, and fraudulent quest spoofing, Cloudflare edge nodes enforce velocity checks. Two distinct hashed identifiers are derived from client network addresses at the Cloudflare edge: (1) an ephemeral daily-rotating rate-limit hash that expires at midnight UTC and cannot be linked across days, used exclusively for request throttling; and (2) an isolated persistent network ban hash (prefixed `net:`) that does not rotate, used exclusively when a network-level ban must remain enforced across days. Both are one-way SHA-256 hashes; your plaintext IP address is never stored or exposed. Project Lunar administrators reserve the right to enforce administrative actions against abusive traffic, including:
 - Immediate disqualification and removal from the public community leaderboard;
-- Non-reversible, anonymous salted ban hashes to prevent ban-evasion re-registration;
+- Non-reversible, anonymous salted ban hashes (prefixed `net:`) to prevent ban-evasion re-registration without retaining plaintext IP addresses;
 - Discarding synthetic or fraudulent quest submissions.
 
 **7.8 Data Retention and Right to be Forgotten (GDPR Article 17 / CCPA / DPDP §12):**

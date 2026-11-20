@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
@@ -38,8 +39,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 }) => {
   const [currentStep, setCurrentStep] = useState(0);
   const [hasPreviouslyAccepted, setHasPreviouslyAccepted] = useState(
-    () => localStorage.getItem("lunarquest_eula_accepted_v1") === "true"
+    () =>
+      localStorage.getItem("lunarquest_eula_accepted_v1") === "true" &&
+      localStorage.getItem("lunarquest_tos_risk_accepted_v1") === "true"
   );
+  const [agreeTosRisk, setAgreeTosRisk] = useState(false);
   const [agreeEula, setAgreeEula] = useState(false);
   const [agreeDisclaimer, setAgreeDisclaimer] = useState(false);
   const [handle, setHandle] = useState(() => getMachineUsername());
@@ -52,18 +56,24 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     setOptInLeaderboard(isLeaderboardOptedIn());
     invoke<boolean>("check_onboarding_accepted")
       .then((accepted) => {
-        const localAccepted = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
-        const nextAccepted = accepted || localAccepted;
+        const localAccepted =
+          localStorage.getItem("lunarquest_eula_accepted_v1") === "true" &&
+          localStorage.getItem("lunarquest_tos_risk_accepted_v1") === "true";
+        const nextAccepted = accepted && localAccepted;
         setHasPreviouslyAccepted(nextAccepted);
         if (nextAccepted) {
+          setAgreeTosRisk(true);
           setAgreeEula(true);
           setAgreeDisclaimer(true);
         }
       })
       .catch(() => {
-        const accepted = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
+        const accepted =
+          localStorage.getItem("lunarquest_eula_accepted_v1") === "true" &&
+          localStorage.getItem("lunarquest_tos_risk_accepted_v1") === "true";
         setHasPreviouslyAccepted(accepted);
         if (accepted) {
+          setAgreeTosRisk(true);
           setAgreeEula(true);
           setAgreeDisclaimer(true);
         }
@@ -84,6 +94,53 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   };
 
   const steps = [
+    {
+      title: "⚠️ Discord ToS & Account Risk Notice",
+      subtitle: "Required disclosure — read carefully before continuing",
+      icon: AlertTriangle,
+      content: (
+        <div className="space-y-3">
+          <div className="rounded-[var(--control-radius)] border border-[var(--warning,#f59e0b)] bg-[var(--warning-subtle,rgba(245,158,11,0.08))] p-3">
+            <div className="flex gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--warning,#f59e0b)] mt-0.5" />
+              <div className="space-y-2 text-[10px] leading-relaxed text-[var(--text-secondary)]">
+                <p>
+                  <strong className="text-[var(--text-primary)]">Violation of Discord Terms of Service</strong>
+                  <br />
+                  Completing Discord Quests without downloading and running the official game client is inconsistent with Discord's Terms of Service and Quests Community Guidelines.
+                </p>
+                <p>
+                  <strong className="text-[var(--text-primary)]">Risk of Quest Suspension</strong>
+                  <br />
+                  If Discord's automated detection identifies simulated activity, your quest access or ability to earn quest rewards may be temporarily suspended for a few weeks.
+                </p>
+                <p>
+                  <strong className="text-[var(--text-primary)]">Maximum Safety — No Absolute Guarantee</strong>
+                  <br />
+                  LunarQuest implements maximum available technical safety safeguards. However,{" "}
+                  <strong>neither we nor anyone else can promise your account is 100% safe.</strong>{" "}
+                  Your account's safety ultimately depends on Discord and its legal and trust &amp; safety team.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <label className="flex cursor-pointer items-start gap-2 border-t border-[var(--border-subtle)] pt-2.5">
+            <input
+              type="checkbox"
+              checked={agreeTosRisk}
+              onChange={(e) => setAgreeTosRisk(e.target.checked)}
+              className="ui-check mt-0.5"
+            />
+            <span className="text-[9.5px] leading-4 text-[var(--text-secondary)]">
+              I understand that completing quests without downloading the game violates Discord's ToS,
+              my quest access might be suspended for a few weeks, and that neither LunarQuest nor anyone
+              else can guarantee my account's 100% safety.
+            </span>
+          </label>
+        </div>
+      ),
+    },
     {
       title: "Native Subprocess Architecture",
       subtitle: `Configured for ${osName}`,
@@ -238,16 +295,20 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     },
   ];
 
+  const isFirstStep = currentStep === 0;
   const isLastStep = currentStep === steps.length - 1;
-  const canProceed = !isLastStep || (agreeEula && agreeDisclaimer);
+  const canProceed = isFirstStep
+    ? agreeTosRisk
+    : !isLastStep || (agreeEula && agreeDisclaimer);
   const StepIcon = steps[currentStep].icon;
 
   const handleNext = () => {
+    if (isFirstStep && !agreeTosRisk) return;
     if (!isLastStep) {
       setCurrentStep(currentStep + 1);
       return;
     }
-    if (!agreeEula || !agreeDisclaimer) return;
+    if (!agreeEula || !agreeDisclaimer || !agreeTosRisk) return;
 
     const clean = handle.trim().toLowerCase() || getMachineUsername();
     setMachineUsername(clean);
@@ -255,6 +316,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
     localStorage.setItem("lunarquest_eula_accepted_v1", "true");
     localStorage.setItem("lunarquest_eula_accepted_timestamp", new Date().toISOString());
+    localStorage.setItem("lunarquest_tos_risk_accepted_v1", "true");
+    localStorage.setItem("lunarquest_tos_risk_accepted_timestamp", new Date().toISOString());
     localStorage.setItem("lunarquest_onboarding_completed", "true");
     invoke("save_onboarding_accepted", { accepted: true }).catch(() => undefined);
     invoke<any>("get_app_settings").then((current) => {
@@ -293,7 +356,10 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 type="button"
                 aria-label={`Open onboarding step ${index + 1}`}
                 aria-current={index === currentStep ? "step" : undefined}
-                onClick={() => setCurrentStep(index)}
+                onClick={() => {
+                  if (!agreeTosRisk && index > 0) return;
+                  setCurrentStep(index);
+                }}
                 className={`h-1.5 rounded-full transition-[width,background-color] ${
                   index === currentStep
                     ? "w-5 bg-[var(--text-primary)]"

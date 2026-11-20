@@ -83,6 +83,11 @@ To protect platform integrity and prevent any unauthorized computer access claim
 
 **8.4 Complete Release of Claims:** To the fullest extent permitted by law, you unconditionally release and forever discharge Project Lunar, its developers, contributors, and agents from any and all claims, grievances, damages, losses, or administrative penalties resulting from third-party account sanctions, lost rewards, or competitive disputes.
 
+**8.5 Discord Quest Completion Without Official Game Client — Specific Risk Disclosure:**
+Completing Discord Quests by running LunarQuest *without* downloading and running the official game client is inconsistent with Discord's Terms of Service and Quests Community Guidelines. If Discord's automated detection systems or trust & safety team identify simulated activity, your quest access or ability to earn quest rewards may be **temporarily suspended for a period of days or weeks**.
+
+LunarQuest implements the maximum available technical safety safeguards to minimize detection risk. However, **neither Project Lunar nor any third party can guarantee that your account is 100% safe.** Account safety outcomes are ultimately determined solely by Discord Inc. and its trust, safety, and legal teams. By proceeding, you accept this specific risk in full.
+
 ---
 
 ### 9. ANTIVIRUS & HEURISTIC FALSE-POSITIVE NOTICE
