@@ -749,7 +749,14 @@ fn pkill_under_path(path: &Path) {
 fn kill_under_path(path: &Path) {
     let raw = path.to_string_lossy().replace('\\', "/");
     // PowerShell -like wildcards must be escaped; everything else is literal.
-    let like = raw.replace(['[', ']', '*', '?'], |m| format!("`{}", m));
+    // str::replace has no closure form, so escape char-by-char like pkill_under_path.
+    let mut like = String::with_capacity(raw.len() * 2);
+    for ch in raw.chars() {
+        if matches!(ch, '[' | ']' | '*' | '?') {
+            like.push('`');
+        }
+        like.push(ch);
+    }
     let script = format!(
         "Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -like '{}*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}",
         like
