@@ -312,6 +312,45 @@ export interface ChangelogPreviewEntry {
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
   {
+    version: "1.9.1",
+    title: "Anti-Cheat Compatibility Hardening & Clean Uninstaller Suite",
+    date: "November 20, 2026",
+    summary:
+      "Full kernel-level anti-cheat compatibility hardening for Vanguard, Easy Anti-Cheat, BattlEye, Ricochet, and FACEIT, unprivileged standard-user manifest, active session detection with automatic Direct IPC routing, zero MPO GPU layers, and 100% clean uninstallation hooks across Windows, macOS, and Linux.",
+    highlights: [
+      { type: "security", description: "Hard-blocked runner disk emulation for all anti-cheat protected game binaries and actively running anti-cheat sessions, automatically routing through Direct Discord IPC." },
+      { type: "perf", description: "Eliminated WebView2 MPO GPU compositing conflicts, green-screen flashes, and high-frequency background timer wakeups during gameplay." },
+      { type: "arch", description: "Enforced unprivileged asInvoker execution level in Windows application manifest, strictly preventing UAC prompts and invasive Win32 process handles." },
+      { type: "feat", description: "Added custom NSIS installer/uninstaller hooks terminating running processes and thoroughly purging AppData, LocalAppData, WebView2 cache, and registry keys." },
+    ],
+  },
+  {
+    version: "1.9.0",
+    title: "Universal Cross-Platform Auto-Updater & Full Ecosystem Hardening",
+    date: "November 20, 2026",
+    summary:
+      "Permanent auto-updater resolution across macOS (.app.tar.gz), Windows (.exe NSIS / .msi), and Linux. Clean updater retry flow, Minisign signature version binding, resilient panic hooks, and seamless multi-OS background updates.",
+    highlights: [
+      { type: "fix", description: "Enforced .app.tar.gz archives for macOS updates and native NSIS currentUser silent updates on Windows." },
+      { type: "fix", description: "Eliminated install-mismatch lockout loops with 3-attempt resilience and instant manual retry." },
+      { type: "arch", description: "Pre-update process tree termination ensures runner child processes are cleanly severed before update replacement." },
+      { type: "perf", description: "Zero-delay update notifications and direct signed release feeds across Cloudflare Pages edge network." },
+    ],
+  },
+  {
+    version: "1.8.9",
+    title: "Universal Cross-Platform Auto-Updater & Machine Identity Hardening",
+    date: "November 20, 2026",
+    summary:
+      "Permanent auto-updater resolution across macOS (Apple Silicon & Intel), Windows, and Linux. Delivers proper .app.tar.gz decompression bundles, Minisign trusted comment version binding, bidirectional identity and settings persistence, and unblocked updater retry flows.",
+    highlights: [
+      { type: "fix", description: "Enforced .app.tar.gz archives for macOS updater endpoints, eliminating GzDecoder extraction failures caused by .dmg images." },
+      { type: "fix", description: "Replaced premature install-mismatch lockout with a resilient 3-strike threshold and added direct in-app update retry capability." },
+      { type: "arch", description: "Hardened bidirectional synchronization between localStorage and native Rust settings.json for device IDs, erasure tokens, and machine handles." },
+      { type: "ui", description: "Introduced a dedicated Machine Handle & Privacy step during initial onboarding, allowing instant alias customization." },
+    ],
+  },
+  {
     version: "1.8.8",
     title: "UI/UX Declutter, Leaderboard Column Overflow Fix & Sleek Brand Alignment",
     date: "November 20, 2026",
