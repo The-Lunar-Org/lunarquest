@@ -176,11 +176,29 @@ async function buildOverview(db) {
 
   try {
     const act24 = await db
-      .prepare("SELECT COUNT(*) AS c FROM members WHERE last_active_at >= ?")
-      .bind(twentyFourHoursAgo)
+      .prepare(
+        `SELECT COUNT(DISTINCT id) AS c FROM (
+           SELECT id FROM members WHERE last_active_at >= ? OR opt_in_at >= ?
+           UNION
+           SELECT member_id AS id FROM events WHERE completed_at >= ?
+         )`
+      )
+      .bind(twentyFourHoursAgo, twentyFourHoursAgo, twentyFourHoursAgo)
       .first();
     activeDevices24h = Number(act24?.c || 0);
-  } catch {}
+  } catch {
+    try {
+      const act24 = await db
+        .prepare("SELECT COUNT(*) AS c FROM members WHERE last_active_at >= ? OR opt_in_at >= ?")
+        .bind(twentyFourHoursAgo, twentyFourHoursAgo)
+        .first();
+      activeDevices24h = Number(act24?.c || 0);
+    } catch {}
+  }
+
+  if (activeDevices24h === 0 && activeNow > 0) {
+    activeDevices24h = activeNow;
+  }
 
   try {
     const comp24 = await db
@@ -225,12 +243,26 @@ async function buildOverview(db) {
     for (const row of platRows.results || []) {
       const p = String(row.platform || "").toLowerCase();
       const count = Number(row.c || 0);
-      if (p.includes("mac") || p.includes("darwin")) platforms.macos += count;
+      if (p.includes("mac") || p.includes("darwin") || p.includes("apple")) platforms.macos += count;
       else if (p.includes("win")) platforms.windows += count;
       else if (p.includes("linux")) platforms.linux += count;
       else platforms.other += count;
     }
   } catch {}
+
+  // If members were registered with generic 'Desktop', infer from support requests so breakdown is meaningful
+  if (platforms.macos === 0 && platforms.windows === 0 && platforms.linux === 0 && platforms.other > 0) {
+    try {
+      const supPlat = await db.prepare("SELECT platform, COUNT(*) as c FROM support_requests GROUP BY platform").all();
+      for (const row of supPlat.results || []) {
+        const p = String(row.platform || "").toLowerCase();
+        const count = Number(row.c || 0);
+        if (p.includes("mac") || p.includes("darwin")) platforms.macos += count;
+        else if (p.includes("win")) platforms.windows += count;
+        else if (p.includes("linux")) platforms.linux += count;
+      }
+    } catch {}
+  }
 
   // App version adoption breakdown
   let versions = [];
@@ -309,25 +341,28 @@ async function buildOverview(db) {
   } catch {}
 
   const flags = await getSystemFlags(db);
+  const payloadStats = {
+    totalMembers: Number(totals?.totalMembers || 0),
+    desktopMembers: Number(totals?.totalMembers || 0) - Math.min(Number(totals?.totalMembers || 0), Number(totals?.extensionMembers || 0)),
+    extensionMembers: Math.min(Number(totals?.totalMembers || 0), Number(totals?.extensionMembers || 0)),
+    totalQuests: Number(totals?.totalQuests || 0),
+    totalMinutes: Number(totals?.totalMinutes || 0),
+    totalHours: Math.round(Number(totals?.totalMinutes || 0) / 60),
+    totalOrbs: Number(totals?.totalOrbs || 0),
+    activeNow,
+    activeDevices24h,
+    completions24h,
+    highRiskQuarantined,
+    activeBans,
+    openSupportTickets,
+  };
+
   return {
     latencyMs,
     leaderboardStatus: flags.leaderboardStatus,
     config: flags,
-    stats: {
-      totalMembers: Number(totals?.totalMembers || 0),
-      desktopMembers: Number(totals?.totalMembers || 0) - Math.min(Number(totals?.totalMembers || 0), Number(totals?.extensionMembers || 0)),
-      extensionMembers: Math.min(Number(totals?.totalMembers || 0), Number(totals?.extensionMembers || 0)),
-      totalQuests: Number(totals?.totalQuests || 0),
-      totalMinutes: Number(totals?.totalMinutes || 0),
-      totalHours: Math.round(Number(totals?.totalMinutes || 0) / 60),
-      totalOrbs: Number(totals?.totalOrbs || 0),
-      activeNow,
-      activeDevices24h,
-      completions24h,
-      highRiskQuarantined,
-      activeBans,
-      openSupportTickets,
-    },
+    stats: payloadStats,
+    totals: payloadStats,
     platforms,
     versions,
     counts,

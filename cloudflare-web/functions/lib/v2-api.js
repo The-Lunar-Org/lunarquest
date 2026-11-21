@@ -54,7 +54,12 @@ function platformKind(value) {
 }
 
 function platformLabel(value) {
-  return platformKind(value) === "extension" ? "Extension" : "Desktop";
+  const norm = String(value || "").toLowerCase();
+  if (norm.includes("extension")) return "Extension";
+  if (norm.includes("mac") || norm.includes("darwin") || norm.includes("apple")) return "macOS";
+  if (norm.includes("win")) return "Windows";
+  if (norm.includes("linux")) return "Linux";
+  return "Desktop";
 }
 
 function normalizeWindow(value) {

@@ -289,7 +289,7 @@
                     <div class="ops-eyebrow">Edge Enforcement</div>
                     <h3>Operational Kill-Switches</h3>
                   </div>
-                  <span class="ops-status-pill ops-status-pill--ok" id="killswitch-state">Live</span>
+                  <span class="ops-status-pill ops-status-pill--ok" id="killswitch-state">All Systems Nominal</span>
                 </div>
                 <div class="ops-switch-grid">
                   <label class="ops-switch-row">
@@ -333,15 +333,26 @@
                     </span>
                   </label>
                 </div>
-                <div class="ops-card-foot-actions">
-                  <button type="button" class="ops-btn ops-btn--secondary" id="snapshot-export">
-                    <svg class="icon"><use href="#i-download"></use></svg>
-                    <span>Export Full D1 Snapshot</span>
-                  </button>
-                  <button type="button" class="ops-btn ops-btn--secondary" id="killswitch-verify">
-                    <svg class="icon"><use href="#i-check"></use></svg>
-                    <span>Verify Active Quests Mirror</span>
-                  </button>
+              </section>
+
+              <!-- Dedicated Platform Operations Utilities -->
+              <section class="ops-card ops-util-card">
+                <div class="ops-util-row">
+                  <div class="ops-util-info">
+                    <div class="ops-eyebrow">Platform Operations</div>
+                    <h3>Data &amp; Catalog Management</h3>
+                    <p class="ops-subtext">Trigger edge cache validation or generate an encrypted portable export of the complete D1 ledger.</p>
+                  </div>
+                  <div class="ops-util-actions">
+                    <button type="button" class="ops-btn ops-btn--secondary" id="killswitch-verify">
+                      <svg class="icon"><use href="#i-check"></use></svg>
+                      <span>Verify Active Quests Mirror</span>
+                    </button>
+                    <button type="button" class="ops-btn ops-btn--secondary" id="snapshot-export">
+                      <svg class="icon"><use href="#i-download"></use></svg>
+                      <span>Export Full D1 Snapshot</span>
+                    </button>
+                  </div>
                 </div>
               </section>
             </section>
@@ -607,7 +618,7 @@
 
             <!-- ================= MODULE 5: SUPPORT & TRIAGE ================= -->
             <section class="ops-panel" data-panel="support" aria-labelledby="section-title" hidden>
-              <div class="ops-filter-bar">
+              <div class="ops-filter-bar ops-support-toolbar">
                 <div class="ops-filter-pills-row">
                   <div class="ops-filter-group" role="group" aria-label="Filter support status">
                     <button type="button" class="ops-pill" data-support-filter="open" aria-pressed="true">Open</button>
@@ -623,14 +634,16 @@
                     <span class="sr-only">Search support tickets</span>
                     <input id="support-search" type="search" placeholder="Filter ticket ID, handle, or application ID..." autocomplete="off" spellcheck="false" />
                   </label>
-                  <button type="button" class="ops-btn ops-btn--secondary" id="support-resolve-selected" disabled>
-                    <svg class="icon"><use href="#i-check"></use></svg>
-                    <span>Resolve Selected</span>
-                  </button>
-                  <button type="button" class="ops-btn ops-btn--danger-ghost" id="support-delete-selected" disabled>
-                    <svg class="icon"><use href="#i-trash"></use></svg>
-                    <span>Delete Selected</span>
-                  </button>
+                  <div class="ops-bulk-actions">
+                    <button type="button" class="ops-btn ops-btn--secondary" id="support-resolve-selected" disabled>
+                      <svg class="icon"><use href="#i-check"></use></svg>
+                      <span>Resolve Selected</span>
+                    </button>
+                    <button type="button" class="ops-btn ops-btn--danger-ghost" id="support-delete-selected" disabled>
+                      <svg class="icon"><use href="#i-trash"></use></svg>
+                      <span>Delete Selected</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -640,12 +653,12 @@
                   <thead>
                     <tr>
                       <th class="check"><input type="checkbox" id="support-select-all" class="ops-check" aria-label="Select all support rows" /></th>
-                      <th>Ticket ID</th>
-                      <th>Type</th>
-                      <th>Title / Subject</th>
-                      <th>Platform</th>
-                      <th>Status</th>
-                      <th class="ops-th-actions">Actions</th>
+                      <th class="col-ticket-id">Ticket ID</th>
+                      <th class="col-type">Type</th>
+                      <th class="col-title">Title / Subject</th>
+                      <th class="col-platform">Platform</th>
+                      <th class="col-status">Status</th>
+                      <th class="ops-th-actions col-actions">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="support-body"></tbody>

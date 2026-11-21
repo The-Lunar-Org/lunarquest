@@ -71,7 +71,7 @@
 }
 
 html {
-  min-height: 100%;
+  height: 100%;
   background: var(--canvas);
   color: var(--text);
   text-size-adjust: 100%;
@@ -80,8 +80,8 @@ html {
 body {
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
-  overflow-x: clip;
+  height: 100%;
+  overflow: hidden;
   background: var(--canvas);
   color: var(--body);
   font-family: var(--sans);
@@ -89,6 +89,14 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.ops-main {
+  height: calc(100vh - 52px);
+  height: calc(100dvh - 52px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 a {
@@ -538,7 +546,8 @@ button {
 /* ================= DASHBOARD SHELL & FIXED 240PX RAIL ================= */
 .ops-shell {
   display: flex;
-  min-height: calc(100vh - 52px);
+  height: 100%;
+  overflow: hidden;
   position: relative;
 }
 
@@ -551,9 +560,8 @@ button {
   flex-direction: column;
   justify-content: space-between;
   padding: 16px 12px;
-  position: sticky;
-  top: 52px;
-  height: calc(100vh - 52px);
+  position: static;
+  height: 100%;
   overflow-y: auto;
 }
 
@@ -670,18 +678,26 @@ button {
 .ops-workspace {
   flex: 1;
   min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
 }
 
 .ops-topbar {
-  padding: 20px 28px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 18px 32px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
-  background: var(--canvas);
+  background: rgba(5, 5, 7, 0.95);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .ops-topbar-breadcrumb {
@@ -747,10 +763,13 @@ button {
 
 .ops-content {
   flex: 1;
-  padding: 24px 28px;
+  padding: 28px 36px 48px 36px;
+  max-width: 1440px;
+  width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 28px;
 }
 
 /* ================= DIAGNOSTIC ERROR CARD ================= */
@@ -835,8 +854,8 @@ button {
 /* ================= KPIS STRIP (5 CARDS) ================= */
 .ops-kpis {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .ops-kpi {
@@ -1057,6 +1076,38 @@ button {
   margin-top: 8px;
 }
 
+/* Platform Operations Utilities */
+.ops-util-card {
+  margin-top: 4px;
+}
+
+.ops-util-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.ops-util-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ops-util-info h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ops-util-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 /* ================= FILTER BARS ================= */
 .ops-filter-bar {
   display: flex;
@@ -1225,6 +1276,79 @@ button {
 
 .ops-table tbody tr:hover td {
   background: var(--surface-raised);
+}
+
+.ops-table tbody tr.is-selected td {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.ops-table tbody tr.is-selected:hover td {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Support & Triage Custom Toolbar & Table Columns */
+.ops-support-toolbar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.ops-support-toolbar .ops-filter-pills-row {
+  margin: 0;
+}
+
+.ops-support-toolbar .ops-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 320px;
+}
+
+.ops-support-toolbar .ops-search {
+  max-width: 360px;
+  min-width: 220px;
+}
+
+.ops-bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ops-table--support {
+  table-layout: auto;
+  width: 100%;
+}
+
+.ops-table--support .col-ticket-id {
+  width: 175px;
+}
+
+.ops-table--support .col-type {
+  width: 135px;
+}
+
+.ops-table--support .col-title {
+  min-width: 220px;
+}
+
+.ops-table--support .col-platform {
+  width: 105px;
+}
+
+.ops-table--support .col-status {
+  width: 100px;
+}
+
+.ops-table--support .col-actions {
+  width: 95px;
+  text-align: right;
 }
 
 .ops-table th.num,
@@ -1781,9 +1905,15 @@ button {
 }
 
 /* ================= RESPONSIVE ================= */
+@media (max-width: 1360px) {
+  .ops-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1080px) {
   .ops-kpis {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ops-overview-grid {
     grid-template-columns: 1fr;

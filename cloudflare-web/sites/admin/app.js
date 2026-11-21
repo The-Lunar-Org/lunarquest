@@ -311,7 +311,7 @@
       const data = await api("admin/overview");
       state.overview = data;
 
-      const totals = data.totals || {};
+      const totals = data.stats || data.totals || {};
       const active24El = document.getElementById("stat-active-24h");
       const comp24El = document.getElementById("stat-completions-24h");
       const guarEl = document.getElementById("stat-quarantined");
@@ -325,23 +325,34 @@
       if (ticketsEl) ticketsEl.textContent = Number(totals.openSupportTickets || 0).toLocaleString();
 
       // OS Breakdown
-      const platforms = data.platforms || { macos: 0, windows: 0, linux: 0, other: 0 };
-      const totalOS = Math.max(1, (platforms.macos || 0) + (platforms.windows || 0) + (platforms.linux || 0) + (platforms.other || 0));
-
-      const macCount = document.getElementById("os-macos-count");
-      const macBar = document.getElementById("os-macos-bar");
-      if (macCount) macCount.textContent = `${platforms.macos || 0} (${Math.round(((platforms.macos || 0) / totalOS) * 100)}%)`;
-      if (macBar) macBar.style.width = `${Math.round(((platforms.macos || 0) / totalOS) * 100)}%`;
-
-      const winCount = document.getElementById("os-windows-count");
-      const winBar = document.getElementById("os-windows-bar");
-      if (winCount) winCount.textContent = `${platforms.windows || 0} (${Math.round(((platforms.windows || 0) / totalOS) * 100)}%)`;
-      if (winBar) winBar.style.width = `${Math.round(((platforms.windows || 0) / totalOS) * 100)}%`;
-
-      const linCount = document.getElementById("os-linux-count");
-      const linBar = document.getElementById("os-linux-bar");
-      if (linCount) linCount.textContent = `${platforms.linux || 0} (${Math.round(((platforms.linux || 0) / totalOS) * 100)}%)`;
-      if (linBar) linBar.style.width = `${Math.round(((platforms.linux || 0) / totalOS) * 100)}%`;
+      const osContainer = document.getElementById("os-breakdown-list");
+      if (osContainer) {
+        clearElement(osContainer);
+        const platforms = data.platforms || { macos: 0, windows: 0, linux: 0, other: 0 };
+        const totalOS = Math.max(1, (platforms.macos || 0) + (platforms.windows || 0) + (platforms.linux || 0) + (platforms.other || 0));
+        const platformItems = [
+          { name: "macOS", count: platforms.macos || 0 },
+          { name: "Windows", count: platforms.windows || 0 },
+          { name: "Linux", count: platforms.linux || 0 },
+        ];
+        if (platforms.other > 0) {
+          platformItems.push({ name: "Other / Web", count: platforms.other });
+        }
+        for (const item of platformItems) {
+          const pct = Math.round((item.count / totalOS) * 100);
+          osContainer.appendChild(
+            el("div", { className: "ops-breakdown-item" }, [
+              el("div", { className: "ops-breakdown-label" }, [
+                el("span", { textContent: item.name }),
+                el("strong", { className: "ops-mono", textContent: `${item.count} (${pct}%)` }),
+              ]),
+              el("div", { className: "ops-bar-track" }, [
+                el("div", { className: "ops-bar-fill", style: `width: ${pct}%;` }),
+              ]),
+            ])
+          );
+        }
+      }
 
       // Version Breakdown
       const verContainer = document.getElementById("version-breakdown-list");
@@ -435,19 +446,26 @@
     }
 
     for (const m of state.members) {
-      const tr = el("tr", { "data-user-id": m.id });
+      const isSelected = state.selectedMembers.has(m.id);
+      const tr = el("tr", { "data-user-id": m.id, className: isSelected ? "is-selected" : "" });
 
       // Checkbox
       const checkTd = el("td", { className: "check" }, [
         el("input", {
           type: "checkbox",
           className: "ops-check member-checkbox",
-          checked: state.selectedMembers.has(m.id),
+          checked: isSelected,
           on: {
             change: (e) => {
-              if (e.target.checked) state.selectedMembers.add(m.id);
-              else state.selectedMembers.delete(m.id);
+              if (e.target.checked) {
+                state.selectedMembers.add(m.id);
+                tr.classList.add("is-selected");
+              } else {
+                state.selectedMembers.delete(m.id);
+                tr.classList.remove("is-selected");
+              }
               updateBulkBanButton();
+              updateMemberSelectAllCheckbox();
             },
           },
         }),
@@ -523,6 +541,33 @@
       tr.appendChild(actionsTd);
 
       tbody.appendChild(tr);
+    }
+    updateMemberSelectAllCheckbox();
+    updateBulkBanButton();
+  }
+
+  function updateMemberSelectAllCheckbox() {
+    const selectAll = document.getElementById("member-select-all");
+    if (!selectAll) return;
+    const list = state.members || [];
+    if (list.length === 0) {
+      selectAll.checked = false;
+      selectAll.indeterminate = false;
+      return;
+    }
+    let selectedCount = 0;
+    for (const m of list) {
+      if (state.selectedMembers.has(m.id)) selectedCount++;
+    }
+    if (selectedCount === 0) {
+      selectAll.checked = false;
+      selectAll.indeterminate = false;
+    } else if (selectedCount === list.length) {
+      selectAll.checked = true;
+      selectAll.indeterminate = false;
+    } else {
+      selectAll.checked = false;
+      selectAll.indeterminate = true;
     }
   }
 
@@ -902,17 +947,24 @@
     }
 
     for (const s of filtered) {
-      const tr = el("tr", {}, [
+      const isSelected = state.selectedSupport.has(s.id);
+      const tr = el("tr", { className: isSelected ? "is-selected" : "" }, [
         el("td", { className: "check" }, [
           el("input", {
             type: "checkbox",
             className: "ops-check support-checkbox",
-            checked: state.selectedSupport.has(s.id),
+            checked: isSelected,
             on: {
               change: (e) => {
-                if (e.target.checked) state.selectedSupport.add(s.id);
-                else state.selectedSupport.delete(s.id);
+                if (e.target.checked) {
+                  state.selectedSupport.add(s.id);
+                  tr.classList.add("is-selected");
+                } else {
+                  state.selectedSupport.delete(s.id);
+                  tr.classList.remove("is-selected");
+                }
                 updateSupportBulkButtons();
+                updateSupportSelectAllCheckbox(filtered);
               },
             },
           }),
@@ -946,6 +998,8 @@
       ]);
       tbody.appendChild(tr);
     }
+    updateSupportSelectAllCheckbox(filtered);
+    updateSupportBulkButtons();
   }
 
   function updateSupportBulkButtons() {
@@ -953,8 +1007,41 @@
     const deleteBtn = document.getElementById("support-delete-selected");
     const count = state.selectedSupport.size;
 
-    if (resolveBtn) resolveBtn.disabled = count === 0;
-    if (deleteBtn) deleteBtn.disabled = count === 0;
+    if (resolveBtn) {
+      resolveBtn.disabled = count === 0;
+      const span = resolveBtn.querySelector("span");
+      if (span) span.textContent = count > 0 ? `Resolve (${count})` : "Resolve Selected";
+    }
+    if (deleteBtn) {
+      deleteBtn.disabled = count === 0;
+      const span = deleteBtn.querySelector("span");
+      if (span) span.textContent = count > 0 ? `Delete (${count})` : "Delete Selected";
+    }
+  }
+
+  function updateSupportSelectAllCheckbox(items) {
+    const selectAll = document.getElementById("support-select-all");
+    if (!selectAll) return;
+    const list = items || state.support || [];
+    if (list.length === 0) {
+      selectAll.checked = false;
+      selectAll.indeterminate = false;
+      return;
+    }
+    let selectedCount = 0;
+    for (const item of list) {
+      if (state.selectedSupport.has(item.id)) selectedCount++;
+    }
+    if (selectedCount === 0) {
+      selectAll.checked = false;
+      selectAll.indeterminate = false;
+    } else if (selectedCount === list.length) {
+      selectAll.checked = true;
+      selectAll.indeterminate = false;
+    } else {
+      selectAll.checked = false;
+      selectAll.indeterminate = true;
+    }
   }
 
   async function openSupportDrawer(ticketId) {
@@ -1561,6 +1648,20 @@
     const membersRefresh = document.getElementById("members-refresh");
     if (membersRefresh) membersRefresh.addEventListener("click", loadMembers);
 
+    const memberSelectAll = document.getElementById("member-select-all");
+    if (memberSelectAll) {
+      memberSelectAll.addEventListener("change", (e) => {
+        const list = state.members || [];
+        if (e.target.checked) {
+          list.forEach((m) => state.selectedMembers.add(m.id));
+        } else {
+          list.forEach((m) => state.selectedMembers.delete(m.id));
+        }
+        renderMembersTable();
+        updateBulkBanButton();
+      });
+    }
+
     // Bulk Ban
     const bulkBanBtn = document.getElementById("members-bulk-ban");
     if (bulkBanBtn) {
@@ -1678,6 +1779,32 @@
       supSearch.addEventListener("input", (e) => {
         state.supportFilter.q = e.target.value.trim();
         renderSupportTable();
+      });
+    }
+
+    const supportSelectAll = document.getElementById("support-select-all");
+    if (supportSelectAll) {
+      supportSelectAll.addEventListener("change", (e) => {
+        let filtered = state.support || [];
+        if (state.supportFilter.q) {
+          const q = state.supportFilter.q.toLowerCase();
+          filtered = filtered.filter(
+            (s) =>
+              (s.ticket_id && s.ticket_id.toLowerCase().includes(q)) ||
+              (s.title && s.title.toLowerCase().includes(q)) ||
+              (s.request_title && s.request_title.toLowerCase().includes(q)) ||
+              (s.contact && s.contact.toLowerCase().includes(q)) ||
+              (s.contact_handle && s.contact_handle.toLowerCase().includes(q)) ||
+              (s.application_id && s.application_id.toLowerCase().includes(q))
+          );
+        }
+        if (e.target.checked) {
+          filtered.forEach((s) => state.selectedSupport.add(s.id));
+        } else {
+          filtered.forEach((s) => state.selectedSupport.delete(s.id));
+        }
+        renderSupportTable();
+        updateSupportBulkButtons();
       });
     }
 
