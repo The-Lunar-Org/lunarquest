@@ -47,7 +47,16 @@ export function writeReleaseSums(directory) {
   const lines = artifacts.map(
     (artifact) => `${sha256File(artifact.full)}  ${artifact.relative}`
   );
-  fs.writeFileSync(path.join(directory, "SHA256SUMS.txt"), `${lines.join("\n")}\n`, "utf8");
+  const manifestPath = path.join(directory, "SHA256SUMS.txt");
+  // Never write the manifest through a planted symlink.
+  try {
+    if (fs.lstatSync(manifestPath).isSymbolicLink()) {
+      throw new Error("Refusing to write SHA256SUMS.txt through a symlink");
+    }
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  fs.writeFileSync(manifestPath, `${lines.join("\n")}\n`, "utf8");
   return lines;
 }
 
@@ -76,7 +85,16 @@ export function verifyReleaseSums(directory) {
       continue;
     }
     const [, expected, relative] = match;
-    const full = path.join(directory, relative);
+    const normalized = relative.split(path.sep).join("/");
+    if (
+      normalized.startsWith("/") ||
+      normalized.startsWith("../") ||
+      normalized.split("/").includes("..")
+    ) {
+      failures.push(`SHA256SUMS.txt lists an unsafe path: ${relative}`);
+      continue;
+    }
+    const full = path.join(directory, normalized);
     if (!fs.existsSync(full) || !fs.statSync(full).isFile()) {
       failures.push(`SHA256SUMS.txt lists missing artifact: ${relative}`);
       continue;
@@ -85,7 +103,7 @@ export function verifyReleaseSums(directory) {
     if (actual !== expected) {
       failures.push(`SHA256SUMS.txt hash mismatch for ${relative}`);
     }
-    listed.set(relative.split(path.sep).join("/"), expected);
+    listed.set(normalized, expected);
   }
 
   for (const artifact of listReleaseArtifacts(directory)) {

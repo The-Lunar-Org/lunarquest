@@ -218,6 +218,25 @@ test("staged release signatures cover their payloads", () => {
   }
 });
 
+test("release checksum manifest rejects traversal and stale hashes", async () => {
+  const { writeReleaseSums, verifyReleaseSums } = await import("./release-sums.mjs");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lq-release-sums-"));
+  try {
+    fs.writeFileSync(path.join(dir, "LunarQuest_1.0.0_amd64.deb"), "payload");
+    const lines = writeReleaseSums(dir);
+    assert.equal(lines.length, 1);
+    assert.deepEqual(verifyReleaseSums(dir), []);
+
+    fs.writeFileSync(path.join(dir, "LunarQuest_1.0.0_amd64.deb"), "tampered");
+    assert.ok(verifyReleaseSums(dir).some((failure) => failure.includes("hash mismatch")));
+
+    fs.writeFileSync(path.join(dir, "SHA256SUMS.txt"), `${"a".repeat(64)}  ../../etc/passwd\n`);
+    assert.ok(verifyReleaseSums(dir).some((failure) => failure.includes("unsafe path")));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("cloud worker sources use parameterised D1 binds and no wildcard CORS fallback", () => {
   const route = read("cloudflare-web/functions/api/[[route]].js");
   assert.ok(!route.includes('"Access-Control-Allow-Origin": "*"'));
