@@ -123,17 +123,16 @@ fn persist_port(app: &AppHandle, port: u16) {
 }
 
 fn accept_loop(listener: TcpListener, app: AppHandle, bridge: VideoBridge) {
-    let secret = bridge.secret.clone();
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         let app = app.clone();
-        let secret = secret.clone();
+        let bridge = bridge.clone();
         // One short-lived thread per request keeps a slow client from stalling the accept loop.
-        std::thread::spawn(move || handle_connection(stream, &app, &secret));
+        std::thread::spawn(move || handle_connection(stream, &app, &bridge));
     }
 }
 
-fn handle_connection(mut stream: TcpStream, app: &AppHandle, secret: &str) {
+fn handle_connection(mut stream: TcpStream, app: &AppHandle, bridge: &VideoBridge) {
     let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
     let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
 
@@ -155,11 +154,6 @@ fn handle_connection(mut stream: TcpStream, app: &AppHandle, secret: &str) {
         return;
     }
 
-    if !method.eq_ignore_ascii_case("POST") {
-        let _ = respond(&mut stream, 405, "Method Not Allowed", "{\"ok\":false}");
-        return;
-    }
-
     // Accept the token from the query string (`?t=…`) or an `X-LQ-Token` header.
     let query_token = path
         .split_once("t=")
@@ -175,8 +169,23 @@ fn handle_connection(mut stream: TcpStream, app: &AppHandle, secret: &str) {
         .unwrap_or("");
     let token = if !query_token.is_empty() { query_token } else { header_token };
 
-    if token != secret {
+    if token != bridge.secret {
         let _ = respond(&mut stream, 401, "Unauthorized", "{\"ok\":false}");
+        return;
+    }
+
+    // Version probe used by the extension's updater. Also refreshes the exported extension folder
+    // when its on-disk version is stale, so a following `chrome.runtime.reload()` picks up the
+    // current build (unpacked extensions cannot update themselves silently).
+    if method.eq_ignore_ascii_case("GET") && path.starts_with("/version") {
+        refresh_exported_extension(app, bridge);
+        let payload = format!("{{\"version\":\"{}\"}}", env!("CARGO_PKG_VERSION"));
+        let _ = respond(&mut stream, 200, "OK", &payload);
+        return;
+    }
+
+    if !method.eq_ignore_ascii_case("POST") {
+        let _ = respond(&mut stream, 405, "Method Not Allowed", "{\"ok\":false}");
         return;
     }
 
@@ -189,6 +198,30 @@ fn handle_connection(mut stream: TcpStream, app: &AppHandle, secret: &str) {
 
     let _ = app.emit("lunarquest://video-completed", completion);
     let _ = respond(&mut stream, 200, "OK", "{\"ok\":true}");
+}
+
+/// If the user has already exported the extension to Downloads and its manifest is older than
+/// this build, rewrite it in place. This is what lets the extension's updater work: it asks for
+/// the version, the folder is refreshed, and a reload then runs the current code.
+fn refresh_exported_extension(app: &AppHandle, bridge: &VideoBridge) {
+    let Ok(download_dir) = app.path().download_dir() else { return };
+    let target = download_dir.join("LunarQuest-Extension");
+    if !target.exists() {
+        return;
+    }
+    let on_disk_version = std::fs::read_to_string(target.join("manifest.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|value| {
+            value
+                .get("version")
+                .and_then(|version| version.as_str())
+                .map(str::to_string)
+        });
+    if on_disk_version.as_deref() == Some(env!("CARGO_PKG_VERSION")) {
+        return;
+    }
+    let _ = crate::extension::export_extension(&download_dir, Some(&bridge.completion_url()));
 }
 
 /// Read a single HTTP request (headers + body) with a hard size cap. Returns `(head, body)`.

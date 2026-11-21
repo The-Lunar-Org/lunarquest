@@ -6,6 +6,8 @@ document.addEventListener('DOMContentLoaded', () => {
     running: true,
     completedCount: 0,
     lastCompleted: '',
+    updateAvailable: '',
+    installedVersion: '',
   };
 
   const openBtn = document.getElementById('open-quests-btn');
@@ -15,6 +17,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const sequenceVal = document.getElementById('sequence-val');
   const completedCount = document.getElementById('completed-count');
   const lastCompleted = document.getElementById('last-completed');
+  const updateCard = document.getElementById('update-card');
+  const updateDetail = document.getElementById('update-detail');
+  const reloadBtn = document.getElementById('reload-btn');
+  const brandVersion = document.querySelector('.brand-text span');
 
   function render(running, autoAdvance) {
     if (enabledToggle) enabledToggle.setAttribute('aria-checked', running ? 'true' : 'false');
@@ -40,15 +46,29 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function renderUpdate(state) {
+    const available = String(state.updateAvailable || '').trim();
+    if (updateCard) updateCard.hidden = !available;
+    if (updateDetail && available) {
+      updateDetail.textContent = `v${available} is ready. Reload to apply it.`;
+    }
+  }
+
   function read() {
+    try {
+      const installed = chrome.runtime.getManifest().version;
+      if (brandVersion) brandVersion.textContent = `COMPANION \u2022 v${installed}`;
+    } catch (_) {}
     try {
       chrome.storage.local.get(DEFAULTS, (state) => {
         render(state.running !== false, state.autoAdvance !== false);
         renderSession(state);
+        renderUpdate(state);
       });
     } catch (_) {
       render(true, true);
       renderSession(DEFAULTS);
+      renderUpdate(DEFAULTS);
     }
   }
 
@@ -92,6 +112,14 @@ document.addEventListener('DOMContentLoaded', () => {
       chrome.storage.local.set({ autoAdvance });
     } catch (_) {}
   });
+
+  if (reloadBtn) {
+    reloadBtn.addEventListener('click', () => {
+      try {
+        chrome.runtime.reload();
+      } catch (_) {}
+    });
+  }
 
   if (openBtn) {
     openBtn.addEventListener('click', () => {
