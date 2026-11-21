@@ -3,6 +3,7 @@ import {
   ArrowDownCircle,
   HelpCircle,
   History,
+  LifeBuoy,
   Search,
   Settings2,
 } from "lucide-react";
@@ -22,6 +23,7 @@ interface SidebarProps {
   onOpenSettings: () => void;
   onOpenHelp: () => void;
   onOpenChangelog: () => void;
+  onOpenSupport: () => void;
   /** Number of live runner sessions; drives the active mini-pill. */
   activeSessionCount: number;
   /** Display name of for the first active session (runner or IPC fallback). */
@@ -40,6 +42,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenSettings,
   onOpenHelp,
   onOpenChangelog,
+  onOpenSupport,
   activeSessionCount,
   activeSessionLabel,
   updateReady,
@@ -206,6 +209,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <History className="h-4 w-4" />
           <span className="min-w-0 flex-1 truncate">Changelog</span>
           <span className="font-mono text-[9px] text-[var(--text-tertiary)]">v{appVersion}</span>
+        </button>
+        <button type="button" className="sidebar-item" onClick={onOpenSupport}>
+          <LifeBuoy className="h-4 w-4" />
+          <span className="min-w-0 flex-1 truncate">Support</span>
         </button>
       </div>
     </aside>

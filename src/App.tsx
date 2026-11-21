@@ -1744,6 +1744,7 @@ export const App: React.FC = () => {
         onOpenHelp={() => setIsOnboardingModalOpen(true)}
         onOpenChangelog={() => setIsChangelogModalOpen(true)}
         onOpenUpdate={() => setIsUpdateModalOpen(true)}
+        onOpenSupport={() => setIsDiscordModalOpen(true)}
         updateReady={
           updater.state.phase === "available" || updater.state.phase === "downloaded"
         }

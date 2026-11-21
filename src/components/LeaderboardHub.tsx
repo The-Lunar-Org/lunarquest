@@ -174,13 +174,16 @@ export const LeaderboardHub: React.FC = () => {
     event.preventDefault();
     const clean = handle.trim().toLowerCase();
     setHandleError(null);
-    setHandleStatus("checking");
+    const isCurrentHandle = clean === handle.trim().toLowerCase();
     try {
-      const availability = await checkLeaderboardHandle(clean);
-      if (!availability.available) {
-        setHandleError(availability.reason || "That handle is unavailable.");
-        setHandleStatus("idle");
-        return;
+      if (!isCurrentHandle) {
+        setHandleStatus("checking");
+        const availability = await checkLeaderboardHandle(clean);
+        if (!availability.available) {
+          setHandleError(availability.reason || "That handle is unavailable.");
+          setHandleStatus("idle");
+          return;
+        }
       }
       setHandleStatus("saving");
       const result = await updateLeaderboardHandle(clean);

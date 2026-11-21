@@ -13,6 +13,7 @@ interface AppShellProps {
   onOpenHelp: () => void;
   onOpenChangelog: () => void;
   onOpenUpdate: () => void;
+  onOpenSupport: () => void;
   sessionRail?: ReactNode;
   activeCount: number;
   activeSessionLabel?: string | null;
@@ -35,6 +36,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onOpenHelp,
   onOpenChangelog,
   onOpenUpdate,
+  onOpenSupport,
   sessionRail,
   activeCount,
   activeSessionLabel,
@@ -66,6 +68,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           onOpenSettings={onOpenSettings}
           onOpenHelp={onOpenHelp}
           onOpenChangelog={onOpenChangelog}
+          onOpenSupport={onOpenSupport}
           activeSessionCount={activeCount}
           activeSessionLabel={activeSessionLabel}
           updateReady={updateReady}

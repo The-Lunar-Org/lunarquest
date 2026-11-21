@@ -309,6 +309,12 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       });
       return;
     }
+    // The server authorizes the write with the device and erasure token. Keeping the current
+    // handle is always allowed, even though the availability lookup cannot see ownership.
+    if (clean === getMachineUsername().trim().toLowerCase()) {
+      setUsernameAvailability({ checking: false, available: true });
+      return;
+    }
     let active = true;
     setUsernameAvailability({ checking: true });
     const timer = window.setTimeout(async () => {
@@ -1208,7 +1214,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           )}
 
           {section === "about" && (
-            <div className="space-y-6">
+            <div className="space-y-4">
               <header>
                 <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">About LunarQuest</h3>
                 <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
@@ -1226,12 +1232,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 </div>
               </div>
 
-              <button type="button" className="sidebar-item" onClick={() => runAndClose(onOpenUpdate)}>
-                <Download className="h-4 w-4" />
-                <span className="flex-1 text-left">Check for updates</span>
-              </button>
-
               <div className="space-y-2">
+                <button type="button" className="sidebar-item" onClick={() => runAndClose(onOpenUpdate)}>
+                  <Download className="h-4 w-4" />
+                  <span className="flex-1 text-left">Check for updates</span>
+                </button>
                 <button type="button" className="sidebar-item" onClick={() => runAndClose(onOpenSupport)}>
                   <Bell className="h-4 w-4" />
                   <span className="flex-1 text-left">Support and report desk</span>
