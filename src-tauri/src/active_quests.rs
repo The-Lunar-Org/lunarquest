@@ -107,7 +107,7 @@ async fn fetch_text(client: &reqwest::Client, url: &str) -> Option<String> {
     if !url.starts_with("https://") {
         return None;
     }
-    let response = client.get(url).send().await.ok()?;
+    let mut response = client.get(url).send().await.ok()?;
     if !response.status().is_success() {
         return None;
     }
@@ -116,11 +116,20 @@ async fn fetch_text(client: &reqwest::Client, url: &str) -> Option<String> {
             return None;
         }
     }
-    let text = response.text().await.ok()?;
-    if text.len() > MAX_FEED_BYTES {
-        return None;
+    // Stream with a hard cap. `response.text()` would buffer an unbounded body from a hostile or
+    // broken feed before the size check could run.
+    let mut body: Vec<u8> = Vec::new();
+    loop {
+        let chunk = response.chunk().await.ok()?;
+        let Some(chunk) = chunk else {
+            break;
+        };
+        if body.len() + chunk.len() > MAX_FEED_BYTES {
+            return None;
+        }
+        body.extend_from_slice(&chunk);
     }
-    Some(text)
+    String::from_utf8(body).ok()
 }
 
 fn pick_str(value: &Value, keys: &[&str]) -> Option<String> {

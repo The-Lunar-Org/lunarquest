@@ -82,16 +82,39 @@ function jsonTooDeep(value) {
   return false;
 }
 
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function jsonHasForbiddenKey(value) {
+  const stack = [value];
+  while (stack.length) {
+    const node = stack.pop();
+    if (!node || typeof node !== "object") continue;
+    for (const key of Object.keys(node)) {
+      if (FORBIDDEN_KEYS.has(key)) return true;
+      stack.push(node[key]);
+    }
+  }
+  return false;
+}
+
 async function readJson(request, maxLength = 16384) {
   const type = request.headers.get("content-type") || "";
   const length = Number(request.headers.get("content-length") || 0);
   if (!type.includes("application/json") || length > maxLength) return null;
-  const text = await request.text();
+  let text;
+  try {
+    text = await request.text();
+  } catch {
+    return null;
+  }
   if (text.length > maxLength) return null;
   try {
     const parsed = JSON.parse(text);
-    return jsonTooDeep(parsed) ? null : parsed;
+    if (jsonTooDeep(parsed)) return null;
+    if (jsonHasForbiddenKey(parsed)) return null;
+    return parsed;
   } catch {
+    // SyntaxError and RangeError (pathological nesting) are both malformed client input.
     return null;
   }
 }
@@ -542,15 +565,21 @@ export async function handleAdminSuite(ctx) {
 
     if (action === "hwid_ban") {
       const reason = cleanText(body.reason, 200) || "Hardware ban issued by administrator.";
+      // Upsert: a member without a telemetry row must still receive the challenge, otherwise
+      // the ack endpoint immediately rejects it and the ban can never be enforced.
       await db
-        .prepare("UPDATE member_telemetry SET hwid_challenge_pending = 1, updated_at = ? WHERE user_id = ?")
-        .bind(nowIso(), userId)
+        .prepare(
+          `INSERT INTO member_telemetry (user_id, device_hash, updated_at, hwid_challenge_pending)
+           VALUES (?, ?, ?, 1)
+           ON CONFLICT(user_id) DO UPDATE SET hwid_challenge_pending = 1, updated_at = excluded.updated_at`
+        )
+        .bind(userId, user.device_hash, nowIso())
         .run();
       await db
         .prepare(
           "INSERT INTO bans (id, device_hash, network_hash, mode, reason, expires_at, active, created_by, created_at, hwid_hash) VALUES (?, ?, '', 'HWID_PENDING', ?, '', 1, 'admin', ?, '')"
         )
-        .bind(`ban_${crypto.randomUUID().slice(0, 16)}`, user.device_hash, reason, nowIso())
+        .bind(`ban_${crypto.randomUUID()}`, user.device_hash, reason, nowIso())
         .run();
       await addAbuseFlag(db, {
         userId,
@@ -629,6 +658,10 @@ export async function handleAdminSuite(ctx) {
     let deviceHash = cleanText(body.deviceHash, 64);
     let networkHash = cleanText(body.networkHash, 64);
     let userId = cleanText(body.userId, 64);
+    // Hashes are always lowercase SHA-256 hex; reject anything else before it reaches D1.
+    if ((deviceHash && !/^[a-f0-9]{64}$/.test(deviceHash)) || (networkHash && !/^[a-f0-9]{64}$/.test(networkHash))) {
+      return json({ success: false, error: "Invalid ban target hash." }, 400, origin);
+    }
     if (userId && (!deviceHash || !networkHash)) {
       const user = await lookupUser(db, userId);
       if (!user) return json({ success: false, error: "Member not found." }, 404, origin);

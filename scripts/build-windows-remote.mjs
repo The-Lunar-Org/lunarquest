@@ -13,6 +13,11 @@ import { fileURLToPath } from "url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const version = pkg.version;
+// The version is interpolated into remote shell commands and scp source paths.
+if (!/^\d+\.\d+\.\d+$/.test(version)) {
+  console.error(`Refusing to build a remote release with a non-SemVer version: ${version}`);
+  process.exit(1);
+}
 
 const TARGET_HOSTS = ["100.103.20.90", "100.99.21.38"];
 const USER = "thera";

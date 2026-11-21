@@ -190,6 +190,10 @@ impl UserState {
                     _ => "win32".to_string(),
                 };
             }
+            // Traversal, absolute paths, alternate data streams, and control characters must not
+            // survive into the persisted library that later feeds the spawn path.
+            game.executables
+                .retain(|executable| crate::detectable_games::is_safe_executable_name(&executable.name));
             if let Some(duration) = game.quest_duration_seconds {
                 game.quest_duration_seconds = if duration == 0 {
                     Some(0)
@@ -454,6 +458,50 @@ mod tests {
         )
         .expect("saves");
         assert_eq!(saved.pinned_game_ids, vec!["123", "456"]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn custom_games_drop_unsafe_executable_names() {
+        let dir = temp_dir("unsafe-execs");
+        let saved = save_user_state(
+            &dir,
+            UserState {
+                custom_games: vec![CustomGame {
+                    id: String::new(),
+                    name: "Local Game".to_string(),
+                    executables: vec![
+                        DetectableExecutable {
+                            name: "good.exe".to_string(),
+                            os: "win32".to_string(),
+                            is_launcher: false,
+                        },
+                        DetectableExecutable {
+                            name: "../../evil.exe".to_string(),
+                            os: "win32".to_string(),
+                            is_launcher: false,
+                        },
+                        DetectableExecutable {
+                            name: "C:\\Windows\\System32\\cmd.exe".to_string(),
+                            os: "win32".to_string(),
+                            is_launcher: false,
+                        },
+                        DetectableExecutable {
+                            name: "game.exe:stream".to_string(),
+                            os: "win32".to_string(),
+                            is_launcher: false,
+                        },
+                    ],
+                    quest_duration_seconds: None,
+                    category: None,
+                }],
+                ..UserState::default()
+            },
+        )
+        .expect("saves");
+        assert_eq!(saved.custom_games.len(), 1);
+        assert_eq!(saved.custom_games[0].executables.len(), 1);
+        assert_eq!(saved.custom_games[0].executables[0].name, "good.exe");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

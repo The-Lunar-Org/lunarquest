@@ -22,14 +22,6 @@
 
   const TOAST_ID = 'lunarquest-pill';
 
-  // Only trust messages that originate from a Discord page. The content script is scoped to
-  // discord.com in the manifest, but this guards against cross-origin frames posting spoofed
-  // config/completion messages.
-  const TRUSTED_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*discord\.com$/i;
-  function isTrustedOrigin(origin) {
-    return typeof origin === 'string' && TRUSTED_ORIGIN.test(origin);
-  }
-
   // ---------------------------------------------------------------------------
   // Config relayed from the isolated-world bridge (chrome.storage → postMessage).
   // ---------------------------------------------------------------------------
@@ -46,24 +38,26 @@
     if (typeof next.running    === 'boolean') config.running    = next.running;
   }
 
-  window.addEventListener('message', (event) => {
-    // Reject anything not originating from this exact window on a Discord origin.
-    if (event.source !== window || !isTrustedOrigin(event.origin)) return;
+  // Private configuration channel (see bridge.js). A transferred MessagePort cannot be
+  // addressed by page script, so Discord code cannot spoof sequencer configuration or fake a
+  // completion signal the way a `window.postMessage` listener allowed.
+  const bridgeChannel = new MessageChannel();
+  bridgeChannel.port1.onmessage = (event) => {
     const data = event.data;
-    if (!data || typeof data !== 'object') return;
-    if (data.source === 'lunarquest-bridge' && data.type === 'config') {
-      applyConfig(data.config);
-    }
-    if (data.source === 'lunarquest' && data.type === 'video-complete') {
-      // A child frame finished its video; the top frame owns the sequencer.
-      onExternalComplete();
-    }
-  });
+    if (!data || data.source !== 'lunarquest-bridge' || data.type !== 'config') return;
+    applyConfig(data.config);
+  };
+
+  function requestBridgeConfig() {
+    try {
+      window.postMessage({ source: 'lunarquest', type: 'ready' }, window.location.origin, [
+        bridgeChannel.port2,
+      ]);
+    } catch (_) {}
+  }
 
   // Ask the bridge for the current config as soon as we are alive.
-  try {
-    window.postMessage({ source: 'lunarquest', type: 'ready' }, window.location.origin);
-  } catch (_) {}
+  requestBridgeConfig();
 
   const isTopFrame = window === window.top;
 
@@ -482,21 +476,6 @@
     }, 500);
   }
 
-  function onExternalComplete() {
-    if (!isTopFrame || !config.running) return;
-    handledComplete = true;
-    pendingAdvance  = true;
-    advanceTicks    = 0;
-    toast(
-      'VIDEO COMPLETE',
-      config.autoAdvance ? 'Closing the modal and starting the next quest…' : 'Close the modal to continue.'
-    );
-    if (config.autoAdvance) {
-      // NEVER auto-claim — leave that to the user to avoid hCaptcha.
-      setTimeout(dismissAndVerify, 1500);
-    }
-  }
-
   // ---------------------------------------------------------------------------
   // Layer 4 — the heartbeat (single interval, ~0.01% CPU).
   // ---------------------------------------------------------------------------
@@ -561,13 +540,6 @@
             // Just close the modal so the sequencer can find the next quest.
             setTimeout(dismissAndVerify, 1500);
           }
-        } else if (!isTopFrame) {
-          try {
-            window.top.postMessage(
-              { source: 'lunarquest', type: 'video-complete' },
-              window.location.origin
-            );
-          } catch (_) {}
         }
         return;
       }

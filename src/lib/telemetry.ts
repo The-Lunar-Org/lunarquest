@@ -46,7 +46,10 @@ export function getTelemetryLogs(): TelemetryLogEntry[] {
 export function addTelemetryLog(entry: Omit<TelemetryLogEntry, "id" | "timestamp">): TelemetryLogEntry {
   const fullEntry: TelemetryLogEntry = {
     ...entry,
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id:
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}`,
     timestamp: new Date().toISOString(),
   };
   telemetryLogs.unshift(fullEntry);
@@ -84,12 +87,34 @@ export function subscribeTelemetryLogs(listener: TelemetryListener): () => void 
 /**
  * Canonical leaderboard API origin. Every surface (desktop app, leaderboard site, admin) must use
  * this same Pages Functions deployment so all reads/writes hit the same D1 database. A host page
- * can override it with `window.__LUNARQUEST_API_ORIGIN__` for local testing.
+ * can override it with `window.__LUNARQUEST_API_ORIGIN__` for local testing — but only with a
+ * known-good origin, so a compromised/injected script cannot redirect telemetry (which includes
+ * the device identifier and erasure token) to an attacker-controlled endpoint.
  */
-export const LEADERBOARD_API_ORIGIN =
-  (typeof window !== "undefined" &&
-    (window as Window & { __LUNARQUEST_API_ORIGIN__?: string }).__LUNARQUEST_API_ORIGIN__) ||
-  "https://lunarquest.pages.dev";
+const DEFAULT_API_ORIGIN = "https://lunarquest.pages.dev";
+
+function resolveApiOrigin(candidate: unknown): string {
+  if (typeof candidate !== "string" || !candidate.trim()) return DEFAULT_API_ORIGIN;
+  try {
+    const url = new URL(candidate.trim().replace(/\/+$/, ""));
+    const isLocal =
+      url.protocol === "http:" &&
+      (url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
+      url.port === "8787";
+    const isProduction =
+      url.protocol === "https:" &&
+      (url.hostname === "lunarquest.pages.dev" || url.hostname === "lunarquest-leaderboard.pages.dev");
+    return isLocal || isProduction ? url.origin : DEFAULT_API_ORIGIN;
+  } catch {
+    return DEFAULT_API_ORIGIN;
+  }
+}
+
+export const LEADERBOARD_API_ORIGIN = resolveApiOrigin(
+  typeof window !== "undefined"
+    ? (window as Window & { __LUNARQUEST_API_ORIGIN__?: string }).__LUNARQUEST_API_ORIGIN__
+    : undefined
+);
 
 const DEFAULT_EDGE_API_URL = `${LEADERBOARD_API_ORIGIN}/api/telemetry/quest-complete`;
 const DEFAULT_EDGE_DELETE_URL = `${LEADERBOARD_API_ORIGIN}/api/user/delete`;

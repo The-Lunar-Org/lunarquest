@@ -478,6 +478,25 @@ fn is_anti_cheat_protected(exec_name: String) -> Result<bool, String> {
     Ok(process_manager::is_anti_cheat_protected_executable(&exec_name))
 }
 
+/// Delete a file or directory without ever following a symlink.
+///
+/// A linked path is unlinked itself and never recursed into, so a malicious symlink planted in a
+/// well-known wipe target cannot turn "wipe local data" into an arbitrary recursive delete.
+fn remove_path_without_following(path: &std::path::Path) {
+    match std::fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => {
+            let _ = std::fs::remove_file(path);
+        }
+        Ok(metadata) if metadata.is_dir() => {
+            let _ = std::fs::remove_dir_all(path);
+        }
+        Ok(_) => {
+            let _ = std::fs::remove_file(path);
+        }
+        Err(_) => {}
+    }
+}
+
 #[tauri::command]
 fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
     // 1. Terminate all running game emulators first and remove GameLaunchers
@@ -495,7 +514,7 @@ fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
     if let Some(ref l_dir) = local_data {
         let game_launchers = l_dir.join("GameLaunchers");
         if game_launchers.exists() {
-            let _ = std::fs::remove_dir_all(&game_launchers);
+            remove_path_without_following(&game_launchers);
             wiped_targets.push("GameLaunchers");
         }
     }
@@ -503,7 +522,7 @@ fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
     // Clean App Cache Dir
     if let Some(ref c_dir) = app_cache {
         if c_dir.exists() {
-            let _ = std::fs::remove_dir_all(c_dir);
+            remove_path_without_following(c_dir);
             wiped_targets.push("AppCache");
         }
     }
@@ -511,7 +530,7 @@ fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
     // Clean App Log Dir
     if let Some(ref log_dir) = app_log {
         if log_dir.exists() {
-            let _ = std::fs::remove_dir_all(log_dir);
+            remove_path_without_following(log_dir);
             wiped_targets.push("AppLogs");
         }
     }
@@ -519,7 +538,7 @@ fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
     // Clean App Config Dir
     if let Some(ref cfg_dir) = app_config {
         if cfg_dir.exists() {
-            let _ = std::fs::remove_dir_all(cfg_dir);
+            remove_path_without_following(cfg_dir);
             wiped_targets.push("AppConfig");
         }
     }
@@ -527,7 +546,7 @@ fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
     // Clean App Data Dir (settings.json, user_state.json, ledger, etc.)
     if let Some(ref a_dir) = app_data {
         if a_dir.exists() {
-            let _ = std::fs::remove_dir_all(a_dir);
+            remove_path_without_following(a_dir);
             wiped_targets.push("AppData");
         }
     }
@@ -545,13 +564,7 @@ fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
                 home.join("GameLaunchers"),
             ];
             for t in &targets {
-                if t.exists() {
-                    if t.is_dir() {
-                        let _ = std::fs::remove_dir_all(t);
-                    } else {
-                        let _ = std::fs::remove_file(t);
-                    }
-                }
+                remove_path_without_following(t);
             }
         }
     }
@@ -567,13 +580,7 @@ fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
                 home.join("GameLaunchers"),
             ];
             for t in &targets {
-                if t.exists() {
-                    if t.is_dir() {
-                        let _ = std::fs::remove_dir_all(t);
-                    } else {
-                        let _ = std::fs::remove_file(t);
-                    }
-                }
+                remove_path_without_following(t);
             }
         }
     }
@@ -581,20 +588,11 @@ fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
     #[cfg(target_os = "windows")]
     {
         if let Some(appdata) = std::env::var_os("APPDATA").map(PathBuf::from) {
-            let t = appdata.join("com.projectlunar.lunarquest");
-            if t.exists() {
-                let _ = std::fs::remove_dir_all(&t);
-            }
+            remove_path_without_following(&appdata.join("com.projectlunar.lunarquest"));
         }
         if let Some(localappdata) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
-            let t = localappdata.join("LunarQuest");
-            if t.exists() {
-                let _ = std::fs::remove_dir_all(&t);
-            }
-            let t2 = localappdata.join("GameLaunchers");
-            if t2.exists() {
-                let _ = std::fs::remove_dir_all(&t2);
-            }
+            remove_path_without_following(&localappdata.join("LunarQuest"));
+            remove_path_without_following(&localappdata.join("GameLaunchers"));
         }
     }
 
@@ -983,7 +981,15 @@ async fn get_valorant_live_state() -> Result<ValorantLocalLiveState, String> {
     }
 
     let port: u16 = parts[2].parse().map_err(|e| format!("Invalid port in lockfile: {}", e))?;
+    if port == 0 {
+        return Err("Malformed Riot Client lockfile port".to_string());
+    }
+    // The lockfile password is a local API credential. Bound its length and reject control
+    // characters before it is placed into an Authorization header.
     let password = parts[3];
+    if password.is_empty() || password.len() > 128 || password.chars().any(|c| c.is_control()) {
+        return Err("Malformed Riot Client lockfile credentials".to_string());
+    }
 
     // Build HTTP Client accepting local self-signed Riot TLS
     let client = reqwest::Client::builder()
@@ -1004,7 +1010,22 @@ async fn get_valorant_live_state() -> Result<ValorantLocalLiveState, String> {
         return Err(format!("Riot local API HTTP error {}", resp.status()));
     }
 
-    let body: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+    // A local process squatting on the lockfile port must not be able to exhaust memory.
+    const MAX_RIOT_BODY: usize = 4 * 1024 * 1024;
+    if let Some(length) = resp.content_length() {
+        if length as usize > MAX_RIOT_BODY {
+            return Err("Riot local API response exceeds the size limit".to_string());
+        }
+    }
+    let body_bytes = resp
+        .bytes()
+        .await
+        .map_err(|e| format!("Riot local API body error: {}", e))?;
+    if body_bytes.len() > MAX_RIOT_BODY {
+        return Err("Riot local API response exceeds the size limit".to_string());
+    }
+    let body: serde_json::Value =
+        serde_json::from_slice(&body_bytes).map_err(|e| e.to_string())?;
     let presences = body.get("presences").and_then(|p| p.as_array());
 
     // Search for the local user's VALORANT product presence
@@ -1368,6 +1389,17 @@ async fn fetch_active_quests(
     Ok(active_quests::fetch_active_quests(&app_data_dir, force_refresh.unwrap_or(false)).await)
 }
 
+/// Discord app icon hashes are short alphanumeric tokens. Validating before interpolation keeps a
+/// hostile/malformed API response from smuggling a `javascript:` or traversal fragment into a URL
+/// that the UI later loads.
+fn is_icon_hash(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
 #[tauri::command]
 async fn fetch_game_icon_from_discord(app_id: String) -> Result<String, String> {
     let clean_id = app_id.trim();
@@ -1389,12 +1421,12 @@ async fn fetch_game_icon_from_discord(app_id: String) -> Result<String, String> 
         if res.status().is_success() {
             if let Ok(val) = res.json::<serde_json::Value>().await {
                 if let Some(icon) = val.get("icon").and_then(|v| v.as_str()) {
-                    if !icon.is_empty() {
+                    if is_icon_hash(icon) {
                         return Ok(format!("https://cdn.discordapp.com/app-icons/{}/{}.png", clean_id, icon));
                     }
                 }
                 if let Some(bot_avatar) = val.get("bot").and_then(|b| b.get("avatar")).and_then(|a| a.as_str()) {
-                    if !bot_avatar.is_empty() {
+                    if is_icon_hash(bot_avatar) {
                         return Ok(format!("https://cdn.discordapp.com/app-icons/{}/{}.png", clean_id, bot_avatar));
                     }
                 }
@@ -1414,7 +1446,7 @@ async fn fetch_game_icon_from_discord(app_id: String) -> Result<String, String> 
                         });
                         if id_str.as_deref() == Some(clean_id) {
                             if let Some(hash) = item.get("icon_hash").and_then(|v| v.as_str()) {
-                                if !hash.is_empty() {
+                                if is_icon_hash(hash) {
                                     return Ok(format!("https://cdn.discordapp.com/app-icons/{}/{}.png", clean_id, hash));
                                 }
                             }
@@ -1447,6 +1479,12 @@ async fn submit_in_app_report(
         .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
     let _ = std::fs::create_dir_all(&app_data_dir);
     let log_file = app_data_dir.join("dispatched_reports.json");
+    // Refuse a pre-planted symlink so the report log can never be redirected into another file.
+    if let Ok(metadata) = std::fs::symlink_metadata(&log_file) {
+        if metadata.file_type().is_symlink() {
+            return Err("Refusing to write the report log through a symlink.".to_string());
+        }
+    }
 
     let timestamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1906,12 +1944,17 @@ fn parse_import_catalog(text: &str) -> Result<Vec<DetectableGame>, String> {
                 }
             }
         }
-        let Ok(game) = serde_json::from_value::<DetectableGame>(item) else {
+        let Ok(mut game) = serde_json::from_value::<DetectableGame>(item) else {
             continue;
         };
         if game.name.trim().is_empty() && game.id.trim().is_empty() {
             continue;
         }
+        // Hand-imported catalogs bypass the live registry parser, so re-apply the same
+        // traversal/ADS gate here: an imported executable name must never reach the spawn path
+        // with `..`, an absolute prefix, or a `name:stream` suffix.
+        game.executables
+            .retain(|executable| detectable_games::is_safe_executable_name(&executable.name));
         games.push(game);
     }
 
@@ -2404,7 +2447,8 @@ fn get_raw_machine_identifier() -> Result<String, String> {
 
     #[cfg(target_os = "macos")]
     {
-        let output = std::process::Command::new("ioreg")
+        // Absolute path: PATH lookup would let a same-user attacker shadow `ioreg`.
+        let output = std::process::Command::new("/usr/sbin/ioreg")
             .args(["-rd1", "-c", "IOPlatformExpertDevice"])
             .output()
             .map_err(|e| format!("Failed to query platform identifier: {}", e))?;
@@ -2445,13 +2489,16 @@ fn get_raw_machine_identifier() -> Result<String, String> {
 }
 
 #[tauri::command]
-fn generate_hardware_fingerprint(nonce: String) -> Result<String, String> {
+fn generate_hardware_fingerprint(_nonce: String) -> Result<String, String> {
     use sha2::{Digest, Sha256};
     let raw_id = get_raw_machine_identifier()?;
     let mut hasher = Sha256::new();
     hasher.update(raw_id.as_bytes());
     hasher.update(b":lunar_hwid_challenge_salt:");
-    hasher.update(nonce.as_bytes());
+    // The digest is deliberately STABLE across challenges. Mixing a per-challenge nonce into the
+    // hash produced a different value on every acknowledgement, so a hardware ban stored from one
+    // ack could never match the next heartbeat. The nonce parameter remains for wire compatibility
+    // and is intentionally not part of the digest.
     let result = hasher.finalize();
     Ok(format!("{:x}", result))
 }

@@ -35,6 +35,17 @@ const die = (msg) => {
   process.exit(1);
 };
 
+/** Reject values that will be interpolated into a remote shell command. */
+function assertShellSafe(value, label) {
+  if (!value || /[;&|$`"'(){}\[\]<>\n\r\\]/.test(value)) {
+    die(`${label} contains unsupported shell characters: ${JSON.stringify(value)}`);
+  }
+}
+
+assertShellSafe(HOST, "LQ_BUILD_HOST");
+assertShellSafe(WIN_HOME, "LQ_WIN_HOME");
+assertShellSafe(WIN_HOME_WSL, "LQ_WIN_HOME_WSL");
+
 function run(cmd, args, opts = {}) {
   const result = spawnSync(cmd, args, {
     stdio: opts.capture ? ["ignore", "pipe", "pipe"] : "inherit",
@@ -114,6 +125,7 @@ const distros = wslProbe.stdout
   .map((line) => line.trim())
   .filter(Boolean);
 const distro = WSL_DISTRO || distros[0];
+assertShellSafe(distro, "WSL distro");
 log(`WSL distro: ${distro}`);
 
 // ---------------------------------------------------------------------------

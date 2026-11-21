@@ -44,6 +44,11 @@ pub struct ActiveGameRecord {
 static ACTIVE_GAMES: once_cell::sync::Lazy<Mutex<Vec<ActiveGameRecord>>> =
     once_cell::sync::Lazy::new(|| Mutex::new(Vec::new()));
 
+/// Serialises the launch decision. Without it, two concurrent `launch_emulated_game` invocations
+/// can both pass the active-session ceiling before either inserts its record.
+static SPAWN_GATE: once_cell::sync::Lazy<Mutex<()>> =
+    once_cell::sync::Lazy::new(|| Mutex::new(()));
+
 /// Never allow more than this many concurrent emulated runner sessions.
 const MAX_ACTIVE_SESSIONS: usize = 8;
 
@@ -255,6 +260,10 @@ fn constant_time_eq(a: &str, b: &str) -> bool {
 /// swapped in by another local process. Returns the verified bytes so the caller can write exactly
 /// what was hashed (closing the verify→copy→spawn TOCTOU window). SHA-256 is embedded at build time
 /// by `build.rs`.
+///
+/// Fails CLOSED: an absent, malformed, or empty embedded digest is a hard error. Previously a
+/// build that could not read the resource produced an empty constant and integrity verification
+/// was skipped entirely, so any binary placed at the resource path would be spawned.
 fn load_verified_runner(path: &Path) -> Result<Vec<u8>, String> {
     let metadata = fs::symlink_metadata(path)
         .map_err(|e| format!("Runner binary is missing or unreadable ({:?}): {}", path, e))?;
@@ -274,21 +283,27 @@ fn load_verified_runner(path: &Path) -> Result<Vec<u8>, String> {
         return Err("Security Policy Violation: runner binary is empty.".to_string());
     }
 
+    let expected = expected_runner_hash();
+    if expected.len() != 64 || !expected.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(
+            "Security Policy Violation: this build has no embedded runner digest, so binary \
+             integrity cannot be proven. Rebuild with the runner resources staged."
+                .to_string(),
+        );
+    }
+
     let bytes = fs::read(path)
         .map_err(|e| format!("Failed to read runner binary for verification: {}", e))?;
 
-    let expected = expected_runner_hash();
-    if !expected.is_empty() {
-        use sha2::{Digest, Sha256};
-        let mut hasher = Sha256::new();
-        hasher.update(&bytes);
-        let actual = format!("{:x}", hasher.finalize());
-        if !constant_time_eq(&actual, expected) {
-            return Err(
-                "Security Policy Violation: runner binary failed integrity verification (SHA-256 mismatch)."
-                    .to_string(),
-            );
-        }
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(&bytes);
+    let actual = format!("{:x}", hasher.finalize());
+    if !constant_time_eq(&actual, expected) {
+        return Err(
+            "Security Policy Violation: runner binary failed integrity verification (SHA-256 mismatch)."
+                .to_string(),
+        );
     }
     Ok(bytes)
 }
@@ -368,6 +383,23 @@ fn safe_write_binary(root: &Path, source_bytes: &[u8], target: &Path) -> Result<
     }
     fs::write(target, source_bytes)
         .map_err(|e| format!("Failed to write runner to {:?}: {}", target, e))?;
+    ensure_canonical_within(root, target)
+}
+
+/// Write a small generated file (for example `Info.plist`) inside the jail. `fs::write` follows
+/// symlinks, so a pre-created link would redirect the write outside the sandbox; reject that.
+fn safe_write_file(root: &Path, contents: &str, target: &Path) -> Result<(), String> {
+    ensure_no_symlink_between(root, target)?;
+    if let Ok(metadata) = fs::symlink_metadata(target) {
+        if metadata.file_type().is_symlink() {
+            return Err(format!(
+                "Security Policy Violation: refusing to write through symlink at {:?}.",
+                target
+            ));
+        }
+    }
+    fs::write(target, contents)
+        .map_err(|e| format!("Failed to write {:?}: {}", target, e))?;
     ensure_canonical_within(root, target)
 }
 
@@ -507,6 +539,11 @@ pub fn spawn_game_emulation(
     handle: &AppHandle,
     config: GameLaunchConfig,
 ) -> Result<ActiveGameRecord, String> {
+    // Hold the launch gate across the count check, integrity verification, and process creation.
+    let _spawn_guard = SPAWN_GATE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
     // The game name is only ever used for display (window title / plist metadata); strip
     // control characters and cap it so it cannot break out of an argument or XML document.
     let safe_game_name = sanitize_spawn_arg(&config.game_name);
@@ -660,12 +697,12 @@ pub fn spawn_game_emulation(
             app_id = config.app_id
         );
 
-        fs::write(bundle_path.join("Contents/Info.plist"), info_plist_content)
-            .map_err(|e| format!("Failed to write Info.plist: {}", e))?;
+            safe_write_file(&games_dir, &info_plist_content, &bundle_path.join("Contents/Info.plist"))?;
 
         // Spawn the bundle binary directly to guarantee long-lived process PID
         // that matches the CFBundleExecutable and stays alive for the entire quest session.
         let mut cmd = std::process::Command::new(&dst_binary);
+        cmd.current_dir(&target_dir);
         apply_runner_metadata(&mut cmd, &safe_game_name, &clean_exec, config.duration_seconds);
 
         let child = cmd
@@ -709,7 +746,8 @@ pub fn spawn_game_emulation(
         let child = cmd
             .spawn()
             .map_err(|e| format!("Failed to spawn Windows process: {}", e))?;
-        attach_kill_on_close_job(&child)?;
+        let mut child = child;
+        attach_kill_on_close_job(&mut child)?;
         let runner_pid = child.id();
 
         let record = ActiveGameRecord {
@@ -775,7 +813,7 @@ pub fn spawn_game_emulation(
 /// kept alive for the lifetime of the app, so if LunarQuest exits or crashes the OS closes the
 /// handle and terminates the runner — no orphaned emulated-game processes.
 #[cfg(windows)]
-fn attach_kill_on_close_job(child: &std::process::Child) -> Result<(), String> {
+fn attach_kill_on_close_job(child: &mut std::process::Child) -> Result<(), String> {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::System::JobObjects::{
         AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
@@ -786,10 +824,21 @@ fn attach_kill_on_close_job(child: &std::process::Child) -> Result<(), String> {
     static JOB_HANDLES: once_cell::sync::Lazy<Mutex<Vec<isize>>> =
         once_cell::sync::Lazy::new(|| Mutex::new(Vec::new()));
 
+    // If any step fails, the child must not survive unmanaged: kill and reap it, close the job
+    // handle, and report the failure. A silently leaked child is an orphaned fake game process.
+    fn abort_spawn(child: &mut std::process::Child, job: isize, message: &str) -> Result<(), String> {
+        unsafe {
+            windows_sys::Win32::Foundation::CloseHandle(job);
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+        Err(message.to_string())
+    }
+
     unsafe {
         let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
         if job == 0 {
-            return Err("Failed to create runner job object.".to_string());
+            return abort_spawn(child, job, "Failed to create runner job object.");
         }
 
         let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
@@ -801,12 +850,12 @@ fn attach_kill_on_close_job(child: &std::process::Child) -> Result<(), String> {
             std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
         );
         if configured == 0 {
-            return Err("Failed to configure runner job object.".to_string());
+            return abort_spawn(child, job, "Failed to configure runner job object.");
         }
 
         let process = child.as_raw_handle() as isize;
         if AssignProcessToJobObject(job, process) == 0 {
-            return Err("Failed to assign runner to job object.".to_string());
+            return abort_spawn(child, job, "Failed to assign runner to job object.");
         }
 
         JOB_HANDLES
@@ -853,7 +902,14 @@ fn terminate_pid(pid: u32) {
 
     #[cfg(windows)]
     {
-        let _ = std::process::Command::new("taskkill")
+        // Never resolve `taskkill` through PATH: use the absolute System32 binary so a shim in a
+        // user-writable directory cannot be executed instead. The PID is numeric, so no argument
+        // injection is possible.
+        let system_root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".to_string());
+        let taskkill = std::path::Path::new(&system_root)
+            .join("System32")
+            .join("taskkill.exe");
+        let _ = std::process::Command::new(taskkill)
             .args(["/F", "/PID", &pid.to_string()])
             .output();
     }
@@ -864,6 +920,13 @@ fn terminate_pid(pid: u32) {
 /// match and kill unrelated user processes.
 #[cfg(unix)]
 fn pkill_under_path(path: &Path) {
+    // Resolve pkill to a fixed system path; PATH lookup would allow a same-user binary shadow.
+    let pkill = ["/usr/bin/pkill", "/bin/pkill"]
+        .iter()
+        .find(|candidate| std::path::Path::new(candidate).is_file());
+    let Some(pkill) = pkill else {
+        return;
+    };
     let raw = path.to_string_lossy();
     let mut pattern = String::with_capacity(raw.len() * 2);
     for ch in raw.chars() {
@@ -874,7 +937,7 @@ fn pkill_under_path(path: &Path) {
             pattern.push(ch);
         }
     }
-    let _ = std::process::Command::new("pkill")
+    let _ = std::process::Command::new(pkill)
         .arg("-f")
         .arg(&pattern)
         .output();
@@ -918,10 +981,19 @@ fn kill_sandbox_processes(sandboxes: &[PathBuf]) {
 }
 
 fn is_record_match(record: &ActiveGameRecord, exec_name: &str, clean_filename: &str) -> bool {
-    record.exec_name == exec_name
+    if record.exec_name == exec_name
         || record.exec_name == clean_filename
         || record.game_name == exec_name
-        || record.bundle_path.contains(clean_filename)
+    {
+        return true;
+    }
+    // Only the final path component is compared. The previous `bundle_path.contains(...)` check
+    // let a one-character name match an unrelated session on another game.
+    Path::new(&record.bundle_path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .map(|name| name.eq_ignore_ascii_case(clean_filename))
+        .unwrap_or(false)
 }
 
 /// Delete a sandbox folder only when it is provably the canonical `<sandbox_root>/<app_id>`
@@ -1094,5 +1166,91 @@ mod tests {
         assert!(!is_anti_cheat_protected_executable("Warframe.x64.exe"));
         assert!(!is_anti_cheat_protected_executable("Cyberpunk2077.exe"));
         assert!(!is_anti_cheat_protected_executable("ZenlessZoneZero.exe"));
+    }
+
+    #[test]
+    fn sanitize_filename_rejects_traversal_and_windows_devices() {
+        assert_eq!(sanitize_filename(".."), "game_binary");
+        assert_eq!(sanitize_filename("."), "game_binary");
+        assert_eq!(sanitize_filename("../../evil.exe"), "game_binary");
+        assert_eq!(sanitize_filename("..\\..\\evil.exe"), "game_binary");
+        assert_eq!(sanitize_filename(""), "game_binary");
+        assert_eq!(sanitize_filename("   "), "game_binary");
+        assert_eq!(sanitize_filename("CON"), "game_binary");
+        assert_eq!(sanitize_filename("CON.txt"), "game_binary");
+        assert_eq!(sanitize_filename("nul.exe"), "game_binary");
+        assert_eq!(sanitize_filename("LPT1"), "game_binary");
+        assert_eq!(sanitize_filename("COM9.log"), "game_binary");
+        assert_eq!(sanitize_filename("normal.exe"), "normal.exe");
+        assert_eq!(sanitize_filename("game:stream.exe"), "game_stream.exe");
+    }
+
+    #[test]
+    fn parse_executable_path_cannot_escape_the_sandbox() {
+        for raw in [
+            "../../evil.exe",
+            "..\\..\\evil.exe",
+            "/etc/passwd",
+            "C:\\Windows\\System32\\cmd.exe",
+            "a/../../../b.exe",
+        ] {
+            let (subpath, filename) = parse_executable_path(raw);
+            assert!(!has_forbidden_component(&subpath), "traversal survived for {raw}");
+            assert!(!filename.contains(".."), "filename traversal survived for {raw}");
+            assert!(!filename.starts_with('/') && !filename.starts_with('\\'));
+            assert!(!filename.contains('\0'));
+        }
+    }
+
+    #[test]
+    fn session_matching_is_exact_and_never_substring() {
+        let record = ActiveGameRecord {
+            app_id: 12345678901234567,
+            game_name: "Delta Force".to_string(),
+            exec_name: "deltaforceclient.exe".to_string(),
+            bundle_path: "/tmp/GameLaunchers/12345678901234567/deltaforceclient.exe".to_string(),
+            launched_at: 0,
+            runner_pid: 4242,
+            duration_seconds: 900,
+            sandbox_dir: std::path::PathBuf::from("/tmp/GameLaunchers/12345678901234567"),
+        };
+        assert!(is_record_match(&record, "deltaforceclient.exe", "deltaforceclient.exe"));
+        assert!(is_record_match(&record, "Delta Force", "x"));
+        assert!(!is_record_match(&record, "a", "a"));
+        assert!(!is_record_match(&record, "12345678901234567", "12345678901234567"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn runner_loader_rejects_a_symlinked_resource() {
+        use std::os::unix::fs::symlink;
+        let dir = std::env::temp_dir().join(format!("lq-runner-symlink-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create probe dir");
+        let real = dir.join("real.bin");
+        std::fs::write(&real, b"not-a-real-runner").expect("write probe file");
+        let link = dir.join("link.bin");
+        symlink(&real, &link).expect("create symlink");
+        let error = load_verified_runner(&link).expect_err("symlinked runner must be rejected");
+        assert!(error.contains("symlink"), "unexpected error: {error}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn sandbox_writer_refuses_a_symlinked_target() {
+        use std::os::unix::fs::symlink;
+        let dir = std::env::temp_dir().join(format!("lq-write-symlink-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root = dir.join("root");
+        std::fs::create_dir_all(&root).expect("create sandbox root");
+        let outside = dir.join("outside.txt");
+        std::fs::write(&outside, b"untouched").expect("write outside file");
+        let target = root.join("runner.bin");
+        symlink(&outside, &target).expect("create target symlink");
+        let error = safe_write_binary(&root, b"payload", &target).expect_err("symlink must be refused");
+        assert!(error.contains("symlink"), "unexpected error: {error}");
+        assert_eq!(std::fs::read(&outside).expect("read outside"), b"untouched");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

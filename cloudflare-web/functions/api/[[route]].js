@@ -15,6 +15,16 @@ const ALLOWED_ORIGINS = [
   "https://ipc.localhost",
 ];
 
+async function matchesHandleFilter(db, candidate) {
+  const lowered = String(candidate || "").toLowerCase();
+  if (!lowered) return false;
+  const rows = await db.prepare("SELECT pattern FROM content_filters WHERE kind = 'handle'").all();
+  return (rows.results || []).some((row) => {
+    const pattern = String(row.pattern || "").toLowerCase().trim();
+    return Boolean(pattern) && lowered.includes(pattern);
+  });
+}
+
 const ADMIN_SESSION_COOKIE = "__Host-lq_admin_sess";
 const ADMIN_CSRF_COOKIE = "__Host-lq_admin_csrf";
 const ADMIN_SESSION_VERSION = 2;
@@ -126,21 +136,16 @@ const ACTIVE_QUESTS = [
   },
 ];
 
+/**
+ * Exact-match CORS allowlist. Anything else returns `null` and the request is rejected.
+ *
+ * Deliberately NO suffix/substring matching: `origin.includes("localhost")` matched
+ * `https://evil-localhost.example`, and `origin.endsWith(".pages.dev")` matched every
+ * unrelated Pages tenant. Both let a hostile site reach the API with an allowlisted origin.
+ */
 function getAllowedOrigin(origin) {
-  if (!origin) return "*";
-  if (ALLOWED_ORIGINS.includes(origin)) return origin;
-  if (
-    origin.startsWith("chrome-extension://") ||
-    origin.startsWith("tauri://") ||
-    origin.startsWith("http://tauri.") ||
-    origin.startsWith("https://tauri.")
-  ) {
-    return origin;
-  }
-  if (origin.includes("localhost") || origin.includes("127.0.0.1") || origin.endsWith(".pages.dev")) {
-    return origin;
-  }
-  return "*";
+  if (!origin) return null;
+  return ALLOWED_ORIGINS.includes(origin) ? origin : null;
 }
 
 function isAdminHost(hostname, env) {
@@ -157,12 +162,14 @@ function isStrictSameOriginRequest(request, url) {
 }
 
 function corsHeaders(origin) {
-  const allowed = getAllowedOrigin(origin) || "*";
+  const allowed = getAllowedOrigin(origin);
+  if (!allowed) return {};
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, X-CSRF-Token, Authorization",
+    "Access-Control-Allow-Headers": "Content-Type, X-CSRF-Token, X-Admin-CSRF",
     "Access-Control-Max-Age": "86400",
+    "Vary": "Origin",
   };
 }
 
@@ -175,6 +182,9 @@ function jsonResponse(payload, status, origin, extraHeaders = {}) {
     "X-Robots-Tag": "noindex, nofollow",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
     ...corsHeaders(origin),
   });
   for (const [key, value] of Object.entries(extraHeaders)) {
@@ -229,24 +239,53 @@ async function getLeaderboardStatus(db) {
   }
 }
 
-async function checkRateLimit(db, ipHash, scope, limit, windowSeconds) {
-  const bucket = Math.floor(Date.now() / 1000 / windowSeconds);
-  const key = `${ipHash}:${scope}:${bucket}`;
+async function consumeRateLimit(db, key, amount, limit, windowSeconds, bucket) {
+  // Opportunistic garbage collection: one in every 64 window buckets clears rows that can
+  // no longer influence any decision, so `rate_limits` cannot grow without bound.
+  if (bucket % 64 === 0) {
+    try {
+      await db.prepare("DELETE FROM rate_limits WHERE window_start < ?").bind(bucket - 2).run();
+    } catch {
+      // Cleanup is best-effort; never fail an ingestion because of it.
+    }
+  }
   const row = await db
     .prepare(
-      "INSERT INTO rate_limits (rate_key, window_start, count) VALUES (?, ?, 1) ON CONFLICT(rate_key) DO UPDATE SET count = count + 1 RETURNING count"
+      "INSERT INTO rate_limits (rate_key, window_start, count) VALUES (?, ?, ?) ON CONFLICT(rate_key) DO UPDATE SET count = count + ? RETURNING count"
     )
-    .bind(key, bucket)
+    .bind(key, bucket, amount, amount)
     .first();
   return Number(row?.count || 0) <= limit;
 }
 
+async function checkRateLimit(db, ipHash, scope, limit, windowSeconds) {
+  const bucket = Math.floor(Date.now() / 1000 / windowSeconds);
+  return consumeRateLimit(db, `${ipHash}:${scope}:${bucket}`, 1, limit, windowSeconds, bucket);
+}
+
+/**
+ * Weighted rolling cap. `amount` is a unit of work (events, orbs, minutes) so a single
+ * source cannot farm many synthetic identities past a per-network ceiling.
+ */
+async function checkWeightedLimit(db, ipHash, scope, amount, limit, windowSeconds) {
+  const safeAmount = Math.max(0, Math.round(Number(amount) || 0));
+  if (safeAmount === 0) return true;
+  const bucket = Math.floor(Date.now() / 1000 / windowSeconds);
+  return consumeRateLimit(db, `${ipHash}:${scope}:${bucket}`, safeAmount, limit, windowSeconds, bucket);
+}
+
+/**
+ * The only trusted client address is Cloudflare's `CF-Connecting-IP`. `X-Forwarded-For`
+ * and `X-Real-IP` are attacker-controlled request headers: trusting them let a client
+ * rotate a fake address per request to defeat rate limits and the admin login lockout.
+ */
 function getClientIp(request) {
-  return (
-    request.headers.get("cf-connecting-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown"
-  );
+  const candidate = (request.headers.get("cf-connecting-ip") || "").trim();
+  // IPv4/IPv6 literal only — reject commas, spaces, and arbitrary junk.
+  if (candidate && candidate.length <= 64 && /^[0-9a-fA-F:.]+$/.test(candidate)) {
+    return candidate;
+  }
+  return "unknown";
 }
 
 /**
@@ -324,6 +363,26 @@ function jsonTooDeep(value) {
   return false;
 }
 
+/**
+ * Prototype-pollution immunity. `JSON.parse` stores `__proto__` as an own property, so a later
+ * naive merge/copy could rewrite an object prototype. No route merges payloads today; rejecting
+ * the keys outright keeps that invariant even if a future handler does.
+ */
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function jsonHasForbiddenKey(value) {
+  const stack = [value];
+  while (stack.length) {
+    const node = stack.pop();
+    if (!node || typeof node !== "object") continue;
+    for (const key of Object.keys(node)) {
+      if (FORBIDDEN_KEYS.has(key)) return true;
+      stack.push(node[key]);
+    }
+  }
+  return false;
+}
+
 async function readShieldedJson(request, maxLength = 16384) {
   const contentType = (request.headers.get("content-type") || "").toLowerCase();
   if (!contentType.includes("application/json")) {
@@ -333,18 +392,28 @@ async function readShieldedJson(request, maxLength = 16384) {
   if (contentLength > maxLength) {
     return { status: 413, error: "Payload exceeds size limit." };
   }
-  const text = await request.text();
+  let text;
+  try {
+    text = await request.text();
+  } catch {
+    return { status: 400, error: "Request body could not be read." };
+  }
   if (text.length > maxLength) {
     return { status: 413, error: "Payload exceeds size limit." };
   }
   let payload;
   try {
+    // JSON.parse can throw SyntaxError for malformed input and RangeError for pathological
+    // nesting; both are client errors, never a 500.
     payload = JSON.parse(text);
   } catch {
     return { status: 400, error: "Invalid JSON body." };
   }
   if (jsonTooDeep(payload)) {
     return { status: 400, error: "JSON nesting exceeds limit." };
+  }
+  if (jsonHasForbiddenKey(payload)) {
+    return { status: 400, error: "Payload rejected: reserved object keys." };
   }
   if (CREDENTIAL_PATTERNS.some((pattern) => pattern.test(text)) || findCredentialKey(payload)) {
     return {
@@ -490,7 +559,9 @@ async function createAdminSession(signingKey, uaHash, epoch) {
 
 async function verifyAdminSession(token, signingKey, uaHash, epoch) {
   if (!token || !signingKey || token.length > 2048) return null;
-  const [payload, providedSignature] = token.split(".");
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [payload, providedSignature] = parts;
   if (!payload || !providedSignature) return null;
 
   const key = await crypto.subtle.importKey(
@@ -500,11 +571,17 @@ async function verifyAdminSession(token, signingKey, uaHash, epoch) {
     false,
     ["verify"]
   );
-  const signatureBytes = Uint8Array.from(
-    atob(providedSignature.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (providedSignature.length % 4)) % 4)),
-    (character) => character.charCodeAt(0)
-  );
-  const valid = await crypto.subtle.verify("HMAC", key, signatureBytes, new TextEncoder().encode(payload));
+  let valid = false;
+  try {
+    // atob throws on malformed base64; a garbage cookie must be a 401, never a 500.
+    const signatureBytes = Uint8Array.from(
+      atob(providedSignature.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (providedSignature.length % 4)) % 4)),
+      (character) => character.charCodeAt(0)
+    );
+    valid = await crypto.subtle.verify("HMAC", key, signatureBytes, new TextEncoder().encode(payload));
+  } catch {
+    return null;
+  }
   if (!valid) return null;
 
   try {
@@ -544,6 +621,40 @@ async function verifyAdminSessionForRequest(token, env, request, db) {
   if (!Number.isFinite(created) || now - created > ADMIN_SESSION_TTL_SECONDS * 1000) return null;
   await db.prepare("UPDATE admin_sessions SET last_seen = ? WHERE id = ?").bind(new Date(now).toISOString(), parsed.nonce).run();
   return parsed;
+}
+
+/**
+ * Public leaderboard projection.
+ *
+ * `community_users.id` is `usr_` + the first 24 hex characters of the salted device hash, so
+ * publishing it leaked 96 bits of a persistent device identifier. The public row now carries a
+ * separately domain-separated opaque id that cannot be correlated with the device hash, the ban
+ * hash, or the hardware hash — even by another leaderboard reader.
+ */
+async function publicLeaderboardRow(row, pepper) {
+  if (!row || typeof row !== "object") return null;
+  let publicId = "";
+  if (typeof row.id === "string" && row.id) {
+    const digest = await sha256Hex(`public-leaderboard:${row.id}:${pepper || ""}`);
+    publicId = `lq_${digest.slice(0, 24)}`;
+  }
+  return {
+    id: publicId,
+    display_name: cleanText(row.display_name || row.username || "", 24) || "Runner",
+    username: cleanUsername(row.username || ""),
+    platform: cleanText(row.platform, 32) || "Desktop",
+    total_quests: toInteger(row.total_quests, 0, 10_000_000, 0),
+    total_minutes: toInteger(row.total_minutes, 0, 100_000_000, 0),
+    total_orbs: toInteger(row.total_orbs, 0, 1_000_000_000, 0),
+    favorite_game: cleanText(row.favorite_game, 64) || "General Quests",
+    last_active_at: cleanText(row.last_active_at, 40),
+    active_days: toInteger(row.active_days, 0, 1_000_000, 0),
+  };
+}
+
+async function projectLeaderboard(rows, pepper) {
+  const projected = await Promise.all((Array.isArray(rows) ? rows : []).map((row) => publicLeaderboardRow(row, pepper)));
+  return projected.filter(Boolean);
 }
 
 async function getAdminLoginAttempt(db, ipHash) {
@@ -738,11 +849,14 @@ export async function onRequest(context) {
 
       const rawPassword = String(body?.password || "");
       const password = rawPassword.trim();
+      // Only derive a second PBKDF2 key when trimming actually changed the input; identical
+      // inputs doubled the CPU cost of every failed login (a cheap amplification vector).
       const valid =
         password.length > 0 &&
         password.length <= 200 &&
         ((await verifyAdminPassword(password, env.ADMIN_PASSWORD_HASH, env.ADMIN_PASSWORD_SALT)) ||
-         (await verifyAdminPassword(rawPassword, env.ADMIN_PASSWORD_HASH, env.ADMIN_PASSWORD_SALT)));
+          (password !== rawPassword &&
+            (await verifyAdminPassword(rawPassword, env.ADMIN_PASSWORD_HASH, env.ADMIN_PASSWORD_SALT))));
       if (!valid) {
         const failures = await recordAdminLoginFailure(db, ipHash);
         if (failures >= ADMIN_LOGIN_MAX_FAILURES) {
@@ -877,12 +991,11 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
 
-      const contentType = request.headers.get("content-type") || "";
-      if (!contentType.includes("application/json")) {
-        return jsonResponse({ success: false, error: "Invalid request." }, 415, origin);
+      const shielded = await readShieldedJson(request, 4096);
+      if (shielded.error) {
+        return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
       }
-
-      const body = await request.json();
+      const body = shielded.payload;
       const nextStatus = body?.status === "live" ? "live" : body?.status === "in_build" ? "in_build" : "";
       if (!nextStatus) {
         return jsonResponse({ success: false, error: "Invalid status." }, 400, origin);
@@ -904,12 +1017,11 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
 
-      const contentType = request.headers.get("content-type") || "";
-      if (!contentType.includes("application/json")) {
-        return jsonResponse({ success: false, error: "Invalid request." }, 415, origin);
+      const shielded = await readShieldedJson(request, 2048);
+      if (shielded.error) {
+        return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
       }
-
-      const body = await request.json();
+      const body = shielded.payload;
       const userId = cleanText(body?.userId, 64);
       if (!/^usr_[a-f0-9]{24}$/.test(userId)) {
         return jsonResponse({ success: false, error: "Invalid record." }, 400, origin);
@@ -942,11 +1054,11 @@ export async function onRequest(context) {
       if (!isStrictSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
-      const contentType = request.headers.get("content-type") || "";
-      if (!contentType.includes("application/json")) {
-        return jsonResponse({ success: false, error: "Invalid request." }, 415, origin);
+      const shielded = await readShieldedJson(request, 8192);
+      if (shielded.error) {
+        return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
       }
-      const body = await request.json();
+      const body = shielded.payload;
       const status = String(body?.status || "");
       const ids = Array.isArray(body?.ids) ? body.ids : body?.id ? [body.id] : [];
       if (!SUPPORT_STATUSES.has(status) || ids.length < 1 || ids.length > 50) {
@@ -971,11 +1083,11 @@ export async function onRequest(context) {
       if (!isStrictSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
-      const contentType = request.headers.get("content-type") || "";
-      if (!contentType.includes("application/json")) {
-        return jsonResponse({ success: false, error: "Invalid request." }, 415, origin);
+      const shielded = await readShieldedJson(request, 8192);
+      if (shielded.error) {
+        return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
       }
-      const body = await request.json();
+      const body = shielded.payload;
       const ids = Array.isArray(body?.ids) ? body.ids : body?.id ? [body.id] : [];
       const cleanIds = ids
         .map((id) => cleanText(id, 64))
@@ -1014,11 +1126,11 @@ export async function onRequest(context) {
       if (!isStrictSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
-      const contentType = request.headers.get("content-type") || "";
-      if (!contentType.includes("application/json")) {
-        return jsonResponse({ success: false, error: "Invalid request." }, 415, origin);
+      const shielded = await readShieldedJson(request, 2048);
+      if (shielded.error) {
+        return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
       }
-      const body = await request.json();
+      const body = shielded.payload;
       const userId = cleanText(body?.userId, 64);
       const action = String(body?.action || "");
       const reason = cleanText(body?.reason, 180);
@@ -1111,11 +1223,11 @@ export async function onRequest(context) {
       if (!isStrictSameOriginRequest(request, url) || !requireCsrf(request)) {
         return jsonResponse({ success: false, error: "Request rejected." }, 403, origin);
       }
-      const contentType = request.headers.get("content-type") || "";
-      if (!contentType.includes("application/json")) {
-        return jsonResponse({ success: false, error: "Invalid request." }, 415, origin);
+      const shielded = await readShieldedJson(request, 2048);
+      if (shielded.error) {
+        return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
       }
-      const body = await request.json();
+      const body = shielded.payload;
       const appVersion = cleanText(body?.appVersion, 20);
       const installerVersion = cleanText(body?.installerVersion, 20);
       const channel = cleanText(body?.channel, 16);
@@ -1272,7 +1384,7 @@ export async function onRequest(context) {
           leaderboardStatus,
           window: windowDays ? `${windowDays}d` : "all",
           count: result.results?.length || 0,
-          users: result.results || [],
+          users: await projectLeaderboard(result.results, env.HASH_PEPPER),
         },
         200,
         origin
@@ -1304,12 +1416,8 @@ export async function onRequest(context) {
       }
 
       // Check content filters
-      const filterRows = await db.prepare("SELECT pattern FROM content_filters WHERE kind = 'handle'").all();
-      const patterns = (filterRows.results || []).map((r) => String(r.pattern || "").toLowerCase());
-      for (const pat of patterns) {
-        if (pat && candidate.includes(pat)) {
-          return jsonResponse({ available: false, reason: "Username contains restricted or reserved terms." }, 200, origin);
-        }
+      if (await matchesHandleFilter(db, candidate)) {
+        return jsonResponse({ available: false, reason: "Username contains restricted or reserved terms." }, 200, origin);
       }
 
       // Check uniqueness in D1
@@ -1370,12 +1478,8 @@ export async function onRequest(context) {
       }
 
       // Check content filters
-      const filterRows = await db.prepare("SELECT pattern FROM content_filters WHERE kind = 'handle'").all();
-      const patterns = (filterRows.results || []).map((r) => String(r.pattern || "").toLowerCase());
-      for (const pat of patterns) {
-        if (pat && candidate.includes(pat)) {
-          return jsonResponse({ success: false, error: "Username contains restricted or reserved terms." }, 400, origin);
-        }
+      if (await matchesHandleFilter(db, candidate)) {
+        return jsonResponse({ success: false, error: "Username contains restricted or reserved terms." }, 400, origin);
       }
 
       // Check collision
@@ -1394,13 +1498,17 @@ export async function onRequest(context) {
           .bind(candidate, candidate, userId)
           .run();
       } else {
+        // The row is created without binding an erasure hash. If we stored the caller's hash
+        // here, anyone who learned a device id could pre-register it with their own erasure
+        // token and permanently lock the real owner out of renaming or erasing the record.
+        // The genuine owner's first heartbeat binds their own token instead.
         await db
           .prepare(
             `INSERT INTO community_users
               (id, device_hash, erasure_hash, username, display_name, platform, client_version, total_quests, total_minutes, total_orbs, favorite_game, opt_in_at, last_active_at)
-             VALUES (?, ?, ?, ?, ?, 'Desktop', 'unknown', 0, 0, 0, 'General Quests', ?, ?)`
+             VALUES (?, ?, '', ?, ?, 'Desktop', 'unknown', 0, 0, 0, 'General Quests', ?, ?)`
           )
-          .bind(userId, deviceHash, erasureHash, candidate, candidate, now, now)
+          .bind(userId, deviceHash, candidate, candidate, now, now)
           .run();
       }
 
@@ -1427,7 +1535,9 @@ export async function onRequest(context) {
       const deviceId = cleanText(payload?.deviceId, 128);
       const hwidHash = cleanText(payload?.hwidHash, 128);
 
-      if (deviceId.length < 16 || !hwidHash) {
+      // A hardware hash is always lowercase SHA-256 hex. Anything else is junk that would
+      // pollute the ban table and could never match a real machine.
+      if (deviceId.length < 16 || !/^[a-f0-9]{64}$/.test(hwidHash)) {
         return jsonResponse({ success: false, error: "Invalid challenge acknowledgment." }, 400, origin);
       }
 
@@ -1469,6 +1579,12 @@ export async function onRequest(context) {
     }
 
     if (path === "telemetry/check-ban" && request.method === "POST") {
+      const ipHash = await hashClientIp(request, env);
+      // Without a limit this endpoint is an unauthenticated ban oracle: an attacker could
+      // enumerate device/HWID hashes and learn exactly which ones are sanctioned.
+      if (!(await checkRateLimit(db, ipHash, "check_ban", 30, 60))) {
+        return jsonResponse({ success: false, error: "Too many checks." }, 429, origin);
+      }
       const shielded = await readShieldedJson(request, 2048);
       if (shielded.error) return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
       const payload = shielded.payload;
@@ -1590,7 +1706,10 @@ export async function onRequest(context) {
           .prepare("SELECT id FROM community_users WHERE username = ? COLLATE NOCASE")
           .bind(requestedUsername)
           .first();
-        if (!collision || collision.id === userId) {
+        // The heartbeat is a second write path for a handle; applying the same impersonation /
+        // reserved-word filters here closes the bypass where a client skipped /username/update.
+        const filtered = await matchesHandleFilter(db, requestedUsername);
+        if (!filtered && (!collision || collision.id === userId)) {
           finalUsername = requestedUsername;
         }
       }
@@ -1765,6 +1884,26 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Submission exceeds daily integrity limits." }, 429, origin);
       }
 
+      // Per-network ceilings. Per-device caps alone do not stop a single attacker from minting
+      // unlimited synthetic device ids and farming them from one host; these bounds are shared
+      // by every identity behind the same network and are generous enough for real households.
+      const networkWithinBudget =
+        (await checkWeightedLimit(db, networkHash, "net_events_1h", 1, 24, 3600)) &&
+        (await checkWeightedLimit(db, networkHash, "net_events_24h", 1, 240, 86400)) &&
+        (await checkWeightedLimit(db, networkHash, "net_orbs_24h", orbsEarned, 120_000, 86400)) &&
+        (await checkWeightedLimit(db, networkHash, "net_minutes_24h", durationMinutes, 3600, 86400));
+      if (!networkWithinBudget) {
+        await addAbuseFlag(db, {
+          userId,
+          deviceHash,
+          networkHash,
+          kind: "network-cap",
+          detail: `network ceiling reached (orbs=${orbsEarned} minutes=${durationMinutes})`,
+          risk: 90,
+        });
+        return jsonResponse({ success: false, error: "Submission exceeds network integrity limits." }, 429, origin);
+      }
+
       try {
         await db.batch([
           db
@@ -1836,7 +1975,9 @@ export async function onRequest(context) {
         completed_at: now,
       });
 
-      return jsonResponse({ success: true, message: "Quest recorded.", riskScore: gate.risk }, 201, origin);
+      // Internal risk scoring is an enforcement signal. Returning it to the caller lets an
+      // attacker binary-search the thresholds, so the public response stays neutral.
+      return jsonResponse({ success: true, message: "Quest recorded." }, 201, origin);
     }
 
     if (path === "user/delete" && request.method === "POST") {
@@ -2051,3 +2192,32 @@ export async function onRequest(context) {
     return jsonResponse({ success: false, error: "Edge request failed." }, 500, origin);
   }
 }
+
+/**
+ * Exported strictly for the automated security regression suite
+ * (`cloudflare-web/tests/security.test.mjs`). Nothing in the request path reads this object.
+ * These are the invariants an attacker would need to break; keeping them callable is what makes
+ * the regression suite able to prove they still hold after future refactors.
+ */
+export const __securityInternals = {
+  ALLOWED_ORIGINS,
+  MAX_JSON_DEPTH,
+  getAllowedOrigin,
+  isStrictSameOriginRequest,
+  isAdminHost,
+  matchesHandleFilter,
+  jsonTooDeep,
+  jsonHasForbiddenKey,
+  readShieldedJson,
+  getClientIp,
+  hashClientIp,
+  sha256Hex,
+  cleanText,
+  cleanUsername,
+  toInteger,
+  createAdminSession,
+  verifyAdminSession,
+  publicLeaderboardRow,
+  projectLeaderboard,
+  timingSafeEqual,
+};

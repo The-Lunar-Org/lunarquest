@@ -7,6 +7,11 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import {
+  loadUpdaterPublicKey,
+  verifyMinisignPayload,
+  trustedCommentBindsVersion,
+} from "./minisign-verify.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -120,6 +125,36 @@ for (const file of artifacts) {
   if (!embedded) {
     failures.push(`${name}: embedded version metadata does not match v${version} (renamed stale build?)`);
   }
+}
+
+// Cryptographic signature gate. A `.sig` that merely parses proves nothing about the bytes next
+// to it: this is where a payload regenerated after signing is caught before it is published.
+const signatureWarnings = [];
+const updaterPublicKey = loadUpdaterPublicKey();
+for (const file of artifacts) {
+  const name = path.basename(file);
+  const sigPath = `${file}.sig`;
+  const fileVersion = name.match(/(\d+\.\d+\.\d+)/)?.[1];
+  const isCurrent = fileVersion === version;
+  if (!fs.existsSync(sigPath)) {
+    if (isCurrent) {
+      failures.push(`${name}: missing signature ${name}.sig (v${version} artifacts must be signed)`);
+    }
+    continue;
+  }
+  const checked = verifyMinisignPayload(file, sigPath, updaterPublicKey);
+  if (!checked.ok) {
+    const message = `${name}: signature does not cover the published payload (${checked.error})`;
+    if (isCurrent) failures.push(message);
+    else signatureWarnings.push(message);
+    continue;
+  }
+  if (isCurrent && !trustedCommentBindsVersion(checked.trustedComment, version)) {
+    failures.push(`${name}: signature trusted comment does not bind v${version}`);
+  }
+}
+for (const warning of signatureWarnings) {
+  console.warn(`WARN historical artifact: ${warning}`);
 }
 
 if (requirePrimary) {

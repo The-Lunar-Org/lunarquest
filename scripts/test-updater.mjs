@@ -16,6 +16,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import crypto from "crypto";
+import { loadUpdaterPublicKey, verifyMinisignSignatureText } from "./minisign-verify.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const tauriConf = JSON.parse(fs.readFileSync(path.join(root, "src-tauri/tauri.conf.json"), "utf8"));
@@ -145,6 +146,7 @@ for (const [target, data] of Object.entries(manifest.platforms || {})) {
 
 console.log("\n🔍 [3/4] Validating Local/Remote File Accessibility...");
 const releasesDir = path.join(root, "cloudflare-web/sites/main/releases");
+const updaterPublicKey = loadUpdaterPublicKey();
 
 for (const [target, data] of Object.entries(manifest.platforms || {})) {
   const fileName = path.basename(new URL(data.url).pathname);
@@ -157,13 +159,20 @@ for (const [target, data] of Object.entries(manifest.platforms || {})) {
     } else {
       pass(`[${target}] Local file ${fileName} exists (${(size / (1024 * 1024)).toFixed(2)} MB)`);
     }
+    // The signature in the manifest must cryptographically cover the bytes on disk.
+    const verified = verifyMinisignSignatureText(localPath, data.signature, updaterPublicKey);
+    if (!verified.ok) {
+      fail(`[${target}] ${verified.error}`);
+    } else {
+      pass(`[${target}] Minisign signature verifies against ${fileName}`);
+    }
   } else if (!isUrl) {
     fail(`[${target}] Local file not found in releases directory: ${localPath}`);
   }
 }
 
 console.log("\n🔍 [4/4] Verifying Public Key Alignment...");
-pass(`Public key in tauri.conf.json: ${expectedPubkeyBase64.slice(0, 32)}...`);
+pass(`Updater public key decoded (key id ${updaterPublicKey.keyId.toString("hex")})`);
 
 if (failures.length > 0) {
   console.error(`\n❌ Auto-Updater Test Failed with ${failures.length} error(s):`);

@@ -15,6 +15,7 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { verifyMinisignPayload, verifyMinisignSignatureText, trustedCommentBindsVersion } from "./minisign-verify.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -207,7 +208,25 @@ for (const [target, patterns] of Object.entries(TARGET_ASSET_PATTERNS)) {
     continue;
   }
 
-  // Pre-publish validation passed: valid base64 and minisign header verified
+  // Cryptographic proof that the signature covers THESE bytes. Structural checks alone let a
+  // payload regenerated after signing (or an older signed file copied over a newer name) ship.
+  const payloadCheck = verifyMinisignPayload(
+    path.join(targetDir, binary),
+    path.join(targetDir, `${binary}.sig`)
+  );
+  if (!payloadCheck.ok) {
+    errors.push(
+      `[${target}] FATAL: ${binary}.sig does not cover the published payload (${payloadCheck.error}). ` +
+        `Rebuild and re-sign the ${bareVersion} installer.`
+    );
+    continue;
+  }
+  if (!trustedCommentBindsVersion(payloadCheck.trustedComment, bareVersion)) {
+    errors.push(`[${target}] FATAL: signature trusted comment does not bind version ${bareVersion}`);
+    continue;
+  }
+
+  // Pre-publish validation passed: valid base64, minisign header, and payload signature verified
   platforms[target] = {
     signature: validation.signature,
     url: `${origin}/releases/${binary}`,

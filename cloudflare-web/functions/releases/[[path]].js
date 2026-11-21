@@ -6,30 +6,17 @@
 const INSTALLER = /\.(dmg|exe|msi|deb|rpm|appimage|zip)$/i;
 const MIN_INSTALLER_BYTES = 100_000;
 
-const TARGET_ASSET_PATTERNS = {
-  "darwin-aarch64": ["aarch64.dmg", "arm64.dmg", "macos.dmg"],
-  "darwin-x86_64": ["x64.dmg", "x86_64.dmg", "macos.dmg"],
-  "linux-x86_64": ["amd64.deb", "x86_64.AppImage", ".AppImage"],
-  "windows-x86_64": ["x64-setup.exe", "x86_64-setup.exe", ".exe"],
-};
-
 function semverGt(a, b) {
-  const parse = (v) => v.replace(/^v/, "").split(".").map(Number);
-  const [aMaj, aMin, aPatch] = parse(a);
-  const [bMaj, bMin, bPatch] = parse(b);
-  if (aMaj !== bMaj) return aMaj > bMaj;
-  if (aMin !== bMin) return aMin > bMin;
-  return aPatch > bPatch;
-}
-
-function findAssetPattern(filenames, patterns) {
-  for (const pattern of patterns) {
-    const found = filenames.find(
-      (name) => name.includes(pattern) && !name.endsWith(".sig") && !name.endsWith(".txt")
-    );
-    if (found) return found;
-  }
-  return null;
+  const parse = (value) => {
+    const match = String(value ?? "").trim().replace(/^v/i, "").match(/^(\d+)\.(\d+)\.(\d+)$/);
+    return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
+  };
+  const left = parse(a);
+  const right = parse(b);
+  if (!left || !right) return false;
+  if (left[0] !== right[0]) return left[0] > right[0];
+  if (left[1] !== right[1]) return left[1] > right[1];
+  return left[2] > right[2];
 }
 
 async function synthesizeManifest(origin) {
@@ -53,20 +40,15 @@ async function synthesizeManifest(origin) {
           latestVersion = `v${match[1]}`;
         }
       }
-      for (const [target, patterns] of Object.entries(TARGET_ASSET_PATTERNS)) {
-        const matched = findAssetPattern(files, patterns);
-        if (matched) {
-          platforms[target] = {
-            signature: "",
-            url: `${origin}/releases/${matched}`,
-          };
-        }
-      }
     }
   } catch {
     /* fallback to empty platforms */
   }
 
+  // Fail closed. A synthesized entry can never carry a minisign signature, and advertising an
+  // unsigned target would either be rejected by the updater or, worse, normalise accepting
+  // unsigned manifests. With no platforms the client reports "no update" and stays on its
+  // verified build.
   return {
     version: latestVersion.startsWith("v") ? latestVersion : `v${latestVersion}`,
     notes,

@@ -2,9 +2,33 @@ const numberFormat = new Intl.NumberFormat("en-US");
 
 // One canonical API/D1 deployment for the desktop app, main site, leaderboard, and admin.
 // The same-origin deployment is kept only as a resilient fallback for GET reads.
-const CANONICAL_API_ORIGIN = String(
-  window.LUNARQUEST_API_ORIGIN || "https://lunarquest.pages.dev"
-).replace(/\/$/, "");
+const DEFAULT_API_ORIGIN = "https://lunarquest.pages.dev";
+
+/**
+ * Only a known-good API origin may be injected. Without this check, any script able to set
+ * `window.LUNARQUEST_API_ORIGIN` could redirect leaderboard reads and the erasure request to an
+ * attacker-controlled host (a token/identifier harvester).
+ */
+function resolveApiOrigin(candidate) {
+  if (typeof candidate !== "string") return DEFAULT_API_ORIGIN;
+  const raw = candidate.trim().replace(/\/+$/, "");
+  if (!raw) return DEFAULT_API_ORIGIN;
+  try {
+    const url = new URL(raw);
+    const isLocal =
+      url.protocol === "http:" &&
+      (url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
+      url.port === "8787";
+    const isProduction =
+      url.protocol === "https:" &&
+      (url.hostname === "lunarquest.pages.dev" || url.hostname === "lunarquest-leaderboard.pages.dev");
+    return isLocal || isProduction ? url.origin : DEFAULT_API_ORIGIN;
+  } catch {
+    return DEFAULT_API_ORIGIN;
+  }
+}
+
+const CANONICAL_API_ORIGIN = resolveApiOrigin(window.LUNARQUEST_API_ORIGIN);
 
 const elements = {
   headerStatus: document.getElementById("header-status"),

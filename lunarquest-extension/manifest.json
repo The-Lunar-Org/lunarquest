@@ -7,7 +7,7 @@
     "storage"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';"
+    "extension_pages": "script-src 'self'; object-src 'none'; worker-src 'self'"
   },
   "icons": {
     "32": "icons/icon-32.png",

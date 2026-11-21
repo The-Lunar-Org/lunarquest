@@ -1,23 +1,11 @@
 {
   "version": "1.9.1",
-  "notes": "LunarQuest 1.9.1 anti-cheat safe architecture and clean uninstaller suite release.",
-  "pub_date": "2026-11-20T15:05:00.000Z",
+  "notes": "LunarQuest 1.9.1 desktop companion release.",
+  "pub_date": "2026-11-21T01:13:18.811Z",
   "platforms": {
-    "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaHNpN1RQZXNLS2NCWngxN2thdytodVRlTU56YnVqVGpjU0gzS3BXZXljaUNvUWxueWZwY0Z5UllUaEYzeEthRnpMRkQyc25KVGZob1ExU0t4WnlJdG9SV0JVZmNTT0FFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTc4ODY5CWZpbGU6THVuYXJRdWVzdF8xLjkuMV9hYXJjaDY0LmFwcC50YXIuZ3oJdmVyc2lvbjoxLjkuMQpaT1lHK1VXZFpOVm9pTnRUbitPazRWZzdmN2pTRjVLdGwzYzlHejV1RlpTOUo0dXVxb00rSGh6S2Z1VFVRR2dnUlpYTlNpVGxaOWh5enoxY2JXSGhBQT09Cg==",
-      "url": "https://lunarquest.pages.dev/releases/LunarQuest_1.9.1_aarch64.app.tar.gz"
-    },
-    "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaHNpN1RQZXNLS2R5d2tiYUh5dFhhWkYrV24rUmVtUlRUdGtxdWtZdnhZK2JOOWJPVlAxYUtZcEEwVk1SVWpNQWlnblNqYWh2ZHdlOWFRdUxZek9YemFYdHlVdDFQTVFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTg2NjIyCWZpbGU6THVuYXJRdWVzdF8xLjkuMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MS45LjEKRnFUbVFWU0EvQjR6dGsxUVVnZkdTQ3RVT1B3cTYrYmxKSHRtc0tTK01pTS9jclZKOUhJSnBCdHhLWnFkWUN3RVJHbFdNb2VjVDVtQlc5REZKOHpLQ3c9PQo=",
-      "url": "https://lunarquest.pages.dev/releases/LunarQuest_1.9.1_x64-setup.exe"
-    },
     "linux-x86_64": {
       "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaHNpN1RQZXNLS2ZnT29GcC9hRlV3Mnd5M3dwd0ZhOEpvN05QaSs2MXVjdFlJWkFhK1VINHYvZ1BnaUpDdmpGMTNic3dycnQ3UU1LYzQ4akFSSm5wd081cElEYi83aWdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTg3MDQwCWZpbGU6THVuYXJRdWVzdF8xLjkuMV9hbWQ2NC5kZWIJdmVyc2lvbjoxLjkuMQp4VHl5ZnZpQ3JsQjVOaU9yZVBacXRaY2tiZjl2UkFweHZUT1RJcEdLS29jRmhVK0ordEZ1bW1lZ1llbENmMFcrOHE2Z3RPYXc3YU5TUnAwUFJtY1hBUT09Cg==",
       "url": "https://lunarquest.pages.dev/releases/LunarQuest_1.9.1_amd64.deb"
-    },
-    "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaHNpN1RQZXNLS2NCWngxN2thdytodVRlTU56YnVqVGpjU0gzS3BXZXljaUNvUWxueWZwY0Z5UllUaEYzeEthRnpMRkQyc25KVGZob1ExU0t4WnlJdG9SV0JVZmNTT0FFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTc4ODY5CWZpbGU6THVuYXJRdWVzdF8xLjkuMV9hYXJjaDY0LmFwcC50YXIuZ3oJdmVyc2lvbjoxLjkuMQpaT1lHK1VXZFpOVm9pTnRUbitPazRWZzdmN2pTRjVLdGwzYzlHejV1RlpTOUo0dXVxb00rSGh6S2Z1VFVRR2dnUlpYTlNpVGxaOWh5enoxY2JXSGhBQT09Cg==",
-      "url": "https://lunarquest.pages.dev/releases/LunarQuest_1.9.1_aarch64.app.tar.gz"
     }
   }
 }

@@ -95,6 +95,18 @@ function rewriteMarkdownLinks(html) {
   });
 }
 
+function sanitizeTrustedHtml(html) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<(iframe|object|embed|link|meta|style|form|base|template|svg|math)\b[\s\S]*?(?:<\/\1>|\/?>)/gi, "")
+    .replace(/\s(srcdoc|formaction|action)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/\s(href|src)\s*=\s*(["'])\s*(?:javascript|data|vbscript|file|blob):[^"']*\2/gi, "")
+    .replace(/\s(href|src)\s*=\s*(?:javascript|data|vbscript|file|blob):[^\s>]*/gi, "")
+    .replace(/\son\w+\s*=\s*"[^"]*"/gi, "")
+    .replace(/\son\w+\s*=\s*'[^']*'/gi, "")
+    .replace(/\son\w+\s*=\s*[^\s>]+/gi, "");
+}
+
 function renderDocument(doc, index) {
   const sourcePath = path.join(root, doc.file);
   const markdown = fs
@@ -104,10 +116,12 @@ function renderDocument(doc, index) {
     .replace(/⚠️?/g, "Caution")
     .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "");
 
-  const rendered = rewriteMarkdownLinks(marked.parse(markdown))
-    .replace(/^\s*<h1[^>]*>[\s\S]*?<\/h1>/i, "")
-    .replace(/<table>/g, '<div class="legal-table"><table>')
-    .replace(/<\/table>/g, "</table></div>");
+  const rendered = sanitizeTrustedHtml(
+    rewriteMarkdownLinks(marked.parse(markdown))
+      .replace(/^\s*<h1[^>]*>[\s\S]*?<\/h1>/i, "")
+      .replace(/<table>/g, '<div class="legal-table"><table>')
+      .replace(/<\/table>/g, "</table></div>")
+  );
   const updated = LEGAL_REVISION_DATE;
   const nav = LEGAL_DOCS.map(
     (item, itemIndex) => `<a href="/legal/${item.slug}/"${item.slug === doc.slug ? ' aria-current="page"' : ""}><span>${String(itemIndex + 1).padStart(2, "0")}</span>${escapeHtml(item.short)}</a>`
@@ -225,14 +239,6 @@ export function buildLegalDocs(targetRoot) {
 
 /** Desktop-only ids kept stable for the LegalDocsModal. */
 const DESKTOP_ID = { terms: "tos", data: "charter" };
-
-function sanitizeTrustedHtml(html) {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<(iframe|object|embed|link|meta)\b[\s\S]*?>/gi, "")
-    .replace(/\son\w+\s*=\s*"[^"]*"/gi, "")
-    .replace(/\son\w+\s*=\s*'[^']*'/gi, "");
-}
 
 /** Strip the leading H1 so the modal can render its own heading. */
 function markdownToModalHtml(file) {

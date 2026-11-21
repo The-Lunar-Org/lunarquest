@@ -106,21 +106,71 @@ pub fn cache_file_path(app_data_dir: &Path) -> PathBuf {
     app_data_dir.join("detectable_games_cache.json")
 }
 
+/// True when an executable name is safe to materialise inside the sandbox.
+///
+/// Rejects traversal (`..`), absolute/UNC/drive prefixes, alternate-data-stream separators,
+/// NUL/control characters, and over-long names. This is applied to every registry, cache, and
+/// hand-imported catalog entry before it can ever reach the spawn path.
+pub fn is_safe_executable_name(name: &str) -> bool {
+    let trimmed = name.trim();
+    if trimmed.is_empty() || trimmed.len() > 260 {
+        return false;
+    }
+    if trimmed.contains("..") || trimmed.starts_with('/') || trimmed.starts_with('\\') {
+        return false;
+    }
+    if trimmed.contains(':') || trimmed.chars().any(|c| c.is_control() || c == '\0') {
+        return false;
+    }
+    true
+}
+
 /// Write a cache file atomically (temp file + fsync + rename) so a power loss never leaves a
 /// truncated JSON document that blocks startup.
+///
+/// The temp file is opened with `create_new`, so a pre-created symlink or file at the predictable
+/// temp name cannot redirect the write outside the app-data directory.
 pub fn write_cache_atomic(path: &Path, contents: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
 
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let tmp = path.with_extension(format!("tmp.{}", std::process::id()));
-    {
-        let mut file = std::fs::File::create(&tmp)?;
-        file.write_all(contents)?;
-        file.sync_all()?;
+    let mut last_error = None;
+    for attempt in 0..8u32 {
+        let suffix = if attempt == 0 {
+            std::process::id()
+        } else {
+            std::process::id().wrapping_add(attempt * 7919)
+        };
+        let tmp = path.with_extension(format!("tmp.{}", suffix));
+        let file = match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+        {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                last_error = Some(error);
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+        let result = (|| -> std::io::Result<()> {
+            let mut file = file;
+            file.write_all(contents)?;
+            file.sync_all()?;
+            drop(file);
+            std::fs::rename(&tmp, path)
+        })();
+        if result.is_err() {
+            let _ = std::fs::remove_file(&tmp);
+        }
+        return result;
     }
-    std::fs::rename(&tmp, path)
+    Err(last_error.unwrap_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::AlreadyExists, "temporary cache file exists")
+    }))
 }
 
 pub fn parse_detectable_json(text: &str) -> Result<Vec<DetectableGame>, String> {
@@ -192,11 +242,7 @@ pub fn parse_detectable_json(text: &str) -> Result<Vec<DetectableGame>, String> 
 
                         // Defense in depth: never allow a registry entry to smuggle path
                         // traversal into the sandbox materialization step.
-                        if name.is_empty()
-                            || name.contains("..")
-                            || name.starts_with('/')
-                            || name.starts_with('\\')
-                        {
+                        if !is_safe_executable_name(&name) {
                             return None;
                         }
 
@@ -269,9 +315,15 @@ pub fn read_cached_games(app_data_dir: &Path) -> Option<Vec<DetectableGame>> {
     ];
 
     for cache_file in candidates {
-        let Ok(metadata) = std::fs::metadata(&cache_file) else {
+        // `fs::metadata` follows symlinks; refuse a linked cache so an attacker cannot point the
+        // parser at an arbitrary file on disk.
+        let Ok(link_metadata) = std::fs::symlink_metadata(&cache_file) else {
             continue;
         };
+        if link_metadata.file_type().is_symlink() {
+            continue;
+        }
+        let metadata = link_metadata;
         if !metadata.is_file() {
             continue;
         }
@@ -854,5 +906,23 @@ mod tests {
         assert!(baseline
             .iter()
             .any(|game| game.name.contains("Asphalt Legends")));
+    }
+
+    #[test]
+    fn executable_names_reject_traversal_and_alternate_streams() {
+        assert!(is_safe_executable_name("game.exe"));
+        assert!(is_safe_executable_name("win64/cs2.exe"));
+        assert!(is_safe_executable_name("_retail_/wow-64.exe"));
+
+        assert!(!is_safe_executable_name(""));
+        assert!(!is_safe_executable_name("   "));
+        assert!(!is_safe_executable_name("../../evil.exe"));
+        assert!(!is_safe_executable_name("..\\..\\evil.exe"));
+        assert!(!is_safe_executable_name("/etc/passwd"));
+        assert!(!is_safe_executable_name("\\\\.\\pipe\\x"));
+        assert!(!is_safe_executable_name("C:\\Windows\\System32\\cmd.exe"));
+        assert!(!is_safe_executable_name("game.exe:secret"));
+        assert!(!is_safe_executable_name("game\u{0}.exe"));
+        assert!(!is_safe_executable_name(&"a".repeat(261)));
     }
 }

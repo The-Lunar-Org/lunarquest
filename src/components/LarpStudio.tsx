@@ -1127,7 +1127,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
 
   const handleSaveAsNew = () => {
     const newName = `${current.name} (Copy)`;
-    const newId = `larp-${Date.now()}`;
+    const newId = `larp-${crypto.randomUUID()}`;
     const newProfile = { ...current, id: newId, name: newName };
     setVault((prev) => [newProfile, ...prev]);
     setCurrent(newProfile);

@@ -58,35 +58,49 @@ pub fn sanitize_presence_text(value: &Option<String>) -> Option<String> {
 }
 
 /// Sanitize an image URL or asset key for Rich Presence.
-/// Accepts external `https://` or `http://` URLs (which Discord proxies via mp:external/) as well as
-/// alphanumeric/underscore/hyphen Discord asset keys. Strips any `data:` or `blob:` URIs and caps length at 256.
+///
+/// Only `https://` URLs (Discord proxies them via `mp:external/`) and plain Discord asset keys
+/// are allowed. Anything else — `http:`, `javascript:`, `file:`, `data:`, `blob:`, or a string
+/// with whitespace/control characters — is dropped rather than handed to the Discord client.
 pub fn sanitize_presence_asset(value: &Option<String>) -> Option<String> {
     value.as_ref().and_then(|val| {
         let trimmed = val.trim();
-        if trimmed.starts_with("data:") || trimmed.starts_with("blob:") {
+        if trimmed.is_empty() || trimmed.len() > 256 {
             return None;
         }
-        let cleaned: String = trimmed
+        if trimmed.starts_with("https://") {
+            if trimmed.len() <= "https://".len()
+                || trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
+            {
+                return None;
+            }
+            return Some(trimmed.to_string());
+        }
+        let is_asset_key = trimmed
             .chars()
-            .filter(|c| !c.is_control() && !c.is_whitespace())
-            .take(256)
-            .collect();
-        if cleaned.is_empty() {
-            None
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        if is_asset_key {
+            Some(trimmed.to_string())
         } else {
-            Some(cleaned)
+            None
         }
     })
 }
 
-/// Sanitize an action button URL. Must be valid HTTP or HTTPS and at most 512 characters.
+/// Sanitize an action button URL. Must be an absolute HTTPS URL of at most 512 characters.
+/// Plain `http://` is rejected: Discord rejects mixed-content embeds, and accepting it made the
+/// presence silently downgrade.
 pub fn sanitize_button_url(url: &str) -> Option<String> {
     let trimmed = url.trim();
-    if (trimmed.starts_with("https://") || trimmed.starts_with("http://")) && trimmed.len() <= 512 {
-        Some(trimmed.chars().filter(|c| !c.is_control() && !c.is_whitespace()).collect())
-    } else {
-        None
+    if trimmed.len() > 512 || trimmed.len() <= "https://".len() {
+        return None;
     }
+    if !trimmed.starts_with("https://")
+        || trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return None;
+    }
+    Some(trimmed.to_string())
 }
 
 /// Verify (on Unix) that a candidate Discord IPC path is a real socket owned by the current user
@@ -984,5 +998,27 @@ mod tests {
 
         let valid_https = Some("https://example.com/badge.png".to_string());
         assert_eq!(sanitize_presence_asset(&valid_https), Some("https://example.com/badge.png".to_string()));
+    }
+
+    #[test]
+    fn presence_assets_and_buttons_reject_active_or_insecure_schemes() {
+        assert_eq!(sanitize_presence_asset(&Some("javascript:alert(1)".to_string())), None);
+        assert_eq!(sanitize_presence_asset(&Some("file:///etc/passwd".to_string())), None);
+        assert_eq!(sanitize_presence_asset(&Some("http://example.com/a.png".to_string())), None);
+        assert_eq!(sanitize_presence_asset(&Some("blob:https://x/y".to_string())), None);
+        assert_eq!(sanitize_presence_asset(&Some("https://example.com/a b.png".to_string())), None);
+        assert_eq!(sanitize_presence_asset(&Some("mp:external/abc123".to_string())), None);
+        assert_eq!(
+            sanitize_presence_asset(&Some("discord_asset-key_1".to_string())),
+            Some("discord_asset-key_1".to_string())
+        );
+
+        assert_eq!(sanitize_button_url("http://example.com"), None);
+        assert_eq!(sanitize_button_url("javascript:alert(1)"), None);
+        assert_eq!(sanitize_button_url("https://example.com/a b"), None);
+        assert_eq!(
+            sanitize_button_url("https://example.com/join"),
+            Some("https://example.com/join".to_string())
+        );
     }
 }

@@ -43,6 +43,10 @@ pub fn export_extension(download_dir: &Path) -> Result<PathBuf, String> {
     reject_symlink(&icons)?;
     std::fs::create_dir_all(&icons)
         .map_err(|e| format!("Failed to create extension folder {:?}: {}", target, e))?;
+    // Re-check after creation: `create_dir_all` follows a pre-existing link, so the final paths
+    // must be re-validated before any file is written through them.
+    reject_symlink(&target)?;
+    reject_symlink(&icons)?;
 
     write_text(&target.join("manifest.json"), MANIFEST_JSON)?;
     write_text(&target.join("content.js"), CONTENT_JS)?;
