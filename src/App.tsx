@@ -1784,7 +1784,6 @@ export const App: React.FC = () => {
             settings={settings}
             onSaveSettings={handleSaveSettings}
             onRefreshUserState={refreshUserState}
-            updater={updater}
           />
         </Suspense>
       )}

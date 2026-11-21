@@ -40,17 +40,15 @@ import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
 import { usePlatform } from "../../platform/PlatformProvider";
 import type { OSProfile, ThemePreference } from "../../platform/types";
 import type { AppSettings, CatalogImportReport } from "../../types";
-import type { UseUpdaterReturn } from "../../hooks/useUpdater";
 import { questAudio } from "../../utils/audioChime";
 import { ErasurePanel } from "../ErasurePanel";
-import { UpdatePanel } from "../UpdatePanel";
 import { Button } from "../ui/Button";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Input } from "../ui/Input";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Switch } from "../ui/Switch";
 
-export type SettingsSection = "appearance" | "general" | "privacy" | "advanced" | "update" | "about";
+export type SettingsSection = "appearance" | "general" | "privacy" | "advanced" | "about";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -67,7 +65,6 @@ interface SettingsDialogProps {
   settings: AppSettings;
   onSaveSettings: (settings: AppSettings) => Promise<AppSettings>;
   onRefreshUserState: () => Promise<void>;
-  updater: UseUpdaterReturn;
 }
 
 const SECTIONS: Array<{
@@ -79,7 +76,6 @@ const SECTIONS: Array<{
   { id: "general", label: "General", icon: SlidersHorizontal },
   { id: "privacy", label: "Privacy", icon: Shield },
   { id: "advanced", label: "Advanced", icon: Globe },
-  { id: "update", label: "Software update", icon: Download },
   { id: "about", label: "About", icon: Info },
 ];
 
@@ -269,7 +265,6 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   settings,
   onSaveSettings,
   onRefreshUserState,
-  updater,
 }) => {
   const platform = usePlatform();
   const appVersion = useAppVersion();
@@ -1212,19 +1207,6 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
             </div>
           )}
 
-          {section === "update" && (
-            <div className="space-y-6">
-              <header>
-                <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Software update</h3>
-                <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
-                  LunarQuest checks for signed releases shortly after launch and every four hours. Updates install
-                  in place and verify their signature before applying.
-                </p>
-              </header>
-              <UpdatePanel {...updater} currentVersion={appVersion} />
-            </div>
-          )}
-
           {section === "about" && (
             <div className="space-y-6">
               <header>
@@ -1244,9 +1226,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 </div>
               </div>
 
-              <button type="button" className="sidebar-item" onClick={() => setSection("update")}>
+              <button type="button" className="sidebar-item" onClick={() => runAndClose(onOpenUpdate)}>
                 <Download className="h-4 w-4" />
-                <span className="flex-1 text-left">Software update</span>
+                <span className="flex-1 text-left">Check for updates</span>
               </button>
 
               <div className="space-y-2">
