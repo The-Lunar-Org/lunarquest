@@ -3,16 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#08090d" />
+    <meta name="theme-color" content="#050507" />
     <meta name="robots" content="noindex,nofollow,noarchive" />
-    <meta property="og:title" content="Mission Control — LunarQuest" />
-    <meta property="og:description" content="Restricted LunarQuest operations console." />
+    <meta property="og:title" content="LunarQuest · Mission Control" />
+    <meta property="og:description" content="Restricted LunarQuest zero-trust operations dashboard." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://lunarquest-admin.pages.dev/" />
     <meta property="og:image" content="https://lunarquest-admin.pages.dev/logo.png" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:image" content="https://lunarquest-admin.pages.dev/logo.png" />
-    <title>Mission Control — LunarQuest</title>
+    <title>LunarQuest · Mission Control</title>
     <link rel="icon" href="/lunar-mark.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -20,19 +18,23 @@
   </head>
   <body>
     <noscript>
-      <div style="padding: 24px; color: #ffffff; background: #08090d; font-family: monospace; border-bottom: 1px solid rgba(255,255,255,0.1);">
+      <div style="padding: 24px; color: #f4f4f5; background: #050507; font-family: monospace; border-bottom: 1px solid rgba(255,255,255,0.1);">
         JavaScript is required to access LunarQuest Mission Control.
       </div>
     </noscript>
     <a class="skip-link" href="#ops-main">Skip to main content</a>
+
+    <!-- Crisp Inline SVG Vector Sprite (Monochrome, Zero Emojis) -->
     <svg class="icon-sprite" aria-hidden="true" focusable="false">
       <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
-      <symbol id="i-support" viewBox="0 0 24 24"><path d="M4 5h16v12H7l-3 3V5Z"/><path d="M8 9h8M8 13h5"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4a3 3 0 0 1 0 6M18 14c2 .8 3 2.8 3 5"/></symbol>
+      <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></symbol>
       <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-4.8"/></symbol>
+      <symbol id="i-support" viewBox="0 0 24 24"><path d="M4 5h16v12H7l-3 3V5Z"/><path d="M8 9h8M8 13h5"/></symbol>
       <symbol id="i-catalog" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
       <symbol id="i-release" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></symbol>
+      <symbol id="i-audit" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7M9 8h2"/></symbol>
       <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
-      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></symbol>
       <symbol id="i-command" viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6Z"/></symbol>
       <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.8-4M4 4v5h5M4 13a8 8 0 0 0 14.8 4M20 20v-5h-5"/></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
@@ -40,21 +42,21 @@
       <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-8 0 1 14h8l1-14M10 11v6m4-6v6"/></symbol>
-      <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></symbol>
       <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></symbol>
       <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></symbol>
       <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></symbol>
       <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
-      <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4a3 3 0 0 1 0 6M18 14c2 .8 3 2.8 3 5"/></symbol>
-      <symbol id="i-audit" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7M9 8h2"/></symbol>
-      <symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
-      <symbol id="i-pulse" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 1 3 3m-2-5 3 3"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="m10.3 3.6-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.4l-8-14a2 2 0 0 0-3.4 0ZM12 9v4M12 17h.01"/></symbol>
     </svg>
 
+    <!-- Top Mission Control Header -->
     <header class="ops-header">
       <div class="ops-brand">
         <div class="ops-logo-wrap">
-          <img src="/lunar-mark.svg" alt="" width="22" height="22" />
+          <img src="/lunar-mark.svg" alt="" width="20" height="20" />
         </div>
         <div class="ops-brand-text">
           <span class="ops-brand-title">LUNARQUEST</span>
@@ -63,55 +65,58 @@
       </div>
       <div class="ops-header-right">
         <span class="ops-state" id="header-state" aria-live="polite">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span>RESTRICTED</span>
+          <span class="status-dot status-dot--online" aria-hidden="true"></span>
+          <span id="header-status-text">INITIALIZING</span>
         </span>
-        <button type="button" class="ops-icon-btn" id="palette-open" hidden aria-label="Open quick actions" title="Quick actions (⌘K)">
+        <button type="button" class="ops-icon-btn" id="palette-open" hidden aria-label="Open command palette" title="Command palette (⌘K)">
           <svg class="icon"><use href="#i-command"></use></svg>
         </button>
         <button type="button" class="ops-icon-btn" id="logout-btn" hidden aria-label="Lock admin session" title="Lock session">
           <svg class="icon"><use href="#i-lock"></use></svg>
         </button>
-        <button type="button" class="ops-btn ops-btn--danger-ghost" id="panic-revoke-top" hidden title="Revoke every admin session immediately">
+        <button type="button" class="ops-btn ops-btn--danger-ghost" id="panic-revoke-top" hidden title="Revoke all admin sessions immediately">
           <span>Panic: Revoke Sessions</span>
         </button>
       </div>
     </header>
 
     <main class="ops-main" id="ops-main" tabindex="-1">
+      <!-- Operator Gate View -->
       <section class="ops-gate" id="login-view" aria-labelledby="gate-title">
         <div class="ops-gate-copy">
-          <div class="ops-eyebrow"><span class="status-dot" aria-hidden="true"></span> Isolated admin host / authentication required</div>
+          <div class="ops-eyebrow"><span class="status-dot" aria-hidden="true"></span> Zero-Trust Security Perimeter</div>
           <h1 id="gate-title">Mission<br /><span>control.</span></h1>
           <p>
-            Restricted surface for community moderation, real-time telemetry, support triage, and release configuration.
-            The dashboard does not load until the server verifies an HttpOnly session.
+            Restricted surface for community moderation, real-time telemetry, anti-bot triage, and release security.
+            Access requires an authenticated HttpOnly signed session with CSRF binding.
           </p>
           <div class="ops-gate-meta">
-            <span><svg class="icon"><use href="#i-shield"></use></svg> Host-isolated API</span>
-            <span><svg class="icon"><use href="#i-lock"></use></svg> HttpOnly session</span>
-            <span><svg class="icon"><use href="#i-activity"></use></svg> Rate-limited login</span>
+            <span><svg class="icon"><use href="#i-shield"></use></svg> Isolated Host Domain</span>
+            <span><svg class="icon"><use href="#i-key"></use></svg> HMAC-Signed Session</span>
+            <span><svg class="icon"><use href="#i-activity"></use></svg> Cloudflare D1 Ledger</span>
           </div>
         </div>
         <div class="ops-gate-panel">
-          <div class="ops-panel-label"><span>Operator sign-in</span><span>01</span></div>
+          <div class="ops-panel-label"><span>Operator Authentication</span><span>01</span></div>
           <form id="login-form" class="ops-login-form" autocomplete="on">
             <label for="password">Administrator key</label>
             <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter administrator key" required minlength="1" maxlength="200" />
             <button type="submit" id="login-btn" class="ops-btn ops-btn--primary">Authenticate</button>
             <p class="ops-form-status" id="login-status" role="status" aria-live="polite"></p>
           </form>
-          <div class="ops-gate-foot"><span>Server-side verification</span><span>CSRF required for writes</span></div>
+          <div class="ops-gate-foot"><span>Exact-Origin Enforced</span><span>Zero Client Credentials</span></div>
         </div>
       </section>
 
+      <!-- Dashboard Shell -->
       <div class="ops-shell" id="dashboard" hidden>
-        <aside class="ops-rail" aria-label="Admin navigation">
+        <!-- Fixed 240px Left Navigation Rail -->
+        <aside class="ops-rail" aria-label="Command rail navigation">
           <div class="ops-rail-head">
-            <div class="ops-rail-label">Command rail</div>
+            <div class="ops-rail-label">Command Rail</div>
             <span class="ops-rail-state"><span class="status-dot status-dot--online" aria-hidden="true"></span> Authenticated</span>
           </div>
-          <nav class="ops-nav" aria-label="Mission control sections">
+          <nav class="ops-nav" aria-label="Mission control modules">
             <button type="button" class="ops-nav-item" data-section="overview" aria-current="page">
               <svg class="icon"><use href="#i-overview"></use></svg><span>Overview</span><kbd>⌘1</kbd>
             </button>
@@ -119,190 +124,170 @@
               <svg class="icon"><use href="#i-users"></use></svg><span>Members &amp; Telemetry</span><kbd>⌘2</kbd>
             </button>
             <button type="button" class="ops-nav-item" data-section="abuse">
-              <svg class="icon"><use href="#i-ban"></use></svg><span>Abuse &amp; Bans</span><kbd>⌘3</kbd>
-            </button>
-            <button type="button" class="ops-nav-item" data-section="audit">
-              <svg class="icon"><use href="#i-audit"></use></svg><span>Audit Log</span><kbd>⌘4</kbd>
-            </button>
-            <button type="button" class="ops-nav-item" data-section="support">
-              <svg class="icon"><use href="#i-support"></use></svg><span>Support &amp; Requests</span><kbd>⌘5</kbd>
+              <svg class="icon"><use href="#i-ban"></use></svg><span>Abuse &amp; Anti-Bot</span><kbd>⌘3</kbd>
             </button>
             <button type="button" class="ops-nav-item" data-section="moderation">
-              <svg class="icon"><use href="#i-shield"></use></svg><span>Leaderboard Moderation</span><kbd>⌘6</kbd>
+              <svg class="icon"><use href="#i-shield"></use></svg><span>Leaderboard Moderation</span><kbd>⌘4</kbd>
             </button>
-            <button type="button" class="ops-nav-item" data-section="risk">
-              <svg class="icon"><use href="#i-pulse"></use></svg><span>Risk Queue</span><kbd>⌘9</kbd>
+            <button type="button" class="ops-nav-item" data-section="support">
+              <svg class="icon"><use href="#i-support"></use></svg><span>Support &amp; Triage</span><kbd>⌘5</kbd>
             </button>
             <button type="button" class="ops-nav-item" data-section="catalog">
-              <svg class="icon"><use href="#i-catalog"></use></svg><span>Detectable Catalog</span><kbd>⌘7</kbd>
+              <svg class="icon"><use href="#i-catalog"></use></svg><span>Detectable Catalog</span><kbd>⌘6</kbd>
             </button>
             <button type="button" class="ops-nav-item" data-section="release">
-              <svg class="icon"><use href="#i-release"></use></svg><span>Release Config</span><kbd>⌘8</kbd>
+              <svg class="icon"><use href="#i-release"></use></svg><span>Release &amp; Security</span><kbd>⌘7</kbd>
+            </button>
+            <button type="button" class="ops-nav-item" data-section="audit">
+              <svg class="icon"><use href="#i-audit"></use></svg><span>Immutable Audit Log</span><kbd>⌘8</kbd>
             </button>
           </nav>
           <div class="ops-rail-foot">
             <div class="ops-rail-foot-top">
               <span class="ops-rail-label">Cloudflare D1</span>
-              <span class="ops-rail-badge" id="rail-latency">— ms</span>
+              <span class="ops-rail-badge ops-mono" id="rail-latency">— ms</span>
             </div>
             <div class="ops-rail-status-line">
-              <span class="status-dot status-dot--online"></span>
-              <span id="rail-status">Connecting to D1</span>
+              <span class="status-dot status-dot--online" id="rail-dot"></span>
+              <span id="rail-status">Connecting to D1...</span>
             </div>
           </div>
         </aside>
 
+        <!-- Workspace Container -->
         <div class="ops-workspace">
+          <!-- Top Action Bar -->
           <header class="ops-topbar">
             <div class="ops-topbar-info">
               <div class="ops-topbar-breadcrumb">
-                <span class="ops-topbar-kicker" id="section-kicker">Overview</span>
+                <span class="ops-topbar-kicker" id="section-kicker">Mission Telemetry</span>
               </div>
-              <h1 class="ops-topbar-title" id="section-title">Mission Overview</h1>
-              <p class="ops-topbar-desc" id="section-desc">Real-time edge telemetry, verification state, and emergency controls.</p>
+              <h1 class="ops-topbar-title" id="section-title">Overview</h1>
+              <p class="ops-topbar-desc" id="section-desc">Real-time edge telemetry, platform health, and operational kill-switches.</p>
             </div>
             <div class="ops-topbar-actions">
               <button type="button" class="ops-command-btn" id="palette-trigger">
                 <svg class="icon"><use href="#i-search"></use></svg>
-                <span>Quick actions</span>
+                <span>Command Palette</span>
                 <kbd>⌘K</kbd>
               </button>
-              <button type="button" class="ops-icon-btn" id="refresh-btn" aria-label="Refresh mission control" title="Refresh data">
+              <button type="button" class="ops-icon-btn" id="refresh-btn" aria-label="Refresh data" title="Refresh current module">
                 <svg class="icon"><use href="#i-refresh"></use></svg>
               </button>
             </div>
           </header>
 
+          <!-- Structured Monochrome Diagnostic Card (Error Recovery) -->
+          <div class="ops-diagnostic-card" id="ops-diagnostic" hidden>
+            <div class="ops-diagnostic-head">
+              <div class="ops-diagnostic-status">
+                <span class="status-dot status-dot--danger" aria-hidden="true"></span>
+                <span class="ops-diagnostic-badge ops-mono" id="diag-status-code">HTTP 500</span>
+              </div>
+              <span class="ops-diagnostic-title">Edge Request Diagnostics</span>
+            </div>
+            <div class="ops-diagnostic-body">
+              <div class="ops-diag-row"><span>Endpoint</span><code class="ops-mono" id="diag-endpoint">/api/admin/...</code></div>
+              <div class="ops-diag-row"><span>Status</span><span id="diag-status-text">Internal Error</span></div>
+              <div class="ops-diag-row"><span>Reason</span><p id="diag-reason">Database error</p></div>
+            </div>
+            <div class="ops-diagnostic-actions">
+              <button type="button" class="ops-btn ops-btn--primary" id="diag-retry-btn">Retry Request</button>
+              <button type="button" class="ops-btn ops-btn--secondary" id="diag-dismiss-btn">Dismiss</button>
+            </div>
+          </div>
+
           <div class="ops-content">
-            <!-- ================= OVERVIEW PANEL ================= -->
+            <!-- ================= MODULE 1: OVERVIEW ================= -->
             <section class="ops-panel" data-panel="overview" aria-labelledby="section-title">
+              <!-- 5-Card KPI Telemetry Strip -->
               <div class="ops-kpis">
-                <article class="ops-kpi" data-spotlight>
+                <article class="ops-kpi">
                   <div class="ops-kpi-head">
-                    <span>Verified runners</span>
+                    <span>Active Devices 24h</span>
                     <svg class="icon ops-kpi-icon"><use href="#i-users"></use></svg>
                   </div>
-                  <div class="ops-kpi-value" id="stat-users">—</div>
-                  <div class="ops-kpi-foot">Opt-in public records</div>
+                  <div class="ops-kpi-value ops-mono" id="stat-active-24h">—</div>
+                  <div class="ops-kpi-foot">Verified active endpoints</div>
                 </article>
-                <article class="ops-kpi" data-spotlight>
+                <article class="ops-kpi">
                   <div class="ops-kpi-head">
-                    <span>Quests completed</span>
+                    <span>Completions 24h</span>
                     <svg class="icon ops-kpi-icon"><use href="#i-check"></use></svg>
                   </div>
-                  <div class="ops-kpi-value" id="stat-quests">—</div>
-                  <div class="ops-kpi-foot">Verified completions</div>
+                  <div class="ops-kpi-value ops-mono" id="stat-completions-24h">—</div>
+                  <div class="ops-kpi-foot">Telemetry ingestions verified</div>
                 </article>
-                <article class="ops-kpi" data-spotlight>
+                <article class="ops-kpi">
                   <div class="ops-kpi-head">
-                    <span>Total orbs</span>
-                    <svg class="icon ops-kpi-icon"><use href="#i-activity"></use></svg>
+                    <span>High-Risk Quarantined</span>
+                    <svg class="icon ops-kpi-icon"><use href="#i-alert"></use></svg>
                   </div>
-                  <div class="ops-kpi-value" id="stat-orbs">—</div>
-                  <div class="ops-kpi-foot">Community rewards</div>
+                  <div class="ops-kpi-value ops-mono" id="stat-quarantined">—</div>
+                  <div class="ops-kpi-foot">Silent edge quarantines</div>
                 </article>
-                <article class="ops-kpi" data-spotlight>
+                <article class="ops-kpi">
                   <div class="ops-kpi-head">
-                    <span>Emulated hours</span>
-                    <svg class="icon ops-kpi-icon"><use href="#i-database"></use></svg>
+                    <span>Active Bans</span>
+                    <svg class="icon ops-kpi-icon"><use href="#i-ban"></use></svg>
                   </div>
-                  <div class="ops-kpi-value" id="stat-hours">—</div>
-                  <div class="ops-kpi-foot">Recorded session time</div>
+                  <div class="ops-kpi-value ops-mono" id="stat-active-bans">—</div>
+                  <div class="ops-kpi-foot">Enforced sanctions</div>
+                </article>
+                <article class="ops-kpi">
+                  <div class="ops-kpi-head">
+                    <span>Open Support Tickets</span>
+                    <svg class="icon ops-kpi-icon"><use href="#i-support"></use></svg>
+                  </div>
+                  <div class="ops-kpi-value ops-mono" id="stat-open-tickets">—</div>
+                  <div class="ops-kpi-foot">Pending administrative triage</div>
                 </article>
               </div>
 
+              <!-- Adoption Breakdown & Platform Health -->
               <div class="ops-overview-grid">
-                <section class="ops-card ops-health-card" aria-labelledby="health-title">
+                <section class="ops-card">
                   <div class="ops-card-head">
                     <div>
-                      <div class="ops-eyebrow"><span class="status-dot status-dot--online"></span> System Health</div>
-                      <h3 id="health-title">Edge Pulse</h3>
+                      <div class="ops-eyebrow">Operating System Breakdown</div>
+                      <h3>OS &amp; Platform Distribution</h3>
                     </div>
-                    <span class="ops-status-pill ops-status-pill--ok" id="health-status">Connecting</span>
                   </div>
-                  <div class="ops-health-grid">
-                    <div><span>Endpoint Latency</span><strong id="health-latency">—</strong></div>
-                    <div><span>D1 Users / Events</span><strong id="health-rows">—</strong></div>
-                    <div><span>Open Support</span><strong id="health-support">—</strong></div>
-                    <div><span>Banned Records</span><strong id="health-banned">—</strong></div>
-                  </div>
-                  <div class="ops-health-foot">
-                    <span id="health-sync">Awaiting edge response</span>
-                    <span>Cloudflare D1 · Zero Edge Cache</span>
+                  <div class="ops-breakdown-list" id="os-breakdown-list">
+                    <div class="ops-breakdown-item">
+                      <div class="ops-breakdown-label"><span>macOS</span><strong class="ops-mono" id="os-macos-count">—</strong></div>
+                      <div class="ops-bar-track"><div class="ops-bar-fill" id="os-macos-bar" style="width: 0%;"></div></div>
+                    </div>
+                    <div class="ops-breakdown-item">
+                      <div class="ops-breakdown-label"><span>Windows</span><strong class="ops-mono" id="os-windows-count">—</strong></div>
+                      <div class="ops-bar-track"><div class="ops-bar-fill" id="os-windows-bar" style="width: 0%;"></div></div>
+                    </div>
+                    <div class="ops-breakdown-item">
+                      <div class="ops-breakdown-label"><span>Linux</span><strong class="ops-mono" id="os-linux-count">—</strong></div>
+                      <div class="ops-bar-track"><div class="ops-bar-fill" id="os-linux-bar" style="width: 0%;"></div></div>
+                    </div>
                   </div>
                 </section>
 
-                <section class="ops-card" aria-labelledby="release-summary-title">
+                <section class="ops-card">
                   <div class="ops-card-head">
                     <div>
-                      <div class="ops-eyebrow">Release Engineering</div>
-                      <h3 id="release-summary-title">Current Edge Version</h3>
+                      <div class="ops-eyebrow">Client Distribution</div>
+                      <h3>Active App Versions</h3>
                     </div>
-                    <span class="ops-status-pill ops-status-pill--accent" id="release-channel-pill">stable</span>
                   </div>
-                  <div class="ops-release-summary">
-                    <div><span>App Version</span><strong id="release-app-summary">—</strong></div>
-                    <div><span>Installer Build</span><strong id="release-installer-summary">—</strong></div>
-                    <div><span>Leaderboard Visibility</span><strong id="release-ledger-summary">—</strong></div>
-                    <div><span>Catalog Verification</span><strong id="release-catalog-summary">—</strong></div>
+                  <div class="ops-breakdown-list" id="version-breakdown-list">
+                    <div class="ops-subtle ops-mono">Awaiting client version telemetry...</div>
                   </div>
-                  <button type="button" class="ops-btn ops-btn--secondary" data-go-section="release">
-                    <span>Configure Releases</span>
-                    <svg class="icon"><use href="#i-arrow"></use></svg>
-                  </button>
                 </section>
               </div>
 
-              <div class="ops-overview-grid ops-overview-grid--ops">
-                <section class="ops-card" aria-labelledby="support-preview-title">
-                  <div class="ops-card-head">
-                    <div>
-                      <div class="ops-eyebrow">Support Queue</div>
-                      <h3 id="support-preview-title">Latest Triage Requests</h3>
-                    </div>
-                    <button type="button" class="ops-text-btn" data-go-section="support">
-                      <span>Open queue</span>
-                      <svg class="icon"><use href="#i-arrow"></use></svg>
-                    </button>
-                  </div>
-                  <div class="ops-mini-list" id="support-preview"></div>
-                </section>
-
-                <section class="ops-card" aria-labelledby="moderation-preview-title">
-                  <div class="ops-card-head">
-                    <div>
-                      <div class="ops-eyebrow">Anti-Cheat Watch</div>
-                      <h3 id="moderation-preview-title">Integrity Flags</h3>
-                    </div>
-                    <button type="button" class="ops-text-btn" data-go-section="moderation">
-                      <span>Inspect records</span>
-                      <svg class="icon"><use href="#i-arrow"></use></svg>
-                    </button>
-                  </div>
-                  <div class="ops-mini-list" id="moderation-preview"></div>
-                </section>
-              </div>
-
-              <section class="ops-card ops-ledger-state" aria-labelledby="ledger-control-title">
+              <!-- Operational Kill-Switches (Zero Ads) -->
+              <section class="ops-card ops-killswitch-card">
                 <div class="ops-card-head">
                   <div>
-                    <div class="ops-eyebrow">Public Surfaces</div>
-                    <h3 id="ledger-control-title">Leaderboard Visibility</h3>
-                  </div>
-                  <span class="ops-status-pill" id="ledger-control-state">In build</span>
-                </div>
-                <div class="ops-state-actions" role="group" aria-label="Leaderboard state">
-                  <button type="button" data-state="in_build" class="ops-state-btn">In Build</button>
-                  <button type="button" data-state="live" class="ops-state-btn">Live</button>
-                </div>
-                <p class="ops-note" id="state-note" aria-live="polite">The public leaderboard stays restricted until live visibility is switched on and verified completions exist.</p>
-              </section>
-
-              <section class="ops-card ops-killswitch-card" aria-labelledby="killswitch-title">
-                <div class="ops-card-head">
-                  <div>
-                    <div class="ops-eyebrow">Edge Kill-Switches</div>
-                    <h3 id="killswitch-title">Emergency Controls</h3>
+                    <div class="ops-eyebrow">Edge Enforcement</div>
+                    <h3>Operational Kill-Switches</h3>
                   </div>
                   <span class="ops-status-pill ops-status-pill--ok" id="killswitch-state">Live</span>
                 </div>
@@ -320,7 +305,7 @@
                   <label class="ops-switch-row">
                     <span class="ops-switch-copy">
                       <strong>Pause support submissions</strong>
-                      <small>Halt new bug reports and game requests at the Cloudflare edge.</small>
+                      <small>Halt new bug reports and game requests at Cloudflare edge.</small>
                     </span>
                     <span class="ops-toggle">
                       <input type="checkbox" id="ks-pause-support" role="switch" />
@@ -330,7 +315,7 @@
                   <label class="ops-switch-row">
                     <span class="ops-switch-copy">
                       <strong>Strict auto-shadowban</strong>
-                      <small>Silently discard anomalous or high-risk telemetry with synthetic 200 OK.</small>
+                      <small>Silently quarantine anomalous or high-risk telemetry with synthetic 200 OK.</small>
                     </span>
                     <span class="ops-toggle">
                       <input type="checkbox" id="ks-strict-shadow" role="switch" />
@@ -339,40 +324,29 @@
                   </label>
                   <label class="ops-switch-row">
                     <span class="ops-switch-copy">
-                      <strong>Sponsored mini-ad slot (15-min quest window)</strong>
-                      <small>Render low-resource muted sponsorship container inside desktop app.</small>
+                      <strong>Emergency direct-IPC override</strong>
+                      <small>Force desktop runners to direct local detection without proxy mediation.</small>
                     </span>
                     <span class="ops-toggle">
-                      <input type="checkbox" id="ks-ads-enabled" role="switch" />
+                      <input type="checkbox" id="ks-ipc-override" role="switch" />
                       <span class="ops-toggle-track"></span>
                     </span>
                   </label>
-                  <div class="ops-switch-row ops-threshold-row">
-                    <span class="ops-switch-copy">
-                      <strong>Ad activation runner threshold</strong>
-                      <small>Minimum active runners required before sponsorship containers activate.</small>
-                    </span>
-                    <div class="ops-threshold-input-wrap">
-                      <input type="number" id="ks-ad-threshold" class="ops-input ops-mono" min="0" step="500" placeholder="10000" />
-                      <span class="ops-threshold-unit">runners</span>
-                    </div>
-                  </div>
                 </div>
                 <div class="ops-card-foot-actions">
-                  <button type="button" class="ops-btn ops-btn--danger-outline" id="snapshot-export">
+                  <button type="button" class="ops-btn ops-btn--secondary" id="snapshot-export">
                     <svg class="icon"><use href="#i-download"></use></svg>
                     <span>Export Full D1 Snapshot</span>
                   </button>
                   <button type="button" class="ops-btn ops-btn--secondary" id="killswitch-verify">
                     <svg class="icon"><use href="#i-check"></use></svg>
-                    <span>Verify Catalog &amp; Artifacts</span>
+                    <span>Verify Active Quests Mirror</span>
                   </button>
                 </div>
-                <p class="ops-note" id="killswitch-note" aria-live="polite">Every toggle and emergency action is written to the immutable audit log.</p>
               </section>
             </section>
 
-            <!-- ================= MEMBERS PANEL ================= -->
+            <!-- ================= MODULE 2: MEMBERS & TELEMETRY ================= -->
             <section class="ops-panel" data-panel="members" aria-labelledby="section-title" hidden>
               <div class="ops-filter-bar">
                 <div class="ops-filter-pills-row">
@@ -396,7 +370,7 @@
                   <label class="ops-search">
                     <svg class="icon"><use href="#i-search"></use></svg>
                     <span class="sr-only">Search members</span>
-                    <input id="member-search" type="search" placeholder="Search handle, user ID, or device hash..." autocomplete="off" spellcheck="false" />
+                    <input id="member-search" type="search" placeholder="Search handle, opaque ID, or device hash..." autocomplete="off" spellcheck="false" />
                   </label>
                   <label class="ops-select-label">
                     <span>Sort</span>
@@ -404,7 +378,7 @@
                       <option value="quests">Quests completed</option>
                       <option value="orbs">Total orbs</option>
                       <option value="minutes">Emulated time</option>
-                      <option value="risk">Abuse risk</option>
+                      <option value="risk">Risk score</option>
                       <option value="last">Last active</option>
                       <option value="optin">Opt-in date</option>
                     </select>
@@ -415,30 +389,19 @@
                   </button>
                 </div>
               </div>
+
               <div class="ops-table-wrap">
                 <table class="ops-table ops-table--members">
-                  <caption class="sr-only">Member directory</caption>
-                  <colgroup>
-                    <col style="width: 38px;" />
-                    <col style="width: 110px;" />
-                    <col style="width: 220px;" />
-                    <col style="width: 140px;" />
-                    <col style="width: 100px;" />
-                    <col style="width: 110px;" />
-                    <col style="width: 95px;" />
-                    <col style="width: 85px;" />
-                    <col style="width: 145px;" />
-                    <col style="width: 220px;" />
-                  </colgroup>
+                  <caption class="sr-only">Member ledger</caption>
                   <thead>
                     <tr>
                       <th class="check"><input type="checkbox" id="member-select-all" class="ops-check" aria-label="Select all visible members" /></th>
                       <th>Status</th>
                       <th>Runner</th>
                       <th>OS / Client</th>
-                      <th class="num">Orbs</th>
-                      <th class="num">Emulated</th>
+                      <th>Signing</th>
                       <th class="num">Quests</th>
+                      <th class="num">Orbs</th>
                       <th class="num">Risk</th>
                       <th>Last Active</th>
                       <th class="ops-th-actions">Actions</th>
@@ -449,39 +412,66 @@
               </div>
               <div class="ops-list-foot">
                 <div class="ops-list-foot-left">
-                  <span id="members-count" class="ops-foot-count" role="status" aria-live="polite">0 members</span>
+                  <span id="members-count" class="ops-foot-count ops-mono" role="status" aria-live="polite">0 members</span>
                   <span class="ops-foot-divider">·</span>
-                  <span id="members-sync" class="ops-foot-sync">Awaiting edge response</span>
+                  <span id="members-sync" class="ops-foot-sync">Synced with D1</span>
                 </div>
-                <button type="button" class="ops-btn ops-btn--danger" id="members-bulk-ban" disabled>Bulk Ban &amp; Wipe Scores</button>
+                <button type="button" class="ops-btn ops-btn--danger-ghost" id="members-bulk-ban" disabled>Bulk Ban &amp; Wipe Scores</button>
               </div>
             </section>
 
-            <!-- ================= ABUSE & BANS PANEL ================= -->
+            <!-- ================= MODULE 3: ABUSE, BANS & ANTI-BOT QUEUE ================= -->
             <section class="ops-panel" data-panel="abuse" aria-labelledby="section-title" hidden>
+              <!-- Suspicious / High-Risk Anti-Bot Queue -->
+              <div class="ops-card ops-risk-card">
+                <div class="ops-card-head">
+                  <div>
+                    <h3>Suspicious &amp; High-Risk Queue</h3>
+                    <p class="ops-subtext">Accounts with risk score &ge; 50, datacenter ASNs, subnet bursts, or impossible session speeds.</p>
+                  </div>
+                  <button type="button" class="ops-btn ops-btn--secondary" id="risk-refresh">
+                    <svg class="icon"><use href="#i-refresh"></use></svg>
+                    <span>Refresh Queue</span>
+                  </button>
+                </div>
+                <div class="ops-table-wrap">
+                  <table class="ops-table">
+                    <caption class="sr-only">Suspicious accounts</caption>
+                    <thead>
+                      <tr>
+                        <th>Runner</th>
+                        <th class="num">Risk</th>
+                        <th>Evidence Codes</th>
+                        <th class="num">Cluster</th>
+                        <th>Status</th>
+                        <th class="ops-th-actions">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="risk-body"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Issue Sanction Panel -->
               <div class="ops-card ops-ban-card">
                 <div class="ops-card-head">
                   <div>
-                    <div class="ops-eyebrow">Enforcement Action</div>
-                    <h3>Issue Ban or Telemetry Drop</h3>
-                    <p class="ops-subtext">Apply temporary timeouts, irreversible hardware blacklists, or silent edge shadow-bans.</p>
+                    <h3>Issue Sanction</h3>
+                    <p class="ops-subtext">Apply temporary bans, permanent stops, silent shadow-bans, or hardware challenges.</p>
                   </div>
-                  <button type="button" class="ops-btn ops-btn--secondary" id="abuse-refresh">
-                    <svg class="icon"><use href="#i-refresh"></use></svg>
-                    <span>Refresh</span>
-                  </button>
                 </div>
                 <form class="ops-ban-form" id="ban-form">
                   <div class="ops-ban-grid">
                     <label class="ops-ban-field">
-                      <span class="ops-label">Mode</span>
-                      <select id="ban-mode" class="ops-select">
+                      <span class="ops-label">Sanction Mode</span>
+                      <select id="ban-mode" class="ops-select ops-select--wide">
                         <option value="TEMP" selected>Temporary Ban (Auto-lift)</option>
                         <option value="PERM">Permanent Ban (Hard stop)</option>
-                        <option value="SHADOW">Shadow Ban (Silent drop)</option>
+                        <option value="SHADOW">Silent Shadow Ban (Silent drop)</option>
+                        <option value="HWID">Hardware Challenge Ban (HWID challenge)</option>
                       </select>
                     </label>
-                    <label class="ops-ban-field">
+                    <label class="ops-ban-field" id="ban-duration-wrap">
                       <span class="ops-label">Duration</span>
                       <select id="ban-duration" class="ops-select">
                         <option value="1h">1 hour</option>
@@ -491,16 +481,16 @@
                       </select>
                     </label>
                     <label class="ops-ban-field ops-ban-field--grow">
-                      <span class="ops-label">Target (User ID, Device Hash, or Network Hash)</span>
+                      <span class="ops-label">Target (User ID, Device Hash, or Subnet Hash)</span>
                       <input id="ban-target" class="ops-input ops-mono" placeholder="usr_... or device_hash prefix" required minlength="6" maxlength="80" />
                     </label>
                   </div>
                   <div class="ops-ban-action-row">
                     <label class="ops-ban-field ops-ban-field--grow">
                       <span class="ops-label">Moderation Reason</span>
-                      <input id="ban-reason" class="ops-input" placeholder="Mandatory audit trail reason (e.g. Memory manipulation, speed-hack, profanity)" required minlength="3" maxlength="200" />
+                      <input id="ban-reason" class="ops-input" placeholder="Mandatory audit trail reason (e.g. Memory alteration, emulator burst, bot telemetry)" required minlength="3" maxlength="200" />
                     </label>
-                    <button type="submit" class="ops-btn ops-btn--danger ops-ban-btn" id="ban-submit">
+                    <button type="submit" class="ops-btn ops-btn--primary ops-ban-btn" id="ban-submit">
                       <svg class="icon"><use href="#i-ban"></use></svg>
                       <span>Apply Sanction</span>
                     </button>
@@ -509,109 +499,113 @@
                 <p class="ops-form-status" id="ban-status" role="status" aria-live="polite"></p>
               </div>
 
-              <div class="ops-section-block">
-                <div class="ops-section-block-head">
-                  <div class="ops-section-block-title">
-                    <h3 class="ops-subhead">Active Ban Registry</h3>
-                    <span id="bans-count" class="ops-pill-count">0 bans</span>
+              <!-- Active Ban Registry & Content Filters -->
+              <div class="ops-overview-grid">
+                <section class="ops-card">
+                  <div class="ops-card-head">
+                    <div>
+                      <h3>Active Ban Ledger</h3>
+                    </div>
+                    <span id="bans-count" class="ops-pill-count ops-mono">0 bans</span>
                   </div>
-                  <span class="ops-section-note">Shadow bans return a synthetic 200 OK at edge ingestion.</span>
-                </div>
-                <div class="ops-table-wrap">
-                  <table class="ops-table">
-                    <caption class="sr-only">Ban registry</caption>
-                    <colgroup>
-                      <col style="width: 120px;" />
-                      <col style="width: 220px;" />
-                      <col />
-                      <col style="width: 150px;" />
-                      <col style="width: 150px;" />
-                      <col style="width: 100px;" />
-                    </colgroup>
-                    <thead>
-                      <tr>
-                        <th>Mode</th>
-                        <th>Target</th>
-                        <th>Reason</th>
-                        <th>Expires</th>
-                        <th>Created</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody id="bans-body"></tbody>
-                  </table>
-                </div>
-              </div>
+                  <div class="ops-table-wrap">
+                    <table class="ops-table">
+                      <caption class="sr-only">Active bans</caption>
+                      <thead>
+                        <tr>
+                          <th>Mode</th>
+                          <th>Target</th>
+                          <th>Reason</th>
+                          <th>Expires</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody id="bans-body"></tbody>
+                    </table>
+                  </div>
+                </section>
 
-              <div class="ops-section-block">
-                <div class="ops-section-block-head">
-                  <div class="ops-section-block-title">
-                    <h3 class="ops-subhead">Automated Abuse Flags</h3>
+                <section class="ops-card">
+                  <div class="ops-card-head">
+                    <div>
+                      <h3>Handle &amp; Spam Filters</h3>
+                    </div>
                   </div>
-                  <span class="ops-section-note">Heuristic risk detections pending administrative resolution.</span>
-                </div>
-                <div class="ops-table-wrap">
-                  <table class="ops-table">
-                    <caption class="sr-only">Abuse flags</caption>
-                    <colgroup>
-                      <col style="width: 130px;" />
-                      <col style="width: 180px;" />
-                      <col />
-                      <col style="width: 90px;" />
-                      <col style="width: 150px;" />
-                      <col style="width: 100px;" />
-                    </colgroup>
-                    <thead>
-                      <tr>
-                        <th>Kind</th>
-                        <th>Member</th>
-                        <th>Detail</th>
-                        <th class="num">Risk</th>
-                        <th>Detected</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody id="flags-body"></tbody>
-                  </table>
-                </div>
+                  <form class="ops-filter-add-form" id="filter-add-form">
+                    <input id="filter-pattern" class="ops-input ops-mono" placeholder="Filter pattern (e.g. admin, mod, staff)" required minlength="2" maxlength="48" />
+                    <select id="filter-kind" class="ops-select">
+                      <option value="handle">Handle</option>
+                      <option value="spam">Spam</option>
+                    </select>
+                    <button type="submit" class="ops-btn ops-btn--secondary">Add Filter</button>
+                  </form>
+                  <div class="ops-table-wrap">
+                    <table class="ops-table">
+                      <caption class="sr-only">Active content filters</caption>
+                      <thead>
+                        <tr>
+                          <th>Pattern</th>
+                          <th>Kind</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody id="filters-body"></tbody>
+                    </table>
+                  </div>
+                </section>
               </div>
             </section>
 
-            <!-- ================= AUDIT LOG PANEL ================= -->
-            <section class="ops-panel" data-panel="audit" aria-labelledby="section-title" hidden>
-              <div class="ops-filter-bar ops-filter-bar--flush">
-                <div class="ops-filter-info">
-                  <span class="ops-live-tag"><span class="status-dot status-dot--online"></span> Immutable Trail</span>
-                  <span class="ops-filter-desc">Append-only record of admin logins, lockouts, bans, score resets, and config updates.</span>
+            <!-- ================= MODULE 4: LEADERBOARD MODERATION ================= -->
+            <section class="ops-panel" data-panel="moderation" aria-labelledby="section-title" hidden>
+              <div class="ops-filter-bar">
+                <div class="ops-filter-pills-row">
+                  <div class="ops-filter-group" role="group" aria-label="Leaderboard filter">
+                    <button type="button" class="ops-pill" data-mod-status="all" aria-pressed="true">All</button>
+                    <button type="button" class="ops-pill" data-mod-status="public" aria-pressed="false">Public</button>
+                    <button type="button" class="ops-pill" data-mod-status="quarantined" aria-pressed="false">Quarantined</button>
+                    <button type="button" class="ops-pill" data-mod-status="shadow" aria-pressed="false">Shadow-Banned</button>
+                  </div>
                 </div>
-                <button type="button" class="ops-btn ops-btn--secondary" id="audit-refresh">
-                  <svg class="icon"><use href="#i-refresh"></use></svg>
-                  <span>Refresh Audit Log</span>
-                </button>
+                <div class="ops-filter-search-row">
+                  <label class="ops-search">
+                    <svg class="icon"><use href="#i-search"></use></svg>
+                    <span class="sr-only">Search leaderboard</span>
+                    <input id="moderation-search" type="search" placeholder="Search runner handle or user ID..." autocomplete="off" spellcheck="false" />
+                  </label>
+                  <button type="button" class="ops-btn ops-btn--secondary" id="moderation-refresh">
+                    <svg class="icon"><use href="#i-refresh"></use></svg>
+                    <span>Refresh Ledger</span>
+                  </button>
+                </div>
               </div>
+
               <div class="ops-table-wrap">
-                <table class="ops-table ops-table--audit">
-                  <caption class="sr-only">Admin audit log</caption>
-                  <colgroup>
-                    <col style="width: 180px;" />
-                    <col style="width: 180px;" />
-                    <col style="width: 180px;" />
-                    <col />
-                  </colgroup>
+                <table class="ops-table ops-table--moderation">
+                  <caption class="sr-only">Leaderboard moderation ledger</caption>
                   <thead>
                     <tr>
-                      <th>Timestamp</th>
-                      <th>Action</th>
-                      <th>Actor / Target</th>
-                      <th>Details &amp; Parameters</th>
+                      <th>Runner</th>
+                      <th>Platform</th>
+                      <th class="num">Quests</th>
+                      <th class="num">Orbs</th>
+                      <th class="num">Active Days</th>
+                      <th>Integrity</th>
+                      <th>Status</th>
+                      <th class="ops-th-actions">Actions</th>
                     </tr>
                   </thead>
-                  <tbody id="audit-body"></tbody>
+                  <tbody id="moderation-body"></tbody>
                 </table>
+              </div>
+              <div class="ops-list-foot">
+                <span id="moderation-count" class="ops-foot-count ops-mono">0 records</span>
+                <span class="ops-foot-divider">·</span>
+                <span class="ops-foot-sync">Score Clawback zeros stats and purges the public edge cache immediately.</span>
               </div>
             </section>
 
-            <!-- ================= SUPPORT & REQUESTS PANEL ================= -->
+            <!-- ================= MODULE 5: SUPPORT & TRIAGE ================= -->
             <section class="ops-panel" data-panel="support" aria-labelledby="section-title" hidden>
               <div class="ops-filter-bar">
                 <div class="ops-filter-pills-row">
@@ -626,8 +620,8 @@
                 <div class="ops-filter-search-row">
                   <label class="ops-search">
                     <svg class="icon"><use href="#i-search"></use></svg>
-                    <span class="sr-only">Search support requests</span>
-                    <input id="support-search" type="search" placeholder="Filter ticket, handle, or application ID..." autocomplete="off" spellcheck="false" />
+                    <span class="sr-only">Search support tickets</span>
+                    <input id="support-search" type="search" placeholder="Filter ticket ID, handle, or application ID..." autocomplete="off" spellcheck="false" />
                   </label>
                   <button type="button" class="ops-btn ops-btn--secondary" id="support-resolve-selected" disabled>
                     <svg class="icon"><use href="#i-check"></use></svg>
@@ -639,181 +633,96 @@
                   </button>
                 </div>
               </div>
+
               <div class="ops-table-wrap">
                 <table class="ops-table ops-table--support">
-                  <caption class="sr-only">Support and game request queue</caption>
-                  <colgroup>
-                    <col style="width: 38px;" />
-                    <col style="width: 140px;" />
-                    <col style="width: 125px;" />
-                    <col />
-                    <col style="width: 120px;" />
-                    <col style="width: 110px;" />
-                    <col style="width: 90px;" />
-                  </colgroup>
+                  <caption class="sr-only">Support tickets</caption>
                   <thead>
                     <tr>
                       <th class="check"><input type="checkbox" id="support-select-all" class="ops-check" aria-label="Select all support rows" /></th>
                       <th>Ticket ID</th>
                       <th>Type</th>
-                      <th>Request / Title</th>
+                      <th>Title / Subject</th>
                       <th>Platform</th>
                       <th>Status</th>
-                      <th>Actions</th>
+                      <th class="ops-th-actions">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="support-body"></tbody>
                 </table>
               </div>
               <div class="ops-list-foot">
-                <span id="support-count" class="ops-foot-count" role="status" aria-live="polite">0 requests</span>
+                <span id="support-count" class="ops-foot-count ops-mono" role="status" aria-live="polite">0 tickets</span>
                 <span class="ops-foot-divider">·</span>
-                <span id="support-sync" class="ops-foot-sync">Awaiting edge response</span>
+                <span id="support-sync" class="ops-foot-sync">Synced with D1</span>
               </div>
             </section>
 
-            <!-- ================= LEADERBOARD MODERATION PANEL ================= -->
-            <section class="ops-panel" data-panel="moderation" aria-labelledby="section-title" hidden>
-              <div class="ops-filter-bar ops-filter-bar--flush">
-                <div class="ops-filter-info">
-                  <span class="ops-live-tag"><span class="status-dot status-dot--online"></span> Integrity Ledger</span>
-                  <span class="ops-filter-desc">Audit anomalous quest totals, exclude profiles from public standings, or erase fraudulent data.</span>
-                </div>
-                <button type="button" class="ops-btn ops-btn--secondary" id="moderation-refresh">
-                  <svg class="icon"><use href="#i-refresh"></use></svg>
-                  <span>Refresh Integrity</span>
-                </button>
-              </div>
-              <div class="ops-table-wrap">
-                <table class="ops-table ops-table--moderation">
-                  <caption class="sr-only">Leaderboard moderation records</caption>
-                  <colgroup>
-                    <col style="width: 220px;" />
-                    <col style="width: 120px;" />
-                    <col style="width: 95px;" />
-                    <col style="width: 95px;" />
-                    <col style="width: 105px;" />
-                    <col style="width: 130px;" />
-                    <col style="width: 105px;" />
-                    <col style="width: 200px;" />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th>Runner</th>
-                      <th>Platform</th>
-                      <th class="num">Quests</th>
-                      <th class="num">Orbs</th>
-                      <th class="num">Active Days</th>
-                      <th>Integrity</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody id="moderation-body"></tbody>
-                </table>
-              </div>
-              <div class="ops-list-foot">
-                <span id="moderation-count" class="ops-foot-count">0 records</span>
-                <span class="ops-foot-divider">·</span>
-                <span class="ops-foot-sync">Flagging is heuristic; verify gameplay telemetry before acting.</span>
-              </div>
-            </section>
-
-            <!-- ================= DETECTABLE CATALOG PANEL ================= -->
-            <section class="ops-panel" data-panel="risk" aria-labelledby="section-title" hidden>
-              <div class="ops-filter-bar ops-filter-bar--flush">
-                <div class="ops-filter-info">
-                  <span class="ops-live-tag"><span class="status-dot status-dot--online"></span> Integrity Fortress</span>
-                  <span class="ops-filter-desc">High-risk devices, shadow quarantines, and salted subnet clusters. Every action is immediate and audited.</span>
-                </div>
-                <button type="button" class="ops-btn ops-btn--secondary" id="risk-refresh">
-                  <svg class="icon"><use href="#i-refresh"></use></svg>
-                  <span>Refresh Queue</span>
-                </button>
-              </div>
-              <div class="ops-table-wrap">
-                <table class="ops-table">
-                  <caption class="sr-only">Suspicious activity risk queue</caption>
-                  <colgroup>
-                    <col style="width: 200px;" />
-                    <col style="width: 80px;" />
-                    <col style="width: 300px;" />
-                    <col style="width: 90px;" />
-                    <col style="width: 130px;" />
-                    <col style="width: 280px;" />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th>Runner</th>
-                      <th class="num">Risk</th>
-                      <th>Evidence</th>
-                      <th class="num">Cluster</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody id="risk-body"></tbody>
-                </table>
-              </div>
-              <div class="ops-list-foot">
-                <span id="risk-count" class="ops-foot-count">0 devices</span>
-                <span class="ops-foot-divider">·</span>
-                <span class="ops-foot-sync">Shadow actions keep returning 200 OK so automated abusers cannot detect enforcement.</span>
-              </div>
-            </section>
-
+            <!-- ================= MODULE 6: DETECTABLE CATALOG ================= -->
             <section class="ops-panel" data-panel="catalog" aria-labelledby="section-title" hidden>
-              <div class="ops-catalog-summary">
-                <div class="ops-card ops-catalog-stat-card">
+              <div class="ops-overview-grid">
+                <div class="ops-card">
                   <div class="ops-card-head">
                     <div>
-                      <div class="ops-eyebrow">Public Campaigns</div>
-                      <h3 class="ops-stat-number" id="catalog-count">—</h3>
-                    </div>
-                    <svg class="icon ops-kpi-icon"><use href="#i-catalog"></use></svg>
-                  </div>
-                  <div class="ops-catalog-stat-foot">
-                    <span id="catalog-verified">Not verified this session</span>
-                  </div>
-                </div>
-                <div class="ops-card ops-catalog-schema-card">
-                  <div class="ops-card-head">
-                    <div>
-                      <div class="ops-eyebrow">Verification Protocol</div>
-                      <h3 class="ops-code-title">APP ID / Executable</h3>
+                      <div class="ops-eyebrow">Catalog Mirror Status</div>
+                      <h3 class="ops-stat-number ops-mono" id="catalog-count">—</h3>
                     </div>
                     <button type="button" class="ops-btn ops-btn--primary" id="catalog-verify">
                       <svg class="icon"><use href="#i-check"></use></svg>
                       <span>Verify Mirror</span>
                     </button>
                   </div>
-                  <div class="ops-catalog-stat-foot">
-                    <span>Local client catalog remains authoritative on desktop host</span>
+                  <div class="ops-card-foot-meta">
+                    <span id="catalog-verified">Not verified this session</span>
+                  </div>
+                </div>
+
+                <div class="ops-card">
+                  <div class="ops-card-head">
+                    <div>
+                      <div class="ops-eyebrow">Catalog Actions</div>
+                      <h3>Campaign Manager</h3>
+                    </div>
+                    <button type="button" class="ops-btn ops-btn--secondary" id="catalog-add-btn">
+                      <svg class="icon"><use href="#i-plus"></use></svg>
+                      <span>Add Campaign</span>
+                    </button>
+                  </div>
+                  <div class="ops-card-foot-meta">
+                    <span>Updates propagate to /api/active-quests immediately</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Filter Tabs: Live, Ending Soon, Expired, Disabled, All -->
+              <div class="ops-filter-bar">
+                <div class="ops-filter-pills-row">
+                  <div class="ops-filter-group" role="group" aria-label="Catalog status filter">
+                    <button type="button" class="ops-pill" data-catalog-filter="all" aria-pressed="true">All</button>
+                    <button type="button" class="ops-pill" data-catalog-filter="live" aria-pressed="false">Live</button>
+                    <button type="button" class="ops-pill" data-catalog-filter="ending_soon" aria-pressed="false">Ending Soon (&lt;72h)</button>
+                    <button type="button" class="ops-pill" data-catalog-filter="expired" aria-pressed="false">Expired</button>
+                    <button type="button" class="ops-pill" data-catalog-filter="disabled" aria-pressed="false">Disabled</button>
                   </div>
                 </div>
               </div>
 
               <div class="ops-section-block">
-                <div class="ops-section-block-head">
-                  <h3 class="ops-subhead">Tracked Game Campaigns</h3>
-                  <span class="ops-section-note">Active campaigns eligible for automated quest detection and orb rewards.</span>
-                </div>
                 <div class="ops-catalog-list" id="catalog-list"></div>
               </div>
             </section>
 
-            <!-- ================= RELEASE CONFIG PANEL ================= -->
+            <!-- ================= MODULE 7: RELEASE & SECURITY CONFIG ================= -->
             <section class="ops-panel" data-panel="release" aria-labelledby="section-title" hidden>
               <div class="ops-release-layout">
                 <div class="ops-card ops-release-card">
                   <div class="ops-card-head">
                     <div>
-                      <div class="ops-eyebrow">Version Control</div>
-                      <h3>Version Surfaces</h3>
-                      <p class="ops-subtext">Update operational version metadata stored in D1. Static site assets and binary manifests still require a release build.</p>
+                      <h3>Core Version Targets</h3>
+                      <p class="ops-subtext">Configure operational release gates and Ed25519 signature enforcement (live defaults read directly from D1).</p>
                     </div>
                     <a class="ops-btn ops-btn--secondary" href="https://lunarquest.pages.dev/downloads/" target="_blank" rel="noreferrer">
-                      <span>Open Downloads</span>
+                      <span>Downloads</span>
                       <svg class="icon"><use href="#i-external"></use></svg>
                     </a>
                   </div>
@@ -823,12 +732,17 @@
                       <label class="ops-field">
                         <span class="ops-label">Desktop App Version</span>
                         <input id="release-app" name="appVersion" inputmode="numeric" pattern="\d+\.\d+\.\d+" class="ops-input ops-mono" placeholder="1.8.6" required />
-                        <span class="ops-field-help">Target version broadcast to running desktop clients.</span>
+                        <span class="ops-field-help">Active release broadcast to desktop clients.</span>
                       </label>
                       <label class="ops-field">
                         <span class="ops-label">Installer Build Version</span>
                         <input id="release-installer" name="installerVersion" inputmode="numeric" pattern="\d+\.\d+\.\d+" class="ops-input ops-mono" placeholder="1.8.6" required />
-                        <span class="ops-field-help">Latest binary installer build available on edge distribution.</span>
+                        <span class="ops-field-help">Binary installer release build available on edge distribution.</span>
+                      </label>
+                      <label class="ops-field">
+                        <span class="ops-label">Minimum Supported Version (426 Gate)</span>
+                        <input id="release-min-version" name="minSupportedVersion" inputmode="numeric" pattern="\d+\.\d+\.\d+" class="ops-input ops-mono" placeholder="1.8.0" required />
+                        <span class="ops-field-help">Clients below this version receive an upgrade-required error.</span>
                       </label>
                       <label class="ops-field">
                         <span class="ops-label">Distribution Channel</span>
@@ -836,15 +750,28 @@
                           <option value="stable">Stable (Production)</option>
                           <option value="beta">Beta (Preview)</option>
                         </select>
-                        <span class="ops-field-help">Active release channel for automated background updates.</span>
+                        <span class="ops-field-help">Target channel for automated background updates.</span>
                       </label>
                     </div>
+
+                    <div class="ops-switch-grid" style="margin-top: 16px;">
+                      <label class="ops-switch-row">
+                        <span class="ops-switch-copy">
+                          <strong>Require Ed25519 request signatures</strong>
+                          <small>Enforce cryptographic request signing for all quest and telemetry endpoints.</small>
+                        </span>
+                        <span class="ops-toggle">
+                          <input type="checkbox" id="release-require-sigs" role="switch" />
+                          <span class="ops-toggle-track"></span>
+                        </span>
+                      </label>
+                    </div>
+
                     <div class="ops-release-actions">
                       <button type="submit" class="ops-btn ops-btn--primary" id="release-save">
                         <svg class="icon"><use href="#i-check"></use></svg>
                         <span>Save Configuration</span>
                       </button>
-                      <span class="ops-release-note"><span class="status-dot status-dot--online"></span> Config updates take effect immediately on edge D1.</span>
                     </div>
                     <p class="ops-form-status" id="release-status" role="status" aria-live="polite"></p>
                   </form>
@@ -853,72 +780,109 @@
                 <div class="ops-card ops-release-card">
                   <div class="ops-card-head">
                     <div>
-                      <div class="ops-eyebrow">Rights-Holder Controls</div>
                       <h3>Compliance Kill-Switch</h3>
-                      <p class="ops-subtext">Publish a signed manifest that every desktop client applies within minutes. Use this when a publisher or platform requests removal of a title or module.</p>
+                      <p class="ops-subtext">Publish a signed compliance manifest applied by all desktop clients within minutes.</p>
                     </div>
                   </div>
                   <form class="ops-release-form" id="compliance-form">
                     <div class="ops-release-fields">
                       <label class="ops-field">
-                        <span class="ops-label">Blocked application IDs</span>
+                        <span class="ops-label">Blocked Application IDs</span>
                         <textarea id="compliance-blocked" name="blockedAppIds" class="ops-input ops-mono" rows="4" placeholder="1445160676522856458&#10;700136079562375258"></textarea>
-                        <span class="ops-field-help">One numeric Discord application ID per line. Invalid IDs are discarded at the edge.</span>
+                        <span class="ops-field-help">One numeric application ID per line.</span>
                       </label>
                       <label class="ops-field">
-                        <span class="ops-label">Disabled features</span>
+                        <span class="ops-label">Disabled Features</span>
                         <textarea id="compliance-features" name="disabledFeatures" class="ops-input ops-mono" rows="4" placeholder="video_quests&#10;console_presets"></textarea>
-                        <span class="ops-field-help">Allowed: quest_runner, video_quests, larp_studio, console_presets, leaderboard, runners, diagnostics, extension.</span>
+                        <span class="ops-field-help">Allowed: quest_runner, video_quests, larp_studio, console_presets, leaderboard, runners, diagnostics.</span>
                       </label>
                       <label class="ops-field">
-                        <span class="ops-label">Public notice</span>
+                        <span class="ops-label">Public Notice</span>
                         <input id="compliance-notice" name="complianceNotice" class="ops-input" maxlength="280" placeholder="A title is temporarily unavailable at the request of its rights holder." />
-                        <span class="ops-field-help">Shown once in the desktop app. Keep it factual and neutral.</span>
+                        <span class="ops-field-help">Displayed to runners in the desktop application.</span>
                       </label>
                     </div>
                     <div class="ops-release-actions">
                       <button type="submit" class="ops-btn ops-btn--primary" id="compliance-save">
                         <svg class="icon"><use href="#i-check"></use></svg>
-                        <span>Publish compliance manifest</span>
+                        <span>Publish Compliance Manifest</span>
                       </button>
-                      <span class="ops-release-note"><span class="status-dot status-dot--online"></span> Signed at the edge and cached by clients.</span>
                     </div>
                     <p class="ops-form-status" id="compliance-status" role="status" aria-live="polite"></p>
                   </form>
                 </div>
               </div>
             </section>
+
+            <!-- ================= MODULE 8: IMMUTABLE AUDIT LOG ================= -->
+            <section class="ops-panel" data-panel="audit" aria-labelledby="section-title" hidden>
+              <div class="ops-filter-bar">
+                <div class="ops-filter-search-row">
+                  <label class="ops-search">
+                    <svg class="icon"><use href="#i-search"></use></svg>
+                    <span class="sr-only">Search audit log</span>
+                    <input id="audit-search" type="search" placeholder="Filter by action, actor, target, or details..." autocomplete="off" spellcheck="false" />
+                  </label>
+                  <button type="button" class="ops-btn ops-btn--secondary" id="audit-refresh">
+                    <svg class="icon"><use href="#i-refresh"></use></svg>
+                    <span>Refresh Trail</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="ops-table-wrap">
+                <table class="ops-table ops-table--audit">
+                  <caption class="sr-only">Immutable audit log</caption>
+                  <thead>
+                    <tr>
+                      <th>Timestamp</th>
+                      <th>Action</th>
+                      <th>Actor</th>
+                      <th>Target</th>
+                      <th>Details &amp; Parameters</th>
+                    </tr>
+                  </thead>
+                  <tbody id="audit-body"></tbody>
+                </table>
+              </div>
+              <div class="ops-list-foot">
+                <span class="ops-foot-count">Append-only immutable record in Cloudflare D1.</span>
+              </div>
+            </section>
           </div>
 
+          <!-- Bottom Operational Footer -->
           <footer class="ops-footer">
             <div class="ops-footer-left">
-              <span class="status-dot status-dot--online" aria-hidden="true"></span>
-              <span id="footer-state">Authenticated / Edge Control</span>
+              <span class="status-dot status-dot--online" id="footer-dot" aria-hidden="true"></span>
+              <span id="footer-state">Synced · Cloudflare D1</span>
               <span class="ops-footer-divider">·</span>
-              <span id="footer-sync">Awaiting sync</span>
+              <span id="footer-sync" class="ops-mono">Awaiting sync</span>
             </div>
             <div class="ops-footer-actions">
               <button type="button" class="ops-text-btn" id="export-json">Export JSON</button>
               <button type="button" class="ops-text-btn" id="export-csv">Export CSV</button>
               <a class="ops-text-btn" href="https://lunarquest.pages.dev/legal/accessibility/" target="_blank" rel="noreferrer">Accessibility</a>
-              <span class="ops-footer-secure">Zero credentials in client code</span>
+              <span class="ops-footer-secure">Zero Client Credentials</span>
             </div>
           </footer>
         </div>
       </div>
     </main>
 
-    <!-- ================= DIALOGS ================= -->
+    <!-- ================= MODALS & DRAWERS ================= -->
+
+    <!-- Command Palette (⌘K) -->
     <dialog class="ops-dialog ops-palette" id="palette-dialog" role="dialog" aria-modal="true" aria-labelledby="palette-title">
       <div class="ops-palette-panel">
         <div class="ops-palette-search">
           <svg class="icon"><use href="#i-search"></use></svg>
           <label class="sr-only" for="palette-input">Quick actions</label>
-          <input id="palette-input" type="text" placeholder="Jump to a surface or execute an operational action..." autocomplete="off" spellcheck="false" />
+          <input id="palette-input" type="text" placeholder="Type a command or jump to module (e.g. Overview, Members, Abuse, Catalog)..." autocomplete="off" spellcheck="false" />
           <kbd>ESC</kbd>
         </div>
-        <h2 class="sr-only" id="palette-title">Quick actions</h2>
-        <div class="ops-palette-list" id="palette-list" role="listbox" aria-label="Quick actions"></div>
+        <h2 class="sr-only" id="palette-title">Command Palette</h2>
+        <div class="ops-palette-list" id="palette-list" role="listbox" aria-label="Quick actions list"></div>
         <div class="ops-palette-foot">
           <span><kbd>↑</kbd> <kbd>↓</kbd> Navigate</span>
           <span><kbd>↵</kbd> Select</span>
@@ -927,8 +891,38 @@
       </div>
     </dialog>
 
-    <dialog class="ops-dialog" id="support-dialog" role="dialog" aria-modal="true" aria-labelledby="support-dialog-title">
-      <div class="ops-dialog-panel">
+    <!-- Member Inspector Slide-Over Drawer -->
+    <dialog class="ops-dialog ops-drawer" id="member-dialog" role="dialog" aria-modal="true" aria-labelledby="member-dialog-title">
+      <div class="ops-dialog-panel ops-drawer-panel">
+        <header class="ops-dialog-head">
+          <div>
+            <div class="ops-eyebrow">Member Inspector</div>
+            <h2 id="member-dialog-title">Runner Profile</h2>
+          </div>
+          <button type="button" class="ops-icon-btn" data-close="member-dialog" aria-label="Close member inspector">
+            <svg class="icon"><use href="#i-x"></use></svg>
+          </button>
+        </header>
+        <div class="ops-detail" id="member-detail"></div>
+        <div class="ops-drawer-actions-block">
+          <div class="ops-detail-label">Administrative Actions</div>
+          <div class="ops-detail-actions" id="member-actions">
+            <button type="button" class="ops-btn ops-btn--secondary" id="action-shadow">Shadow Ban</button>
+            <button type="button" class="ops-btn ops-btn--secondary" id="action-temp">Temp Ban (24h)</button>
+            <button type="button" class="ops-btn ops-btn--danger-ghost" id="action-hwid">Perm + HWID Ban</button>
+            <button type="button" class="ops-btn ops-btn--danger-ghost" id="action-clawback">Score Clawback</button>
+            <button type="button" class="ops-btn ops-btn--danger" id="action-purge">GDPR Full Erase</button>
+          </div>
+        </div>
+        <footer class="ops-dialog-actions">
+          <button type="button" class="ops-btn ops-btn--secondary" data-close="member-dialog">Close</button>
+        </footer>
+      </div>
+    </dialog>
+
+    <!-- Support Ticket Drawer -->
+    <dialog class="ops-dialog ops-drawer" id="support-dialog" role="dialog" aria-modal="true" aria-labelledby="support-dialog-title">
+      <div class="ops-dialog-panel ops-drawer-panel">
         <header class="ops-dialog-head">
           <div>
             <div class="ops-eyebrow">Support Triage</div>
@@ -939,35 +933,88 @@
           </button>
         </header>
         <div class="ops-detail" id="support-detail"></div>
+        <div class="ops-drawer-actions-block">
+          <div class="ops-detail-label">Triage Actions</div>
+          <div class="ops-detail-actions">
+            <button type="button" class="ops-btn ops-btn--secondary" id="support-detail-triaged">Mark Triaged</button>
+            <button type="button" class="ops-btn ops-btn--primary" id="support-detail-resolved">Mark Resolved</button>
+            <button type="button" class="ops-btn ops-btn--secondary" id="support-catalog-shortcut">Create Catalog Entry</button>
+          </div>
+        </div>
+        <div class="ops-support-notes-section">
+          <div class="ops-detail-label">Internal Notes Thread</div>
+          <div class="ops-support-notes" id="support-notes-list"></div>
+          <form class="ops-note-form" id="support-note-form">
+            <textarea id="support-note-input" class="ops-input" rows="2" placeholder="Add internal investigation note..." required></textarea>
+            <button type="submit" class="ops-btn ops-btn--secondary">Add Note</button>
+          </form>
+        </div>
         <footer class="ops-dialog-actions">
-          <button type="button" class="ops-btn ops-btn--secondary" id="support-detail-triaged">Mark Triaged</button>
-          <button type="button" class="ops-btn ops-btn--primary" id="support-detail-resolved">Mark Resolved</button>
+          <button type="button" class="ops-btn ops-btn--secondary" data-close="support-dialog">Close</button>
         </footer>
       </div>
     </dialog>
 
-    <dialog class="ops-dialog ops-drawer" id="member-dialog" role="dialog" aria-modal="true" aria-labelledby="member-dialog-title">
-      <div class="ops-dialog-panel ops-drawer-panel">
+    <!-- Add/Edit Campaign Dialog -->
+    <dialog class="ops-dialog" id="campaign-dialog" role="dialog" aria-modal="true" aria-labelledby="campaign-dialog-title">
+      <div class="ops-dialog-panel" style="max-width: 560px;">
         <header class="ops-dialog-head">
           <div>
-            <div class="ops-eyebrow">Member Telemetry &amp; Security</div>
-            <h2 id="member-dialog-title">Member Profile</h2>
+            <div class="ops-eyebrow">Detectable Catalog</div>
+            <h2 id="campaign-dialog-title">Campaign Configuration</h2>
           </div>
-          <button type="button" class="ops-icon-btn" data-close="member-dialog" aria-label="Close member inspector">
+          <button type="button" class="ops-icon-btn" data-close="campaign-dialog" aria-label="Close dialog">
             <svg class="icon"><use href="#i-x"></use></svg>
           </button>
         </header>
-        <div class="ops-detail" id="member-detail"></div>
-        <div class="ops-drawer-actions-block">
-          <div class="ops-detail-label">Administrative Actions</div>
-          <div class="ops-detail-actions" id="member-actions"></div>
-        </div>
-        <footer class="ops-dialog-actions">
-          <button type="button" class="ops-btn ops-btn--secondary" data-close="member-dialog">Close</button>
-        </footer>
+        <form class="ops-campaign-form" id="campaign-form">
+          <div class="ops-field">
+            <span class="ops-label">Campaign ID (e.g. world-of-warcraft)</span>
+            <input id="camp-id" class="ops-input ops-mono" placeholder="game-id" required pattern="[a-z0-9_-]+" />
+          </div>
+          <div class="ops-field">
+            <span class="ops-label">Game Name</span>
+            <input id="camp-name" class="ops-input" placeholder="World of Warcraft" required />
+          </div>
+          <div class="ops-field">
+            <span class="ops-label">Category</span>
+            <input id="camp-category" class="ops-input" placeholder="MMORPG / Blizzard" />
+          </div>
+          <div class="ops-field">
+            <span class="ops-label">Quest Title</span>
+            <input id="camp-title" class="ops-input" placeholder="Play World of Warcraft" required />
+          </div>
+          <div class="ops-field">
+            <span class="ops-label">Quest Reward</span>
+            <input id="camp-reward" class="ops-input ops-mono" placeholder="700 Orbs" required />
+          </div>
+          <div class="ops-field">
+            <span class="ops-label">Duration (Minutes)</span>
+            <input id="camp-duration" type="number" min="1" max="180" class="ops-input ops-mono" value="15" />
+          </div>
+          <div class="ops-field">
+            <span class="ops-label">Ends At (UTC ISO format)</span>
+            <input id="camp-ends" class="ops-input ops-mono" placeholder="2026-12-31T23:59:59Z" />
+          </div>
+          <div class="ops-switch-row" style="margin-top: 12px;">
+            <span class="ops-switch-copy">
+              <strong>Live campaign</strong>
+              <small>Enable campaign detection in public client catalog.</small>
+            </span>
+            <span class="ops-toggle">
+              <input type="checkbox" id="camp-live" role="switch" checked />
+              <span class="ops-toggle-track"></span>
+            </span>
+          </div>
+          <footer class="ops-dialog-actions" style="margin-top: 20px;">
+            <button type="button" class="ops-btn ops-btn--secondary" data-close="campaign-dialog">Cancel</button>
+            <button type="submit" class="ops-btn ops-btn--primary">Save Campaign</button>
+          </footer>
+        </form>
       </div>
     </dialog>
 
+    <!-- Two-Step Security Confirmation Modal -->
     <dialog class="ops-dialog ops-confirm-dialog" id="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
       <div class="ops-dialog-panel">
         <header class="ops-dialog-head">
@@ -982,7 +1029,7 @@
         <p class="ops-dialog-copy" id="confirm-copy"></p>
         <div class="ops-confirm-warning" id="confirm-warning">
           <svg class="icon ops-warn-icon"><use href="#i-shield"></use></svg>
-          <span>This action is logged to the production D1 immutable ledger.</span>
+          <span>This action is immediately committed to the production D1 immutable ledger.</span>
         </div>
         <footer class="ops-dialog-actions">
           <button type="button" class="ops-btn ops-btn--secondary" data-close="confirm-dialog">Cancel</button>

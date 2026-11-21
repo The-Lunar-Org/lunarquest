@@ -252,7 +252,7 @@ export async function readReleaseConfig(db) {
   const defaults = {
     requireSignatures: false,
     signatureRequiredVersion: "1.9.12",
-    minSupportedVersion: "1.9.0",
+    minSupportedVersion: "1.8.0",
     sessionMinSeconds: 840,
     sessionMaxSeconds: 21600,
     subnetDeviceBurst: 12,

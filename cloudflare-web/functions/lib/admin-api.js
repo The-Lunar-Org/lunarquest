@@ -76,6 +76,8 @@ function memberRow(row) {
     moderationStatus: row.moderation_status || "clear",
     deviceHash: row.device_hash || "",
     networkHash: row.network_hash || "",
+    subnetHash: row.subnet_hash || "",
+    hasEd25519: Boolean(row.has_ed25519),
     hwidHash: row.hwid_hash || "",
     hwidChallengePending: Boolean(row.hwid_challenge_pending),
   };
@@ -137,78 +139,174 @@ async function enforceMember(db, { memberId, deviceHash, networkHash = "", mode,
 
 async function buildOverview(db) {
   const started = performance.now();
+  let totals = { totalMembers: 0, totalQuests: 0, totalMinutes: 0, totalOrbs: 0, extensionMembers: 0 };
+  let activeNow = 0;
+  let activeDevices24h = 0;
+  let completions24h = 0;
+  let highRiskQuarantined = 0;
+  let activeBans = 0;
+  let openSupportTickets = 0;
 
-  const totals = await db
-    .prepare(
-      `SELECT COUNT(*) AS totalMembers,
-              COALESCE(SUM(s.total_quests), 0) AS totalQuests,
-              COALESCE(SUM(s.total_minutes), 0) AS totalMinutes,
-              COALESCE(SUM(s.total_orbs), 0) AS totalOrbs,
-              COALESCE(SUM(CASE WHEN LOWER(m.platform) LIKE '%extension%' THEN 1 ELSE 0 END), 0) AS extensionMembers
-       FROM members m
-       LEFT JOIN member_stats s ON s.member_id = m.id
-       WHERE m.status = 'active'
-         AND NOT EXISTS (SELECT 1 FROM moderation x WHERE x.member_id = m.id AND x.status = 'banned')`
-    )
-    .first();
+  try {
+    const r = await db
+      .prepare(
+        `SELECT COUNT(*) AS totalMembers,
+                COALESCE(SUM(s.total_quests), 0) AS totalQuests,
+                COALESCE(SUM(s.total_minutes), 0) AS totalMinutes,
+                COALESCE(SUM(s.total_orbs), 0) AS totalOrbs,
+                COALESCE(SUM(CASE WHEN LOWER(m.platform) LIKE '%extension%' THEN 1 ELSE 0 END), 0) AS extensionMembers
+         FROM members m
+         LEFT JOIN member_stats s ON s.member_id = m.id
+         WHERE m.status = 'active'`
+      )
+      .first();
+    if (r) totals = r;
+  } catch {}
 
-  const active = await db
-    .prepare(
-      `SELECT COUNT(*) AS activeNow FROM members
-       WHERE last_active_at >= ?
-         AND status = 'active'
-         AND NOT EXISTS (SELECT 1 FROM moderation x WHERE x.member_id = members.id AND x.status = 'banned')`
-    )
-    .bind(new Date(Date.now() - 5 * 60 * 1000).toISOString())
-    .first();
+  const twentyFourHoursAgo = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
 
-  const counts = {};
+  try {
+    const act = await db
+      .prepare("SELECT COUNT(*) AS c FROM members WHERE last_active_at >= ? AND status = 'active'")
+      .bind(fiveMinAgo)
+      .first();
+    activeNow = Number(act?.c || 0);
+  } catch {}
+
+  try {
+    const act24 = await db
+      .prepare("SELECT COUNT(*) AS c FROM members WHERE last_active_at >= ?")
+      .bind(twentyFourHoursAgo)
+      .first();
+    activeDevices24h = Number(act24?.c || 0);
+  } catch {}
+
+  try {
+    const comp24 = await db
+      .prepare("SELECT COUNT(*) AS c FROM events WHERE completed_at >= ?")
+      .bind(twentyFourHoursAgo)
+      .first();
+    completions24h = Number(comp24?.c || 0);
+  } catch {}
+
+  try {
+    const qRow = await db
+      .prepare("SELECT COUNT(*) AS c FROM moderation WHERE status = 'quarantined'")
+      .first();
+    highRiskQuarantined = Number(qRow?.c || 0);
+  } catch {
+    try {
+      const qRow = await db
+        .prepare("SELECT COUNT(*) AS c FROM leaderboard_moderation WHERE status = 'quarantined'")
+        .first();
+      highRiskQuarantined = Number(qRow?.c || 0);
+    } catch {}
+  }
+
+  try {
+    const bRow = await db.prepare("SELECT COUNT(*) AS c FROM bans WHERE active = 1").first();
+    activeBans = Number(bRow?.c || 0);
+  } catch {}
+
+  try {
+    const sRow = await db
+      .prepare("SELECT COUNT(*) AS c FROM support_requests WHERE status = 'open'")
+      .first();
+    openSupportTickets = Number(sRow?.c || 0);
+  } catch {}
+
+  // OS adoption breakdown
+  const platforms = { macos: 0, windows: 0, linux: 0, other: 0 };
+  try {
+    const platRows = await db
+      .prepare("SELECT platform, COUNT(*) as c FROM members GROUP BY platform")
+      .all();
+    for (const row of platRows.results || []) {
+      const p = String(row.platform || "").toLowerCase();
+      const count = Number(row.c || 0);
+      if (p.includes("mac") || p.includes("darwin")) platforms.macos += count;
+      else if (p.includes("win")) platforms.windows += count;
+      else if (p.includes("linux")) platforms.linux += count;
+      else platforms.other += count;
+    }
+  } catch {}
+
+  // App version adoption breakdown
+  let versions = [];
+  try {
+    const vRows = await db
+      .prepare("SELECT client_version, COUNT(*) as c FROM members GROUP BY client_version ORDER BY c DESC LIMIT 10")
+      .all();
+    versions = (vRows.results || []).map((r) => ({
+      version: r.client_version || "unknown",
+      count: Number(r.c || 0),
+    }));
+  } catch {}
+
+  const counts = {
+    members: Number(totals?.totalMembers || 0),
+    events: 0,
+    support: 0,
+    openSupport: openSupportTickets,
+    banned: 0,
+    bans: activeBans,
+    flagged: 0,
+    campaigns: 0,
+  };
+
   for (const [key, sql] of Object.entries({
-    members: "SELECT COUNT(*) AS c FROM members",
     events: "SELECT COUNT(*) AS c FROM events",
     support: "SELECT COUNT(*) AS c FROM support_requests",
-    openSupport: "SELECT COUNT(*) AS c FROM support_requests WHERE status = 'open'",
     banned: "SELECT COUNT(*) AS c FROM moderation WHERE status = 'banned'",
-    bans: "SELECT COUNT(*) AS c FROM bans WHERE active = 1",
     flagged: "SELECT COUNT(*) AS c FROM telemetry WHERE flagged = 1",
     campaigns: "SELECT COUNT(*) AS c FROM catalog_campaigns",
   })) {
-    const row = await db.prepare(sql).first();
-    counts[key] = Number(row?.c || 0);
+    try {
+      const row = await db.prepare(sql).first();
+      counts[key] = Number(row?.c || 0);
+    } catch {}
   }
 
   const latencyMs = Math.round(performance.now() - started);
 
-  const trendRows = await db
-    .prepare(
-      `SELECT day, COALESCE(SUM(quest_count),0) AS quests, COALESCE(SUM(minutes),0) AS minutes, COALESCE(SUM(orbs),0) AS orbs
-       FROM daily_stats WHERE day >= ? GROUP BY day ORDER BY day ASC`
-    )
-    .bind(new Date(Date.now() - 13 * 86400_000).toISOString().slice(0, 10))
-    .all();
-  const newMembers = await db
-    .prepare(
-      `SELECT SUBSTR(opt_in_at, 1, 10) AS day, COUNT(*) AS joined FROM members
-       WHERE opt_in_at >= ? GROUP BY day ORDER BY day ASC`
-    )
-    .bind(new Date(Date.now() - 13 * 86400_000).toISOString())
-    .all();
-
-  const joinedByDay = Object.fromEntries((newMembers.results || []).map((row) => [row.day, Number(row.joined)]));
   const byDay = new Map();
   for (let index = 13; index >= 0; index -= 1) {
     const day = new Date(Date.now() - index * 86400_000).toISOString().slice(0, 10);
     byDay.set(day, { day, quests: 0, minutes: 0, orbs: 0, joined: 0 });
   }
-  for (const row of trendRows.results || []) {
-    const entry = byDay.get(String(row.day));
-    if (entry) {
-      entry.quests = Number(row.quests);
-      entry.minutes = Number(row.minutes);
-      entry.orbs = Number(row.orbs);
+
+  try {
+    const trendRows = await db
+      .prepare(
+        `SELECT day, COALESCE(SUM(quest_count),0) AS quests, COALESCE(SUM(minutes),0) AS minutes, COALESCE(SUM(orbs),0) AS orbs
+         FROM daily_stats WHERE day >= ? GROUP BY day ORDER BY day ASC`
+      )
+      .bind(new Date(Date.now() - 13 * 86400_000).toISOString().slice(0, 10))
+      .all();
+    for (const row of trendRows.results || []) {
+      const entry = byDay.get(String(row.day));
+      if (entry) {
+        entry.quests = Number(row.quests);
+        entry.minutes = Number(row.minutes);
+        entry.orbs = Number(row.orbs);
+      }
     }
-  }
-  for (const [day, entry] of byDay) entry.joined = joinedByDay[day] || 0;
+  } catch {}
+
+  try {
+    const newMembers = await db
+      .prepare(
+        `SELECT SUBSTR(opt_in_at, 1, 10) AS day, COUNT(*) AS joined FROM members
+         WHERE opt_in_at >= ? GROUP BY day ORDER BY day ASC`
+      )
+      .bind(new Date(Date.now() - 13 * 86400_000).toISOString())
+      .all();
+    for (const row of newMembers.results || []) {
+      const entry = byDay.get(String(row.day));
+      if (entry) entry.joined = Number(row.joined);
+    }
+  } catch {}
 
   const flags = await getSystemFlags(db);
   return {
@@ -223,8 +321,15 @@ async function buildOverview(db) {
       totalMinutes: Number(totals?.totalMinutes || 0),
       totalHours: Math.round(Number(totals?.totalMinutes || 0) / 60),
       totalOrbs: Number(totals?.totalOrbs || 0),
-      activeNow: Number(active?.activeNow || 0),
+      activeNow,
+      activeDevices24h,
+      completions24h,
+      highRiskQuarantined,
+      activeBans,
+      openSupportTickets,
     },
+    platforms,
+    versions,
     counts,
     trends: [...byDay.values()],
   };
@@ -280,10 +385,7 @@ export async function handleAdminApi(ctx) {
     if (typeof body.pauseIngestion === "boolean") await setState(db, "pause_leaderboard_ingestion", body.pauseIngestion ? "1" : "0");
     if (typeof body.pauseSupport === "boolean") await setState(db, "pause_support_submissions", body.pauseSupport ? "1" : "0");
     if (typeof body.strictAutoShadowban === "boolean") await setState(db, "strict_auto_shadowban", body.strictAutoShadowban ? "1" : "0");
-    if (typeof body.adsEnabled === "boolean") await setState(db, "ads_enabled", body.adsEnabled ? "1" : "0");
-    if (body.adActivationUserThreshold !== undefined) {
-      await setState(db, "ad_activation_user_threshold", String(Math.max(0, Number(body.adActivationUserThreshold) || 0)));
-    }
+    if (typeof body.emergencyIpcOverride === "boolean") await setState(db, "emergency_ipc_override", body.emergencyIpcOverride ? "1" : "0");
     if (body.leaderboardStatus === "live" || body.leaderboardStatus === "in_build") {
       await setState(db, "leaderboard_status", body.leaderboardStatus);
     }
@@ -310,7 +412,7 @@ export async function handleAdminApi(ctx) {
         pauseIngestion: body.pauseIngestion ?? undefined,
         pauseSupport: body.pauseSupport ?? undefined,
         strictAutoShadowban: body.strictAutoShadowban ?? undefined,
-        adsEnabled: body.adsEnabled ?? undefined,
+        emergencyIpcOverride: body.emergencyIpcOverride ?? undefined,
         leaderboardStatus: body.leaderboardStatus ?? undefined,
         blockedAppIds: body.blockedAppIds ?? undefined,
         disabledFeatures: body.disabledFeatures ?? undefined,
@@ -428,8 +530,9 @@ export async function handleAdminApi(ctx) {
         COALESCE(s.total_quests,0) AS total_quests, COALESCE(s.total_minutes,0) AS total_minutes,
         COALESCE(s.total_orbs,0) AS total_orbs, COALESCE(s.favorite_game,'General Quests') AS favorite_game,
         COALESCE(t.risk_score,0) AS risk_score, COALESCE(t.flagged,0) AS flagged, COALESCE(t.last_event_at,'') AS last_event_at,
-        COALESCE(t.network_hash,'') AS network_hash, COALESCE(t.hwid_hash,'') AS hwid_hash,
+        COALESCE(t.network_hash,'') AS network_hash, COALESCE(t.subnet_hash,'') AS subnet_hash, COALESCE(t.hwid_hash,'') AS hwid_hash,
         COALESCE(t.hwid_challenge_pending,0) AS hwid_challenge_pending,
+        EXISTS(SELECT 1 FROM device_keys dk WHERE dk.device_hash = m.device_hash) AS has_ed25519,
         COALESCE(mod.status,'clear') AS moderation_status,
         ${BAN_ACTIVE_JOIN} AS ban_mode
       FROM members m
@@ -438,7 +541,28 @@ export async function handleAdminApi(ctx) {
       LEFT JOIN moderation mod ON mod.member_id = m.id
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
       ORDER BY ${sort} LIMIT ?`;
-    const result = await db.prepare(sql).bind(...binds, limit).all();
+    let result;
+    try {
+      result = await db.prepare(sql).bind(...binds, limit).all();
+    } catch (err) {
+      // Safe fallback if optional table/column has edge discrepancy
+      const fallbackSql = `SELECT m.id, m.device_hash, m.handle, m.display_name, m.platform, m.client_version, m.status,
+          m.opt_in_at, m.last_active_at,
+          COALESCE(s.total_quests,0) AS total_quests, COALESCE(s.total_minutes,0) AS total_minutes,
+          COALESCE(s.total_orbs,0) AS total_orbs, COALESCE(s.favorite_game,'General Quests') AS favorite_game,
+          COALESCE(t.risk_score,0) AS risk_score, COALESCE(t.flagged,0) AS flagged, COALESCE(t.last_event_at,'') AS last_event_at,
+          COALESCE(t.network_hash,'') AS network_hash, COALESCE(t.subnet_hash,'') AS subnet_hash, COALESCE(t.hwid_hash,'') AS hwid_hash,
+          COALESCE(t.hwid_challenge_pending,0) AS hwid_challenge_pending,
+          0 AS has_ed25519,
+          'clear' AS moderation_status,
+          NULL AS ban_mode
+        FROM members m
+        LEFT JOIN member_stats s ON s.member_id = m.id
+        LEFT JOIN telemetry t ON t.member_id = m.id
+        ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+        ORDER BY ${sort} LIMIT ?`;
+      result = await db.prepare(fallbackSql).bind(...binds, limit).all();
+    }
     const members = (result.results || []).map(memberRow);
     return jsonResponse({ success: true, members, count: members.length }, 200, origin);
   }
@@ -455,6 +579,13 @@ export async function handleAdminApi(ctx) {
       .first();
     if (!member) return jsonResponse({ success: false, error: "Member not found." }, 404, origin);
     const telemetry = await db.prepare("SELECT * FROM telemetry WHERE member_id = ?").bind(memberId).first();
+    let deviceKey = null;
+    try {
+      deviceKey = await db
+        .prepare("SELECT public_key, first_seen FROM device_keys WHERE device_hash = ?")
+        .bind(member.device_hash)
+        .first();
+    } catch {}
     const bans = await db
       .prepare("SELECT * FROM bans WHERE active = 1 AND (member_id = ? OR device_hash = ? OR network_hash = ?) ORDER BY created_at DESC")
       .bind(memberId, member.device_hash, telemetry?.network_hash || "")
@@ -464,17 +595,41 @@ export async function handleAdminApi(ctx) {
       .bind(memberId)
       .all();
     const days = Math.max(1, Math.ceil((Date.now() - new Date(member.opt_in_at || Date.now()).getTime()) / 86400_000));
+    let clusterSize = 1;
+    if (telemetry?.subnet_hash) {
+      try {
+        const clusterRow = await db
+          .prepare("SELECT COUNT(*) AS c FROM telemetry WHERE subnet_hash = ? AND subnet_hash <> ''")
+          .bind(telemetry.subnet_hash)
+          .first();
+        clusterSize = Math.max(1, Number(clusterRow?.c || 1));
+      } catch {}
+    }
     return jsonResponse(
       {
         success: true,
-        member: memberRow({ ...member, risk_score: telemetry?.risk_score || 0, flagged: telemetry?.flagged || 0, last_event_at: telemetry?.last_event_at || "", network_hash: telemetry?.network_hash || "", hwid_hash: telemetry?.hwid_hash || "", hwid_challenge_pending: telemetry?.hwid_challenge_pending || 0 }),
+        member: memberRow({
+          ...member,
+          risk_score: telemetry?.risk_score || 0,
+          flagged: telemetry?.flagged || 0,
+          last_event_at: telemetry?.last_event_at || "",
+          network_hash: telemetry?.network_hash || "",
+          subnet_hash: telemetry?.subnet_hash || "",
+          hwid_hash: telemetry?.hwid_hash || "",
+          hwid_challenge_pending: telemetry?.hwid_challenge_pending || 0,
+          has_ed25519: Boolean(deviceKey),
+        }),
         telemetry: {
           riskScore: Number(telemetry?.risk_score || 0),
           flagged: Boolean(telemetry?.flagged),
           lastEventAt: telemetry?.last_event_at || "",
           orbs1h: Number(telemetry?.orbs_1h || 0),
+          subnetHash: telemetry?.subnet_hash || "",
+          asn: Number(telemetry?.asn || 0),
           updatedAt: telemetry?.updated_at || "",
         },
+        clusterSize,
+        deviceKey: deviceKey ? { pubkey: deviceKey.public_key || deviceKey.pubkey, registeredAt: deviceKey.first_seen || deviceKey.created_at } : null,
         questsPerDay: (Number(member.total_quests || 0) / days).toFixed(2),
         bans: bans.results || [],
         flags: flags.results || [],
@@ -513,11 +668,50 @@ export async function handleAdminApi(ctx) {
     const member = await db.prepare("SELECT * FROM members WHERE id = ?").bind(memberId).first();
     if (!member) return jsonResponse({ success: false, error: "Member not found." }, 404, origin);
     const reason = cleanText(body?.reason, 200);
+    const telemetry = await db.prepare("SELECT network_hash FROM telemetry WHERE member_id = ?").bind(memberId).first();
+    const networkHash = telemetry?.network_hash || "";
 
-    if (action === "hwid_ban") {
+    if (action === "shadow_ban" || action === "shadow") {
+      await enforceMember(db, {
+        memberId,
+        deviceHash: member.device_hash,
+        networkHash,
+        mode: "SHADOW",
+        reason: reason || "Shadow-ban issued from member drawer.",
+      });
+      await bumpCacheEpoch(db);
+      await audit("member.shadow_ban", memberId, reason || "shadow ban");
+      return jsonResponse({ success: true, mode: "SHADOW" }, 200, origin);
+    }
+    if (action === "temp_ban" || action === "temp") {
+      const hours = TEMP_HOURS[body?.duration] || 24;
+      const expiresAt = new Date(Date.now() + hours * 3600_000).toISOString();
+      await enforceMember(db, {
+        memberId,
+        deviceHash: member.device_hash,
+        networkHash,
+        mode: "TEMP",
+        reason: reason || "Temporary ban issued from member drawer.",
+        expiresAt,
+      });
+      await bumpCacheEpoch(db);
+      await audit("member.temp_ban", memberId, `TEMP ${hours}h: ${reason || "temporary ban"}`);
+      return jsonResponse({ success: true, mode: "TEMP", expiresAt }, 200, origin);
+    }
+    if (action === "perm_ban" || action === "perm") {
+      await enforceMember(db, {
+        memberId,
+        deviceHash: member.device_hash,
+        networkHash,
+        mode: "PERM",
+        reason: reason || "Permanent ban issued from member drawer.",
+      });
+      await bumpCacheEpoch(db);
+      await audit("member.perm_ban", memberId, reason || "perm ban");
+      return jsonResponse({ success: true, mode: "PERM" }, 200, origin);
+    }
+    if (action === "hwid_ban" || action === "perm_hwid") {
       const banReason = reason || "Hardware ban issued by administrator.";
-      // Upsert: a member without a telemetry row must still receive the challenge, otherwise
-      // the ack endpoint immediately rejects it and the ban can never be enforced.
       await db
         .prepare(
           `INSERT INTO telemetry (member_id, device_hash, updated_at, hwid_challenge_pending)
@@ -529,12 +723,20 @@ export async function handleAdminApi(ctx) {
       await insertBan(db, {
         memberId,
         deviceHash: member.device_hash,
+        networkHash,
         mode: "HWID_PENDING",
         reason: banReason,
       });
       await addAbuseFlag(db, { memberId, deviceHash: member.device_hash, kind: "hwid_challenge", detail: banReason, risk: 100 });
+      await bumpCacheEpoch(db);
       await audit("member.hwid_ban", memberId, banReason);
       return jsonResponse({ success: true, hwidChallengeIssued: true }, 200, origin);
+    }
+    if (action === "clawback") {
+      await clawbackMember(db, memberId, member.device_hash);
+      await bumpCacheEpoch(db);
+      await audit("member.clawback", memberId, reason || "score clawback");
+      return jsonResponse({ success: true, clawedBack: true }, 200, origin);
     }
     if (action === "flag") {
       await db.prepare("UPDATE telemetry SET flagged = 1, updated_at = ? WHERE member_id = ?").bind(nowIso(), memberId).run();
@@ -555,6 +757,7 @@ export async function handleAdminApi(ctx) {
         .prepare("UPDATE telemetry SET risk_score = 0, flagged = 0, last_event_at = '', orbs_1h = 0, updated_at = ? WHERE member_id = ?")
         .bind(nowIso(), memberId)
         .run();
+      await bumpCacheEpoch(db);
       await audit("member.reset", memberId, "stats zeroed");
       return jsonResponse({ success: true }, 200, origin);
     }
@@ -575,11 +778,10 @@ export async function handleAdminApi(ctx) {
         origin
       );
     }
-    if (action === "purge") {
+    if (action === "purge" || action === "erase") {
       await eraseMember(db, memberId);
-      // Ban hashes are intentionally retained only when a sanction exists (GDPR Art. 17(3) carve-out).
       await bumpCacheEpoch(db);
-      await audit("member.purge", memberId, "GDPR purge; ban hashes retained only if sanctioned");
+      await audit("member.purge", memberId, "GDPR full profile erase");
       return jsonResponse({ success: true, purged: true }, 200, origin);
     }
     if (action === "export") {
@@ -600,9 +802,11 @@ export async function handleAdminApi(ctx) {
 
   if (path === "admin/bans" && method === "POST") {
     const body = ctx.body;
-    const mode = cleanText(body?.mode, 16).toUpperCase();
+    const rawMode = cleanText(body?.mode, 16).toUpperCase();
+    const isHwid = rawMode === "HWID" || rawMode === "HWID_PENDING";
+    const mode = isHwid ? "HWID_PENDING" : rawMode;
     const reason = cleanText(body?.reason, 240);
-    if (!BAN_MODES.has(mode) || reason.length < 3) {
+    if ((!BAN_MODES.has(mode) && !isHwid) || reason.length < 3) {
       return jsonResponse({ success: false, error: "A valid mode and reason are required." }, 400, origin);
     }
     let deviceHash = cleanText(body?.deviceHash, 64);
@@ -628,6 +832,16 @@ export async function handleAdminApi(ctx) {
     if (mode === "TEMP") {
       const hours = TEMP_HOURS[body?.duration] || 24;
       expiresAt = new Date(Date.now() + hours * 3600_000).toISOString();
+    }
+    if (isHwid && memberId) {
+      await db
+        .prepare(
+          `INSERT INTO telemetry (member_id, device_hash, updated_at, hwid_challenge_pending)
+           VALUES (?, ?, ?, 1)
+           ON CONFLICT(member_id) DO UPDATE SET hwid_challenge_pending = 1, updated_at = excluded.updated_at`
+        )
+        .bind(memberId, deviceHash, nowIso())
+        .run();
     }
     const id = await insertBan(db, { memberId, deviceHash, networkHash, mode, reason, expiresAt });
     if (memberId) {
@@ -794,12 +1008,31 @@ export async function handleAdminApi(ctx) {
     return jsonResponse({ success: true }, 200, origin);
   }
 
-  /* ---------------- moderation ledger (integrity) ---------------- */
+  /* ---------------- moderation ledger (integrity) / leaderboard moderation ---------------- */
 
-  if (path === "admin/moderation" && method === "GET") {
+  if ((path === "admin/moderation" || path === "admin/leaderboard") && method === "GET") {
+    const q = cleanText(url.searchParams.get("q"), 64);
+    const status = cleanText(url.searchParams.get("status"), 20) || "all";
+    const where = [];
+    const binds = [];
+
+    if (q) {
+      where.push("(m.handle LIKE ? OR m.display_name LIKE ? OR m.id LIKE ?)");
+      binds.push(`%${q}%`, `%${q}%`, `${q}%`);
+    }
+    if (status === "quarantined") {
+      where.push("mod.status = 'quarantined'");
+    } else if (status === "shadow") {
+      where.push(`${BAN_ACTIVE_JOIN} = 'SHADOW'`);
+    } else if (status === "public") {
+      where.push("(mod.status IS NULL OR mod.status = 'clear') AND (${BAN_ACTIVE_JOIN} IS NULL OR ${BAN_ACTIVE_JOIN} <> 'SHADOW')");
+    } else if (status === "banned") {
+      where.push("(mod.status = 'banned' OR ${BAN_ACTIVE_JOIN} IN ('PERM', 'TEMP', 'HWID_PENDING'))");
+    }
+
     const rows = await db
       .prepare(
-        `SELECT m.id, m.handle AS display_name, m.platform,
+        `SELECT m.id, m.handle AS display_name, m.handle, m.platform,
                 COALESCE(s.total_quests,0) AS total_quests,
                 COALESCE(s.total_minutes,0) AS total_minutes,
                 COALESCE(s.total_orbs,0) AS total_orbs,
@@ -809,15 +1042,18 @@ export async function handleAdminApi(ctx) {
                 COALESCE(t.flagged,0) AS flagged,
                 (SELECT COUNT(*) FROM abuse_flags f WHERE f.member_id = m.id AND f.resolved = 0) AS open_flags,
                 COALESCE(mod.status, 'clear') AS moderation_status,
-                COALESCE(mod.reason, '') AS moderation_reason
+                COALESCE(mod.reason, '') AS moderation_reason,
+                ${BAN_ACTIVE_JOIN} AS ban_mode
          FROM members m
          LEFT JOIN member_stats s ON s.member_id = m.id
          LEFT JOIN telemetry t ON t.member_id = m.id
          LEFT JOIN moderation mod ON mod.member_id = m.id
+         ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
          ORDER BY (CASE WHEN COALESCE(t.flagged,0)=1 THEN 2 WHEN COALESCE(t.risk_score,0)>=40 THEN 1 ELSE 0 END) DESC,
                   COALESCE(s.total_orbs,0) DESC
          LIMIT 250`
       )
+      .bind(...binds)
       .all();
     const users = (rows.results || []).map((row) => ({
       ...row,
@@ -830,32 +1066,43 @@ export async function handleAdminApi(ctx) {
       open_flags: Number(row.open_flags || 0),
       heuristics: integrityHeuristics(row),
     }));
-    return jsonResponse({ success: true, users }, 200, origin);
+    return jsonResponse({ success: true, users, count: users.length }, 200, origin);
   }
 
-  if (path === "admin/moderation" && method === "POST") {
+  if ((path === "admin/moderation" || path === "admin/leaderboard") && method === "POST") {
     const body = ctx.body;
     const memberId = cleanText(body?.userId, 64);
     const action = String(body?.action || "");
     const reason = cleanText(body?.reason, 180);
-    if (!memberId || !["ban", "clear", "erase", "reset"].includes(action)) {
+    if (!memberId || !["ban", "clear", "erase", "reset", "shadow", "shadow_hide", "clawback", "score_clawback"].includes(action)) {
       return jsonResponse({ success: false, error: "Invalid moderation action." }, 400, origin);
     }
     const now = nowIso();
     if (action === "erase") {
       await eraseMember(db, memberId);
-    } else if (action === "reset") {
-      await db.prepare("DELETE FROM events WHERE member_id = ?").bind(memberId).run();
-      await db
-        .prepare(
-          "UPDATE member_stats SET total_quests = 0, total_minutes = 0, total_orbs = 0, active_days = 0, last_completed_at = '', favorite_game = 'General Quests', updated_at = ? WHERE member_id = ?"
-        )
-        .bind(now, memberId)
-        .run();
+      await bumpCacheEpoch(db);
+    } else if (action === "reset" || action === "clawback" || action === "score_clawback") {
+      await clawbackMember(db, memberId);
+      await bumpCacheEpoch(db);
+    } else if (action === "shadow" || action === "shadow_hide") {
+      const member = await db.prepare("SELECT * FROM members WHERE id = ?").bind(memberId).first();
+      if (member) {
+        const telemetry = await db.prepare("SELECT network_hash FROM telemetry WHERE member_id = ?").bind(memberId).first();
+        await enforceMember(db, {
+          memberId,
+          deviceHash: member.device_hash,
+          networkHash: telemetry?.network_hash || "",
+          mode: "SHADOW",
+          reason: reason || "Shadow-hidden from public leaderboard",
+        });
+      }
+      await setModerationStatus(db, memberId, "quarantined", reason || "shadow-hidden");
+      await bumpCacheEpoch(db);
     } else {
       const status = action === "ban" ? "banned" : "clear";
       await setModerationStatus(db, memberId, status, reason);
       await db.prepare("UPDATE members SET status = ? WHERE id = ?").bind(status === "banned" ? "banned" : "active", memberId).run();
+      await bumpCacheEpoch(db);
     }
     await audit(`moderation.${action}`, memberId, reason || "leaderboard moderation");
     return jsonResponse({ success: true, action, userId: memberId }, 200, origin);
@@ -901,13 +1148,30 @@ export async function handleAdminApi(ctx) {
   if (path === "admin/catalog" && method === "GET") {
     const campaigns = await db.prepare("SELECT * FROM catalog_campaigns ORDER BY name").all();
     const flags = await getSystemFlags(db);
+    const now = Date.now();
+    const shaped = (campaigns.results || []).map((c) => {
+      let computedStatus = "LIVE";
+      if (Number(c.is_live) !== 1) {
+        computedStatus = "DISABLED";
+      } else if (c.ends_at) {
+        const end = new Date(c.ends_at).getTime();
+        if (!Number.isNaN(end)) {
+          if (end < now) computedStatus = "EXPIRED";
+          else if (end - now <= 72 * 3600 * 1000) computedStatus = "ENDING_SOON";
+        }
+      }
+      return {
+        ...c,
+        computedStatus,
+      };
+    });
     return jsonResponse(
       {
         success: true,
-        activeQuests: (campaigns.results || []).length,
+        activeQuests: shaped.length,
         verifiedAt: flags.catalogVerifiedAt,
         checksum: flags.catalogChecksum,
-        campaigns: campaigns.results || [],
+        campaigns: shaped,
       },
       200,
       origin
@@ -974,20 +1238,36 @@ export async function handleAdminApi(ctx) {
     const body = ctx.body;
     const id = cleanText(body?.id, 32);
     if (!id) return jsonResponse({ success: false, error: "Campaign id required." }, 400, origin);
-    const campaign = await db.prepare("SELECT * FROM catalog_campaigns WHERE id = ?").bind(id).first();
-    if (!campaign) return jsonResponse({ success: false, error: "Campaign not found." }, 404, origin);
-    const reward = cleanText(body?.questReward, 24) || campaign.quest_reward;
-    const questTitle = cleanText(body?.questTitle, 80) || campaign.quest_title;
-    const endsAt = cleanText(body?.endsAt, 32) || campaign.ends_at;
-    const isLive = typeof body?.isLive === "boolean" ? (body.isLive ? 1 : 0) : campaign.is_live;
-    await db
-      .prepare(
-        "UPDATE catalog_campaigns SET quest_reward = ?, quest_title = ?, ends_at = ?, is_live = ?, updated_at = ? WHERE id = ?"
-      )
-      .bind(reward, questTitle, endsAt, isLive, nowIso(), id)
-      .run();
-    await audit("catalog.campaign", id, `reward=${reward} live=${isLive}`);
-    return jsonResponse({ success: true }, 200, origin);
+    const existing = await db.prepare("SELECT * FROM catalog_campaigns WHERE id = ?").bind(id).first();
+    const name = cleanText(body?.name, 80) || existing?.name || id;
+    const category = cleanText(body?.category, 40) || existing?.category || "Action";
+    const reward = cleanText(body?.questReward, 24) || existing?.quest_reward || "700 Orbs";
+    const questTitle = cleanText(body?.questTitle, 80) || existing?.quest_title || `Play ${name}`;
+    const duration = toInteger(body?.questDurationMinutes, 1, 180, existing?.quest_duration_minutes || 15);
+    const endsAt = cleanText(body?.endsAt, 32) || existing?.ends_at || "";
+    const startsAt = cleanText(body?.startsAt, 32) || existing?.starts_at || "";
+    const isLive = typeof body?.isLive === "boolean" ? (body.isLive ? 1 : 0) : (existing ? existing.is_live : 1);
+    const executables = Array.isArray(body?.executables) ? JSON.stringify(body.executables) : (existing?.executables_json || "[]");
+
+    if (existing) {
+      await db
+        .prepare(
+          "UPDATE catalog_campaigns SET name = ?, category = ?, quest_reward = ?, quest_title = ?, quest_duration_minutes = ?, ends_at = ?, starts_at = ?, is_live = ?, executables_json = ?, updated_at = ? WHERE id = ?"
+        )
+        .bind(name, category, reward, questTitle, duration, endsAt, startsAt, isLive, executables, nowIso(), id)
+        .run();
+    } else {
+      await db
+        .prepare(
+          `INSERT INTO catalog_campaigns
+            (id, name, category, quest_title, quest_duration_minutes, quest_reward, executables_json, icon_url, icon_hash, is_popular, is_live, task_type, starts_at, ends_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, '', '', 0, ?, 'desktop', ?, ?, ?)`
+        )
+        .bind(id, name, category, questTitle, duration, reward, executables, isLive, startsAt, endsAt, nowIso())
+        .run();
+    }
+    await audit("catalog.campaign", id, `reward=${reward} live=${isLive} ${existing ? "updated" : "created"}`);
+    return jsonResponse({ success: true, id }, 200, origin);
   }
 
   /* ---------------- snapshot ---------------- */

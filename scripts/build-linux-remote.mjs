@@ -2,7 +2,7 @@
 /**
  * Remote Linux (and optional Windows) release build over the Windows OpenSSH host.
  *
- *   node scripts/build-linux-remote.mjs            # Linux .deb / .rpm / .AppImage via WSL
+ *   node scripts/build-linux-remote.mjs            # Linux .deb / .rpm via WSL
  *   node scripts/build-linux-remote.mjs --windows  # also rebuild NSIS .exe + .msi natively
  *   LQ_BUILD_HOST=user@host node scripts/build-linux-remote.mjs
  *
@@ -22,10 +22,10 @@ import { fileURLToPath } from "node:url";
 import { writeReleaseSums } from "./release-sums.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const HOST = process.env.LQ_BUILD_HOST || "raj@100.99.21.38";
+const HOST = process.env.LQ_BUILD_HOST || "thera@100.100.177.34";
 const WSL_DISTRO = process.env.LQ_WSL_DISTRO || "";
-const WIN_HOME = process.env.LQ_WIN_HOME || "C:/Users/raj";
-const WIN_HOME_WSL = process.env.LQ_WIN_HOME_WSL || `/mnt/c/Users/raj`;
+const WIN_HOME = process.env.LQ_WIN_HOME || "C:/Users/thera";
+const WIN_HOME_WSL = process.env.LQ_WIN_HOME_WSL || `/mnt/c/Users/thera`;
 const buildWindows = process.argv.includes("--windows");
 const keepRemote = process.argv.includes("--keep-remote");
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lq-remote-build-"));
@@ -161,17 +161,19 @@ done
 echo "[remote] pnpm install"
 pnpm install --frozen-lockfile
 
-echo "[remote] tauri linux bundles (deb, rpm, appimage)"
+echo "[remote] tauri linux bundles (deb, rpm)"
 # Updater signature artifacts need the private key, which stays on the release
 # machine; the Linux manifests reference the installers directly.
+# The AppImage is intentionally not built: it bundles WebKitGTK (~84 MB) and the
+# download page only offers .deb / .rpm, so shipping it would break the site's
+# "< 10 MB installer" promise.
 printf '{"bundle":{"createUpdaterArtifacts":false}}' > /tmp/lq-bundle.json
-pnpm exec tauri build --config /tmp/lq-bundle.json --bundles deb,rpm,appimage
+pnpm exec tauri build --config /tmp/lq-bundle.json --bundles deb,rpm
 
 echo "[remote] staging artifacts"
 rm -rf /tmp/lq-linux-out && mkdir -p /tmp/lq-linux-out
 cp -R src-tauri/target/release/bundle/deb/*.deb /tmp/lq-linux-out/ 2>/dev/null || true
 cp -R src-tauri/target/release/bundle/rpm/*.rpm /tmp/lq-linux-out/ 2>/dev/null || true
-cp -R src-tauri/target/release/bundle/appimage/*.AppImage /tmp/lq-linux-out/ 2>/dev/null || true
 ls -la /tmp/lq-linux-out
 tar czf ${remoteTarWsl.replace(/lq-src-[^/]*$/, "lq-linux-out.tgz")} -C /tmp/lq-linux-out .
 echo "[remote] linux build complete"

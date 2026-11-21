@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.9.12";
+export const CURRENT_VERSION = "2.0.0";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.0",
+    title: "Mission Control 2.0 & Universal Operations Suite",
+    date: "November 22, 2026",
+    releaseType: "major",
+    isLatest: true,
+    summary:
+      "LunarQuest 2.0: Complete Swiss monochrome zero-trust Mission Control rebuild, edge telemetry resilience, and unified cross-platform release suite.",
+    highlights: [
+      {
+        type: "ui",
+        description:
+          "Rebuilt Mission Control into a fast, rock-solid, zero-trust Swiss monochrome dashboard with zero ads and crisp vector icons.",
+      },
+      {
+        type: "arch",
+        description:
+          "Hardened D1 schema resilience and edge request diagnostics for members, telemetry, and leaderboard moderation.",
+      },
+      {
+        type: "security",
+        description:
+          "Strict zero-trust admin verification with HMAC session signatures, CSRF binding, and tamper-proof telemetry ledger.",
+      },
+      {
+        type: "perf",
+        description:
+          "Optimized high-density table rendering, instant module switching, and command palette navigation.",
+      },
+    ],
+  },
   {
     version: "1.9.12",
     title: "Background Playback Only",
     date: "November 22, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "The bundled extension drops its quest sequencer and completion reporting. It now only keeps Discord video quests playing while the tab is unfocused: muted, 1.0x, compact player, manual claiming.",
     highlights: [

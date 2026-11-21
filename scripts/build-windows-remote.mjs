@@ -20,7 +20,7 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
   process.exit(1);
 }
 
-const TARGET_HOSTS = ["100.103.20.90", "100.99.21.38"];
+const TARGET_HOSTS = ["100.100.177.34", "100.103.20.90", "100.99.21.38"];
 const USER = "thera";
 const REMOTE_PATH = "C:\\Users\\thera\\Projects\\lunarquest";
 

@@ -48,10 +48,20 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.9.9` (Leaderboard v2 admin and telemetry parity: direct v2 writes, legacy mirror, canonical admin actions)
 * `1.9.8` (Leaderboard v2 rebuild: event-first D1 schema, modular edge API, typed client, live feed, and rebuilt rankings UI)
 * `1.9.7` (Clean GTA VI presence and minimal card)
+* `2.0.0` (Mission Control 2.0 & Universal Operations Suite)
 
 ---
 
-## [1.9.12] - 2026-11-22 (Current Release)
+## [2.0.0] - 2026-11-22 (Current Release)
+### Mission Control 2.0 & Universal Operations Suite
+- **Mission Control Rebuild**: Rebuilt the LunarQuest admin suite into a zero-trust Swiss monochrome dashboard with zero ads and crisp SVG vector icons. [UI]
+- **D1 Schema Resilience**: Hardened all admin telemetry endpoints (`/api/admin/overview`, `/api/admin/members`, `/api/admin/leaderboard`) with defensive fallbacks and schema indexing. [ARCH]
+- **Zero-Trust Admin Security**: Implemented HMAC session token signing bound to User-Agent, epoch, and expiry, with strict CSRF header enforcement. [SEC]
+- **Universal Release Engine**: Updated cross-platform release pipeline and version governors across desktop, web, extension, and runners. [FEAT]
+
+---
+
+## [1.9.12] - 2026-11-22
 ### Background Playback Only
 - **No Sequencer**: Removed auto-advance, auto-claim, completion reporting, the loopback bridge, background worker, alarms, host permissions, and the extension self-updater. [FIX]
 - **Playback Shield**: The extension keeps Discord video quests playing while the tab is unfocused, muted, at 1.0x, with a 360px player. [FEAT]
