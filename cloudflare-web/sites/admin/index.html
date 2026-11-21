@@ -84,14 +84,25 @@
       <!-- Operator Gate View -->
       <section class="ops-gate" id="login-view" aria-labelledby="gate-title">
         <div class="ops-gate-panel">
+          <div class="ops-gate-badge">
+            <div class="ops-gate-icon-wrap" aria-hidden="true">
+              <svg class="icon"><use href="#i-shield"></use></svg>
+            </div>
+          </div>
           <div class="ops-panel-head">
             <h1 id="gate-title" class="ops-gate-title">Mission Control</h1>
-            <p class="ops-gate-subtitle">Enter key to proceed.</p>
+            <p class="ops-gate-subtitle">Authorization required. Enter key to access.</p>
           </div>
           <form id="login-form" class="ops-login-form" autocomplete="on">
-            <label for="password" class="sr-only">Key</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Key" required minlength="1" maxlength="200" />
-            <button type="submit" id="login-btn" class="ops-btn ops-btn--primary">Authenticate</button>
+            <div class="ops-login-input-wrap">
+              <label for="password" class="sr-only">Key</label>
+              <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Passkey" required minlength="1" maxlength="200" autofocus />
+              <kbd class="ops-input-kbd">↵</kbd>
+            </div>
+            <button type="submit" id="login-btn" class="ops-btn ops-btn--primary ops-login-submit">
+              <span>Authenticate</span>
+              <svg class="icon"><use href="#i-arrow"></use></svg>
+            </button>
             <p class="ops-form-status" id="login-status" role="status" aria-live="polite"></p>
           </form>
         </div>

@@ -1551,6 +1551,7 @@
       loginForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         const pwd = document.getElementById("password")?.value || "";
+        const panel = document.querySelector(".ops-gate-panel");
         if (loginStatus) {
           loginStatus.textContent = "Verifying...";
           loginStatus.className = "ops-form-status";
@@ -1564,6 +1565,12 @@
             showDashboard();
           }
         } catch (err) {
+          if (panel) {
+            panel.classList.remove("has-error");
+            void panel.offsetWidth;
+            panel.classList.add("has-error");
+            setTimeout(() => panel.classList.remove("has-error"), 500);
+          }
           if (loginStatus) {
             loginStatus.textContent = err.message || "Invalid key.";
             loginStatus.className = "ops-form-status ops-form-status--error";
