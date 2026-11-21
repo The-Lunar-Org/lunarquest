@@ -1,0 +1,1179 @@
+/**
+ * Mission Control admin API.
+ *
+ * Consumed exclusively by the same-origin admin SPA on the admin host. Every handler
+ * assumes the dispatcher has already verified: admin host isolation, session auth,
+ * strict same-origin + CSRF on writes, and D1 availability.
+ */
+
+import {
+  cleanText,
+  cleanHandle,
+  jsonResponse,
+  nowIso,
+  sha256Hex,
+  toInteger,
+} from "./core.js";
+import {
+  BAN_MODES,
+  SUPPORT_STATUSES,
+  addAbuseFlag,
+  eraseMember,
+  expireBans,
+  findActiveBan,
+  insertBan,
+  recomputeMemberStats,
+  restoreProfileIfClean,
+  setModerationStatus,
+} from "./ingestion.js";
+import {
+  getSystemFlags,
+  getState,
+  invalidateContentFilterCache,
+  recordAudit,
+  setState,
+} from "./state.js";
+import { normalizeBlockedAppIds, normalizeDisabledFeatures } from "./compliance-schema.js";
+import { loadCatalog } from "./public-api.js";
+import { bumpCacheEpoch } from "./fortress.js";
+import { readReleaseConfig } from "./core.js";
+
+const MEMBER_SORTS = {
+  orbs: "s.total_orbs DESC",
+  minutes: "s.total_minutes DESC",
+  quests: "s.total_quests DESC",
+  risk: "COALESCE(t.risk_score, 0) DESC",
+  last: "m.last_active_at DESC",
+  optin: "m.opt_in_at DESC",
+};
+
+const BAN_ACTIVE_JOIN = `(SELECT b.mode FROM bans b
+   WHERE b.active = 1 AND (b.member_id = m.id OR (b.member_id = '' AND b.device_hash <> '' AND b.device_hash = m.device_hash))
+   ORDER BY CASE b.mode WHEN 'PERM' THEN 0 WHEN 'SHADOW' THEN 1 ELSE 2 END LIMIT 1)`;
+
+/* ------------------------------------------------------------------ */
+/* Row shaping                                                         */
+/* ------------------------------------------------------------------ */
+
+function memberRow(row) {
+  return {
+    id: row.id,
+    handle: row.handle,
+    displayName: row.display_name,
+    platform: row.platform,
+    clientVersion: row.client_version,
+    status: row.status,
+    totalQuests: Number(row.total_quests || 0),
+    totalMinutes: Number(row.total_minutes || 0),
+    totalOrbs: Number(row.total_orbs || 0),
+    favoriteGame: row.favorite_game,
+    optInAt: row.opt_in_at,
+    lastActiveAt: row.last_active_at,
+    riskScore: Number(row.risk_score || 0),
+    flagged: Boolean(row.flagged),
+    lastEventAt: row.last_event_at || "",
+    banMode: row.ban_mode || "",
+    moderationStatus: row.moderation_status || "clear",
+    deviceHash: row.device_hash || "",
+    networkHash: row.network_hash || "",
+    hwidHash: row.hwid_hash || "",
+    hwidChallengePending: Boolean(row.hwid_challenge_pending),
+  };
+}
+
+function integrityHeuristics(row) {
+  const flags = [];
+  const quests = Number(row.total_quests || 0);
+  const minutes = Number(row.total_minutes || 0);
+  const orbs = Number(row.total_orbs || 0);
+  const risk = Number(row.risk_score || 0);
+  if (quests > 0 && minutes > quests * 180) flags.push("minutes-per-quest-high");
+  if (quests > 0 && minutes < quests * 5) flags.push("minutes-per-quest-low");
+  if (quests > 0 && orbs > quests * 2000) flags.push("orbs-per-quest-high");
+  if (risk >= 70) flags.push("risk-score-critical");
+  else if (risk >= 40) flags.push("risk-score-elevated");
+  if (Number(row.open_flags || 0) > 0) flags.push(`${Number(row.open_flags)}-open-flags`);
+  return flags;
+}
+
+/** Remove a member's fraudulent leaderboard contribution and invalidate public caches. */
+async function clawbackMember(db, memberId, deviceHash = "") {
+  await db.batch([
+    db.prepare("DELETE FROM events WHERE member_id = ?").bind(memberId),
+    db
+      .prepare("DELETE FROM quest_completions WHERE member_id = ? OR (device_hash <> '' AND device_hash = ?)")
+      .bind(memberId, deviceHash),
+    db.prepare("DELETE FROM member_stats WHERE member_id = ?").bind(memberId),
+    db
+      .prepare(
+        "UPDATE telemetry SET risk_score = 0, flagged = 0, orbs_1h = 0, updated_at = ? WHERE member_id = ?"
+      )
+      .bind(nowIso(), memberId),
+  ]);
+}
+
+/** Shadow = hide but keep answering 200. Perm = visible rejection plus a hard ban. */
+async function enforceMember(db, { memberId, deviceHash, networkHash = "", mode, reason }) {
+  await insertBan(db, {
+    memberId,
+    deviceHash,
+    networkHash,
+    mode,
+    reason,
+    createdBy: "admin",
+  });
+  if (mode === "SHADOW") {
+    await setModerationStatus(db, memberId, "quarantined", reason);
+  } else {
+    await setModerationStatus(db, memberId, "banned", reason);
+    await db.prepare("UPDATE members SET status = 'banned' WHERE id = ?").bind(memberId).run();
+    await clawbackMember(db, memberId, deviceHash);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Overview + analytics                                                */
+/* ------------------------------------------------------------------ */
+
+async function buildOverview(db) {
+  const started = performance.now();
+
+  const totals = await db
+    .prepare(
+      `SELECT COUNT(*) AS totalMembers,
+              COALESCE(SUM(s.total_quests), 0) AS totalQuests,
+              COALESCE(SUM(s.total_minutes), 0) AS totalMinutes,
+              COALESCE(SUM(s.total_orbs), 0) AS totalOrbs,
+              COALESCE(SUM(CASE WHEN LOWER(m.platform) LIKE '%extension%' THEN 1 ELSE 0 END), 0) AS extensionMembers
+       FROM members m
+       LEFT JOIN member_stats s ON s.member_id = m.id
+       WHERE m.status = 'active'
+         AND NOT EXISTS (SELECT 1 FROM moderation x WHERE x.member_id = m.id AND x.status = 'banned')`
+    )
+    .first();
+
+  const active = await db
+    .prepare(
+      `SELECT COUNT(*) AS activeNow FROM members
+       WHERE last_active_at >= ?
+         AND status = 'active'
+         AND NOT EXISTS (SELECT 1 FROM moderation x WHERE x.member_id = members.id AND x.status = 'banned')`
+    )
+    .bind(new Date(Date.now() - 5 * 60 * 1000).toISOString())
+    .first();
+
+  const counts = {};
+  for (const [key, sql] of Object.entries({
+    members: "SELECT COUNT(*) AS c FROM members",
+    events: "SELECT COUNT(*) AS c FROM events",
+    support: "SELECT COUNT(*) AS c FROM support_requests",
+    openSupport: "SELECT COUNT(*) AS c FROM support_requests WHERE status = 'open'",
+    banned: "SELECT COUNT(*) AS c FROM moderation WHERE status = 'banned'",
+    bans: "SELECT COUNT(*) AS c FROM bans WHERE active = 1",
+    flagged: "SELECT COUNT(*) AS c FROM telemetry WHERE flagged = 1",
+    campaigns: "SELECT COUNT(*) AS c FROM catalog_campaigns",
+  })) {
+    const row = await db.prepare(sql).first();
+    counts[key] = Number(row?.c || 0);
+  }
+
+  const latencyMs = Math.round(performance.now() - started);
+
+  const trendRows = await db
+    .prepare(
+      `SELECT day, COALESCE(SUM(quest_count),0) AS quests, COALESCE(SUM(minutes),0) AS minutes, COALESCE(SUM(orbs),0) AS orbs
+       FROM daily_stats WHERE day >= ? GROUP BY day ORDER BY day ASC`
+    )
+    .bind(new Date(Date.now() - 13 * 86400_000).toISOString().slice(0, 10))
+    .all();
+  const newMembers = await db
+    .prepare(
+      `SELECT SUBSTR(opt_in_at, 1, 10) AS day, COUNT(*) AS joined FROM members
+       WHERE opt_in_at >= ? GROUP BY day ORDER BY day ASC`
+    )
+    .bind(new Date(Date.now() - 13 * 86400_000).toISOString())
+    .all();
+
+  const joinedByDay = Object.fromEntries((newMembers.results || []).map((row) => [row.day, Number(row.joined)]));
+  const byDay = new Map();
+  for (let index = 13; index >= 0; index -= 1) {
+    const day = new Date(Date.now() - index * 86400_000).toISOString().slice(0, 10);
+    byDay.set(day, { day, quests: 0, minutes: 0, orbs: 0, joined: 0 });
+  }
+  for (const row of trendRows.results || []) {
+    const entry = byDay.get(String(row.day));
+    if (entry) {
+      entry.quests = Number(row.quests);
+      entry.minutes = Number(row.minutes);
+      entry.orbs = Number(row.orbs);
+    }
+  }
+  for (const [day, entry] of byDay) entry.joined = joinedByDay[day] || 0;
+
+  const flags = await getSystemFlags(db);
+  return {
+    latencyMs,
+    leaderboardStatus: flags.leaderboardStatus,
+    config: flags,
+    stats: {
+      totalMembers: Number(totals?.totalMembers || 0),
+      desktopMembers: Number(totals?.totalMembers || 0) - Math.min(Number(totals?.totalMembers || 0), Number(totals?.extensionMembers || 0)),
+      extensionMembers: Math.min(Number(totals?.totalMembers || 0), Number(totals?.extensionMembers || 0)),
+      totalQuests: Number(totals?.totalQuests || 0),
+      totalMinutes: Number(totals?.totalMinutes || 0),
+      totalHours: Math.round(Number(totals?.totalMinutes || 0) / 60),
+      totalOrbs: Number(totals?.totalOrbs || 0),
+      activeNow: Number(active?.activeNow || 0),
+    },
+    counts,
+    trends: [...byDay.values()],
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Handler                                                             */
+/* ------------------------------------------------------------------ */
+
+export async function handleAdminApi(ctx) {
+  const { path, request, url, db, env, origin, ipHash } = ctx;
+  const method = request.method;
+  const audit = (action, target, detail) => recordAudit(db, request, { action, target, detail, ipHash });
+
+  /* ---------------- overview / health / config ---------------- */
+
+  if (path === "admin/overview" && method === "GET") {
+    return jsonResponse({ success: true, ...(await buildOverview(db)) }, 200, origin);
+  }
+
+  if (path === "admin/health" && method === "GET") {
+    const started = performance.now();
+    const counts = {};
+    for (const [key, sql] of Object.entries({
+      members: "SELECT COUNT(*) AS c FROM members",
+      events: "SELECT COUNT(*) AS c FROM events",
+      support: "SELECT COUNT(*) AS c FROM support_requests",
+      openSupport: "SELECT COUNT(*) AS c FROM support_requests WHERE status = 'open'",
+      banned: "SELECT COUNT(*) AS c FROM moderation WHERE status = 'banned'",
+    })) {
+      const row = await db.prepare(sql).first();
+      counts[key] = Number(row?.c || 0);
+    }
+    const flags = await getSystemFlags(db);
+    return jsonResponse(
+      {
+        success: true,
+        latencyMs: Math.round(performance.now() - started),
+        counts,
+        leaderboardStatus: flags.leaderboardStatus,
+      },
+      200,
+      origin
+    );
+  }
+
+  if (path === "admin/config" && method === "GET") {
+    return jsonResponse({ success: true, config: await getSystemFlags(db) }, 200, origin);
+  }
+
+  if (path === "admin/config" && method === "POST") {
+    const body = ctx.body;
+    if (typeof body.pauseIngestion === "boolean") await setState(db, "pause_leaderboard_ingestion", body.pauseIngestion ? "1" : "0");
+    if (typeof body.pauseSupport === "boolean") await setState(db, "pause_support_submissions", body.pauseSupport ? "1" : "0");
+    if (typeof body.strictAutoShadowban === "boolean") await setState(db, "strict_auto_shadowban", body.strictAutoShadowban ? "1" : "0");
+    if (typeof body.adsEnabled === "boolean") await setState(db, "ads_enabled", body.adsEnabled ? "1" : "0");
+    if (body.adActivationUserThreshold !== undefined) {
+      await setState(db, "ad_activation_user_threshold", String(Math.max(0, Number(body.adActivationUserThreshold) || 0)));
+    }
+    if (body.leaderboardStatus === "live" || body.leaderboardStatus === "in_build") {
+      await setState(db, "leaderboard_status", body.leaderboardStatus);
+    }
+    let complianceChanged = false;
+    if (body.blockedAppIds !== undefined) {
+      await setState(db, "blocked_app_ids", JSON.stringify(normalizeBlockedAppIds(body.blockedAppIds)));
+      complianceChanged = true;
+    }
+    if (body.disabledFeatures !== undefined) {
+      await setState(db, "disabled_features", JSON.stringify(normalizeDisabledFeatures(body.disabledFeatures)));
+      complianceChanged = true;
+    }
+    if (body.complianceNotice !== undefined) {
+      await setState(db, "compliance_notice", String(body.complianceNotice || "").slice(0, 280));
+      complianceChanged = true;
+    }
+    if (complianceChanged) {
+      await setState(db, "compliance_updated_at", new Date().toISOString());
+    }
+    await audit(
+      "config.update",
+      "system_state",
+      JSON.stringify({
+        pauseIngestion: body.pauseIngestion ?? undefined,
+        pauseSupport: body.pauseSupport ?? undefined,
+        strictAutoShadowban: body.strictAutoShadowban ?? undefined,
+        adsEnabled: body.adsEnabled ?? undefined,
+        leaderboardStatus: body.leaderboardStatus ?? undefined,
+        blockedAppIds: body.blockedAppIds ?? undefined,
+        disabledFeatures: body.disabledFeatures ?? undefined,
+        complianceNotice: body.complianceNotice ?? undefined,
+      })
+    );
+    return jsonResponse({ success: true, config: await getSystemFlags(db) }, 200, origin);
+  }
+
+  if (path === "admin/release" && method === "GET") {
+    const flags = await getSystemFlags(db);
+    const release = await readReleaseConfig(db);
+    return jsonResponse(
+      {
+        success: true,
+        appVersion: flags.appVersion,
+        installerVersion: flags.installerVersion,
+        channel: flags.channel,
+        catalogVerifiedAt: flags.catalogVerifiedAt,
+        catalogChecksum: flags.catalogChecksum,
+        releaseConfig: release,
+      },
+      200,
+      origin
+    );
+  }
+
+  if (path === "admin/release" && method === "POST") {
+    const body = ctx.body;
+    const appVersion = cleanText(body?.appVersion, 20);
+    const installerVersion = cleanText(body?.installerVersion, 20);
+    const channel = cleanText(body?.channel, 16);
+    if (!/^\d+\.\d+\.\d+$/.test(appVersion) || !/^\d+\.\d+\.\d+$/.test(installerVersion) || !["stable", "beta"].includes(channel)) {
+      return jsonResponse({ success: false, error: "Invalid release configuration." }, 400, origin);
+    }
+    await setState(db, "app_version", appVersion);
+    await setState(db, "installer_version", installerVersion);
+    await setState(db, "release_channel", channel);
+
+    const policy = body?.releaseConfig;
+    if (policy && typeof policy === "object") {
+      const setPolicy = async (key, value) => {
+        await db
+          .prepare(
+            "INSERT INTO release_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+          )
+          .bind(key, String(value))
+          .run();
+      };
+      if (typeof policy.requireSignatures === "boolean") {
+        await setPolicy("require_signatures", policy.requireSignatures ? "1" : "0");
+      }
+      if (/^\d+\.\d+\.\d+$/.test(String(policy.signatureRequiredVersion || ""))) {
+        await setPolicy("signature_required_version", String(policy.signatureRequiredVersion));
+      }
+      if (/^\d+\.\d+\.\d+$/.test(String(policy.minSupportedVersion || ""))) {
+        await setPolicy("min_supported_version", String(policy.minSupportedVersion));
+      }
+      for (const [key, min, max] of [
+        ["session_min_seconds", 60, 3600],
+        ["session_max_seconds", 3600, 86400],
+        ["subnet_device_burst", 1, 500],
+      ]) {
+        if (policy[key] !== undefined && Number.isFinite(Number(policy[key]))) {
+          await setPolicy(key, toInteger(policy[key], min, max, min));
+        }
+      }
+    }
+
+    await audit("release.update", `${appVersion}/${installerVersion}`, `channel=${channel}${policy ? " policy" : ""}`);
+    return jsonResponse(
+      {
+        success: true,
+        appVersion,
+        installerVersion,
+        channel,
+        releaseConfig: await readReleaseConfig(db),
+      },
+      200,
+      origin
+    );
+  }
+
+  /* ---------------- members ---------------- */
+
+  if (path === "admin/members" && method === "GET") {
+    const q = cleanText(url.searchParams.get("q"), 64);
+    const status = cleanText(url.searchParams.get("status"), 20) || "all";
+    const os = cleanText(url.searchParams.get("os"), 20) || "all";
+    const sort = MEMBER_SORTS[cleanText(url.searchParams.get("sort"), 16)] || MEMBER_SORTS.quests;
+    const limit = toInteger(url.searchParams.get("limit"), 1, 500, 200);
+
+    const where = [];
+    const binds = [];
+    if (q) {
+      where.push("(m.handle LIKE ? OR m.display_name LIKE ? OR m.id LIKE ? OR m.device_hash LIKE ?)");
+      binds.push(`%${q}%`, `%${q}%`, `${q}%`, `${q}%`);
+    }
+    if (os === "macos" || os === "windows" || os === "linux") {
+      where.push("LOWER(m.platform) LIKE ?");
+      binds.push(`%${os}%`);
+    }
+    if (status === "flagged") where.push("COALESCE(t.flagged, 0) = 1");
+    if (status === "temp") where.push(`${BAN_ACTIVE_JOIN} = 'TEMP'`);
+    if (status === "perm") where.push(`${BAN_ACTIVE_JOIN} = 'PERM'`);
+    if (status === "shadow") where.push(`${BAN_ACTIVE_JOIN} = 'SHADOW'`);
+    if (status === "active") {
+      const sevenDaysAgoIso = new Date(Date.now() - 7 * 86400_000).toISOString();
+      where.push(`(${BAN_ACTIVE_JOIN} IS NULL AND COALESCE(t.flagged, 0) = 0 AND (m.last_active_at >= ? OR m.opt_in_at >= ? OR COALESCE(t.last_event_ts, 0) >= ?))`);
+      binds.push(sevenDaysAgoIso, sevenDaysAgoIso, Date.now() - 7 * 86400_000);
+    }
+
+    const sql = `SELECT m.id, m.device_hash, m.handle, m.display_name, m.platform, m.client_version, m.status,
+        m.opt_in_at, m.last_active_at,
+        COALESCE(s.total_quests,0) AS total_quests, COALESCE(s.total_minutes,0) AS total_minutes,
+        COALESCE(s.total_orbs,0) AS total_orbs, COALESCE(s.favorite_game,'General Quests') AS favorite_game,
+        COALESCE(t.risk_score,0) AS risk_score, COALESCE(t.flagged,0) AS flagged, COALESCE(t.last_event_at,'') AS last_event_at,
+        COALESCE(t.network_hash,'') AS network_hash, COALESCE(t.hwid_hash,'') AS hwid_hash,
+        COALESCE(t.hwid_challenge_pending,0) AS hwid_challenge_pending,
+        COALESCE(mod.status,'clear') AS moderation_status,
+        ${BAN_ACTIVE_JOIN} AS ban_mode
+      FROM members m
+      LEFT JOIN member_stats s ON s.member_id = m.id
+      LEFT JOIN telemetry t ON t.member_id = m.id
+      LEFT JOIN moderation mod ON mod.member_id = m.id
+      ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+      ORDER BY ${sort} LIMIT ?`;
+    const result = await db.prepare(sql).bind(...binds, limit).all();
+    const members = (result.results || []).map(memberRow);
+    return jsonResponse({ success: true, members, count: members.length }, 200, origin);
+  }
+
+  if (path === "admin/members/detail" && method === "GET") {
+    const memberId = cleanText(url.searchParams.get("userId"), 64);
+    const member = await db
+      .prepare(
+        `SELECT m.*, COALESCE(s.total_quests,0) AS total_quests, COALESCE(s.total_minutes,0) AS total_minutes,
+                COALESCE(s.total_orbs,0) AS total_orbs, COALESCE(s.favorite_game,'General Quests') AS favorite_game
+         FROM members m LEFT JOIN member_stats s ON s.member_id = m.id WHERE m.id = ?`
+      )
+      .bind(memberId)
+      .first();
+    if (!member) return jsonResponse({ success: false, error: "Member not found." }, 404, origin);
+    const telemetry = await db.prepare("SELECT * FROM telemetry WHERE member_id = ?").bind(memberId).first();
+    const bans = await db
+      .prepare("SELECT * FROM bans WHERE active = 1 AND (member_id = ? OR device_hash = ? OR network_hash = ?) ORDER BY created_at DESC")
+      .bind(memberId, member.device_hash, telemetry?.network_hash || "")
+      .all();
+    const flags = await db
+      .prepare("SELECT * FROM abuse_flags WHERE member_id = ? ORDER BY resolved ASC, created_at DESC LIMIT 50")
+      .bind(memberId)
+      .all();
+    const days = Math.max(1, Math.ceil((Date.now() - new Date(member.opt_in_at || Date.now()).getTime()) / 86400_000));
+    return jsonResponse(
+      {
+        success: true,
+        member: memberRow({ ...member, risk_score: telemetry?.risk_score || 0, flagged: telemetry?.flagged || 0, last_event_at: telemetry?.last_event_at || "", network_hash: telemetry?.network_hash || "", hwid_hash: telemetry?.hwid_hash || "", hwid_challenge_pending: telemetry?.hwid_challenge_pending || 0 }),
+        telemetry: {
+          riskScore: Number(telemetry?.risk_score || 0),
+          flagged: Boolean(telemetry?.flagged),
+          lastEventAt: telemetry?.last_event_at || "",
+          orbs1h: Number(telemetry?.orbs_1h || 0),
+          updatedAt: telemetry?.updated_at || "",
+        },
+        questsPerDay: (Number(member.total_quests || 0) / days).toFixed(2),
+        bans: bans.results || [],
+        flags: flags.results || [],
+      },
+      200,
+      origin
+    );
+  }
+
+  if (path === "admin/members/events" && method === "GET") {
+    const memberId = cleanText(url.searchParams.get("userId"), 64);
+    const result = await db
+      .prepare(
+        "SELECT id, game_id, game_name, quest_title, method, duration_minutes, orbs AS orbs_earned, completed_at FROM events WHERE member_id = ? ORDER BY completed_at DESC LIMIT 250"
+      )
+      .bind(memberId)
+      .all();
+    return jsonResponse({ success: true, events: result.results || [] }, 200, origin);
+  }
+
+  if (path === "admin/members/event/revoke" && method === "POST") {
+    const body = ctx.body;
+    const memberId = cleanText(body?.userId, 64);
+    const eventId = cleanText(body?.eventId, 64);
+    if (!memberId || !eventId) return jsonResponse({ success: false, error: "Event id required." }, 400, origin);
+    await db.prepare("DELETE FROM events WHERE id = ? AND member_id = ?").bind(eventId, memberId).run();
+    await recomputeMemberStats(db, memberId);
+    await audit("member.event_revoke", memberId, eventId);
+    return jsonResponse({ success: true }, 200, origin);
+  }
+
+  if (path === "admin/members/action" && method === "POST") {
+    const body = ctx.body;
+    const memberId = cleanText(body?.userId, 64);
+    const action = cleanText(body?.action, 24);
+    const member = await db.prepare("SELECT * FROM members WHERE id = ?").bind(memberId).first();
+    if (!member) return jsonResponse({ success: false, error: "Member not found." }, 404, origin);
+    const reason = cleanText(body?.reason, 200);
+
+    if (action === "hwid_ban") {
+      const banReason = reason || "Hardware ban issued by administrator.";
+      // Upsert: a member without a telemetry row must still receive the challenge, otherwise
+      // the ack endpoint immediately rejects it and the ban can never be enforced.
+      await db
+        .prepare(
+          `INSERT INTO telemetry (member_id, device_hash, updated_at, hwid_challenge_pending)
+           VALUES (?, ?, ?, 1)
+           ON CONFLICT(member_id) DO UPDATE SET hwid_challenge_pending = 1, updated_at = excluded.updated_at`
+        )
+        .bind(memberId, member.device_hash, nowIso())
+        .run();
+      await insertBan(db, {
+        memberId,
+        deviceHash: member.device_hash,
+        mode: "HWID_PENDING",
+        reason: banReason,
+      });
+      await addAbuseFlag(db, { memberId, deviceHash: member.device_hash, kind: "hwid_challenge", detail: banReason, risk: 100 });
+      await audit("member.hwid_ban", memberId, banReason);
+      return jsonResponse({ success: true, hwidChallengeIssued: true }, 200, origin);
+    }
+    if (action === "flag") {
+      await db.prepare("UPDATE telemetry SET flagged = 1, updated_at = ? WHERE member_id = ?").bind(nowIso(), memberId).run();
+      await addAbuseFlag(db, { memberId, deviceHash: member.device_hash, kind: "manual", detail: reason, risk: 80 });
+      await audit("member.flag", memberId, reason);
+      return jsonResponse({ success: true }, 200, origin);
+    }
+    if (action === "sanitize") {
+      const sanitized = cleanHandle(member.display_name) || "Runner";
+      await db.prepare("UPDATE members SET display_name = ?, handle = ? WHERE id = ?").bind(sanitized, sanitized, memberId).run();
+      await audit("member.sanitize", memberId, sanitized);
+      return jsonResponse({ success: true, displayName: sanitized }, 200, origin);
+    }
+    if (action === "reset") {
+      await db.prepare("DELETE FROM events WHERE member_id = ?").bind(memberId).run();
+      await recomputeMemberStats(db, memberId);
+      await db
+        .prepare("UPDATE telemetry SET risk_score = 0, flagged = 0, last_event_at = '', orbs_1h = 0, updated_at = ? WHERE member_id = ?")
+        .bind(nowIso(), memberId)
+        .run();
+      await audit("member.reset", memberId, "stats zeroed");
+      return jsonResponse({ success: true }, 200, origin);
+    }
+    if (action === "recalculate") {
+      await recomputeMemberStats(db, memberId);
+      const stats = await db.prepare("SELECT * FROM member_stats WHERE member_id = ?").bind(memberId).first();
+      await audit("member.recalculate", memberId, "totals recomputed from events");
+      return jsonResponse(
+        {
+          success: true,
+          totals: {
+            quests: Number(stats?.total_quests || 0),
+            minutes: Number(stats?.total_minutes || 0),
+            orbs: Number(stats?.total_orbs || 0),
+          },
+        },
+        200,
+        origin
+      );
+    }
+    if (action === "purge") {
+      await eraseMember(db, memberId);
+      // Ban hashes are intentionally retained only when a sanction exists (GDPR Art. 17(3) carve-out).
+      await bumpCacheEpoch(db);
+      await audit("member.purge", memberId, "GDPR purge; ban hashes retained only if sanctioned");
+      return jsonResponse({ success: true, purged: true }, 200, origin);
+    }
+    if (action === "export") {
+      const events = await db.prepare("SELECT * FROM events WHERE member_id = ? ORDER BY completed_at DESC").bind(memberId).all();
+      await audit("member.export", memberId, "member JSON exported");
+      return jsonResponse({ success: true, member, events: events.results || [] }, 200, origin);
+    }
+    return jsonResponse({ success: false, error: "Unknown action." }, 400, origin);
+  }
+
+  /* ---------------- bans ---------------- */
+
+  if (path === "admin/bans" && method === "GET") {
+    await expireBans(db);
+    const result = await db.prepare("SELECT * FROM bans ORDER BY active DESC, created_at DESC LIMIT 500").all();
+    return jsonResponse({ success: true, bans: result.results || [] }, 200, origin);
+  }
+
+  if (path === "admin/bans" && method === "POST") {
+    const body = ctx.body;
+    const mode = cleanText(body?.mode, 16).toUpperCase();
+    const reason = cleanText(body?.reason, 240);
+    if (!BAN_MODES.has(mode) || reason.length < 3) {
+      return jsonResponse({ success: false, error: "A valid mode and reason are required." }, 400, origin);
+    }
+    let deviceHash = cleanText(body?.deviceHash, 64);
+    let networkHash = cleanText(body?.networkHash, 64);
+    let memberId = cleanText(body?.userId, 64);
+    // Hashes are always lowercase SHA-256 hex; reject anything else before it reaches D1.
+    if ((deviceHash && !/^[a-f0-9]{64}$/.test(deviceHash)) || (networkHash && !/^[a-f0-9]{64}$/.test(networkHash))) {
+      return jsonResponse({ success: false, error: "Invalid ban target hash." }, 400, origin);
+    }
+    if (memberId && (!deviceHash || !networkHash)) {
+      const member = await db.prepare("SELECT * FROM members WHERE id = ?").bind(memberId).first();
+      if (!member) return jsonResponse({ success: false, error: "Member not found." }, 404, origin);
+      deviceHash = deviceHash || member.device_hash;
+      if (!networkHash) {
+        const telemetry = await db.prepare("SELECT network_hash FROM telemetry WHERE member_id = ?").bind(memberId).first();
+        networkHash = networkHash || telemetry?.network_hash || "";
+      }
+    }
+    if (!deviceHash && !networkHash) {
+      return jsonResponse({ success: false, error: "A device or network hash is required." }, 400, origin);
+    }
+    let expiresAt = "";
+    if (mode === "TEMP") {
+      const hours = TEMP_HOURS[body?.duration] || 24;
+      expiresAt = new Date(Date.now() + hours * 3600_000).toISOString();
+    }
+    const id = await insertBan(db, { memberId, deviceHash, networkHash, mode, reason, expiresAt });
+    if (memberId) {
+      await setModerationStatus(db, memberId, "banned", `${mode}: ${reason}`);
+      await db.prepare("UPDATE members SET status = 'banned' WHERE id = ?").bind(memberId).run();
+    }
+    await bumpCacheEpoch(db);
+    await audit("ban.create", memberId || deviceHash.slice(0, 12), `${mode} ${reason}`);
+    return jsonResponse({ success: true, id, mode, expiresAt }, 200, origin);
+  }
+
+  if (path === "admin/bans/lift" && method === "POST") {
+    const body = ctx.body;
+    const id = cleanText(body?.id, 64);
+    let memberId = "";
+    let deviceHash = cleanText(body?.deviceHash, 64);
+    let networkHash = cleanText(body?.networkHash, 64);
+    if (id) {
+      const ban = await db.prepare("SELECT * FROM bans WHERE id = ?").bind(id).first();
+      if (!ban) return jsonResponse({ success: false, error: "Ban not found." }, 404, origin);
+      memberId = ban.member_id || "";
+      deviceHash = ban.device_hash;
+      networkHash = ban.network_hash;
+      await db.prepare("UPDATE bans SET active = 0 WHERE id = ?").bind(id).run();
+    } else {
+      if (!deviceHash && !networkHash) return jsonResponse({ success: false, error: "Ban id required." }, 400, origin);
+      await db
+        .prepare("UPDATE bans SET active = 0 WHERE (device_hash <> '' AND device_hash = ?) OR (network_hash <> '' AND network_hash = ?)")
+        .bind(deviceHash, networkHash)
+        .run();
+    }
+    await restoreProfileIfClean(db, memberId, deviceHash, networkHash);
+    await bumpCacheEpoch(db);
+    await audit("ban.lift", id || deviceHash.slice(0, 12), "ban lifted");
+    return jsonResponse({ success: true }, 200, origin);
+  }
+
+  if (path === "admin/bans/bulk" && method === "POST") {
+    const body = ctx.body;
+    if (!body || !Array.isArray(body.userIds)) return jsonResponse({ success: false, error: "Invalid body." }, 400, origin);
+    const mode = cleanText(body?.mode, 16).toUpperCase() === "TEMP" ? "TEMP" : "PERM";
+    const reason = cleanText(body?.reason, 240) || "bulk moderation";
+    let count = 0;
+    for (const raw of body.userIds.slice(0, 200)) {
+      const memberId = cleanText(raw, 64);
+      const member = await db.prepare("SELECT * FROM members WHERE id = ?").bind(memberId).first();
+      if (!member) continue;
+      const telemetry = await db.prepare("SELECT network_hash FROM telemetry WHERE member_id = ?").bind(memberId).first();
+      await insertBan(db, { memberId, deviceHash: member.device_hash, networkHash: telemetry?.network_hash || "", mode, reason });
+      await db.prepare("DELETE FROM events WHERE member_id = ?").bind(memberId).run();
+      await recomputeMemberStats(db, memberId);
+      await setModerationStatus(db, memberId, "banned", `${mode}: ${reason}`);
+      await db.prepare("UPDATE members SET status = 'banned' WHERE id = ?").bind(memberId).run();
+      count += 1;
+    }
+    await bumpCacheEpoch(db);
+    await audit("ban.bulk", `${count} members`, `${mode} ${reason}; scores wiped`);
+    return jsonResponse({ success: true, banned: count }, 200, origin);
+  }
+
+  /* ---------------- abuse flags ---------------- */
+
+  if (path === "admin/abuse/flags" && method === "GET") {
+    const result = await db
+      .prepare(
+        `SELECT f.*, m.handle AS member_handle FROM abuse_flags f
+         LEFT JOIN members m ON m.id = f.member_id
+         ORDER BY f.resolved ASC, f.created_at DESC LIMIT 300`
+      )
+      .all();
+    return jsonResponse({ success: true, flags: result.results || [] }, 200, origin);
+  }
+
+  if (path === "admin/abuse/flags/resolve" && method === "POST") {
+    const id = cleanText(ctx.body?.id, 64);
+    if (!id) return jsonResponse({ success: false, error: "Flag id required." }, 400, origin);
+    await db.prepare("UPDATE abuse_flags SET resolved = 1 WHERE id = ?").bind(id).run();
+    await audit("flag.resolve", id, "abuse flag resolved");
+    return jsonResponse({ success: true }, 200, origin);
+  }
+
+  /* ---------------- audit ---------------- */
+
+  if (path === "admin/audit" && method === "GET") {
+    const limit = toInteger(url.searchParams.get("limit"), 1, 500, 200);
+    const result = await db.prepare("SELECT * FROM admin_audit_logs ORDER BY created_at DESC LIMIT ?").bind(limit).all();
+    return jsonResponse({ success: true, logs: result.results || [] }, 200, origin);
+  }
+
+  /* ---------------- support ---------------- */
+
+  if (path === "admin/support" && method === "GET") {
+    const status = url.searchParams.get("status") || "all";
+    const limit = toInteger(url.searchParams.get("limit"), 1, 200, 100);
+    const rows =
+      status !== "all" && SUPPORT_STATUSES.has(status)
+        ? await db.prepare("SELECT * FROM support_requests WHERE status = ? ORDER BY created_at DESC LIMIT ?").bind(status, limit).all()
+        : await db.prepare("SELECT * FROM support_requests ORDER BY created_at DESC LIMIT ?").bind(limit).all();
+    const counts = await db.prepare("SELECT status, COUNT(*) AS count FROM support_requests GROUP BY status").all();
+    return jsonResponse({ success: true, requests: rows.results || [], counts: counts.results || [] }, 200, origin);
+  }
+
+  if (path === "admin/support/detail" && method === "GET") {
+    const id = cleanText(url.searchParams.get("id"), 64);
+    const ticket = await db.prepare("SELECT * FROM support_requests WHERE id = ?").bind(id).first();
+    if (!ticket) return jsonResponse({ success: false, error: "Ticket not found." }, 404, origin);
+    const notes = await db.prepare("SELECT * FROM support_notes WHERE ticket_id = ? ORDER BY created_at ASC").bind(ticket.ticket_id).all();
+    return jsonResponse({ success: true, ticket, notes: notes.results || [] }, 200, origin);
+  }
+
+  if (path === "admin/support/status" && method === "POST") {
+    const body = ctx.body;
+    const status = String(body?.status || "");
+    const ids = Array.isArray(body?.ids) ? body.ids : body?.id ? [body.id] : [];
+    if (!SUPPORT_STATUSES.has(status) || ids.length < 1 || ids.length > 50) {
+      return jsonResponse({ success: false, error: "Invalid support update." }, 400, origin);
+    }
+    const cleanIds = ids.map((id) => cleanText(id, 64)).filter((id) => /^sup_[a-z0-9-]{8,64}$/i.test(id));
+    if (cleanIds.length !== ids.length) {
+      return jsonResponse({ success: false, error: "Invalid support record." }, 400, origin);
+    }
+    const now = nowIso();
+    await db.batch(
+      cleanIds.map((id) => db.prepare("UPDATE support_requests SET status = ?, updated_at = ? WHERE id = ?").bind(status, now, id))
+    );
+    await audit("support.status", cleanIds.join(",").slice(0, 128), status);
+    return jsonResponse({ success: true, updated: cleanIds.length, status }, 200, origin);
+  }
+
+  if (path === "admin/support/delete" && method === "POST") {
+    const body = ctx.body;
+    const ids = Array.isArray(body?.ids) ? body.ids : body?.id ? [body.id] : [];
+    const cleanIds = ids.map((id) => cleanText(id, 64)).filter((id) => /^sup_[a-z0-9-]{8,64}$/i.test(id));
+    if (!cleanIds.length || cleanIds.length !== ids.length || cleanIds.length > 50) {
+      return jsonResponse({ success: false, error: "Invalid support record." }, 400, origin);
+    }
+    await db.batch(cleanIds.map((id) => db.prepare("DELETE FROM support_notes WHERE ticket_id = (SELECT ticket_id FROM support_requests WHERE id = ?)").bind(id)));
+    await db.batch(cleanIds.map((id) => db.prepare("DELETE FROM support_requests WHERE id = ?").bind(id)));
+    await audit("support.delete", cleanIds.join(",").slice(0, 128), "requests deleted");
+    return jsonResponse({ success: true, deleted: cleanIds.length }, 200, origin);
+  }
+
+  if (path === "admin/support/notes" && method === "POST") {
+    const body = ctx.body;
+    const id = cleanText(body?.id, 64);
+    const text = cleanText(body?.body, 1000);
+    if (!id || text.length < 2) return jsonResponse({ success: false, error: "A ticket id and note body are required." }, 400, origin);
+    const ticket = await db.prepare("SELECT ticket_id FROM support_requests WHERE id = ?").bind(id).first();
+    if (!ticket) return jsonResponse({ success: false, error: "Ticket not found." }, 404, origin);
+    await db
+      .prepare("INSERT INTO support_notes (id, ticket_id, author, body, created_at) VALUES (?, ?, 'admin', ?, ?)")
+      .bind(`note_${crypto.randomUUID()}`, ticket.ticket_id, text, nowIso())
+      .run();
+    await audit("support.note", ticket.ticket_id, "internal note added");
+    const notes = await db.prepare("SELECT * FROM support_notes WHERE ticket_id = ? ORDER BY created_at ASC").bind(ticket.ticket_id).all();
+    return jsonResponse({ success: true, notes: notes.results || [] }, 200, origin);
+  }
+
+  if (path === "admin/support/notes/delete" && method === "POST") {
+    const id = cleanText(ctx.body?.id, 64);
+    if (!id) return jsonResponse({ success: false, error: "Note id required." }, 400, origin);
+    await db.prepare("DELETE FROM support_notes WHERE id = ?").bind(id).run();
+    await audit("support.note_delete", id, "internal note deleted");
+    return jsonResponse({ success: true }, 200, origin);
+  }
+
+  /* ---------------- moderation ledger (integrity) ---------------- */
+
+  if (path === "admin/moderation" && method === "GET") {
+    const rows = await db
+      .prepare(
+        `SELECT m.id, m.handle AS display_name, m.platform,
+                COALESCE(s.total_quests,0) AS total_quests,
+                COALESCE(s.total_minutes,0) AS total_minutes,
+                COALESCE(s.total_orbs,0) AS total_orbs,
+                m.last_active_at,
+                COALESCE(s.active_days,0) AS active_days,
+                COALESCE(t.risk_score,0) AS risk_score,
+                COALESCE(t.flagged,0) AS flagged,
+                (SELECT COUNT(*) FROM abuse_flags f WHERE f.member_id = m.id AND f.resolved = 0) AS open_flags,
+                COALESCE(mod.status, 'clear') AS moderation_status,
+                COALESCE(mod.reason, '') AS moderation_reason
+         FROM members m
+         LEFT JOIN member_stats s ON s.member_id = m.id
+         LEFT JOIN telemetry t ON t.member_id = m.id
+         LEFT JOIN moderation mod ON mod.member_id = m.id
+         ORDER BY (CASE WHEN COALESCE(t.flagged,0)=1 THEN 2 WHEN COALESCE(t.risk_score,0)>=40 THEN 1 ELSE 0 END) DESC,
+                  COALESCE(s.total_orbs,0) DESC
+         LIMIT 250`
+      )
+      .all();
+    const users = (rows.results || []).map((row) => ({
+      ...row,
+      total_quests: Number(row.total_quests || 0),
+      total_minutes: Number(row.total_minutes || 0),
+      total_orbs: Number(row.total_orbs || 0),
+      active_days: Number(row.active_days || 0),
+      risk_score: Number(row.risk_score || 0),
+      flagged: Number(row.flagged || 0),
+      open_flags: Number(row.open_flags || 0),
+      heuristics: integrityHeuristics(row),
+    }));
+    return jsonResponse({ success: true, users }, 200, origin);
+  }
+
+  if (path === "admin/moderation" && method === "POST") {
+    const body = ctx.body;
+    const memberId = cleanText(body?.userId, 64);
+    const action = String(body?.action || "");
+    const reason = cleanText(body?.reason, 180);
+    if (!memberId || !["ban", "clear", "erase", "reset"].includes(action)) {
+      return jsonResponse({ success: false, error: "Invalid moderation action." }, 400, origin);
+    }
+    const now = nowIso();
+    if (action === "erase") {
+      await eraseMember(db, memberId);
+    } else if (action === "reset") {
+      await db.prepare("DELETE FROM events WHERE member_id = ?").bind(memberId).run();
+      await db
+        .prepare(
+          "UPDATE member_stats SET total_quests = 0, total_minutes = 0, total_orbs = 0, active_days = 0, last_completed_at = '', favorite_game = 'General Quests', updated_at = ? WHERE member_id = ?"
+        )
+        .bind(now, memberId)
+        .run();
+    } else {
+      const status = action === "ban" ? "banned" : "clear";
+      await setModerationStatus(db, memberId, status, reason);
+      await db.prepare("UPDATE members SET status = ? WHERE id = ?").bind(status === "banned" ? "banned" : "active", memberId).run();
+    }
+    await audit(`moderation.${action}`, memberId, reason || "leaderboard moderation");
+    return jsonResponse({ success: true, action, userId: memberId }, 200, origin);
+  }
+
+  /* ---------------- content filters (NEW) ---------------- */
+
+  if (path === "admin/filters" && method === "GET") {
+    const result = await db.prepare("SELECT * FROM content_filters ORDER BY kind, pattern").all();
+    return jsonResponse({ success: true, filters: result.results || [] }, 200, origin);
+  }
+
+  if (path === "admin/filters" && method === "POST") {
+    const body = ctx.body;
+    const pattern = cleanText(body?.pattern, 48).toLowerCase();
+    const kind = body?.kind === "spam" ? "spam" : "handle";
+    if (!pattern || pattern.length < 2) {
+      return jsonResponse({ success: false, error: "A filter pattern of at least 2 characters is required." }, 400, origin);
+    }
+    const existing = await db.prepare("SELECT id FROM content_filters WHERE pattern = ?").bind(pattern).first();
+    if (existing) return jsonResponse({ success: false, error: "That pattern already exists." }, 409, origin);
+    await db
+      .prepare("INSERT INTO content_filters (id, pattern, kind, created_at) VALUES (?, ?, ?, ?)")
+      .bind(`flt_${crypto.randomUUID().slice(0, 12)}`, pattern, kind, nowIso())
+      .run();
+    invalidateContentFilterCache();
+    await audit("filter.create", pattern, kind);
+    const result = await db.prepare("SELECT * FROM content_filters ORDER BY kind, pattern").all();
+    return jsonResponse({ success: true, filters: result.results || [] }, 200, origin);
+  }
+
+  if (path === "admin/filters/delete" && method === "POST") {
+    const id = cleanText(ctx.body?.id, 64);
+    if (!id) return jsonResponse({ success: false, error: "Filter id required." }, 400, origin);
+    await db.prepare("DELETE FROM content_filters WHERE id = ?").bind(id).run();
+    invalidateContentFilterCache();
+    await audit("filter.delete", id, "content filter removed");
+    return jsonResponse({ success: true }, 200, origin);
+  }
+
+  /* ---------------- catalog ---------------- */
+
+  if (path === "admin/catalog" && method === "GET") {
+    const campaigns = await db.prepare("SELECT * FROM catalog_campaigns ORDER BY name").all();
+    const flags = await getSystemFlags(db);
+    return jsonResponse(
+      {
+        success: true,
+        activeQuests: (campaigns.results || []).length,
+        verifiedAt: flags.catalogVerifiedAt,
+        checksum: flags.catalogChecksum,
+        campaigns: campaigns.results || [],
+      },
+      200,
+      origin
+    );
+  }
+
+  if (path === "admin/catalog/verify" && method === "POST") {
+    let fingerprint = "";
+    try {
+      const response = await fetch(new URL("/api/active-quests", request.url), { cf: { cacheTtl: 60 } });
+      if (response.ok) {
+        const quests = await response.json();
+        fingerprint = await sha256Hex(JSON.stringify(quests));
+      }
+    } catch {
+      // Fall through with an empty fingerprint.
+    }
+    await setState(db, "catalog_verified_at", nowIso());
+    if (fingerprint) await setState(db, "catalog_checksum", fingerprint);
+    await audit("catalog.verify", fingerprint.slice(0, 16), "catalog mirror verified");
+    return jsonResponse({ success: true, verifiedAt: nowIso(), checksum: fingerprint }, 200, origin);
+  }
+
+  if (path === "admin/catalog/seed" && method === "POST") {
+    // Self-heal: fill the editable catalog from the embedded edge snapshot when the table is
+    // empty (fresh installs where the migration seed has not run yet). Idempotent.
+    const existing = await db.prepare("SELECT COUNT(*) AS count FROM catalog_campaigns").first();
+    if (Number(existing?.count || 0) === 0) {
+      const quests = await loadCatalog(db);
+      await db.batch(
+        quests.map((quest) =>
+          db
+            .prepare(
+              `INSERT OR IGNORE INTO catalog_campaigns
+                (id, name, category, quest_title, quest_duration_minutes, quest_reward, executables_json, icon_url, icon_hash, is_popular, is_live, task_type, starts_at, ends_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .bind(
+              quest.id,
+              quest.name,
+              quest.category,
+              quest.questTitle,
+              quest.questDurationMinutes,
+              quest.questReward,
+              JSON.stringify(quest.executables || []),
+              quest.iconUrl || "",
+              quest.icon_hash || "",
+              quest.isPopular ? 1 : 0,
+              quest.isLiveQuest ? 1 : 0,
+              quest.taskType || "desktop",
+              quest.startsAt || "",
+              quest.endsAt || "",
+              nowIso()
+            )
+        )
+      );
+      await audit("catalog.seed", "catalog_campaigns", `${quests.length} campaigns seeded from edge snapshot`);
+    }
+    const campaigns = await db.prepare("SELECT * FROM catalog_campaigns ORDER BY name").all();
+    return jsonResponse({ success: true, activeQuests: (campaigns.results || []).length, campaigns: campaigns.results || [] }, 200, origin);
+  }
+
+  if (path === "admin/catalog/campaign" && method === "POST") {
+    const body = ctx.body;
+    const id = cleanText(body?.id, 32);
+    if (!id) return jsonResponse({ success: false, error: "Campaign id required." }, 400, origin);
+    const campaign = await db.prepare("SELECT * FROM catalog_campaigns WHERE id = ?").bind(id).first();
+    if (!campaign) return jsonResponse({ success: false, error: "Campaign not found." }, 404, origin);
+    const reward = cleanText(body?.questReward, 24) || campaign.quest_reward;
+    const questTitle = cleanText(body?.questTitle, 80) || campaign.quest_title;
+    const endsAt = cleanText(body?.endsAt, 32) || campaign.ends_at;
+    const isLive = typeof body?.isLive === "boolean" ? (body.isLive ? 1 : 0) : campaign.is_live;
+    await db
+      .prepare(
+        "UPDATE catalog_campaigns SET quest_reward = ?, quest_title = ?, ends_at = ?, is_live = ?, updated_at = ? WHERE id = ?"
+      )
+      .bind(reward, questTitle, endsAt, isLive, nowIso(), id)
+      .run();
+    await audit("catalog.campaign", id, `reward=${reward} live=${isLive}`);
+    return jsonResponse({ success: true }, 200, origin);
+  }
+
+  /* ---------------- snapshot ---------------- */
+
+  if (path === "admin/snapshot" && method === "GET") {
+    const [members, events, stats, telemetry, support, supportNotes, moderation, bans, flags, auditLogs, state, campaigns, filters] = await Promise.all([
+      db.prepare("SELECT * FROM members LIMIT 5000").all(),
+      db.prepare("SELECT * FROM events LIMIT 5000").all(),
+      db.prepare("SELECT * FROM member_stats LIMIT 5000").all(),
+      db.prepare("SELECT * FROM telemetry LIMIT 5000").all(),
+      db.prepare("SELECT * FROM support_requests LIMIT 2000").all(),
+      db.prepare("SELECT * FROM support_notes LIMIT 2000").all(),
+      db.prepare("SELECT * FROM moderation LIMIT 5000").all(),
+      db.prepare("SELECT * FROM bans LIMIT 2000").all(),
+      db.prepare("SELECT * FROM abuse_flags LIMIT 2000").all(),
+      db.prepare("SELECT * FROM admin_audit_logs LIMIT 2000").all(),
+      db.prepare("SELECT key, value FROM system_state").all(),
+      db.prepare("SELECT * FROM catalog_campaigns").all(),
+      db.prepare("SELECT * FROM content_filters").all(),
+    ]);
+    return jsonResponse(
+      {
+        success: true,
+        exportedAt: nowIso(),
+        snapshot: {
+          members: members.results || [],
+          events: events.results || [],
+          member_stats: stats.results || [],
+          telemetry: telemetry.results || [],
+          support_requests: support.results || [],
+          support_notes: supportNotes.results || [],
+          moderation: moderation.results || [],
+          bans: bans.results || [],
+          abuse_flags: flags.results || [],
+          admin_audit_logs: auditLogs.results || [],
+          system_state: state.results || [],
+          catalog_campaigns: campaigns.results || [],
+          content_filters: filters.results || [],
+        },
+      },
+      200,
+      origin
+    );
+  }
+
+  /* ---------------- integrity risk queue ---------------- */
+
+  if (path === "admin/risk-queue" && method === "GET") {
+    const rows = await db
+      .prepare(
+        `SELECT m.id, m.handle, m.display_name, m.platform, m.client_version, m.status,
+                COALESCE(t.risk_score, 0) AS risk_score,
+                COALESCE(t.flagged, 0) AS flagged,
+                COALESCE(t.subnet_hash, '') AS subnet_hash,
+                COALESCE(t.asn, 0) AS asn,
+                COALESCE(t.hwid_challenge_pending, 0) AS hwid_challenge_pending,
+                COALESCE(t.last_event_at, '') AS last_event_at,
+                COALESCE(mod.status, 'clear') AS moderation_status,
+                COALESCE((SELECT COUNT(*) FROM telemetry t2 WHERE t2.subnet_hash <> '' AND t2.subnet_hash = t.subnet_hash), 0) AS cluster_devices,
+                COALESCE((SELECT COUNT(*) FROM abuse_flags a WHERE a.member_id = m.id AND a.resolved = 0), 0) AS open_flags,
+                COALESCE((SELECT a.detail FROM abuse_flags a WHERE a.member_id = m.id ORDER BY a.created_at DESC LIMIT 1), '') AS evidence
+         FROM members m
+         LEFT JOIN telemetry t ON t.member_id = m.id
+         LEFT JOIN moderation mod ON mod.member_id = m.id
+         WHERE COALESCE(t.risk_score, 0) >= 50
+            OR COALESCE(t.flagged, 0) = 1
+            OR COALESCE(t.hwid_challenge_pending, 0) = 1
+            OR mod.status IN ('quarantined', 'banned')
+         ORDER BY COALESCE(t.risk_score, 0) DESC, m.last_active_at DESC
+         LIMIT 200`
+      )
+      .all();
+    const queue = (rows.results || []).map((row) => ({
+      id: row.id,
+      handle: row.handle,
+      displayName: row.display_name,
+      platform: row.platform,
+      clientVersion: row.client_version,
+      status: row.status,
+      riskScore: Number(row.risk_score || 0),
+      flagged: Boolean(row.flagged),
+      subnetHash: row.subnet_hash || "",
+      asn: Number(row.asn || 0),
+      hwidChallengePending: Boolean(row.hwid_challenge_pending),
+      lastEventAt: row.last_event_at || "",
+      moderationStatus: row.moderation_status || "clear",
+      clusterDevices: Number(row.cluster_devices || 0),
+      openFlags: Number(row.open_flags || 0),
+      evidence: String(row.evidence || "")
+        .split(",")
+        .map((code) => code.trim())
+        .filter(Boolean),
+    }));
+    return jsonResponse({ success: true, queue }, 200, origin);
+  }
+
+  if (path === "admin/risk/action" && method === "POST") {
+    const body = ctx.body || {};
+    const action = cleanText(body.action, 16);
+    const memberId = cleanText(body.memberId, 64);
+    const subnetHash = cleanText(body.subnetHash, 64);
+    const reason = cleanText(body.reason, 240) || "integrity enforcement";
+    if (!["shadow", "perm", "hwid", "cluster", "clawback"].includes(action)) {
+      return jsonResponse({ success: false, error: "Unknown enforcement action." }, 400, origin);
+    }
+
+    const member = memberId
+      ? await db
+          .prepare(
+            `SELECT m.id, m.device_hash, COALESCE(t.network_hash, '') AS network_hash, COALESCE(t.subnet_hash, '') AS subnet_hash
+             FROM members m LEFT JOIN telemetry t ON t.member_id = m.id WHERE m.id = ?`
+          )
+          .bind(memberId)
+          .first()
+      : null;
+    if (!member) return jsonResponse({ success: false, error: "Member not found." }, 404, origin);
+
+    if (action === "shadow" || action === "perm") {
+      await enforceMember(db, {
+        memberId: member.id,
+        deviceHash: member.device_hash,
+        networkHash: member.network_hash,
+        mode: action === "shadow" ? "SHADOW" : "PERM",
+        reason,
+      });
+      await bumpCacheEpoch(db);
+      await audit(action === "shadow" ? "risk.shadow" : "risk.perm", member.id, reason);
+      return jsonResponse({ success: true, action }, 200, origin);
+    }
+
+    if (action === "hwid") {
+      await db
+        .prepare(
+          `INSERT INTO telemetry (member_id, device_hash, updated_at, hwid_challenge_pending)
+           VALUES (?, ?, ?, 1)
+           ON CONFLICT(member_id) DO UPDATE SET hwid_challenge_pending = 1, updated_at = excluded.updated_at`
+        )
+        .bind(member.id, member.device_hash, nowIso())
+        .run();
+      await addAbuseFlag(db, {
+        memberId: member.id,
+        deviceHash: member.device_hash,
+        kind: "hwid_challenge",
+        detail: reason,
+        risk: 100,
+      });
+      await audit("risk.hwid", member.id, reason);
+      return jsonResponse({ success: true, hwidChallengeIssued: true }, 200, origin);
+    }
+
+    if (action === "clawback") {
+      await clawbackMember(db, member.id, member.device_hash);
+      await bumpCacheEpoch(db);
+      await audit("risk.clawback", member.id, reason);
+      return jsonResponse({ success: true, clawedBack: true }, 200, origin);
+    }
+
+    // Cluster sweep: shadow-ban every device sharing the confirmed salted subnet.
+    const targetSubnet = subnetHash || member.subnet_hash;
+    if (!targetSubnet) return jsonResponse({ success: false, error: "No subnet cluster is associated." }, 400, origin);
+    const cluster = await db
+      .prepare(
+        `SELECT DISTINCT t.member_id, t.device_hash, COALESCE(t.network_hash, '') AS network_hash
+         FROM telemetry t
+         WHERE t.subnet_hash = ? AND t.subnet_hash <> ''
+         LIMIT 500`
+      )
+      .bind(targetSubnet)
+      .all();
+    const devices = cluster.results || [];
+    for (const device of devices) {
+      if (!device.member_id) continue;
+      await enforceMember(db, {
+        memberId: device.member_id,
+        deviceHash: device.device_hash,
+        networkHash: device.network_hash,
+        mode: "SHADOW",
+        reason: `cluster sweep: ${reason}`,
+      });
+    }
+    await bumpCacheEpoch(db);
+    await audit("risk.cluster_sweep", targetSubnet.slice(0, 12), `${devices.length} devices shadowed`);
+    return jsonResponse({ success: true, shadowed: devices.length }, 200, origin);
+  }
+
+  return null;
+}
+
+const TEMP_HOURS = { "1h": 1, "24h": 24, "7d": 168, "30d": 720 };

@@ -205,11 +205,13 @@ export async function updateMachineUsername(
       deviceId: getDeviceId(),
       erasureToken: getErasureToken(),
       username: clean,
+      clientVersion: CURRENT_VERSION,
     };
+    const body = JSON.stringify(payload);
     const res = await fetch(`${LEADERBOARD_API_ORIGIN}/api/v2/identity`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      headers: { "Content-Type": "application/json", ...(await signedHeaders(body)) },
+      body,
     });
     const data = await res.json().catch(() => ({}));
     if (res.status === 409) {
@@ -360,10 +362,11 @@ export async function sendTelemetryHeartbeat(
   };
 
   try {
+    const body = JSON.stringify(payload);
     const response = await fetch(apiUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+      headers: { "Content-Type": "application/json", ...(await signedHeaders(body)) },
+      body
     });
 
     const result = (await response.json().catch(() => ({}))) as {
@@ -445,12 +448,135 @@ export function getErasureIdentifiers(): { deviceId: string; erasureToken: strin
   return { deviceId: getDeviceId(), erasureToken: getErasureToken() };
 }
 
+/**
+ * Attach the per-install Ed25519 proof. The private key lives only in the Rust process; this
+ * function receives a signature over the exact serialized body plus a fresh timestamp/nonce.
+ */
+export async function signRequestHeaders(body: string): Promise<Record<string, string>> {
+  return signedHeaders(body);
+}
+
+async function signedHeaders(body: string): Promise<Record<string, string>> {
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const proof = await invoke<{
+      signature: string;
+      timestamp: number;
+      nonce: string;
+      publicKey: string;
+    }>("sign_request", { body });
+    if (!proof?.signature || !proof?.publicKey) return {};
+    return {
+      "X-LQ-Pubkey": proof.publicKey,
+      "X-LQ-Timestamp": String(proof.timestamp),
+      "X-LQ-Nonce": proof.nonce,
+      "X-LQ-Signature": proof.signature,
+    };
+  } catch {
+    // Outside the Tauri shell (web preview) there is no local key; the edge grace window applies.
+    return {};
+  }
+}
+
+/**
+ * Open a server-timed quest session. Call this when a quest actually starts, not on completion,
+ * so the edge can enforce real elapsed time. Tokens are cached per quest launch so a view
+ * remount cannot open a second, overlapping session.
+ */
+const questSessions = new Map<string, string>();
+const questSessionInflight = new Map<string, Promise<string>>();
+
+function questSessionKey(gameId: string, launchedAt?: number): string {
+  return `${gameId}:${launchedAt ?? 0}`;
+}
+
+export function getQuestSessionToken(gameId: string, launchedAt?: number): string | null {
+  return questSessions.get(questSessionKey(gameId, launchedAt)) || null;
+}
+
+export function clearQuestSession(gameId: string, launchedAt?: number): void {
+  questSessions.delete(questSessionKey(gameId, launchedAt));
+}
+
+/** Burn the server-side session when a quest is stopped before completion. */
+export async function abandonQuestSession(gameId: string, launchedAt?: number): Promise<void> {
+  clearQuestSession(gameId, launchedAt);
+  try {
+    const bodyObject = {
+      deviceId: getDeviceId(),
+      erasureToken: getErasureToken(),
+      hasOptedIn: true,
+      gameId: String(gameId || "0"),
+      clientVersion: CURRENT_VERSION,
+    };
+    const body = JSON.stringify(bodyObject);
+    await fetch(`${LEADERBOARD_API_ORIGIN}/api/v2/session/abandon`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await signedHeaders(body)) },
+      body,
+    });
+  } catch {
+    // The next start call will expire the stale ticket after the session ceiling.
+  }
+}
+
+export async function beginQuestSession(payload: {
+  gameId: string;
+  gameName: string;
+  durationMinutes?: number;
+  launchedAt?: number;
+}): Promise<string> {
+  const key = questSessionKey(payload.gameId, payload.launchedAt);
+  const existing = questSessions.get(key);
+  if (existing) return existing;
+  const inflight = questSessionInflight.get(key);
+  if (inflight) return inflight;
+
+  const requestPromise = (async () => {
+    if (!isLeaderboardOptedIn()) throw new Error("Leaderboard consent is not enabled.");
+    const bodyObject = {
+      deviceId: getDeviceId(),
+      erasureToken: getErasureToken(),
+      hasOptedIn: true,
+      gameId: String(payload.gameId || "0"),
+      gameName: payload.gameName,
+      durationMinutes: payload.durationMinutes,
+      clientVersion: CURRENT_VERSION,
+      platform: typeof navigator !== "undefined" && navigator.platform ? navigator.platform : "Desktop",
+    };
+    const body = JSON.stringify(bodyObject);
+    const response = await fetch(`${LEADERBOARD_API_ORIGIN}/api/v2/session/start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await signedHeaders(body)) },
+      body,
+    });
+    const result = (await response.json().catch(() => ({}))) as { sessionToken?: string; error?: string };
+    if (!response.ok || !result.sessionToken) {
+      throw new Error(result.error || `Session start failed (HTTP ${response.status})`);
+    }
+    questSessions.set(key, result.sessionToken);
+    return result.sessionToken;
+  })();
+
+  questSessionInflight.set(key, requestPromise);
+  try {
+    return await requestPromise;
+  } finally {
+    questSessionInflight.delete(key);
+  }
+}
+
+
 function clearLocalErasureState(): void {
   try {
     localStorage.removeItem(STORAGE_OPTIN_KEY);
+    localStorage.removeItem(STORAGE_ALT_OPTIN_KEY);
     localStorage.removeItem(STORAGE_HANDLE_KEY);
+    localStorage.removeItem(STORAGE_MACHINE_USERNAME_KEY);
     localStorage.removeItem(STORAGE_DEVICE_KEY);
+    localStorage.removeItem(STORAGE_ALT_DEVICE_KEY);
     localStorage.removeItem(STORAGE_ERASURE_TOKEN_KEY);
+    localStorage.removeItem(STORAGE_ALT_ERASURE_TOKEN_KEY);
   } catch {
     // Storage disabled — in-memory consent is still revoked for this session.
   }
@@ -468,10 +594,11 @@ export async function eraseLeaderboardData(
 
   let response: Response;
   try {
+    const body = JSON.stringify({ deviceId, erasureToken, clientVersion: CURRENT_VERSION });
     response = await fetch(apiUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ deviceId, erasureToken }),
+      headers: { "Content-Type": "application/json", ...(await signedHeaders(body)) },
+      body,
     });
   } catch {
     return {
@@ -526,7 +653,8 @@ export async function eraseLeaderboardData(
  */
 export async function reportQuestCompletionSafely(
   payload: SafeQuestReportPayload,
-  apiUrl: string = DEFAULT_EDGE_API_URL
+  apiUrl: string = DEFAULT_EDGE_API_URL,
+  sessionToken?: string
 ): Promise<{ success: boolean; message: string }> {
   // 1. Verify user explicit consent
   if (!isLeaderboardOptedIn()) {
@@ -536,12 +664,28 @@ export async function reportQuestCompletionSafely(
     };
   }
 
-  // 2. Security Shield: Prevent accidental leak of sensitive credentials.
-  // Deliberately does NOT match the public erasure identifier/token fields we add below.
-  const serialized = JSON.stringify(payload);
+  // 2. Build the exact body we sign. The reward is deliberately omitted: the edge derives it
+  //    from its own catalog, so a forged `orbsEarned` has nowhere to enter the payload.
+  const bodyObject = {
+    username: payload.username,
+    platform: payload.platform,
+    clientVersion: payload.clientVersion || CURRENT_VERSION,
+    gameId: payload.gameId,
+    gameName: payload.gameName,
+    questTitle: payload.questTitle,
+    durationMinutes: payload.durationMinutes,
+    method: payload.method || "desktop",
+    deviceId: getDeviceId(),
+    erasureToken: getErasureToken(),
+    hasOptedIn: true,
+  };
+  const body = JSON.stringify(bodyObject);
+
+  // 3. Security Shield: prevent accidental leak of sensitive credentials.
+  //    Deliberately does NOT match the public erasure identifier/token fields we add below.
   if (
     /(discord[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|authorization|bearer\s|password|cookie)/i.test(
-      serialized
+      body
     )
   ) {
     console.error("[Privacy Shield] Blocked telemetry payload containing sensitive keys.");
@@ -551,21 +695,14 @@ export async function reportQuestCompletionSafely(
     };
   }
 
-  // 3. Dispatch safe telemetry to Cloudflare Edge
+  // 4. Dispatch signed telemetry to Cloudflare Edge
   try {
-    const response = await fetch(apiUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        ...payload,
-        clientVersion: payload.clientVersion || CURRENT_VERSION,
-        deviceId: getDeviceId(),
-        erasureToken: getErasureToken(),
-        hasOptedIn: true
-      })
-    });
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      ...(await signedHeaders(body)),
+    };
+    if (sessionToken) headers["X-LQ-Session"] = sessionToken;
+    const response = await fetch(apiUrl, { method: "POST", headers, body });
 
     const result = await response.json();
     if (!response.ok) {
@@ -578,7 +715,7 @@ export async function reportQuestCompletionSafely(
       status: response.status,
       ok: true,
       message: result.message || "Quest broadcast successfully.",
-      detail: `${payload.gameName} · ${payload.orbsEarned || 0} orbs`,
+      detail: `${payload.gameName} · server-authoritative reward`,
     });
 
     return {

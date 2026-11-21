@@ -4,6 +4,7 @@ import {
   getErasureToken,
   getMachineUsername,
   isLeaderboardOptedIn,
+  signRequestHeaders,
 } from "./telemetry";
 import { CURRENT_VERSION } from "../data/changelog";
 
@@ -76,6 +77,7 @@ export interface LeaderboardProfile {
 interface RequestOptions {
   method?: "GET" | "POST";
   body?: unknown;
+  headers?: Record<string, string>;
   timeoutMs?: number;
 }
 
@@ -83,13 +85,17 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 8000);
   try {
+    const serializedBody = options.body ? JSON.stringify(options.body) : undefined;
+    const proof = serializedBody ? await signRequestHeaders(serializedBody) : {};
     const response = await fetch(`${LEADERBOARD_API_ORIGIN}${path}`, {
       method: options.method ?? "GET",
       headers: {
         Accept: "application/json",
-        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(serializedBody ? { "Content-Type": "application/json" } : {}),
+        ...(options.headers || {}),
+        ...proof,
       },
-      body: options.body ? JSON.stringify(options.body) : undefined,
+      body: serializedBody,
       cache: "no-store",
       credentials: "same-origin",
       signal: controller.signal,
@@ -242,6 +248,25 @@ export async function getLeaderboardProfile(id: string): Promise<{
   };
 }
 
+export interface MyCloudRecord {
+  success: boolean;
+  profile: Record<string, unknown>;
+  events: Array<Record<string, unknown>>;
+}
+
+/**
+ * Fetch the caller's own opted-in cloud record for a portability export. Authenticated by the
+ * device identifier and erasure token; never called when the leaderboard is off.
+ */
+export async function fetchMyCloudRecord(): Promise<MyCloudRecord | null> {
+  if (!isLeaderboardOptedIn()) return null;
+  return request<MyCloudRecord>(`/api/user/logs`, {
+    method: "POST",
+    body: { deviceId: getDeviceId(), erasureToken: getErasureToken() },
+    timeoutMs: 10000,
+  });
+}
+
 export async function sendLeaderboardConsent(): Promise<{ success: boolean; username?: string; userId?: string }> {
   if (!isLeaderboardOptedIn()) return { success: false };
   return request(`/api/v2/consent`, {
@@ -262,12 +287,14 @@ export async function submitLeaderboardCompletion(payload: {
   gameName: string;
   questTitle: string;
   durationMinutes: number;
-  orbsEarned: number;
   method?: "desktop" | "video";
+  sessionToken: string;
 }): Promise<{ success: boolean; message?: string }> {
   if (!isLeaderboardOptedIn()) return { success: false, message: "Leaderboard telemetry is off." };
+  const { sessionToken, ...publicPayload } = payload;
   return request(`/api/v2/quest-events`, {
     method: "POST",
+    headers: { "X-LQ-Session": sessionToken },
     body: {
       deviceId: getDeviceId(),
       erasureToken: getErasureToken(),
@@ -275,7 +302,7 @@ export async function submitLeaderboardCompletion(payload: {
       username: getMachineUsername(),
       platform: typeof navigator !== "undefined" ? navigator.platform || "Desktop" : "Desktop",
       clientVersion: CURRENT_VERSION,
-      ...payload,
+      ...publicPayload,
     },
   });
 }

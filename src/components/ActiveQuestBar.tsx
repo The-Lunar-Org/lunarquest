@@ -4,8 +4,9 @@ import confetti from "canvas-confetti";
 import { ActiveGameRecord } from "../types";
 import { GameBadge } from "./GameBadge";
 import { questAudio } from "../utils/audioChime";
-import { isLeaderboardOptedIn, reportQuestCompletionSafely, getSavedHandle } from "../lib/telemetry";
+import { isLeaderboardOptedIn, reportQuestCompletionSafely, getSavedHandle, beginQuestSession, getQuestSessionToken, clearQuestSession, abandonQuestSession } from "../lib/telemetry";
 import { recordLocalCompletion } from "../lib/ledger";
+import { isAppBlocked } from "../lib/compliance";
 import { formatDuration } from "../lib/games";
 import { CURRENT_VERSION } from "../data/changelog";
 import { Button } from "./ui/Button";
@@ -38,6 +39,27 @@ const SingleActiveGameRow: React.FC<{
   const targetSeconds = game.duration_seconds ?? questDurationSeconds;
   const continuous = targetSeconds <= 0;
 
+  // Open the server-timed session when the quest actually starts, so the edge can verify
+  // real elapsed time instead of trusting a completion claim. The token is cached by launch
+  // time, so remounting this view cannot open a second overlapping session.
+  useEffect(() => {
+    if (continuous || !isLeaderboardOptedIn()) return;
+    let cancelled = false;
+    beginQuestSession({
+      gameId: String(game.app_id),
+      gameName: game.game_name,
+      durationMinutes: Math.max(1, Math.round(targetSeconds / 60)),
+      launchedAt: game.launched_at,
+    })
+      .then(() => undefined)
+      .catch((error) => {
+        if (!cancelled) console.warn("[LunarQuest Session]", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [continuous, game.app_id, game.game_name, game.launched_at, targetSeconds]);
+
   useEffect(() => {
     const updateElapsed = () => {
       const now = Math.floor(Date.now() / 1000);
@@ -63,7 +85,7 @@ const SingleActiveGameRow: React.FC<{
         });
         onQuestCompleted?.(String(game.app_id));
 
-        if (isLeaderboardOptedIn()) {
+        if (isLeaderboardOptedIn() && !isAppBlocked(game.app_id)) {
           reportQuestCompletionSafely({
             username: getSavedHandle(),
             platform: "Desktop",
@@ -72,8 +94,9 @@ const SingleActiveGameRow: React.FC<{
             gameName: game.game_name,
             questTitle: `${game.game_name} Quest`,
             durationMinutes: targetSeconds / 60,
-            orbsEarned: orbs,
             method: "desktop",
+          }, undefined, getQuestSessionToken(String(game.app_id), game.launched_at) || undefined).then((result) => {
+            if (result.success) clearQuestSession(String(game.app_id), game.launched_at);
           }).catch((error) => {
             console.warn("[LunarQuest Safe Telemetry]", error);
           });
@@ -167,7 +190,10 @@ const SingleActiveGameRow: React.FC<{
           variant="ghost"
           icon={<Square className="h-3 w-3 fill-current text-[var(--danger)]" />}
           disabled={isStopping}
-          onClick={() => void onStop(game.exec_name)}
+          onClick={() => {
+            void abandonQuestSession(String(game.app_id), game.launched_at);
+            void onStop(game.exec_name);
+          }}
           aria-label={`Stop session for ${game.game_name}`}
         >
           Stop

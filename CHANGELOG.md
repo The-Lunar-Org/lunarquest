@@ -25,7 +25,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.7.0` (LARP Custom Rich Presence Studio, Windows named pipes, live Discord card preview, and vault loadouts)
 * `1.7.1` (Auto-updater multi-tier CDN resiliency and offline false-positive resolution)
 * `1.7.2` (LARP Studio 3-Step Simple Flow UX redesign, 25,296 game search ranking & alias overhaul, external artwork CSP fix, and status bar layout hardening)
-* `1.7.3` (1-Click console platform spoofer, authentic launch-day GTA VI presets, zero dev-bloat UI, and set_larp_activity IPC deserialization fix)
+* `1.7.3` (1-Click console platform presets, neutral launch-day templates, zero dev-bloat UI, and set_larp_activity IPC deserialization fix)
  * `1.8.0` (Transparent dropdown fix, duplicate clientId broadcast crash, Warhammer fallback ID removal, and native process title runner)
  * `1.8.1` (Auto-updater CDN resiliency and blank viewport rendering fix)
  * `1.8.2` (Valorant Dynamic Matchmaker, live Riot lockfile sync, authentic map splash & rank badge assets, and expanded curated presets)
@@ -43,7 +43,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.9.4` (Visual setup guide, guided desktop/video walkthroughs, and keyboard step navigation)
 * `1.9.5` (Console presence consent and explicit platform disclosure)
 * `1.9.6` (Ingestion integrity, runtime performance, and motion pass)
-* `1.9.12` (Background playback only: extension sequencer removed)
+* `1.9.12` (Background playback only, and the anti-bot leaderboard integrity fortress)
 * `1.9.11` (Leaderboard clean slate, recovery key, and reinstall-safe identity rebind)
 * `1.9.9` (Leaderboard v2 admin and telemetry parity: direct v2 writes, legacy mirror, canonical admin actions)
 * `1.9.8` (Leaderboard v2 rebuild: event-first D1 schema, modular edge API, typed client, live feed, and rebuilt rankings UI)
@@ -57,6 +57,22 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 - **Playback Shield**: The extension keeps Discord video quests playing while the tab is unfocused, muted, at 1.0x, with a 360px player. [FEAT]
 - **Popup**: Enabled, mute, and low-quality switches, plus a direct link to Discord Quests. [UI]
 - **Manual Flow**: Claiming the reward and opening the next quest are left to the user; the Video Quest Hub no longer shows a completion feed. [UI]
+
+### Leaderboard Integrity Fortress
+- **Server-Authoritative Rewards**: Client-claimed `orbsEarned` is ignored. The edge resolves the reward, title, and duration from the live catalog and credits zero for unknown, expired, or non-Orb quests. [SEC]
+- **One Completion Per Campaign**: A `quest_completions` uniqueness key on the salted device hash plus the catalog campaign window blocks repeat claims while keeping a future quest for the same game earnable. [SEC]
+- **HMAC Session Tickets**: `v2/session/start` issues a single-use, HMAC-signed ticket. Completions must burn an unburned token, enforce a 14-minute floor and 6-hour ceiling, and overlapping sessions are refused. [SEC]
+- **Ed25519 Request Proofs**: Each install generates an Ed25519 keypair in Rust (private key never leaves the process, `0o600` on Unix) and signs `(timestamp, nonce, body SHA-256)`. Present-but-invalid headers always fail closed; enforcement can be flipped live from Mission Control. [SEC]
+- **Minimum Version Gate**: `release_config.min_supported_version` returns `426 Upgrade Required` for outdated clients on every telemetry and leaderboard write. [SEC]
+- **Salted Network Clustering**: `/24` IPv4 and `/48` IPv6 prefix hashes plus Cloudflare ASN flag subnet bursts and datacenter traffic. No raw address is ever stored. [SEC]
+- **Structured Risk Codes**: `SESSION_TOO_FAST`, `OVERLAPPING_SESSION`, `CATALOG_MISMATCH`, `SUBNET_CLUSTER`, `DATACENTER_ASN`, `REPLAY_ATTEMPT`, and `ROBOTIC_CADENCE` drive auto-quarantine at `risk_score >= 60`. [SEC]
+- **Silent Quarantine**: Quarantined and shadow-banned devices keep receiving `200 OK` while their writes stop counting and they leave the public board. [SEC]
+- **Ghost-Row Defense**: New device rows are capped per address and per salted subnet, and zero-completion rows older than seven days are pruned. [SEC]
+- **Homoglyph Filter**: Handles are NFKC-folded, stripped of invisible and bidi characters, and mapped through Cyrillic/Greek/leetspeak confusables before content filters run on every write path. [SEC]
+- **Cached Public Reads**: Leaderboard, stats, and event feeds are cached through `caches.default` for 30–60 seconds and invalidated by an epoch bump on ban, clawback, reset, or moderation. [PERF]
+- **Risk Queue**: Mission Control gains a risk tab with evidence pills, cluster size, session timing, shadow and permanent bans, hardware challenges, two-step cluster sweeps, and audited score clawback. [UI]
+- **Report Deduplication**: Abuse reports are limited to one per reporter address per target per 24 hours. [SEC]
+- **Regression Suite**: New edge tests pin authoritative rewards, session physics, replay refusal, Ed25519 fail-closed behaviour, the version gate, quarantine visibility, homoglyph filtering, clawback, and live policy flips. [TEST]
 
 ---
 
@@ -161,7 +177,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 - **Runner Integrity**: Runner binary verification fails closed when no build-time SHA-256 digest is embedded; Windows job-object failures terminate and reap the spawned process. [SEC]
 - **Filesystem Safety**: Symlinked sandbox, cache, wipe, and extension-export targets are refused; the Debian purge script no longer deletes files from every home directory. [SEC]
 - **Desktop Surface Reduction**: The Tauri asset protocol is disabled, the CSP is tightened to same-origin defaults with `form-action 'none'`, and Discord presence assets must be HTTPS URLs or plain asset keys. [SEC]
-- **Extension Channel**: Configuration is delivered over a private `MessagePort`; page script can no longer spoof sequencer configuration or completion signals. [SEC]
+- **Extension Channel**: Configuration is delivered over a private `MessagePort`; page script can no longer forge sequencer configuration or completion signals. [SEC]
 - **Release Verification**: Every release gate cryptographically verifies Minisign signatures against the exact published payload and fails closed on mismatch. [SEC]
 
 ---
@@ -264,7 +280,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ## [1.7.3] - 2026-11-19
 ### Features & Architecture
-- **1-Click Console Platform Spoofer (`PC` | `PS5` | `Xbox Series X|S` | `PS4`)**: Added sleek monochrome platform selector chips directly inside Step 1 · Game & Platform. Automatically updates the live preview header to `PLAYING ON PS5` or `PLAYING ON XBOX` with custom vector console badges. [FEAT]
+- **1-Click Console Platform Presets (`PC` | `PS5` | `Xbox Series X|S` | `PS4`)**: Added sleek monochrome platform selector chips directly inside Step 1 · Game & Platform. Automatically updates the live preview header to `PLAYING ON PS5` or `PLAYING ON XBOX` with custom vector console badges. [FEAT]
 - **Dual-Layer Platform Presence**: Dispatches the native `"platform"` attribute in `SET_ACTIVITY` for Vesktop and arRPC clients while automatically mounting crisp hosted console corner badges (`small_image` / `small_text`) so stock Discord desktop and mobile clients render the console badge authentically. [FEAT]
 - **Authentic Launch-Day Presets**: Replaced outdated alpha presets with realistic launch-day presets: `GTA VI · PlayStation 5` (Story Mode — Leonida, Vice City, +2h), `GTA VI · Xbox Series X|S` (Exploring Vice City, Chapter 1 · Jason & Lucia, +4h), `VALORANT · Radiant Ranked` (Squad 5/5, Ranked badge), `Counter-Strike 2 · Faceit Lvl 10` (Mirage Overtime, Live badge), and `Half-Life 3 · Playtest Build` (Source 2 Engine Test, Dev badge). [FEAT]
 - **Smart Console Behavior**: When switching to PS5 or Xbox presets, profile URL buttons are automatically turned off by default to match genuine console PlayStation Network and Xbox Live integrations while keeping an easy toggle to re-enable them. [UI]
@@ -285,9 +301,9 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 - **LARP Studio 3-Step Simple Flow UX**: Redesigned the left composer from 18 overwhelming inputs into a streamlined 4-part flow:
   1. *Step 1 · Pick Any Game*: Clean search/title input that auto-fills Discord App ID + official CDN icon silently, plus simplified activity selector (Playing, Listening, Watching, Competing).
   2. *Step 2 · Status Text*: Simplified into *Top Line (What you're doing)* and *Bottom Line (Squad or match status)* with a compact inline squad size pill toggle (`[ + Squad Size ]`).
-  3. *Step 3 · Fake Playtime*: 1-click preset chips (`Live 00:00`, `+2 Hours`, `+12 Hours`, `+100 Hours`, `Custom...`, `Hidden`).
+  3. *Step 3 · Elapsed Time*: 1-click preset chips (`Live 00:00`, `+2 Hours`, `+12 Hours`, `+100 Hours`, `Custom...`, `Hidden`).
   4. *Step 4 · Cover Art*: Direct custom image or GIF input with 1-click corner status badge pills (`None`, `LIVE`, `RANKED`, `DEV`). [FEAT]
-- **Collapsible [ + Advanced Options ] Accordion**: Tucked technical controls (Clickable Profile Buttons, custom Discord Application ID, image hover tooltips, small corner badge URLs, and native process spoofing) inside a sleek collapsed drawer with plain-English 1-sentence explanations. [UI]
+- **Collapsible [ + Advanced Options ] Accordion**: Tucked technical controls (Clickable Profile Buttons, custom Discord Application ID, image hover tooltips, small corner badge URLs, and native process simulation) inside a sleek collapsed drawer with plain-English 1-sentence explanations. [UI]
 - **Interactive "Click-to-Edit" Live Preview Card**: Clicking any element inside the authentic Discord Profile Preview card (Game Title, Top Line, Bottom Line, Playtime Timer, Artwork, or Buttons) smoothly highlights and focuses the matching input on the left with hover outlines. [FEAT]
 
 ### Fixes & Hardening
@@ -314,11 +330,11 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 - **LARP — Custom Rich Presence Studio Workspace**: Built an all-new high-craft studio workspace in the desktop app (`src/components/LarpStudio.tsx`), accessible via sidebar under `DISCORD`, shortcut (`Cmd+Shift+L` / `Ctrl+Shift+L`), and Command Palette (`Cmd+K`). Broadcast ANY game from our 25,296 catalog OR 100% custom-named activities. [FEAT]
 - **Windows Named Pipes Engine (`\\.\pipe\discord-ipc-0..9`)**: Upgraded `src-tauri/src/discord_ipc.rs` with native Win32/Rust named-pipe read/write (`tokio::net::windows::named_pipe::ClientOptions`) alongside Unix domain sockets on macOS/Linux (`$TMPDIR`, `/tmp`, `$XDG_RUNTIME_DIR`), plus automatic Vesktop / arRPC compatibility. [ARCH]
 - **Full Discord `SET_ACTIVITY` Payload Support**: Configurable Activity Type (`0` Playing, `2` Listening, `3` Watching, `5` Competing), Details (Line 1), State (Line 2), custom backdated or countdown timestamps, party size indicators (`current of max`), and up to 2 clickable Rich Presence action buttons with URL validation. [FEAT]
-- **Time Machine Spoofer**: Choose between Live counter (`00:00`), Backdated fake elapsed time offset (e.g. show `"for 48 hours"` immediately), Countdown remaining timer, or Hidden. [FEAT]
+- **Time Machine Controller**: Choose between Live counter (`00:00`), Backdated custom elapsed time offset (e.g. show `"for 48 hours"` immediately), Countdown remaining timer, or Hidden. [FEAT]
 - **External Artwork & Animated GIF URLs**: Full support for external `https://` image and animated GIF URLs proxied natively by Discord's media proxy (`mp:external/`), plus custom small status badge keys and hover tooltips. [FEAT]
 - **Live Discord Profile Card Preview**: Authentic pixel-accurate Discord profile card preview updating live on every keystroke, with ticking elapsed timers, status badge overlays, and Discord-styled action buttons. [UI]
 - **LARP Preset Vault & Loadouts**: Save, rename, duplicate, export/import JSON loadouts to `localStorage`, with an optional "Resume active LARP on app launch" toggle. [FEAT]
-- **Extension v1.7.0 — Window Blur Swallowing & Away-Overlay Bypass**: Chrome extension now swallows window/document `blur` events to eliminate Discord's "We paused the video while you are away" trigger, auto-clicks resume overlays, and enforces zero synthetic clicks on claim buttons to prevent hCaptcha triggers. [EXT]
+- **Extension v1.7.0 — Window Blur Swallowing & Away-Overlay Handling**: Chrome extension now swallows window/document `blur` events to eliminate Discord's "We paused the video while you are away" trigger, auto-clicks resume overlays, and enforces zero synthetic clicks on claim buttons to prevent hCaptcha triggers. [EXT]
 
 ---
 
@@ -573,7 +589,7 @@ A precision interaction pass across every view: shared search inputs with real i
 - **Truncated runner commands**: Full commands scroll horizontally behind a right fade mask with the complete command available on hover.
 
 ### Changed
-- **Win32-only quests**: Cards show `IPC fallback` and Start connects through Direct Discord IPC instead of spawning a fake `.app`.
+- **Win32-only quests**: Cards show `IPC fallback` and Start connects through Direct Discord IPC instead of spawning a placeholder `.app`.
 - **Direct IPC preview**: The presence title follows the selected preset or custom tooltip, with a monogram artwork tile and a live elapsed timer.
 - **Quest cards**: Added ambient icon washes, geometric orb badges, semantic execution pills, an executable/Direct IPC mode popover, live 15:00 progress rings, and a single collapsible conflict inspector.
 - **Runner host cards**: The active host gets a brighter border while incompatible cards dim and disable sandbox spawning with a `Host: Windows only` / `Host: Linux only` label.

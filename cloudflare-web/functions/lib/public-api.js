@@ -24,12 +24,16 @@ import {
 } from "./core.js";
 import { getLeaderboardStatus, getSystemFlags, matchContentFilter, recordAudit } from "./state.js";
 import {
+  addAbuseFlag,
+  commitTelemetry,
   eraseMember,
+  evaluateIngestion,
   findActiveBan,
   findActiveHwidBan,
+  recordRiskAttempt,
 } from "./ingestion.js";
 import { syncToSupabase } from "../api/supabase.js";
-import { publiclyVisibleClause } from "./fortress.js";
+import { authorizeSignedRequest, publiclyVisibleClause, resolveCatalogEntry } from "./fortress.js";
 
 const SUPPORT_STATUSES = new Set(["open", "triaged", "resolved", "spam"]);
 
@@ -168,8 +172,8 @@ export function extractReportFields(payload) {
 }
 
 async function forwardReport(env, payload) {
-  const token = env.DISCORD_BOT_TOKEN;
   const webhook = env.DISCORD_REPORTS_WEBHOOK;
+  if (!webhook) return false;
 
   const title = cleanText(payload.title, 90) || "Untitled report";
   const description = cleanText(payload.description, 1500) || "No description provided.";
@@ -177,86 +181,6 @@ async function forwardReport(env, payload) {
   const contact = cleanText(payload.contact, 80) || "Anonymous";
   const type = cleanText(payload.type, 24).toUpperCase() || "REPORT";
   const platform = `${cleanText(payload.os, 24)}/${cleanText(payload.arch, 24)}`;
-  const nowIso = new Date().toISOString();
-
-  // If Discord Bot Token is available, create a dedicated channel in SUPPORT & TICKETS category
-  if (token) {
-    try {
-      const guildId = "1571178119367491625";
-      const categoryId = "1571213717633237003"; // ─── ✧ SUPPORT & TICKETS ✧ ───
-      const safeTicketSlug = ticket.toLowerCase().replace(/[^a-z0-9]/g, "-").slice(-12);
-      const channelName = `ticket-${safeTicketSlug}`;
-
-      // Create new ticket channel under SUPPORT & TICKETS
-      const createRes = await fetch(`https://discord.com/api/v10/guilds/${guildId}/channels`, {
-        method: "POST",
-        headers: {
-          "Authorization": `Bot ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: channelName,
-          type: 0, // Guild Text Channel
-          parent_id: categoryId,
-          topic: `LunarQuest Ticket: ${ticket} | User: ${contact} | Type: ${type}`,
-        }),
-      });
-
-      if (createRes.ok) {
-        const channel = await createRes.json();
-        const channelId = channel.id;
-
-        // Post the formatted ticket overview embed from the bot
-        const msgRes = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
-          method: "POST",
-          headers: {
-            "Authorization": `Bot ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            allowed_mentions: { parse: [] },
-            embeds: [
-              {
-                title: `[${type}] ${title}`,
-                description,
-                color: 0x0C0D10, // Swiss monochrome obsidian
-                fields: [
-                  { name: "Ticket ID", value: `\`${ticket}\``, inline: true },
-                  { name: "Contact", value: contact, inline: true },
-                  { name: "Platform", value: platform, inline: true },
-                ],
-                footer: { text: "Lunar Core Bot • Support Desk" },
-                timestamp: nowIso,
-              },
-            ],
-            components: [
-              {
-                type: 1, // ActionRow
-                components: [
-                  {
-                    type: 2, // Button
-                    style: 2, // Secondary
-                    label: `Ticket #${ticket}`,
-                    custom_id: `ticket_ack_${ticket.slice(0, 20)}`,
-                    disabled: true,
-                  },
-                ],
-              },
-            ],
-          }),
-        });
-
-        if (msgRes.ok) {
-          return true;
-        }
-      }
-    } catch (e) {
-      console.error("[Lunar Bot Ticket Channel Error]", e);
-    }
-  }
-
-  // Fallback to webhook if bot token is not present or API call failed
-  if (!webhook) return false;
 
   const response = await fetch(webhook, {
     method: "POST",
@@ -274,7 +198,7 @@ async function forwardReport(env, payload) {
             { name: "Platform", value: platform, inline: true },
           ],
           footer: { text: "Lunar Core / Cloudflare Edge" },
-          timestamp: nowIso,
+          timestamp: new Date().toISOString(),
         },
       ],
     }),
@@ -602,6 +526,18 @@ export async function handlePublicApi(ctx) {
     }
 
     const deviceHash = await sha256Hex(`${deviceId}:${pepper}`);
+    const auth = await authorizeSignedRequest({
+      db,
+      request,
+      env,
+      deviceHash,
+      clientVersion,
+      body: payload,
+      rawBody: ctx.rawBody || "",
+    });
+    if (!auth.ok) {
+      return jsonResponse({ success: false, error: auth.error }, auth.status, origin);
+    }
     const erasureHash = await sha256Hex(`${erasureToken}:${pepper}`);
     const networkHash = await hashClientNetwork(request, env);
     const userId = `usr_${deviceHash.slice(0, 24)}`;
@@ -698,20 +634,153 @@ export async function handlePublicApi(ctx) {
     if (payload?.hasOptedIn !== true) {
       return jsonResponse({ success: false, error: "Explicit consent is required." }, 400, origin);
     }
+
     const deviceId = cleanText(payload?.deviceId, 128);
     const erasureToken = cleanText(payload?.erasureToken, 128);
     const handle = cleanHandle(payload?.username);
     const gameName = cleanText(payload?.gameName, 64);
+    const gameId = cleanText(payload?.gameId, 24).replace(/[^0-9]/g, "");
+    const platform = cleanText(payload?.platform, 32) || "Desktop";
+    const clientVersion = cleanText(payload?.clientVersion, 24) || "unknown";
+    const requestedMinutes = toInteger(payload?.durationMinutes, 1, 180, 15);
+
     if (deviceId.length < 16 || erasureToken.length < 16 || handle.length < 2 || !gameName) {
       return jsonResponse({ success: false, error: "Required public fields are missing." }, 400, origin);
     }
 
-    // The legacy route predates HMAC session tickets, so elapsed time cannot be verified.
-    // Acknowledge neutrally (no retry storm, no enforcement leak) but never credit an
-    // unverifiable completion. The canonical v2/quest-events path is the only earner.
-    return jsonResponse({ success: true, message: "Quest recorded." }, 200, origin);
-  }
+    // Authoritative catalog: the client-supplied reward is never stored.
+    const catalog = await resolveCatalogEntry(db, gameId, gameName);
+    const questTitle = catalog.questTitle;
+    const durationMinutes = catalog.active ? catalog.durationMinutes : requestedMinutes;
+    const orbsEarned = catalog.active ? catalog.rewardOrbs : 0;
+    const riskCodes = catalog.active ? [] : ["CATALOG_MISMATCH"];
 
+    const deviceHash = await sha256Hex(`${deviceId}:${pepper}`);
+    const erasureHash = await sha256Hex(`${erasureToken}:${pepper}`);
+    const day = nowIso().slice(0, 10);
+    const dedupKey = await sha256Hex(`${deviceHash}:${catalog.campaignKey}:${day}`);
+    const userId = `usr_${deviceHash.slice(0, 24)}`;
+    const now = nowIso();
+    const networkHash = await hashClientNetwork(request, env); // persistent non-rotating ban hash; never plaintext IP
+    const gate = await evaluateIngestion(db, {
+      userId,
+      deviceHash,
+      networkHash,
+      handle,
+      orbsEarned,
+      durationMinutes,
+      dedupKey,
+      campaignKey: catalog.campaignKey,
+      riskCodes,
+    });
+    if (gate.action === "pause") {
+      return jsonResponse({ success: false, error: "Leaderboard ingestion is paused." }, 503, origin);
+    }
+    if (gate.action === "shadow" || gate.action === "quarantine") {
+      await recordRiskAttempt(db, { userId, deviceHash, networkHash, risk: gate.risk || 100 });
+      // Silent success so automated abusers cannot detect enforcement.
+      return jsonResponse({ success: true, message: "Quest recorded." }, 200, origin);
+    }
+    if (gate.action === "reject") {
+      await recordRiskAttempt(db, { userId, deviceHash, networkHash, risk: gate.risk });
+      return jsonResponse({ success: false, error: "Submission blocked by integrity policy." }, 403, origin);
+    }
+    const moderated = await db.prepare("SELECT status FROM moderation WHERE member_id = ?").bind(userId).first();
+    if (moderated?.status === "banned" || moderated?.status === "quarantined") {
+      return jsonResponse({ success: true, message: "Quest recorded." }, 200, origin);
+    }
+
+    // Economy integrity: atomic rolling counters keyed by the salted device hash.
+    // 1440 min/day, 120 min/hour, 48 events/day, and 50000 orbs/day are hard physical ceilings.
+    const deviceWithinBudget =
+      (await checkWeightedLimit(db, deviceHash, "dev_events_1h", 1, 10, 3600)) &&
+      (await checkWeightedLimit(db, deviceHash, "dev_events_24h", 1, 48, 86400)) &&
+      (await checkWeightedLimit(db, deviceHash, "dev_minutes_1h", durationMinutes, 120, 3600)) &&
+      (await checkWeightedLimit(db, deviceHash, "dev_minutes_24h", durationMinutes, 1440, 86400)) &&
+      (await checkWeightedLimit(db, deviceHash, "dev_orbs_24h", orbsEarned, 50000, 86400));
+    if (!deviceWithinBudget) {
+      await addAbuseFlag(db, {
+        userId,
+        deviceHash,
+        networkHash,
+        kind: "economy-cap",
+        detail: `device ceiling reached (orbs=${orbsEarned} minutes=${durationMinutes})`,
+        risk: 90,
+      });
+      await recordRiskAttempt(db, { userId, deviceHash, networkHash, risk: 90 });
+      return jsonResponse({ success: false, error: "Submission exceeds daily integrity limits." }, 429, origin);
+    }
+
+    // Per-network ceilings shared by every identity behind the same host.
+    const networkWithinBudget =
+      (await checkWeightedLimit(db, networkHash, "net_events_1h", 1, 24, 3600)) &&
+      (await checkWeightedLimit(db, networkHash, "net_events_24h", 1, 240, 86400)) &&
+      (await checkWeightedLimit(db, networkHash, "net_orbs_24h", orbsEarned, 120_000, 86400)) &&
+      (await checkWeightedLimit(db, networkHash, "net_minutes_24h", durationMinutes, 3600, 86400));
+    if (!networkWithinBudget) {
+      await addAbuseFlag(db, {
+        userId,
+        deviceHash,
+        networkHash,
+        kind: "network-cap",
+        detail: `network ceiling reached (orbs=${orbsEarned} minutes=${durationMinutes})`,
+        risk: 90,
+      });
+      await recordRiskAttempt(db, { userId, deviceHash, networkHash, risk: 90 });
+      return jsonResponse({ success: false, error: "Submission exceeds network integrity limits." }, 429, origin);
+    }
+
+    try {
+      await db.batch([
+        db
+          .prepare(
+            `INSERT INTO members
+              (id, device_hash, erasure_hash, handle, display_name, platform, client_version, status, opt_in_at, last_active_at, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
+             ON CONFLICT(device_hash) DO UPDATE SET
+               erasure_hash = CASE WHEN members.erasure_hash = '' THEN excluded.erasure_hash ELSE members.erasure_hash END,
+               display_name = excluded.display_name,
+               platform = excluded.platform,
+               client_version = excluded.client_version,
+               last_active_at = excluded.last_active_at`
+          )
+          .bind(userId, deviceHash, erasureHash, handle, handle, platform, clientVersion, now, now, now),
+        db
+          .prepare(
+            `INSERT INTO events
+              (id, member_id, campaign_id, game_id, game_name, quest_title, method, duration_minutes, orbs, completed_at, dedup_key)
+             VALUES (?, ?, ?, ?, ?, ?, 'desktop', ?, ?, ?, ?)`
+          )
+          .bind(`evt_${crypto.randomUUID()}`, userId, catalog.campaignKey, gameId || "0", gameName, questTitle, durationMinutes, orbsEarned, now, dedupKey),
+        db
+          .prepare(
+            `INSERT INTO quest_completions (device_hash, campaign_key, member_id, quest_id, completed_at)
+             VALUES (?, ?, ?, ?, ?)`
+          )
+          .bind(deviceHash, catalog.campaignKey, userId, catalog.questId, now),
+      ]);
+    } catch {
+      return jsonResponse({ success: false, error: "Duplicate completion already recorded." }, 409, origin);
+    }
+
+    await refreshMemberStats(db, userId, now);
+    await bumpDailyStats(db, day, platform, durationMinutes, orbsEarned);
+    await commitTelemetry(db, { userId, deviceHash, networkHash, risk: gate.risk, telemetry: gate.telemetry });
+
+    syncToSupabase(env, "quest_events", {
+      user_id: userId,
+      game_id: gameId || "0",
+      game_name: gameName,
+      quest_title: questTitle,
+      duration_minutes: durationMinutes,
+      orbs_earned: orbsEarned,
+      completed_at: now,
+    });
+
+    // Internal risk scoring is an enforcement signal. Returning it to the caller lets an
+    // attacker binary-search the thresholds, so the public response stays neutral.
+    return jsonResponse({ success: true, message: "Quest recorded." }, 201, origin);
+  }
 
   /* ---------------- telemetry: HWID challenge acknowledgment ---------------- */
 
@@ -825,7 +894,7 @@ export async function handlePublicApi(ctx) {
     syncToSupabase(env, "community_users_delete", { user_id: member.id });
     await recordAudit(db, request, { action: "member.self_erase", target: member.id, detail: "user-initiated erasure", ipHash });
 
-    return jsonResponse({ ok: true, success: true, deleted: true, deletedRows: 1, message: "Public record erased from all per-user tables." }, 200, origin);
+    return jsonResponse({ ok: true, success: true, deleted: true, deletedRows: 1, message: "Public record erased." }, 200, origin);
   }
 
   if (path === "user/logs" && (method === "GET" || method === "POST")) {
@@ -978,7 +1047,7 @@ export async function handlePublicApi(ctx) {
       return jsonResponse({ success: false, error: "Support queue is temporarily unavailable." }, 503, origin);
     }
 
-    const delivered = await forwardReport(env, { ...payload, ticket_id: ticketId }).catch(() => false);
+    const delivered = await forwardReport(env, payload).catch(() => false);
     return jsonResponse({ success: true, ticketId, delivered, message: "Report queued." }, 202, origin);
   }
 

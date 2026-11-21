@@ -130,6 +130,9 @@
             <button type="button" class="ops-nav-item" data-section="moderation">
               <svg class="icon"><use href="#i-shield"></use></svg><span>Leaderboard Moderation</span><kbd>⌘6</kbd>
             </button>
+            <button type="button" class="ops-nav-item" data-section="risk">
+              <svg class="icon"><use href="#i-pulse"></use></svg><span>Risk Queue</span><kbd>⌘9</kbd>
+            </button>
             <button type="button" class="ops-nav-item" data-section="catalog">
               <svg class="icon"><use href="#i-catalog"></use></svg><span>Detectable Catalog</span><kbd>⌘7</kbd>
             </button>
@@ -717,6 +720,48 @@
             </section>
 
             <!-- ================= DETECTABLE CATALOG PANEL ================= -->
+            <section class="ops-panel" data-panel="risk" aria-labelledby="section-title" hidden>
+              <div class="ops-filter-bar ops-filter-bar--flush">
+                <div class="ops-filter-info">
+                  <span class="ops-live-tag"><span class="status-dot status-dot--online"></span> Integrity Fortress</span>
+                  <span class="ops-filter-desc">High-risk devices, shadow quarantines, and salted subnet clusters. Every action is immediate and audited.</span>
+                </div>
+                <button type="button" class="ops-btn ops-btn--secondary" id="risk-refresh">
+                  <svg class="icon"><use href="#i-refresh"></use></svg>
+                  <span>Refresh Queue</span>
+                </button>
+              </div>
+              <div class="ops-table-wrap">
+                <table class="ops-table">
+                  <caption class="sr-only">Suspicious activity risk queue</caption>
+                  <colgroup>
+                    <col style="width: 200px;" />
+                    <col style="width: 80px;" />
+                    <col style="width: 300px;" />
+                    <col style="width: 90px;" />
+                    <col style="width: 130px;" />
+                    <col style="width: 280px;" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th>Runner</th>
+                      <th class="num">Risk</th>
+                      <th>Evidence</th>
+                      <th class="num">Cluster</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="risk-body"></tbody>
+                </table>
+              </div>
+              <div class="ops-list-foot">
+                <span id="risk-count" class="ops-foot-count">0 devices</span>
+                <span class="ops-foot-divider">·</span>
+                <span class="ops-foot-sync">Shadow actions keep returning 200 OK so automated abusers cannot detect enforcement.</span>
+              </div>
+            </section>
+
             <section class="ops-panel" data-panel="catalog" aria-labelledby="section-title" hidden>
               <div class="ops-catalog-summary">
                 <div class="ops-card ops-catalog-stat-card">
@@ -802,6 +847,43 @@
                       <span class="ops-release-note"><span class="status-dot status-dot--online"></span> Config updates take effect immediately on edge D1.</span>
                     </div>
                     <p class="ops-form-status" id="release-status" role="status" aria-live="polite"></p>
+                  </form>
+                </div>
+
+                <div class="ops-card ops-release-card">
+                  <div class="ops-card-head">
+                    <div>
+                      <div class="ops-eyebrow">Rights-Holder Controls</div>
+                      <h3>Compliance Kill-Switch</h3>
+                      <p class="ops-subtext">Publish a signed manifest that every desktop client applies within minutes. Use this when a publisher or platform requests removal of a title or module.</p>
+                    </div>
+                  </div>
+                  <form class="ops-release-form" id="compliance-form">
+                    <div class="ops-release-fields">
+                      <label class="ops-field">
+                        <span class="ops-label">Blocked application IDs</span>
+                        <textarea id="compliance-blocked" name="blockedAppIds" class="ops-input ops-mono" rows="4" placeholder="1445160676522856458&#10;700136079562375258"></textarea>
+                        <span class="ops-field-help">One numeric Discord application ID per line. Invalid IDs are discarded at the edge.</span>
+                      </label>
+                      <label class="ops-field">
+                        <span class="ops-label">Disabled features</span>
+                        <textarea id="compliance-features" name="disabledFeatures" class="ops-input ops-mono" rows="4" placeholder="video_quests&#10;console_presets"></textarea>
+                        <span class="ops-field-help">Allowed: quest_runner, video_quests, larp_studio, console_presets, leaderboard, runners, diagnostics, extension.</span>
+                      </label>
+                      <label class="ops-field">
+                        <span class="ops-label">Public notice</span>
+                        <input id="compliance-notice" name="complianceNotice" class="ops-input" maxlength="280" placeholder="A title is temporarily unavailable at the request of its rights holder." />
+                        <span class="ops-field-help">Shown once in the desktop app. Keep it factual and neutral.</span>
+                      </label>
+                    </div>
+                    <div class="ops-release-actions">
+                      <button type="submit" class="ops-btn ops-btn--primary" id="compliance-save">
+                        <svg class="icon"><use href="#i-check"></use></svg>
+                        <span>Publish compliance manifest</span>
+                      </button>
+                      <span class="ops-release-note"><span class="status-dot status-dot--online"></span> Signed at the edge and cached by clients.</span>
+                    </div>
+                    <p class="ops-form-status" id="compliance-status" role="status" aria-live="polite"></p>
                   </form>
                 </div>
               </div>

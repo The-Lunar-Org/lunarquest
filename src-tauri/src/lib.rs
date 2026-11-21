@@ -1,12 +1,15 @@
 mod active_quests;
 mod catalog_index;
 mod detectable_games;
+mod device_identity;
 mod discord_clients;
 mod discord_ipc;
 mod extension;
 mod local_store;
 mod process_manager;
 mod video_bridge;
+
+use device_identity::{device_public_key, sign_request};
 
 use detectable_games::{DetectableGame, GameConflict};
 use discord_ipc::{ActivityPayload, DiscordIpcStatus, DISCORD_SESSION};
@@ -2162,6 +2165,22 @@ fn export_json_to_downloads<T: Serialize>(
     Ok(target.to_string_lossy().to_string())
 }
 
+/// Write a user-requested portability export to Downloads. The payload is composed by the
+/// frontend from local settings, the local ledger, and the user's own opted-in cloud record only.
+#[tauri::command]
+fn export_personal_data(handle: AppHandle, payload: serde_json::Value) -> Result<String, String> {
+    if !payload.is_object() {
+        return Err("Personal data export must be a JSON object.".to_string());
+    }
+    let text = serde_json::to_string(&payload)
+        .map_err(|error| format!("Failed to serialize personal data: {}", error))?;
+    if text.len() > 4 * 1024 * 1024 {
+        return Err("Personal data export exceeds the 4 MB safety limit.".to_string());
+    }
+    let filename = format!("LunarQuest-MyData-{}.json", timestamp_now());
+    export_json_to_downloads(&handle, &filename, &payload)
+}
+
 #[tauri::command]
 fn export_custom_games(handle: AppHandle) -> Result<String, String> {
     let app_data_dir = resolve_app_data_dir(&handle)?;
@@ -2885,6 +2904,8 @@ pub fn run() {
             prepare_for_update,
             get_app_settings,
             save_app_settings,
+            sign_request,
+            device_public_key,
             get_user_state,
             save_user_state,
             record_quest_completion,
@@ -2893,6 +2914,7 @@ pub fn run() {
             export_custom_games,
             export_catalog_snapshot,
             export_diagnostics_bundle,
+            export_personal_data,
             scan_installed_games,
             hide_to_tray,
             show_from_tray,

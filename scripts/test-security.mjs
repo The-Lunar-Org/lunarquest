@@ -151,7 +151,10 @@ test("no non-test panic helpers in production Rust", () => {
     "src-tauri/src/detectable_games.rs",
     "src-tauri/src/catalog_index.rs",
     "src-tauri/src/extension.rs",
+    "src-tauri/src/video_bridge.rs",
+    "src-tauri/src/device_identity.rs",
     "runners/windows/src/main.rs",
+    "runners/windows/src/win_main.rs",
     "runners/macos/src/main.rs",
     "runners/linux/src/main.rs",
   ];
@@ -241,9 +244,76 @@ test("cloud worker sources use parameterised D1 binds and no wildcard CORS fallb
   const route = read("cloudflare-web/functions/api/[[route]].js");
   assert.ok(!route.includes('"Access-Control-Allow-Origin": "*"'));
   assert.ok(route.includes("getAllowedOrigin(origin)"));
-  assert.ok(route.includes(".bind("));
 
-  const suite = read("cloudflare-web/functions/api/admin_suite.js");
+  const dataLayers = [
+    "cloudflare-web/functions/lib/public-api.js",
+    "cloudflare-web/functions/lib/v2-api.js",
+    "cloudflare-web/functions/lib/admin-api.js",
+    "cloudflare-web/functions/lib/ingestion.js",
+  ]
+    .map(read)
+    .join("\n");
+  assert.ok(dataLayers.includes(".bind("));
+
+  const suite = read("cloudflare-web/functions/lib/admin-api.js");
   assert.ok(!suite.includes('"Access-Control-Allow-Origin": "*"'));
   assert.ok(suite.includes("MEMBER_SORTS["));
+});
+
+test("release tooling remaps personal build paths", () => {
+  const cargo = read(".cargo/config.toml");
+  assert.ok(cargo.includes("--remap-path-prefix=/Users="));
+  assert.ok(cargo.includes("--remap-path-prefix=/home="));
+  assert.ok(cargo.includes("--remap-path-prefix=C:/Users"));
+  assert.ok(read("scripts/remap-paths.mjs").includes("releaseRustFlags"));
+  assert.ok(read("scripts/build-runners.mjs").includes("releaseEnv"));
+  assert.ok(read("scripts/build-linux-remote.mjs").includes("--remap-path-prefix"));
+});
+
+test("third-party notices record zero strong copyleft", () => {
+  const notices = read("THIRD_PARTY_NOTICES.txt");
+  if (!notices) return;
+  assert.ok(notices.includes("THIRD-PARTY NOTICES"));
+  for (const token of ["GPL-3.0", "AGPL-3.0", "SSPL-1.0", "LGPL-3.0"]) {
+    assert.ok(!notices.includes(`\n${token}\n`), `strong copyleft licence ${token} present`);
+  }
+});
+
+test("public copy avoids provocative terminology", () => {
+  const files = [
+    "README.md",
+    "CHANGELOG.md",
+    "src/landing/content.ts",
+    "src/landing/components/features/DirectIpcView.tsx",
+    "src/landing/components/features/VideoShieldView.tsx",
+    "src/components/VideoQuestHub.tsx",
+    "src/components/LarpStudio.tsx",
+    "lunarquest-extension/manifest.json",
+    "lunarquest-extension/bridge.js",
+  ];
+  const risky = /(?<!anti-)(?<!anti_)\b(bypass|bypasses|bypassed|spoof|spoofed|spoofing|fake|faked|cheat|cheats|exploit|exploits|unskippable)\b/i;
+  for (const relative of files) {
+    const text = read(relative);
+    const match = text.match(risky);
+    assert.equal(match, null, `${relative} contains "${match?.[0]}"`);
+  }
+});
+
+test("onboarding policy version is static and shared by UI and Rust", () => {
+  const ts = read("src/data/policy.ts");
+  const rust = read("src-tauri/src/local_store.rs");
+  const tsVersion = ts.match(/ONBOARDING_POLICY_VERSION\s*=\s*"([^"]+)"/)?.[1];
+  const rustVersion = rust.match(/ONBOARDING_POLICY_VERSION: &str = "([^"]+)"/)?.[1];
+  assert.ok(tsVersion, "UI policy version missing");
+  assert.equal(tsVersion, rustVersion);
+  const onboarding = read("src/components/OnboardingModal.tsx");
+  assert.ok(onboarding.includes("agreePrivacy"));
+  assert.ok(onboarding.includes("agreeAge"));
+  assert.ok(onboarding.includes("lunarquest_policy_version"));
+});
+
+test("leaderboard participation defaults to off", () => {
+  const telemetry = read("src/lib/telemetry.ts");
+  assert.ok(telemetry.includes('return val === "true"'));
+  assert.ok(read('src-tauri/src/local_store.rs').includes('leaderboard_opt_in: false'));
 });

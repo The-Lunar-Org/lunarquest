@@ -9,7 +9,8 @@
     "deploy:leaderboard": "wrangler pages deploy ./sites/leaderboard --project-name lunarquest-leaderboard --branch main --commit-dirty=true",
     "deploy:admin": "wrangler pages deploy ./sites/admin --project-name lunarquest-admin --branch main --commit-dirty=true",
     "deploy": "npm run deploy:main && npm run deploy:leaderboard && npm run deploy:admin",
-    "db:remote": "wrangler d1 execute lunarquest-ledger --remote --file=schema.sql"
+    "db:remote": "wrangler d1 execute lunarquest-ledger --remote --file=schema.sql",
+    "db:fortress": "wrangler d1 execute lunarquest-ledger --remote --file=migrations/0012_anti_sybil.sql"
   },
   "devDependencies": {
     "wrangler": "^4.163.0"

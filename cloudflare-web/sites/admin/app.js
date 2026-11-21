@@ -51,6 +51,7 @@ const elements = {
   moderationBody: document.getElementById("moderation-body"),
   moderationCount: document.getElementById("moderation-count"),
   moderationRefresh: document.getElementById("moderation-refresh"),
+  riskRefresh: document.getElementById("risk-refresh"),
   catalogCount: document.getElementById("catalog-count"),
   catalogVerified: document.getElementById("catalog-verified"),
   catalogList: document.getElementById("catalog-list"),
@@ -106,6 +107,7 @@ const sectionCopy = {
   audit: ["Audit Log", "Immutable Audit Trail", "Append-only record of logins, lockouts, bans, score resets, and emergency toggles."],
   support: ["Support Desk", "Triage Queue", "Bug reports and missing-game requests submitted by the desktop app."],
   moderation: ["Anti-Cheat & Integrity", "Moderation Ledger", "Review anomalous quest totals, ban public standings, reset records, or erase profiles."],
+  risk: ["Anti-Bot Fortress", "Risk Queue", "High-risk devices, shadow quarantines, and salted subnet clusters. Every enforcement action is audited."],
   catalog: ["Detectable Catalog", "Edge Mirror Verification", "Verify the public campaign catalog mirror against local desktop library schemas."],
   release: ["Release Engineering", "Version Surfaces", "Update operational version metadata stored in D1 for desktop clients and installers."],
 };
@@ -203,6 +205,7 @@ function setSection(section) {
   if (section === "audit") renderAudit();
   if (section === "support") renderSupport();
   if (section === "moderation") renderModeration();
+  if (section === "risk") renderRisk();
   if (section === "catalog") renderCatalog();
   if (section === "release") renderRelease();
 }
@@ -810,6 +813,7 @@ elements.logout.addEventListener("click", () => {
 
 elements.refresh.addEventListener("click", () => void loadAll());
 elements.navItems.forEach((item) => item.addEventListener("click", () => setSection(item.dataset.section)));
+elements.riskRefresh?.addEventListener("click", () => void loadSuite());
 document.querySelectorAll("[data-go-section]").forEach((button) => {
   button.addEventListener("click", () => setSection(button.dataset.goSection));
 });
@@ -872,6 +876,33 @@ elements.catalogVerify.addEventListener("click", async () => {
   renderOverview();
   toast("Edge catalog mirror verified.");
 });
+byId("compliance-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const status = byId("compliance-status");
+  const blockedAppIds = String(byId("compliance-blocked")?.value || "")
+    .split(/[,\s]+/)
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const disabledFeatures = String(byId("compliance-features")?.value || "")
+    .split(/[,\s]+/)
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  const complianceNotice = String(byId("compliance-notice")?.value || "").trim();
+  if (status) status.textContent = "Publishing signed compliance manifest...";
+  const { response, payload } = await api("/api/admin/config", {
+    method: "POST",
+    body: JSON.stringify({ blockedAppIds, disabledFeatures, complianceNotice }),
+  });
+  if (!response.ok || !payload.success) {
+    if (status) status.textContent = payload.error || "Compliance manifest update failed.";
+    return;
+  }
+  suiteState.config = payload.config;
+  updateKillSwitches();
+  if (status) status.textContent = "Compliance manifest published. Clients will apply it within five minutes.";
+  toast("Compliance manifest published.");
+});
+
 elements.releaseForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   elements.releaseSave.disabled = true;
@@ -954,6 +985,7 @@ const suiteState = {
   bans: [],
   flags: [],
   audit: [],
+  risk: [],
   member: null,
   events: [],
   selected: new Set(),
@@ -1292,16 +1324,24 @@ function updateKillSwitches() {
     killswitchState.textContent = inLockdown ? "Lockdown" : "Live";
     killswitchState.className = inLockdown ? "ops-status-pill ops-status-pill--warn" : "ops-status-pill ops-status-pill--ok";
   }
+
+  const blocked = byId("compliance-blocked");
+  const features = byId("compliance-features");
+  const notice = byId("compliance-notice");
+  if (blocked) blocked.value = (cfg.blockedAppIds || []).join("\n");
+  if (features) features.value = (cfg.disabledFeatures || []).join("\n");
+  if (notice) notice.value = cfg.complianceNotice || "";
 }
 
 async function loadSuite() {
   try {
-    const [cfg, members, bans, flags, audit] = await Promise.all([
+    const [cfg, members, bans, flags, audit, risk] = await Promise.all([
       api("/api/admin/config"),
       api(`/api/admin/members?${memberQueryString()}`),
       api("/api/admin/bans"),
       api("/api/admin/abuse/flags"),
       api("/api/admin/audit"),
+      api("/api/admin/risk-queue"),
     ]);
 
     if (cfg.response?.status === 401) {
@@ -1330,12 +1370,131 @@ async function loadSuite() {
     if (bans.response?.ok && bans.payload?.success) suiteState.bans = bans.payload.bans || [];
     if (flags.response?.ok && flags.payload?.success) suiteState.flags = flags.payload.flags || [];
     if (audit.response?.ok && audit.payload?.success) suiteState.audit = audit.payload.logs || [];
+    if (risk.response?.ok && risk.payload?.success) suiteState.risk = risk.payload.queue || [];
     renderMembers();
     renderAbuse();
     renderAudit();
+    renderRisk();
   } catch (err) {
     console.error("loadSuite failed:", err);
   }
+}
+
+function riskTone(score) {
+  if (score >= 85) return "danger";
+  if (score >= 60) return "warn";
+  return "muted";
+}
+
+function renderRisk() {
+  const body = byId("risk-body");
+  if (!body) return;
+  body.replaceChildren();
+  const rows = suiteState.risk || [];
+  if (rows.length === 0) {
+    const tr = el("tr");
+    const td = el("td");
+    td.colSpan = 6;
+    td.append(el("div", "ops-empty", "No devices above the risk threshold."));
+    tr.append(td);
+    body.append(tr);
+  } else {
+    rows.forEach((row) => {
+      const tr = el("tr");
+
+      const runner = el("td");
+      runner.append(el("span", "ops-mono", row.handle || row.id));
+      if (row.subnetHash) {
+        runner.append(el("span", "ops-mono ops-subtle", `subnet ${row.subnetHash.slice(0, 10)}…`));
+      }
+      if (row.clientVersion) runner.append(el("span", "ops-mono ops-subtle", `v${row.clientVersion}`));
+      tr.append(runner);
+
+      const riskCell = el("td", "num");
+      riskCell.append(el("span", `ops-status-pill ops-status-pill--${riskTone(row.riskScore)}`, String(row.riskScore)));
+      tr.append(riskCell);
+
+      const evidence = el("td");
+      if (row.evidence.length > 0) {
+        row.evidence.forEach((code) => evidence.append(el("span", "ops-status-pill ops-status-pill--muted", code)));
+      } else {
+        evidence.append(el("span", "ops-subtle", "—"));
+      }
+      tr.append(evidence);
+
+      tableCell(tr, String(row.clusterDevices || 0), "num ops-mono");
+
+      const status = el("td");
+      const statusTone =
+        row.moderationStatus === "banned" ? "danger" : row.moderationStatus === "quarantined" ? "warn" : "ok";
+      status.append(el("span", `ops-status-pill ops-status-pill--${statusTone}`, row.moderationStatus));
+      tr.append(status);
+
+      const actions = el("td", "ops-actions-cell");
+      actions.append(microButton("Shadow", "secondary", () => confirmRisk(row, "shadow")));
+      actions.append(microButton("Perm + Clawback", "danger", () => confirmRisk(row, "perm")));
+      actions.append(microButton("HWID", "secondary", () => confirmRisk(row, "hwid")));
+      if (row.subnetHash && Number(row.clusterDevices) > 1) {
+        actions.append(microButton(`Sweep ${row.clusterDevices}`, "danger-ghost", () => confirmRisk(row, "cluster")));
+      }
+      tr.append(actions);
+      body.append(tr);
+    });
+  }
+  const count = byId("risk-count");
+  if (count) count.textContent = `${rows.length} device${rows.length === 1 ? "" : "s"}`;
+}
+
+function confirmRisk(row, action) {
+  const label = row.handle || row.id;
+  if (action === "cluster") {
+    openConfirm(
+      "Sweep subnet cluster",
+      `Shadow ban every device sharing the salted subnet ${row.subnetHash.slice(0, 10)}… (${row.clusterDevices} devices)?`,
+      "Continue",
+      () => {
+        openConfirm(
+          "Confirm cluster sweep",
+          "Second confirmation. Every device on this subnet will be silently quarantined and hidden from the public board.",
+          "Sweep Cluster",
+          () => void runRiskAction(row, action),
+          "This action is logged to the production D1 immutable ledger."
+        );
+      },
+      "Two-step confirmation required."
+    );
+    return;
+  }
+  const titles = {
+    shadow: "Shadow ban device",
+    perm: "Permanent ban and clawback",
+    hwid: "Issue hardware challenge",
+  };
+  openConfirm(
+    titles[action] || "Apply enforcement",
+    `Apply ${titles[action] || action} to ${label}?`,
+    "Apply",
+    () => void runRiskAction(row, action),
+    action === "perm" ? "Fraudulent events and stats are deleted immediately." : ""
+  );
+}
+
+async function runRiskAction(row, action) {
+  const { response, payload } = await api("/api/admin/risk/action", {
+    method: "POST",
+    body: JSON.stringify({
+      action,
+      memberId: row.id,
+      subnetHash: row.subnetHash,
+      reason: `Mission Control ${action}`,
+    }),
+  });
+  if (!response.ok || !payload.success) {
+    toast(payload.error || "Enforcement failed.");
+    return;
+  }
+  toast(payload.shadowed ? `${payload.shadowed} device(s) shadowed.` : "Enforcement applied.");
+  await loadSuite();
 }
 
 function renderAbuse() {
@@ -1576,6 +1735,7 @@ setSection = function (section) {
   if (section === "members") renderMembers();
   if (section === "abuse") renderAbuse();
   if (section === "audit") renderAudit();
+  if (section === "risk") renderRisk();
   if (section === "overview") updateKillSwitches();
 };
 
