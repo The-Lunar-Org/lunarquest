@@ -14,15 +14,41 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.9.11";
+export const CURRENT_VERSION = "1.9.12";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.9.12",
+    title: "Background Playback Only",
+    date: "November 22, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "The bundled extension drops its quest sequencer and completion reporting. It now only keeps Discord video quests playing while the tab is unfocused: muted, 1.0x, compact player, manual claiming.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "The extension keeps background playback, mute, 1.0x pacing, and a 360px player; the popup exposes enabled, mute, and low-quality switches.",
+      },
+      {
+        type: "fix",
+        description:
+          "Removed auto-advance, auto-claim, completion reporting, the loopback bridge, background worker, alarms, host permissions, and the extension self-updater.",
+      },
+      {
+        type: "ui",
+        description:
+          "Video Quest Hub now describes manual claiming and no longer shows a completion feed.",
+      },
+    ],
+  },
   {
     version: "1.9.11",
     title: "Leaderboard Identity Recovery & Clean Slate",
     date: "November 22, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "The public board is reset to a clean slate and identity now survives reinstalls through a local recovery key that rebinds an existing handle and quest history to a new device.",
     highlights: [

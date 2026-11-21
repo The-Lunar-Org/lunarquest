@@ -43,6 +43,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.9.4` (Visual setup guide, guided desktop/video walkthroughs, and keyboard step navigation)
 * `1.9.5` (Console presence consent and explicit platform disclosure)
 * `1.9.6` (Ingestion integrity, runtime performance, and motion pass)
+* `1.9.12` (Background playback only: extension sequencer removed)
 * `1.9.11` (Leaderboard clean slate, recovery key, and reinstall-safe identity rebind)
 * `1.9.9` (Leaderboard v2 admin and telemetry parity: direct v2 writes, legacy mirror, canonical admin actions)
 * `1.9.8` (Leaderboard v2 rebuild: event-first D1 schema, modular edge API, typed client, live feed, and rebuilt rankings UI)
@@ -50,7 +51,16 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [1.9.11] - 2026-11-22 (Current Release)
+## [1.9.12] - 2026-11-22 (Current Release)
+### Background Playback Only
+- **No Sequencer**: Removed auto-advance, auto-claim, completion reporting, the loopback bridge, background worker, alarms, host permissions, and the extension self-updater. [FIX]
+- **Playback Shield**: The extension keeps Discord video quests playing while the tab is unfocused, muted, at 1.0x, with a 360px player. [FEAT]
+- **Popup**: Enabled, mute, and low-quality switches, plus a direct link to Discord Quests. [UI]
+- **Manual Flow**: Claiming the reward and opening the next quest are left to the user; the Video Quest Hub no longer shows a completion feed. [UI]
+
+---
+
+## [1.9.11] - 2026-11-22
 ### Leaderboard Identity Recovery & Clean Slate
 - **Clean Board**: Removed all test profiles, events, telemetry, moderation records, and bans from production. [FIX]
 - **Recovery Key**: Privacy panel shows the local recovery key and supports copying it to a safe place. [FEAT]
