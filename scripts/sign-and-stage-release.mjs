@@ -74,6 +74,13 @@ if (appPath) {
   // Sign and cryptographically verify the archive we just created.
   console.log(`Signing macOS updater archive with version ${version}...`);
   ensureSigned(tarDest, { allowResign: true });
+
+  // Stage and sign x64 updater archive for macOS Intel/Universal
+  const tarX64Name = `LunarQuest_${version}_x64.app.tar.gz`;
+  const tarX64Dest = path.join(releasesDir, tarX64Name);
+  fs.copyFileSync(tarDest, tarX64Dest);
+  console.log(`Signing macOS x64 updater archive with version ${version}...`);
+  ensureSigned(tarX64Dest, { allowResign: true });
 } else {
   console.warn("No macOS .app bundle found locally. Skipping macOS packaging.");
 }
