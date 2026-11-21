@@ -178,8 +178,8 @@ export const CURATED_PRESETS: LarpProfile[] = [
     state: "",
     largeImage: "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
     largeText: "Grand Theft Auto VI",
-    smallImage: "",
-    smallText: "",
+    smallImage: CONSOLE_PLATFORMS.ps5.badgeUrl || "",
+    smallText: "PlayStation 5",
     timeMode: "backdated",
     backdateHours: 0,
     backdateMinutes: 17,
@@ -205,8 +205,8 @@ export const CURATED_PRESETS: LarpProfile[] = [
     state: "",
     largeImage: "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
     largeText: "Grand Theft Auto VI",
-    smallImage: "",
-    smallText: "",
+    smallImage: CONSOLE_PLATFORMS.xbox.badgeUrl || "",
+    smallText: "Xbox Series X|S",
     timeMode: "backdated",
     backdateHours: 0,
     backdateMinutes: 48,
@@ -716,8 +716,8 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   // 1-click platform switcher.
   const handleSelectPlatform = (platform: LarpPlatform) => {
     const isConsole = platform === "ps5" || platform === "xbox" || platform === "ps4";
-    // The console logo now lives in Discord's "Playing on …" header, so drop the legacy
-    // artwork corner badge instead of duplicating the same emblem twice on the card.
+    // Console presets carry a hosted brand crest: Discord's local card cannot render a
+    // "Playing on PlayStation" header, so the crest is what marks the platform client-side.
     const consoleBadgeTexts = new Set(["PlayStation 5", "PlayStation 4", "Xbox Series X|S"]);
     const consoleBadgeUrls = new Set(
       Object.values(CONSOLE_PLATFORMS)
@@ -727,7 +727,10 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     let smallImage = current.smallImage;
     let smallText = current.smallText;
 
-    if (consoleBadgeTexts.has(smallText) || consoleBadgeUrls.has(smallImage)) {
+    if (platform === "ps5" || platform === "xbox" || platform === "ps4") {
+      smallImage = CONSOLE_PLATFORMS[platform].badgeUrl || "";
+      smallText = CONSOLE_PLATFORMS[platform].badgeText || "";
+    } else if (consoleBadgeTexts.has(smallText) || consoleBadgeUrls.has(smallImage)) {
       smallImage = "";
       smallText = "";
     }
@@ -810,11 +813,12 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     let smallImage = profile.smallImage?.trim() || undefined;
     let smallText = profile.smallText?.trim() || undefined;
 
-    if (currentPlat !== "desktop" && smallImage === CONSOLE_PLATFORMS[currentPlat]?.badgeUrl) {
-      // Console identity is conveyed by the platform header, not a duplicated corner badge.
-      smallImage = undefined;
-      smallText = undefined;
-    } else if (currentPlat === "desktop" && smallImage && !smallText) {
+    if (currentPlat !== "desktop") {
+      if (!smallImage || smallImage === CONSOLE_PLATFORMS[currentPlat]?.badgeUrl) {
+        smallImage = CONSOLE_PLATFORMS[currentPlat]?.badgeUrl;
+        smallText = CONSOLE_PLATFORMS[currentPlat]?.badgeText;
+      }
+    } else if (smallImage && !smallText) {
       // On desktop, if smallImage is set, ensure smallText is never blank
       smallText = "Ranked";
     }
@@ -867,7 +871,12 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
       statusDisplayType,
       platform: currentPlat !== "desktop" ? currentPlat : undefined,
       details: profile.details?.trim() || undefined,
-      state: profile.state?.trim() || undefined,
+      // Console cards have no native "Playing on …" header in third-party RPC, so surface
+      // the platform name as the second line unless the user typed their own state.
+      state:
+        profile.state?.trim() ||
+        (currentPlat !== "desktop" ? CONSOLE_PLATFORMS[currentPlat]?.badgeText : undefined) ||
+        undefined,
       largeImageKey: largeImage,
       largeImageText: largeText,
       smallImageKey: smallImage,
@@ -1794,7 +1803,11 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                   onChange={(e) => setCurrent({ ...current, state: e.target.value })}
                   maxLength={128}
                   className="ui-input"
-                  placeholder="Vice City"
+                  placeholder={
+                    isConsolePresence
+                      ? `Auto: ${CONSOLE_PLATFORMS[currentPlatform].badgeText}`
+                      : "Vice City"
+                  }
                 />
                 <p className="text-[9px] text-[var(--text-tertiary)]">Location, chapter, or lobby.</p>
               </div>
@@ -2066,10 +2079,22 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
               <span className="text-[11px] font-medium text-[var(--text-secondary)]">Corner badge</span>
               <div className="mt-2 flex flex-wrap gap-2">
                 {currentPlatform !== "desktop" && (
-                  <span className="flex items-center gap-1.5 self-center font-mono text-[9px] leading-tight text-[var(--text-tertiary)]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const conf = CONSOLE_PLATFORMS[currentPlatform];
+                      setCurrent({
+                        ...current,
+                        smallImage: conf.badgeUrl || "",
+                        smallText: conf.badgeText || "",
+                      });
+                    }}
+                    className="larp-chip"
+                    data-active={current.smallImage === CONSOLE_PLATFORMS[currentPlatform]?.badgeUrl}
+                  >
                     <PresenceIcon className="h-3 w-3 shrink-0" />
-                    {CONSOLE_PLATFORMS[currentPlatform].presenceLabel} logo lives in the presence header
-                  </span>
+                    Console badge
+                  </button>
                 )}
                 <button
                   type="button"
@@ -2315,21 +2340,19 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                     )}
                   </div>
 
-                  {current.smallImage &&
-                    current.smallImage !== CONSOLE_PLATFORMS[currentPlatform]?.badgeUrl &&
-                    !smallImgFailed && (
-                      <div
-                        className="absolute -bottom-1.5 -right-1.5 h-6 w-6 overflow-hidden rounded-full border-2 border-[#111214] bg-white/10 transition-transform group-hover:scale-110"
-                        title={current.smallText || "Status badge"}
-                      >
-                        <img
-                          src={current.smallImage}
-                          alt=""
-                          onError={() => setSmallImgFailed(true)}
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    )}
+                  {current.smallImage && !smallImgFailed && (
+                    <div
+                      className="absolute -bottom-1.5 -right-1.5 h-6 w-6 overflow-hidden rounded-full border-2 border-[#111214] bg-white/10 transition-transform group-hover:scale-110"
+                      title={current.smallText || "Status badge"}
+                    >
+                      <img
+                        src={current.smallImage}
+                        alt=""
+                        onError={() => setSmallImgFailed(true)}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-0.5 pt-0.5 text-xs">
@@ -2353,16 +2376,18 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                       </div>
                     )}
 
-                  {(current.state?.trim() || (current.partyEnabled && current.partyCurrent > 0)) && (
+                  {(current.state?.trim() || isConsolePresence || (current.partyEnabled && current.partyCurrent > 0)) && (
                     <div
                       onClick={() => focusInput(bottomLineRef)}
                       className="larp-preview-click -mx-1 truncate px-1 text-white/55"
                       title="Click to edit the bottom line"
                     >
-                      {current.state}
+                      {current.state?.trim() ||
+                        (isConsolePresence ? CONSOLE_PLATFORMS[currentPlatform].badgeText : "")}
                       {current.partyEnabled && current.partyCurrent > 0 && (
                         <span>
-                          {current.state?.trim() ? " " : ""}({current.partyCurrent} of {current.partyMax})
+                          {current.state?.trim() || isConsolePresence ? " " : ""}({current.partyCurrent} of{" "}
+                          {current.partyMax})
                         </span>
                       )}
                     </div>
@@ -2409,6 +2434,16 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
                   <span className="truncate">
                     Stock Discord enforces verified App IDs · Vesktop and process runners show custom titles
+                  </span>
+                </div>
+              )}
+
+              {isConsolePresence && (
+                <div className="mt-2.5 flex items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-[9px] leading-tight text-white/55">
+                  <PresenceIcon className="h-3 w-3 shrink-0" />
+                  <span className="truncate">
+                    "Playing on {CONSOLE_PLATFORMS[currentPlatform].presenceLabel}" is console-only ·
+                    platform name + crest attached
                   </span>
                 </div>
               )}

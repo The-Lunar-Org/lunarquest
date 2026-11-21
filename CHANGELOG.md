@@ -47,7 +47,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 ### Console Presence Polish, Onboarding Fixes & Update Consolidation
 - **Console Presence Header**: LARP Studio now prints Discord's `Playing on PlayStation` / `Playing on Xbox` / `Playing on PC` header with the matching vector platform glyph. [FEAT]
 - **Compact Console Playtime**: Console previews use Discord's compact `17:47` / `2:17:47` playtime format with a filled controller glyph. [UI]
-- **No Duplicate Badges**: Console identity lives in the presence header; the legacy corner badge is no longer duplicated on the card. [UI]
+- **Console Platform Line**: The live card now carries the platform name (`PlayStation 5` / `Xbox Series X|S`) as its second line plus the artwork crest. Discord reserves the `Playing on …` header for console-linked accounts, so that header remains a preview-only flourish. [UI]
 - **Onboarding Policy Version**: Acceptance is keyed to a static legal-policy version instead of `CARGO_PKG_VERSION`; updates never reopen onboarding or overwrite an existing machine handle and leaderboard preference. [FIX]
 - **Single Update Surface**: The duplicate Settings software-update panel is removed and the signed update modal is the only update control. [UI]
 - **macOS Win32 Emulation**: Non-anti-cheat Win32-only quests spawn the SHA-256-verified native runner at the sanitized `.exe` path. [FIX]

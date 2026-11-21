@@ -29,12 +29,17 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "feat",
         description:
-          "LARP Studio prints Discord's console-style Playing on PlayStation, Xbox, or PC header with a compact 17:47 / 2:17:47 playtime and controller glyph.",
+          "LARP Studio prints Discord's console-style Playing on PlayStation, Xbox, or PC header with a compact 17:47 / 2:17:47 playtime and controller glyph, while the live card carries the platform name and artwork crest.",
       },
       {
         type: "ui",
         description:
-          "Console platform logos now live in the presence header instead of being duplicated as corner badges, with a cleaner authentic Discord card preview.",
+          "Console cards now show the platform name as the second line and keep the artwork crest, so PlayStation 5 / Xbox Series X|S stays visible in the live Discord client.",
+      },
+      {
+        type: "fix",
+        description:
+          "The Playing on … header is preview-only: Discord reserves that line for console-linked accounts, so third-party RPC cannot set it.",
       },
       {
         type: "fix",
