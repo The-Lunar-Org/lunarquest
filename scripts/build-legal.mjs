@@ -6,7 +6,7 @@ import { marked } from "marked";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Single source of truth for the published revision date on every legal surface. */
-const LEGAL_REVISION_DATE = "November 19, 2026";
+const LEGAL_REVISION_DATE = "November 21, 2026";
 
 const LEGAL_DOCS = [
   {

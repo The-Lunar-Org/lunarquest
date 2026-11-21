@@ -19,12 +19,12 @@ export const CURRENT_VERSION = "1.9.4";
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
   {
     version: "1.9.4",
-    title: "Visual Setup Guide & Guided Quest Walkthroughs",
+    title: "Visual Setup Guide, Guided Quest Walkthroughs & Console Consent",
     date: "November 21, 2026",
     releaseType: "patch",
     isLatest: true,
     summary:
-      "A dedicated visual Setup Guide walks through desktop quests, the extension video method, and the bookmarklet fallback with monochrome previews, keyboard step navigation, and direct actions.",
+      "A dedicated visual Setup Guide walks through desktop quests, the extension video method, and the bookmarklet fallback, while console platform presets now require an explicit cosmetic-presence disclosure before broadcasting.",
     highlights: [
       {
         type: "feat",
@@ -50,6 +50,11 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
         type: "a11y",
         description:
           "Guide steps are keyboard accessible with Back/Next controls, aria-current state, and a Ctrl/Cmd+7 shortcut.",
+      },
+      {
+        type: "legal",
+        description:
+          "Console presets are locked behind a one-time Console Presence Disclosure that must be explicitly accepted; the EULA and Disclaimer document the cosmetic scope and Discord's console-header limitation.",
       },
     ],
   },

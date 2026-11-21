@@ -72,6 +72,8 @@ The Software is designed and operates solely through standard local inter-proces
 
 **6.3 ANTIVIRUS FALSE-POSITIVE NOTICE:** Because the Software emulates processes, monitors local process names, and communicates via local socket traffic, security software (e.g., Windows Defender, SmartScreen) may flag the Software with heuristic false positives. Licensor disclaims all liability for blocked executions, file quarantines, or false alerts.
 
+**6.4 CONSOLE PRESENCE CONSENT:** Console platform presets are disabled until you affirmatively accept the in-app Console Presence Disclosure. By accepting, you confirm that you understand the preset is a cosmetic local simulation, that it does not connect to Sony PlayStation Network or Microsoft Xbox Live, that Discord's console-linked `Playing on …` header cannot be reproduced by third-party Rich Presence, and that you voluntarily accept any account risk arising from platform misrepresentation. Refusing the disclosure leaves PC presence fully available.
+
 ---
 
 ### 7. LIMITATION OF LIABILITY

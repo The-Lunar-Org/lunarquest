@@ -6,6 +6,7 @@ import {
   Download,
   FastForward,
   Link2,
+  Lock,
   Monitor,
   Play,
   Plus,
@@ -29,6 +30,7 @@ import type {
 } from "../types";
 import { PlayStationIcon, ValorantIcon, XboxIcon } from "./brand/ConsoleIcons";
 import { Button } from "./ui/Button";
+import { Dialog, DialogActions } from "./ui/Dialog";
 import { Popover } from "./ui/Popover";
 import { SegmentedControl } from "./ui/SegmentedControl";
 import { Switch } from "./ui/Switch";
@@ -361,6 +363,20 @@ export const CURATED_PRESETS: LarpProfile[] = [
 const STORAGE_VAULT_KEY = "lunarquest_larp_vault_v2";
 const STORAGE_ACTIVE_KEY = "lunarquest_larp_active_v2";
 const STORAGE_AUTORESUME_KEY = "lunarquest_larp_autoresume";
+/** One-time disclosure gate before any console platform preset can be broadcast. */
+const CONSOLE_CONSENT_KEY = "lunarquest_console_consent_v1";
+const CONSOLE_CONSENT_VERSION = "2026-11-21";
+
+function readConsoleConsent(): boolean {
+  try {
+    const raw = localStorage.getItem(CONSOLE_CONSENT_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { accepted?: boolean; version?: string };
+    return parsed.accepted === true && parsed.version === CONSOLE_CONSENT_VERSION;
+  } catch {
+    return false;
+  }
+}
 
 function pad2(value: number): string {
   return value.toString().padStart(2, "0");
@@ -530,6 +546,12 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   const [autoResume, setAutoResume] = useState<boolean>(() => {
     return localStorage.getItem(STORAGE_AUTORESUME_KEY) === "true";
   });
+
+  // Console presence disclosure gate.
+  const [consoleConsent, setConsoleConsent] = useState<boolean>(readConsoleConsent);
+  const [consoleConsentOpen, setConsoleConsentOpen] = useState(false);
+  const [consoleConsentChecked, setConsoleConsentChecked] = useState(false);
+  const [pendingConsolePlatform, setPendingConsolePlatform] = useState<LarpPlatform | null>(null);
 
   // Prefill when opened via the catalog "Open in LARP Studio" action.
   useEffect(() => {
@@ -713,8 +735,8 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     showToast(`Set custom game title: "${title}".`, "info");
   };
 
-  // 1-click platform switcher.
-  const handleSelectPlatform = (platform: LarpPlatform) => {
+  // Apply a platform switch (consent has already been granted by the caller).
+  const applyPlatform = (platform: LarpPlatform) => {
     const isConsole = platform === "ps5" || platform === "xbox" || platform === "ps4";
     // Console presets carry a hosted brand crest: Discord's local card cannot render a
     // "Playing on PlayStation" header, so the crest is what marks the platform client-side.
@@ -743,6 +765,56 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
       // Authentic console look: URL buttons default off on console platforms.
       buttonsEnabled: isConsole ? false : prev.buttonsEnabled,
     }));
+  };
+
+  // 1-click platform switcher, gated by the one-time console disclosure.
+  const handleSelectPlatform = (platform: LarpPlatform) => {
+    if (platform !== "desktop" && !consoleConsent) {
+      setPendingConsolePlatform(platform);
+      setConsoleConsentChecked(false);
+      setConsoleConsentOpen(true);
+      return;
+    }
+    applyPlatform(platform);
+  };
+
+  const persistConsoleConsent = () => {
+    try {
+      localStorage.setItem(
+        CONSOLE_CONSENT_KEY,
+        JSON.stringify({
+          accepted: true,
+          version: CONSOLE_CONSENT_VERSION,
+          at: new Date().toISOString(),
+        })
+      );
+    } catch {
+      // Best-effort persistence; the in-memory state still unlocks this session.
+    }
+  };
+
+  const handleAcceptConsoleConsent = () => {
+    if (!consoleConsentChecked) return;
+    persistConsoleConsent();
+    setConsoleConsent(true);
+    setConsoleConsentOpen(false);
+    setConsoleConsentChecked(false);
+    const next = pendingConsolePlatform;
+    setPendingConsolePlatform(null);
+    if (next) applyPlatform(next);
+    showToast("Console presence disclosure accepted.", "success");
+  };
+
+  const handleDeclineConsoleConsent = () => {
+    setConsoleConsentOpen(false);
+    setConsoleConsentChecked(false);
+    setPendingConsolePlatform(null);
+  };
+
+  const openConsoleConsent = () => {
+    setPendingConsolePlatform(currentPlatform !== "desktop" ? currentPlatform : null);
+    setConsoleConsentChecked(false);
+    setConsoleConsentOpen(true);
   };
 
   const focusInput = (ref: React.RefObject<HTMLInputElement | HTMLDivElement | null>) => {
@@ -796,6 +868,15 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   const sendPresenceUpdate = async (profileOverride?: Partial<LarpProfile>) => {
     const profile = { ...current, ...(profileOverride || {}) };
     const currentPlat = profile.platform || "desktop";
+
+    // Hard gate: every broadcast path (manual, simulation, saved profile) must pass through here.
+    if (currentPlat !== "desktop" && !consoleConsent) {
+      setPendingConsolePlatform(currentPlat);
+      setConsoleConsentChecked(false);
+      setConsoleConsentOpen(true);
+      throw new Error("Console presence is locked until you accept the simulation disclosure.");
+    }
+
     const buttons: LarpButton[] = [];
     if (profile.buttonsEnabled && profile.button1.label.trim() && profile.button1.url.trim()) {
       buttons.push({ label: profile.button1.label.trim(), url: profile.button1.url.trim() });
@@ -894,6 +975,11 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
 
   // Broadcast LARP to Discord via the Rust IPC engine.
   const handleBroadcast = async () => {
+    if (currentPlatform !== "desktop" && !consoleConsent) {
+      openConsoleConsent();
+      showToast("Accept the console presence disclosure to broadcast this preset.", "info");
+      return;
+    }
     setIsBroadcasting(true);
     try {
       const res = await sendPresenceUpdate();
@@ -1432,6 +1518,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                 const conf = CONSOLE_PLATFORMS[plt];
                 const Icon = conf.icon;
                 const isSelected = currentPlatform === plt;
+                const isLocked = plt !== "desktop" && !consoleConsent;
                 return (
                   <button
                     key={plt}
@@ -1440,14 +1527,29 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                     className="larp-chip justify-center"
                     data-active={isSelected}
                     aria-pressed={isSelected}
-                    title={conf.label}
+                    title={isLocked ? `${conf.label} — accept the console disclosure first` : conf.label}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     {conf.shortLabel}
+                    {isLocked && <Lock className="h-2.5 w-2.5 shrink-0 opacity-60" aria-hidden="true" />}
                   </button>
                 );
               })}
             </div>
+
+            {!consoleConsent && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[9.5px] leading-tight text-[var(--text-tertiary)]">
+                <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>Console presets are locked until you accept the simulation disclosure.</span>
+                <button
+                  type="button"
+                  onClick={openConsoleConsent}
+                  className="font-medium text-[var(--text-secondary)] underline decoration-[var(--border-strong)] underline-offset-2 transition-colors hover:text-[var(--text-primary)]"
+                >
+                  Review
+                </button>
+              </div>
+            )}
 
             <div className="mt-3.5">
               <SegmentedControl
@@ -2531,6 +2633,75 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
           </div>
         </div>
       </div>
+
+      <Dialog
+        open={consoleConsentOpen}
+        onOpenChange={(open) => {
+          if (!open) handleDeclineConsoleConsent();
+        }}
+        title="Console presence disclosure"
+        description="Read this before enabling PlayStation or Xbox presence."
+        icon={<Lock className="h-4 w-4" />}
+        size="md"
+        footer={
+          <DialogActions
+            secondary={
+              <Button variant="ghost" onClick={handleDeclineConsoleConsent}>
+                Cancel
+              </Button>
+            }
+            primary={
+              <Button
+                variant="primary"
+                disabled={!consoleConsentChecked}
+                onClick={handleAcceptConsoleConsent}
+                icon={<Check className="h-3.5 w-3.5" />}
+              >
+                Agree &amp; enable
+              </Button>
+            }
+          />
+        }
+      >
+        <div className="space-y-3 text-[11.5px] leading-5 text-[var(--text-secondary)]">
+          <p>
+            LunarQuest&apos;s console presets are <strong>cosmetic Rich Presence</strong>. They never
+            connect to PlayStation Network or Xbox Live, and they cannot make Discord show the{" "}
+            <code className="font-mono text-[10.5px]">Playing on PlayStation</code> header — Discord
+            reserves that line for genuinely console-linked accounts.
+          </p>
+          <ul className="space-y-2">
+            <li className="flex gap-2">
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]" aria-hidden="true" />
+              <span>Discord renders the platform name and the PS/Xbox crest on your activity card.</span>
+            </li>
+            <li className="flex gap-2">
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]" aria-hidden="true" />
+              <span>Console-only Discord Quests are skipped, so this does not farm console campaigns.</span>
+            </li>
+            <li className="flex gap-2">
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]" aria-hidden="true" />
+              <span>You can stop the broadcast or switch back to PC at any time.</span>
+            </li>
+          </ul>
+          <p className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-2 text-[10.5px] leading-5 text-[var(--text-tertiary)]">
+            Misrepresenting your platform may violate Discord&apos;s Terms of Service. You accept that
+            risk yourself; LunarQuest does not guarantee your account&apos;s safety.
+          </p>
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] px-3 py-2.5 text-[11px] leading-5 text-[var(--text-primary)]">
+            <input
+              type="checkbox"
+              checked={consoleConsentChecked}
+              onChange={(event) => setConsoleConsentChecked(event.target.checked)}
+              className="mt-1 h-3.5 w-3.5 shrink-0 accent-[var(--text-primary)]"
+            />
+            <span>
+              I understand this is a cosmetic simulation, not a PlayStation or Xbox connection, and I
+              accept the risk.
+            </span>
+          </label>
+        </div>
+      </Dialog>
     </div>
   );
 };

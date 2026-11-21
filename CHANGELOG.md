@@ -52,6 +52,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 - **Direct Actions**: Open Quests and Video Quests directly from the guide; Settings, the command palette, the native Help menu, and Ctrl/Cmd+7 all open the guide. [UI]
 - **Onboarding Polish**: The video companion step now includes an Export, Load, Watch visual strip, and the sidebar footer is renamed Onboarding & ToS to remove duplicate labels. [UI]
 - **Accessibility**: Every guide step is keyboard accessible with Back/Next controls and aria-current state. [A11Y]
+- **Console Presence Consent**: PS5 / Xbox / PS4 presets are locked until the user explicitly accepts the in-app Console Presence Disclosure; the EULA and Disclaimer now document the cosmetic scope and the client-side header limitation. [LEGAL]
 
 ---
 
@@ -59,7 +60,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 ### Console Presence Polish, Onboarding Fixes & Update Consolidation
 - **Console Presence Header**: LARP Studio now prints Discord's `Playing on PlayStation` / `Playing on Xbox` / `Playing on PC` header with the matching vector platform glyph. [FEAT]
 - **Compact Console Playtime**: Console previews use Discord's compact `17:47` / `2:17:47` playtime format with a filled controller glyph. [UI]
-- **Console Platform Line**: The live card now carries the platform name (`PlayStation 5` / `Xbox Series X|S`) as its second line plus the artwork crest. Discord reserves the `Playing on …` header for console-linked accounts, so that header remains a preview-only flourish. [UI]
+- **Console Presence Line**: The live card now carries the platform name (`PlayStation 5` / `Xbox Series X|S`) as its second line plus the artwork crest. Discord reserves the `Playing on …` header for console-linked accounts, so that header remains a preview-only flourish. [UI]
 - **Onboarding Policy Version**: Acceptance is keyed to a static legal-policy version instead of `CARGO_PKG_VERSION`; updates never reopen onboarding or overwrite an existing machine handle and leaderboard preference. [FIX]
 - **Single Update Surface**: The duplicate Settings software-update panel is removed and the signed update modal is the only update control. [UI]
 - **macOS Win32 Emulation**: Non-anti-cheat Win32-only quests spawn the SHA-256-verified native runner at the sanitized `.exe` path. [FIX]
