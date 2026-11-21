@@ -1,4 +1,4 @@
-import{y as e}from"./changelog-BRI-s3V3.js";/**
+import{y as e}from"./changelog-BTVIx2l7.js";/**
  * @license lucide-react v1.73.0 - ISC
  *
  * This source code is licensed under the ISC license.
