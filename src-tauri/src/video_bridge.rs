@@ -33,19 +33,7 @@ pub struct VideoCompletion {
 
 #[derive(Debug, Clone)]
 pub struct VideoBridge {
-    pub port: u16,
     pub secret: String,
-}
-
-impl VideoBridge {
-    /// The fully-qualified URL the exported extension should POST to. The secret travels in the
-    /// query string so the background worker can use it without custom header logic.
-    pub fn completion_url(&self) -> String {
-        format!(
-            "http://127.0.0.1:{}/complete?t={}",
-            self.port, self.secret
-        )
-    }
 }
 
 /// Bind the loopback listener and start the accept thread. Returns the resolved bridge (with the
@@ -58,7 +46,7 @@ pub fn start(app: AppHandle) -> Result<VideoBridge, String> {
         match TcpListener::bind(("127.0.0.1", port)) {
             Ok(listener) => {
                 persist_port(&app, port);
-                let bridge = VideoBridge { port, secret };
+                let bridge = VideoBridge { secret };
                 let thread_bridge = bridge.clone();
                 std::thread::spawn(move || accept_loop(listener, app, thread_bridge));
                 return Ok(bridge);
@@ -203,7 +191,7 @@ fn handle_connection(mut stream: TcpStream, app: &AppHandle, bridge: &VideoBridg
     // when its on-disk version is stale, so a following `chrome.runtime.reload()` picks up the
     // current build (unpacked extensions cannot update themselves silently).
     if method.eq_ignore_ascii_case("GET") && path.starts_with("/version") {
-        refresh_exported_extension(app, bridge);
+        refresh_exported_extension(app);
         let payload = format!("{{\"version\":\"{}\"}}", env!("CARGO_PKG_VERSION"));
         let _ = respond(&mut stream, 200, "OK", &payload);
         return;
@@ -226,9 +214,8 @@ fn handle_connection(mut stream: TcpStream, app: &AppHandle, bridge: &VideoBridg
 }
 
 /// If the user has already exported the extension to Downloads and its manifest is older than
-/// this build, rewrite it in place. This is what lets the extension's updater work: it asks for
-/// the version, the folder is refreshed, and a reload then runs the current code.
-fn refresh_exported_extension(app: &AppHandle, bridge: &VideoBridge) {
+/// this build, rewrite it in place.
+fn refresh_exported_extension(app: &AppHandle) {
     let Ok(download_dir) = app.path().download_dir() else { return };
     let target = download_dir.join("LunarQuest-Extension");
     if !target.exists() {
@@ -246,7 +233,7 @@ fn refresh_exported_extension(app: &AppHandle, bridge: &VideoBridge) {
     if on_disk_version.as_deref() == Some(env!("CARGO_PKG_VERSION")) {
         return;
     }
-    let _ = crate::extension::export_extension(&download_dir, Some(&bridge.completion_url()));
+    let _ = crate::extension::export_extension(&download_dir);
 }
 
 /// Read a single HTTP request (headers + body) with a hard size cap. Returns `(head, body)`.

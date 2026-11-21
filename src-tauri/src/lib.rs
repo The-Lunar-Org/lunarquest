@@ -59,15 +59,6 @@ impl RuntimeState {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = bridge;
     }
-
-    /// URL the extension should POST to, or `None` when the listener could not bind.
-    fn video_bridge_url(&self) -> Option<String> {
-        self.video_bridge
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .as_ref()
-            .map(|bridge| bridge.completion_url())
-    }
 }
 
 /// Returns a fresh-enough process snapshot, refreshing at most once per `PROCESS_SCAN_INTERVAL`.
@@ -1323,13 +1314,12 @@ fn get_active_game_conflicts(
 /// Writes the unpacked browser extension to the user's Downloads folder so it can be loaded via
 /// `chrome://extensions` → "Load unpacked". Returns the folder path.
 #[tauri::command]
-fn export_extension_package(handle: AppHandle, state: tauri::State<RuntimeState>) -> Result<String, String> {
+fn export_extension_package(handle: AppHandle) -> Result<String, String> {
     let download_dir = handle
         .path()
         .download_dir()
         .map_err(|e| format!("Failed to resolve the Downloads folder: {}", e))?;
-    let bridge_url = state.video_bridge_url();
-    let target = extension::export_extension(&download_dir, bridge_url.as_deref())?;
+    let target = extension::export_extension(&download_dir)?;
     Ok(target.to_string_lossy().to_string())
 }
 

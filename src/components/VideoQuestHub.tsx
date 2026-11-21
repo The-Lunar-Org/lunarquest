@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import {
@@ -15,8 +15,6 @@ import {
   ShieldCheck,
   VolumeX,
 } from "lucide-react";
-import { usePlatform } from "../platform/PlatformProvider";
-import { subscribeToVideoCompletions } from "../platform/nativeWindow";
 import { toErrorMessage } from "../lib/errors";
 import { Button } from "./ui/Button";
 
@@ -27,29 +25,17 @@ interface VideoQuestHubProps {
 /** Honest capability list — every row reflects behaviour the bundled extension actually performs. */
 const CAPABILITIES: Array<{ label: string; detail: string }> = [
   { label: "Focus spoof", detail: "document.hidden / visibilityState report visible" },
-  { label: "Audio", detail: "every quest video is muted" },
-  { label: "Pacing", detail: "playbackRate locked at 1.0× (never accelerated)" },
-  { label: "Auto-advance", detail: "closes the card and starts the next video quest" },
-  { label: "Reporting", detail: "finished quests are marked complete in this app" },
+  { label: "Audio", detail: "quest videos are muted" },
+  { label: "Pacing", detail: "playbackRate locked at 1.0x (never accelerated)" },
+  { label: "Background", detail: "resumes playback if Discord pauses on blur" },
+  { label: "Low quality", detail: "player capped at 360px; Discord controls the stream" },
 ];
 
 export const VideoQuestHub: React.FC<VideoQuestHubProps> = ({ onOpenGuide }) => {
-  const { actualOs } = usePlatform();
   const [exportState, setExportState] = useState<"idle" | "working" | "done" | "error">("idle");
   const [exportPath, setExportPath] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [pathCopied, setPathCopied] = useState(false);
-  const [completions, setCompletions] = useState<Array<{ title: string; at: number }>>([]);
-
-  // Honest live status: real completions reported by the extension over the loopback bridge.
-  useEffect(() => {
-    return subscribeToVideoCompletions((payload) => {
-      const title = (payload.title || "").trim() || "Video quest";
-      setCompletions((current) => [{ title, at: Date.now() }, ...current].slice(0, 5));
-    });
-  }, []);
-
-  const osLabel = actualOs === "macos" ? "macOS" : actualOs === "windows" ? "Windows" : "Linux";
 
   const downloadExtension = async () => {
     setExportState("working");
@@ -98,9 +84,9 @@ export const VideoQuestHub: React.FC<VideoQuestHubProps> = ({ onOpenGuide }) => 
             Background video quests
           </h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">
-            Keep playback at an authentic 1.0× while the tab is unfocused. The bundled MV3 extension
-            intercepts visibility events, mutes audio, auto-advances the queue, and reports each real
-            completion back here.
+            Keep playback running while the tab is unfocused. The bundled MV3 extension intercepts
+            visibility events, mutes audio, pins playback to 1.0x, and caps the player size. Claiming
+            and moving to the next quest are manual.
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -145,44 +131,6 @@ export const VideoQuestHub: React.FC<VideoQuestHubProps> = ({ onOpenGuide }) => 
               <div className="mt-0.5 text-[10px] leading-5 text-[var(--text-tertiary)]">{capability.detail}</div>
             </div>
           ))}
-        </div>
-      </section>
-
-      <section className="surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
-          <div>
-            <div className="section-label">Recent completions</div>
-            <p className="mt-1 text-[10.5px] text-[var(--text-secondary)]">
-              Reported live by the extension while you complete video quests.
-            </p>
-          </div>
-          <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-            {completions.length} this session
-          </span>
-        </div>
-        <div className="p-4">
-          {completions.length === 0 ? (
-            <p className="text-[10.5px] leading-5 text-[var(--text-tertiary)]">
-              No video quests completed yet. Load the extension, open a video quest, and press Watch.
-            </p>
-          ) : (
-            <ul className="space-y-1.5">
-              {completions.map((entry) => (
-                <li
-                  key={`${entry.at}-${entry.title}`}
-                  className="flex items-center justify-between gap-3 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 py-1.5"
-                >
-                  <span className="flex min-w-0 items-center gap-1.5 text-[10px] text-[var(--text-primary)]">
-                    <Check className="h-3 w-3 shrink-0 text-[var(--success)]" />
-                    <span className="truncate">{entry.title}</span>
-                  </span>
-                  <span className="shrink-0 font-mono text-[8.5px] tabular-nums text-[var(--text-tertiary)]">
-                    {new Date(entry.at).toLocaleTimeString()}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
       </section>
 
@@ -262,25 +210,25 @@ export const VideoQuestHub: React.FC<VideoQuestHubProps> = ({ onOpenGuide }) => 
           )}
 
           <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
-            <div className="section-label">How the sequence runs</div>
+            <div className="section-label">How it works</div>
             <ol className="mt-2 space-y-1.5 text-[10px] leading-5 text-[var(--text-secondary)]">
               <li>
                 <span className="font-mono text-[var(--text-tertiary)]">01.</span> Press{" "}
                 <strong className="font-medium text-[var(--text-primary)]">Watch</strong> on a video quest.
-                It plays muted at 1.0× in the background.
+                It plays muted at 1.0x.
               </li>
               <li>
-                <span className="font-mono text-[var(--text-tertiary)]">02.</span> When the video ends,
-                the completion is reported here, the card is dismissed, and the next video quest starts.
+                <span className="font-mono text-[var(--text-tertiary)]">02.</span> Keep the tab
+                unfocused. Playback continues in the background until the video ends.
               </li>
               <li>
-                <span className="font-mono text-[var(--text-tertiary)]">03.</span> It repeats one after
-                another, then stops once no video quests remain.
+                <span className="font-mono text-[var(--text-tertiary)]">03.</span> Claim the reward and
+                open the next quest yourself. The extension never clicks or advances.
               </li>
             </ol>
             <p className="mt-2 text-[9.5px] leading-5 text-[var(--text-tertiary)]">
-              Toggle auto-advance in the extension popup. Playback stays at 1.0× because Discord
-              validates real elapsed time.
+              Mute and player-size settings live in the extension popup. Playback stays at 1.0x because
+              Discord validates real elapsed time.
             </p>
           </div>
 
@@ -299,7 +247,7 @@ export const VideoQuestHub: React.FC<VideoQuestHubProps> = ({ onOpenGuide }) => 
               [
                 "03",
                 "Press Watch",
-                "Open discord.com/quest-home and start any video quest. LunarQuest handles the rest.",
+                "Open discord.com/quest-home and start any video quest. Playback continues in the background; claim the reward manually.",
               ],
             ].map(([step, title, detail]) => (
               <div
@@ -320,8 +268,8 @@ export const VideoQuestHub: React.FC<VideoQuestHubProps> = ({ onOpenGuide }) => 
       <div className="flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
         <VolumeX className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
         <p className="text-[10px] leading-5 text-[var(--text-secondary)]">
-          The shield never alters Discord request payloads or timestamps, and the only network call is a
-          localhost report to this app on {osLabel}. No credentials or cookies are read.
+          The shield never alters Discord request payloads or timestamps and makes no network calls.
+          No credentials or cookies are read.
         </p>
       </div>
     </div>

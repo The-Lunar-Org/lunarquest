@@ -1,306 +1,254 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LunarQuest Companion</title>
-  <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
-    body {
-      width: 320px;
-      background: #000000;
-      color: #ffffff;
-      padding: 18px;
-      user-select: none;
-    }
-    .header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-bottom: 14px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      margin-bottom: 16px;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .brand-icon {
-      width: 28px;
-      height: 28px;
-      border-radius: 0;
-      background: #000000;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3px;
-    }
-    .brand-text h1 {
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      color: #ffffff;
-    }
-    .brand-text span {
-      font-size: 10px;
-      font-family: ui-monospace, monospace;
-      color: #71717a;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-    }
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 9px;
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: #ffffff;
-    }
-    .status-dot {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: #ffffff;
-      box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
-    }
-    .card {
-      background: #09090b;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 14px;
-    }
-    .card-label {
-      font-size: 10px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #71717a;
-      margin-bottom: 10px;
-    }
-    .spec-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .spec-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 12px;
-    }
-    .spec-name {
-      color: #a1a1aa;
-    }
-    .spec-val {
-      font-family: ui-monospace, monospace;
-      font-size: 11px;
-      font-weight: 500;
-      color: #ffffff;
-      background: rgba(255, 255, 255, 0.05);
-      padding: 2px 7px;
-      border-radius: 6px;
-      border: 1px solid rgba(255, 255, 255, 0.06);
-    }
-    .toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .toggle-copy strong {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: #ffffff;
-    }
-    .toggle-copy span {
-      display: block;
-      margin-top: 3px;
-      font-size: 10px;
-      line-height: 1.5;
-      color: #71717a;
-    }
-    .switch {
-      position: relative;
-      flex: 0 0 auto;
-      width: 42px;
-      height: 24px;
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      cursor: pointer;
-      transition: background 0.18s ease;
-    }
-    .switch::after {
-      content: "";
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: #ffffff;
-      transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .switch[aria-checked="true"] {
-      background: #ffffff;
-    }
-    .switch[aria-checked="true"]::after {
-      background: #000000;
-      transform: translateX(18px);
-    }
-    .hint-box {
-      background: rgba(255, 255, 255, 0.02);
-      border: 1px dashed rgba(255, 255, 255, 0.12);
-      border-radius: 12px;
-      padding: 12px;
-      margin-bottom: 16px;
-      font-size: 11px;
-      line-height: 1.5;
-      color: #a1a1aa;
-    }
-    .hint-box strong {
-      color: #ffffff;
-      font-weight: 600;
-    }
-    .btn-primary {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 11px 16px;
-      border-radius: 12px;
-      background: #ffffff;
-      color: #000000;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      border: none;
-      cursor: pointer;
-      transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-    .btn-primary:hover {
-      background: #e4e4e7;
-      transform: translateY(-1px);
-      box-shadow: 0 4px 20px rgba(255, 255, 255, 0.15);
-    }
-    .btn-primary:active {
-      transform: translateY(0);
-    }
-    .switch:focus-visible,
-    .btn-primary:focus-visible {
-      outline: 2px solid #ffffff;
-      outline-offset: 3px;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      *,
-      *::before,
-      *::after {
-        transition-duration: 0.01ms !important;
-        animation-duration: 0.01ms !important;
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LunarQuest Background Playback</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #000000;
+        --card: #0a0a0a;
+        --line: rgba(255, 255, 255, 0.12);
+        --text: #ffffff;
+        --muted: #a3a3a3;
+        --dim: #6b6b6b;
+        --track: rgba(255, 255, 255, 0.16);
       }
-      .btn-primary:hover {
-        transform: none;
-        box-shadow: none;
+      * {
+        box-sizing: border-box;
       }
-    }
-  </style>
-</head>
-<body>
-  <header class="header">
-    <div class="brand">
-      <div class="brand-icon" aria-hidden="true">
-        <svg viewBox="0 0 1024 1024" width="20" height="20" fill="none">
-          <g transform="translate(172 172) scale(6.8)">
-            <path d="M 46 14 A 36 36 0 1 0 46 86 A 38 42 0 0 1 46 14 Z" fill="#FFFFFF"/>
-            <path d="M 54 34 L 78 50 L 54 66 L 61 50 Z" fill="#000000" fill-opacity="0.88"/>
-            <path d="M 76 20 C 76 24 74 26 70 26 C 74 26 76 28 76 32 C 76 28 78 26 82 26 C 78 26 76 24 76 20 Z" fill="#FFFFFF"/>
-          </g>
-        </svg>
+      body {
+        margin: 0;
+        width: 320px;
+        background: var(--bg);
+        color: var(--text);
+        font: 12px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap {
+        padding: 16px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .mark {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        display: grid;
+        place-items: center;
+        font-size: 14px;
+      }
+      .brand strong {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .brand span {
+        display: block;
+        color: var(--dim);
+        font: 9px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--muted);
+        font: 9px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .status i {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--dim);
+      }
+      .status[data-on="true"] {
+        color: var(--text);
+      }
+      .status[data-on="true"] i {
+        background: var(--text);
+      }
+      .rows {
+        margin: 14px 0 0;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--card);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 11px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .row:last-child {
+        border-bottom: 0;
+      }
+      .row strong {
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .row span {
+        display: block;
+        margin-top: 1px;
+        color: var(--dim);
+        font-size: 9.5px;
+      }
+      .switch {
+        position: relative;
+        flex: 0 0 auto;
+        width: 34px;
+        height: 20px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--track);
+        cursor: pointer;
+        transition: background 0.16s ease;
+        padding: 0;
+      }
+      .switch::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 999px;
+        background: var(--muted);
+        transition: transform 0.16s ease, background 0.16s ease;
+      }
+      .switch[aria-checked="true"] {
+        background: var(--text);
+      }
+      .switch[aria-checked="true"]::after {
+        transform: translateX(14px);
+        background: #000000;
+      }
+      .switch:focus-visible {
+        outline: 1px solid var(--text);
+        outline-offset: 2px;
+      }
+      .note {
+        margin: 12px 0 0;
+        color: var(--dim);
+        font-size: 9.5px;
+        line-height: 1.55;
+      }
+      .note strong {
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .primary {
+        width: 100%;
+        margin-top: 14px;
+        padding: 9px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--text);
+        color: #000000;
+        font-size: 10.5px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .primary:hover {
+        opacity: 0.9;
+      }
+      footer {
+        margin-top: 12px;
+        color: var(--dim);
+        font: 9px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+        letter-spacing: 0.02em;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="brand">
+          <div class="mark">LQ</div>
+          <div>
+            <strong>Background playback</strong>
+            <span id="version">Companion</span>
+          </div>
+        </div>
+        <div class="status" id="status" data-on="true"><i></i><span id="status-text">Active</span></div>
+      </header>
+
+      <div class="rows">
+        <div class="row">
+          <div>
+            <strong>Enabled</strong>
+            <span>Keep Discord playback alive while the tab is unfocused.</span>
+          </div>
+          <button
+            type="button"
+            class="switch"
+            id="enabled"
+            role="switch"
+            aria-checked="true"
+            aria-label="Background playback enabled"
+          ></button>
+        </div>
+        <div class="row">
+          <div>
+            <strong>Mute audio</strong>
+            <span>Quest videos play with no sound.</span>
+          </div>
+          <button
+            type="button"
+            class="switch"
+            id="muted"
+            role="switch"
+            aria-checked="true"
+            aria-label="Mute quest video audio"
+          ></button>
+        </div>
+        <div class="row">
+          <div>
+            <strong>Low quality</strong>
+            <span>Cap the player to 360px and keep it light.</span>
+          </div>
+          <button
+            type="button"
+            class="switch"
+            id="low-quality"
+            role="switch"
+            aria-checked="true"
+            aria-label="Use a compact player"
+          ></button>
+        </div>
       </div>
-      <div class="brand-text">
-        <h1>LUNARQUEST</h1>
-        <span>COMPANION &bull; v1.9.11</span>
-      </div>
+
+      <p class="note">
+        Press <strong>Watch</strong> on a Discord video quest. Playback continues in the background at
+        1.0x. Claiming and moving to the next quest stay manual.
+      </p>
+
+      <button type="button" class="primary" id="open-quests">Open Discord Quests</button>
+
+      <footer>No auto-advance. No completion reporting. Local settings only.</footer>
     </div>
-    <div class="status-badge">
-      <div class="status-dot" aria-hidden="true"></div>
-      <span id="status-text" role="status" aria-live="polite">ACTIVE</span>
-    </div>
-  </header>
-
-  <main>
-  <section class="card" aria-labelledby="engine-title">
-    <h2 class="card-label" id="engine-title">Session</h2>
-    <div class="spec-grid">
-      <div class="spec-row">
-        <span class="spec-name">Completed this session</span>
-        <span class="spec-val" id="completed-count">0</span>
-      </div>
-      <div class="spec-row">
-        <span class="spec-name">Last completed</span>
-        <span class="spec-val" id="last-completed">&mdash;</span>
-      </div>
-      <div class="spec-row">
-        <span class="spec-name">Sequence</span>
-        <span class="spec-val" id="sequence-val">AUTO · STOP AT END</span>
-      </div>
-    </div>
-  </section>
-
-  <section class="card" id="update-card" hidden>
-    <div class="toggle-copy">
-      <strong>Update available</strong>
-      <span id="update-detail">A newer companion version is ready.</span>
-    </div>
-    <button type="button" id="reload-btn" class="btn-primary" style="margin-top: 10px;">Reload to update</button>
-  </section>
-
-  <section class="card">
-    <div class="toggle-row">
-      <div class="toggle-copy">
-        <strong>Companion enabled</strong>
-        <span>Master switch. Turn off to stop the sequencer and restore Discord's native playback and focus behaviour.</span>
-      </div>
-      <div id="enabled" class="switch" role="switch" aria-checked="true" tabindex="0" aria-label="Companion enabled"></div>
-    </div>
-  </section>
-
-  <section class="card">
-    <div class="toggle-row">
-      <div class="toggle-copy">
-        <strong>Auto-advance</strong>
-        <span>Start a video. When it completes, LunarQuest closes it and starts the next, until none remain.</span>
-      </div>
-      <div id="auto-advance" class="switch" role="switch" aria-checked="true" tabindex="0" aria-label="Auto-advance"></div>
-    </div>
-  </section>
-
-  <div class="hint-box">
-    <strong>How it runs:</strong> press <em>Watch</em> on a quest — it plays muted in the background at 1.0x. At the end the completion is reported to LunarQuest, the card is dismissed, and the next quest starts automatically. When no further video quests remain, the sequence stops and stays stopped.
-  </div>
-
-  <button type="button" id="open-quests-btn" class="btn-primary">
-    <span>Open Discord Quests</span>
-  </button>
-  </main>
-
-  <script src="popup.js"></script>
-</body>
+    <script src="popup.js"></script>
+  </body>
 </html>
