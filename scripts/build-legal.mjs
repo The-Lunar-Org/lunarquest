@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LEGAL_REVISION_DATE = "November 21, 2026";
 
 /** Configurable legal contact. Set LEGAL_CONTACT_EMAIL in the build environment to override. */
-const CONTACT_EMAIL = process.env.LEGAL_CONTACT_EMAIL || "lunarquest.dep8t0@bumpmail.io";
+const CONTACT_EMAIL = process.env.LEGAL_CONTACT_EMAIL || "contact.theraj01@gmail.com";
 
 /** Canonical non-affiliation notice. Keep verbatim on every public surface. */
 const NON_AFFILIATION_NOTICE =
@@ -318,4 +318,10 @@ export const LEGAL_UPDATED = ${JSON.stringify(docs[0]?.updated ?? "")};
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, module);
   return outputPath;
+}
+
+if (process.argv[1] && process.argv[1].endsWith("build-legal.mjs")) {
+  const publicRoot = path.join(root, "cloudflare-web", "sites", "main");
+  buildLegalDocs(publicRoot);
+  console.log("Built legal docs in", publicRoot);
 }

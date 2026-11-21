@@ -10,5 +10,5 @@ export const NON_AFFILIATION_NOTICE =
 
 /** Default legal inbox. The site builder can override this with LEGAL_CONTACT_EMAIL. */
 export const LEGAL_CONTACT_EMAIL =
-  (import.meta.env.VITE_LEGAL_CONTACT_EMAIL as string | undefined)?.trim() || "lunarquest.dep8t0@bumpmail.io";
+  (import.meta.env.VITE_LEGAL_CONTACT_EMAIL as string | undefined)?.trim() || "contact.theraj01@gmail.com";
 export const BACKUP_CONTACT_EMAIL = "contact.theraj01@gmail.com";

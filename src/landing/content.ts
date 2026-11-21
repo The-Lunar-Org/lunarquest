@@ -18,7 +18,7 @@ export const RELEASE = {
   linuxRpm: `${RELEASE_BASE_URL}/LunarQuest-${INSTALLER_VERSION}-1.x86_64.rpm`,
   releasePage: "/downloads/",
   support: "https://ko-fi.com/1tslunar",
-  email: "mailto:lunarquest.dep8t0@bumpmail.io",
+  email: "mailto:contact.theraj01@gmail.com",
 } as const;
 
 export const LEADERBOARD_URL = "https://lunarquest-leaderboard.pages.dev";

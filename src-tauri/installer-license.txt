@@ -155,7 +155,7 @@ This EULA, together with the Proprietary Software License (LICENSE), Terms of Se
 14. CONTACT INFORMATION
 -----------------------
 For licensing inquiries, legal notices, or formal questions regarding this EULA:
-Email: lunarquest.dep8t0@bumpmail.io (backup: contact.theraj01@gmail.com)
+Email: contact.theraj01@gmail.com
 
 ========================================================================
 TERMS OF SERVICE
@@ -201,7 +201,7 @@ IF YOU DO NOT CONSENT TO BE BOUND BY THIS AGREEMENT IN ITS ENTIRETY, YOU MUST IM
 - Their inclusion within the Software's catalog is purely for nominative, descriptive, and technical interoperability purposes (under 15 U.S.C. § 1115(b)(4)) to identify process targets recognizable by Discord's publicly documented Rich Presence protocol.
 - Such use does not imply any sponsorship, endorsement, joint venture, or affiliation with any trademark holder.
 
-2.4 DMCA & Intellectual-Property Takedown Procedure (17 U.S.C. § 512): If you are a copyright or trademark owner and believe any asset, identifier, or content within LunarQuest infringes your rights, contact our designated agent at lunarquest.dep8t0@bumpmail.io (or contact.theraj01@gmail.com). The dedicated DMCA & IP Takedown Policy (/dmca/) describes the information to include. Disputed content will be expeditiously reviewed and modified or removed within forty-eight (48) hours of a valid notice.
+2.4 DMCA & Intellectual-Property Takedown Procedure (17 U.S.C. § 512): If you are a copyright or trademark owner and believe any asset, identifier, or content within LunarQuest infringes your rights, contact our designated agent at contact.theraj01@gmail.com. The dedicated DMCA & IP Takedown Policy (/dmca/) describes the information to include. Disputed content will be expeditiously reviewed and modified or removed within forty-eight (48) hours of a valid notice.
 
 ------------------------------------------------------------------------
 
@@ -337,7 +337,7 @@ User agrees to defend, indemnify, and hold harmless Project Lunar, its creators,
 11.5 Revisions and Modifications: Project Lunar reserves the right to amend, revise, update, or replace this Agreement periodically by committing revised terms to the official project repository. User's continued execution, installation, or use of the Software subsequent to the posting of updated Terms constitutes affirmative and binding acceptance of the revised Terms.
 
 ------------------------------------------------------------------------
-*Questions, legal notices, or inquiries regarding these Terms of Service may be directed to: lunarquest.dep8t0@bumpmail.io (backup: contact.theraj01@gmail.com).*
+*Questions, legal notices, or inquiries regarding these Terms of Service may be directed to: contact.theraj01@gmail.com.*
 
 ========================================================================
 PRIVACY POLICY
@@ -493,8 +493,8 @@ The compiled executable artifacts are strictly limited to the necessary Tauri / 
 
 6.3 India Digital Personal Data Protection Act, 2023 (DPDP Act) & Global Statutory Rights:
 - Where the DPDP Act 2023 applies, Project Lunar acts as a Data Fiduciary only for the optional leaderboard data you explicitly consent to publish, and processes it solely for the purpose described in Section 7. Consent is free, specific, informed, unconditional, and revocable at any time under Section 6 of the DPDP Act 2023.
-- You may exercise rights of access, correction, erasure, grievance redressal, and nomination through the self-serve controls in Section 7.8 or by contacting lunarquest.dep8t0@bumpmail.io (or contact.theraj01@gmail.com).
-- How to exercise access, correction, and erasure: Open Settings → Privacy & Data and choose Export My Data (JSON) for a portable copy of your local settings, ledger, and any opted-in cloud record, or Delete All Cloud & Local Data to erase the public record and local identifiers. You may also email lunarquest.dep8t0@bumpmail.io (or contact.theraj01@gmail.com); we will verify the request using the device identifier and erasure token so a third party cannot erase or enumerate your record.
+- You may exercise rights of access, correction, erasure, grievance redressal, and nomination through the self-serve controls in Section 7.8 or by contacting contact.theraj01@gmail.com.
+- How to exercise access, correction, and erasure: Open Settings → Privacy & Data and choose Export My Data (JSON) for a portable copy of your local settings, ledger, and any opted-in cloud record, or Delete All Cloud & Local Data to erase the public record and local identifiers. You may also email contact.theraj01@gmail.com; we will verify the request using the device identifier and erasure token so a third party cannot erase or enumerate your record.
 - Consumer Statutory Rights Savings Clause: Nothing in this Policy limits any non-waivable right you hold under applicable consumer-protection, accessibility, or data-protection law in your country of residence, including the DPDP Act 2023 (India), GDPR (EU/EEA), UK GDPR, CCPA/CPRA (California), and the Australian Privacy Principles.
 
 ------------------------------------------------------------------------
@@ -572,7 +572,7 @@ Project Lunar reserves the prerogative to amend, revise, or refine this Privacy 
 10. CONTACT INFORMATION
 -----------------------
 For privacy questions, data protection inquiries, or statutory rights requests regarding this Privacy Policy:
-Email: lunarquest.dep8t0@bumpmail.io (backup: contact.theraj01@gmail.com)
+Email: contact.theraj01@gmail.com
 
 ========================================================================
 LEGAL DISCLAIMER
@@ -709,7 +709,7 @@ Please send a formal Notice of Infringement containing:
 4. A statement of good faith belief that the disputed use is not authorized;
 5. A statement, under penalty of perjury, that the information in the notification is accurate and that you are the owner or authorized to act on behalf of the owner.
 
-Designated DMCA / IP Contact Email: lunarquest.dep8t0@bumpmail.io (or contact.theraj01@gmail.com)
+Designated DMCA / IP Contact Email: contact.theraj01@gmail.com
 
 The dedicated DMCA & IP Takedown Policy (/dmca/) explains the information a rights holder should include. Project Lunar commits to reviewing and removing or modifying any disputed material within forty-eight (48) hours of a valid notification.
 
@@ -718,4 +718,4 @@ The dedicated DMCA & IP Takedown Policy (/dmca/) explains the information a righ
 12. CONTACT & LEGAL INQUIRIES
 -----------------------------
 For all formal legal notices, regulatory inquiries, or licensing requests:
-Email: lunarquest.dep8t0@bumpmail.io (backup: contact.theraj01@gmail.com)
+Email: contact.theraj01@gmail.com

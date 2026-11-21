@@ -130,8 +130,8 @@ The compiled executable artifacts are strictly limited to the necessary Tauri / 
 
 **6.3 India Digital Personal Data Protection Act, 2023 (DPDP Act) & Global Statutory Rights:**
 - Where the DPDP Act 2023 applies, Project Lunar acts as a Data Fiduciary only for the optional leaderboard data you explicitly consent to publish, and processes it solely for the purpose described in Section 7. Consent is free, specific, informed, unconditional, and revocable at any time under Section 6 of the DPDP Act 2023.
-- You may exercise rights of access, correction, erasure, grievance redressal, and nomination through the self-serve controls in Section 7.8 or by contacting `lunarquest.dep8t0@bumpmail.io` (or `contact.theraj01@gmail.com`).
-- **How to exercise access, correction, and erasure:** Open **Settings → Privacy & Data** and choose **Export My Data (JSON)** for a portable copy of your local settings, ledger, and any opted-in cloud record, or **Delete All Cloud & Local Data** to erase the public record and local identifiers. You may also email `lunarquest.dep8t0@bumpmail.io` (or `contact.theraj01@gmail.com`); we will verify the request using the device identifier and erasure token so a third party cannot erase or enumerate your record.
+- You may exercise rights of access, correction, erasure, grievance redressal, and nomination through the self-serve controls in Section 7.8 or by contacting `contact.theraj01@gmail.com`.
+- **How to exercise access, correction, and erasure:** Open **Settings → Privacy & Data** and choose **Export My Data (JSON)** for a portable copy of your local settings, ledger, and any opted-in cloud record, or **Delete All Cloud & Local Data** to erase the public record and local identifiers. You may also email `contact.theraj01@gmail.com`; we will verify the request using the device identifier and erasure token so a third party cannot erase or enumerate your record.
 - **Consumer Statutory Rights Savings Clause:** Nothing in this Policy limits any non-waivable right you hold under applicable consumer-protection, accessibility, or data-protection law in your country of residence, including the DPDP Act 2023 (India), GDPR (EU/EEA), UK GDPR, CCPA/CPRA (California), and the Australian Privacy Principles.
 
 ---
@@ -205,4 +205,4 @@ Project Lunar reserves the prerogative to amend, revise, or refine this Privacy 
 
 ### 10. CONTACT INFORMATION
 For privacy questions, data protection inquiries, or statutory rights requests regarding this Privacy Policy:  
-**Email:** `lunarquest.dep8t0@bumpmail.io` (backup: `contact.theraj01@gmail.com`)
+**Email:** `contact.theraj01@gmail.com`

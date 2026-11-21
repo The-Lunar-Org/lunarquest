@@ -84,7 +84,7 @@ We are auditing and remediating these items in subsequent patch releases.
 
 ## 6. FEEDBACK AND SELF-SERVICE
 
-- **Report an accessibility barrier or request an accommodation:** email `lunarquest.dep8t0@bumpmail.io` (or `contact.theraj01@gmail.com`) with the page or screen, the assistive technology you use, and what you expected.
+- **Report an accessibility barrier or request an accommodation:** email `contact.theraj01@gmail.com` with the page or screen, the assistive technology you use, and what you expected.
 - **In-app:** **Settings → Support and report desk** delivers the report directly to our triage queue.
 - **Response commitment:** we acknowledge accessibility feedback and accommodation requests within **forty-eight (48) hours**, and prioritise verified barriers in the next patch release.
 - **Data controls:** opt in or out of the community leaderboard at any time in Settings → Privacy, and erase your public record self-serve from Settings → Privacy or the leaderboard website. No email is required.

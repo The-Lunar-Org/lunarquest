@@ -19,7 +19,7 @@ If you believe that any title reference, metadata entry, icon, textual descripti
 
 Send notices to the project legal inbox:
 
-**Email:** `lunarquest.dep8t0@bumpmail.io` (backup: `contact.theraj01@gmail.com`)
+**Email:** `contact.theraj01@gmail.com`
 
 The address is configurable at build time through the `LEGAL_CONTACT_EMAIL` environment variable. We aim to acknowledge a complete notice within two business days and to remove or disable contested material within forty-eight (48) hours where the notice is valid and sufficiently specific.
 
@@ -81,4 +81,4 @@ Knowingly submitting a materially false or misleading notice may expose the send
 
 ---
 
-*Project Lunar / independent software. Legal contact: `lunarquest.dep8t0@bumpmail.io` (or `contact.theraj01@gmail.com`).*
+*Project Lunar / independent software. Legal contact: `contact.theraj01@gmail.com`.*

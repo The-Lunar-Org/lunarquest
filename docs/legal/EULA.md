@@ -128,4 +128,4 @@ This EULA, together with the Proprietary Software License (`LICENSE`), Terms of 
 
 ### 14. CONTACT INFORMATION
 For licensing inquiries, legal notices, or formal questions regarding this EULA:  
-**Email:** `lunarquest.dep8t0@bumpmail.io` (backup: `contact.theraj01@gmail.com`)
+**Email:** `contact.theraj01@gmail.com`

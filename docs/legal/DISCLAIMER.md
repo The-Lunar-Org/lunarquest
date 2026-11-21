@@ -118,7 +118,7 @@ Please send a formal Notice of Infringement containing:
 4. A statement of good faith belief that the disputed use is not authorized;
 5. A statement, under penalty of perjury, that the information in the notification is accurate and that you are the owner or authorized to act on behalf of the owner.
 
-**Designated DMCA / IP Contact Email:** `lunarquest.dep8t0@bumpmail.io` (or `contact.theraj01@gmail.com`)
+**Designated DMCA / IP Contact Email:** `contact.theraj01@gmail.com`
 
 The dedicated [DMCA & IP Takedown Policy](/dmca/) explains the information a rights holder should include. Project Lunar commits to reviewing and removing or modifying any disputed material within forty-eight (48) hours of a valid notification.
 
@@ -126,4 +126,4 @@ The dedicated [DMCA & IP Takedown Policy](/dmca/) explains the information a rig
 
 ### 12. CONTACT & LEGAL INQUIRIES
 For all formal legal notices, regulatory inquiries, or licensing requests:  
-**Email:** `lunarquest.dep8t0@bumpmail.io` (backup: `contact.theraj01@gmail.com`)
+**Email:** `contact.theraj01@gmail.com`

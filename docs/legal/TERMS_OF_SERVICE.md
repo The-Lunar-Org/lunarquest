@@ -34,7 +34,7 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 - Their inclusion within the Software's catalog is purely for **nominative, descriptive, and technical interoperability purposes** (under 15 U.S.C. § 1115(b)(4)) to identify process targets recognizable by Discord's publicly documented Rich Presence protocol.
 - Such use does not imply any sponsorship, endorsement, joint venture, or affiliation with any trademark holder.
 
-**2.4 DMCA & Intellectual-Property Takedown Procedure (17 U.S.C. § 512):** If you are a copyright or trademark owner and believe any asset, identifier, or content within LunarQuest infringes your rights, contact our designated agent at `lunarquest.dep8t0@bumpmail.io` (or `contact.theraj01@gmail.com`). The dedicated [DMCA & IP Takedown Policy](/dmca/) describes the information to include. Disputed content will be expeditiously reviewed and modified or removed within forty-eight (48) hours of a valid notice.
+**2.4 DMCA & Intellectual-Property Takedown Procedure (17 U.S.C. § 512):** If you are a copyright or trademark owner and believe any asset, identifier, or content within LunarQuest infringes your rights, contact our designated agent at `contact.theraj01@gmail.com`. The dedicated [DMCA & IP Takedown Policy](/dmca/) describes the information to include. Disputed content will be expeditiously reviewed and modified or removed within forty-eight (48) hours of a valid notice.
 
 ---
 
@@ -161,4 +161,4 @@ User agrees to defend, indemnify, and hold harmless Project Lunar, its creators,
 **11.5 Revisions and Modifications:** Project Lunar reserves the right to amend, revise, update, or replace this Agreement periodically by committing revised terms to the official project repository. User's continued execution, installation, or use of the Software subsequent to the posting of updated Terms constitutes affirmative and binding acceptance of the revised Terms.
 
 ---
-*Questions, legal notices, or inquiries regarding these Terms of Service may be directed to: `lunarquest.dep8t0@bumpmail.io` (backup: `contact.theraj01@gmail.com`).*
+*Questions, legal notices, or inquiries regarding these Terms of Service may be directed to: `contact.theraj01@gmail.com`.*

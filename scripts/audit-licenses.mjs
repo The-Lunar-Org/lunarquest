@@ -168,7 +168,7 @@ function buildMarkdown(packages, audit) {
   }
   lines.push("---");
   lines.push("");
-  lines.push("*Full licence texts are available from each upstream package. Questions: `legal@lunarquest.app`.*");
+  lines.push("*Full licence texts are available from each upstream package. Questions: `contact.theraj01@gmail.com`.*");
   return lines.join("\n");
 }
 

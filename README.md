@@ -200,7 +200,7 @@ Full policy: [PRIVACY_POLICY.md](docs/legal/PRIVACY_POLICY.md) | [Data Collectio
 ## Contact & Support
 
 For licensing inquiries, bug reports, and support:  
-- **Email:** [lunarquest.dep8t0@bumpmail.io](mailto:lunarquest.dep8t0@bumpmail.io) (backup: [contact.theraj01@gmail.com](mailto:contact.theraj01@gmail.com))
+- **Email:** [contact.theraj01@gmail.com](mailto:contact.theraj01@gmail.com)
 
 ---
 
