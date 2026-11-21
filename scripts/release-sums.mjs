@@ -114,3 +114,9 @@ export function verifyReleaseSums(directory) {
 
   return failures;
 }
+
+if (process.argv[1] && process.argv[1].endsWith("release-sums.mjs")) {
+  const dir = process.argv[2] || path.join(process.cwd(), "cloudflare-web/sites/main/releases");
+  const lines = writeReleaseSums(dir);
+  console.log(`Updated SHA256SUMS.txt in ${dir} (${lines.length} artifacts)`);
+}
