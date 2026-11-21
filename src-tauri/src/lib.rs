@@ -1487,6 +1487,14 @@ async fn fetch_game_icon_from_discord(app_id: String) -> Result<String, String> 
     Err(format!("No icon found for application {}", clean_id))
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ReportDispatch {
+    ticket_id: String,
+    /// True when the edge worker also forwarded the ticket to the Discord support webhook.
+    delivered: bool,
+}
+
 #[tauri::command]
 async fn submit_in_app_report(
     handle: AppHandle,
@@ -1494,7 +1502,7 @@ async fn submit_in_app_report(
     title: String,
     description: String,
     contact: Option<String>,
-) -> Result<String, String> {
+) -> Result<ReportDispatch, String> {
     // Throttle report submission so a compromised/buggy frontend cannot flood the report webhook.
     if within_cooldown("report_submit", Duration::from_secs(30)) {
         return Err("Please wait before submitting another report.".to_string());
@@ -1564,6 +1572,7 @@ async fn submit_in_app_report(
     let _ = std::fs::write(&log_file, serde_json::to_string_pretty(&reports).unwrap_or_default());
 
     let mut dispatched = false;
+    let mut delivered = false;
     let mut remote_ticket: Option<String> = None;
     if let Ok(client) = reqwest::Client::builder()
         .user_agent(concat!("LunarQuest-Desktop-App/", env!("CARGO_PKG_VERSION")))
@@ -1585,13 +1594,20 @@ async fn submit_in_app_report(
                         .get("ticketId")
                         .and_then(|v| v.as_str())
                         .map(|s| s.to_string());
+                    delivered = value
+                        .get("delivered")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
                 }
             }
         }
     }
 
     if dispatched {
-        Ok(remote_ticket.unwrap_or(ticket_id))
+        Ok(ReportDispatch {
+            ticket_id: remote_ticket.unwrap_or(ticket_id),
+            delivered,
+        })
     } else {
         Err(format!(
             "Support desk unreachable. Report {} was saved locally.",

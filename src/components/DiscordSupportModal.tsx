@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Gamepad2,
   Heart,
+  Inbox,
   MessageSquare,
   Plus,
   Send,
@@ -37,7 +38,9 @@ export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({
   const [details, setDetails] = useState("");
   const [contact, setContact] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submittedTicket, setSubmittedTicket] = useState<string | null>(null);
+  const [submittedTicket, setSubmittedTicket] = useState<
+    { ticketId: string; delivered: boolean } | null
+  >(null);
   const [copiedTicket, setCopiedTicket] = useState(false);
   const [offline, setOffline] = useState(false);
   const [offlineReason, setOfflineReason] = useState("");
@@ -64,13 +67,16 @@ export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({
     setIsSubmitting(true);
     setOffline(false);
     try {
-      const ticketId = await invoke<string>("submit_in_app_report", {
-        reportType,
-        title: title.trim(),
-        description: details.trim(),
-        contact: contact.trim() || null,
-      });
-      setSubmittedTicket(ticketId);
+      const receipt = await invoke<{ ticketId: string; delivered: boolean }>(
+        "submit_in_app_report",
+        {
+          reportType,
+          title: title.trim(),
+          description: details.trim(),
+          contact: contact.trim() || null,
+        }
+      );
+      setSubmittedTicket(receipt);
     } catch (error) {
       // Never invent a ticket: if the desk is retired, the report is already stored locally and
       // the user gets a real self-service path instead.
@@ -97,7 +103,7 @@ export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({
   const copyTicket = async () => {
     if (!submittedTicket) return;
     try {
-      await navigator.clipboard.writeText(submittedTicket);
+      await navigator.clipboard.writeText(submittedTicket.ticketId);
       setCopiedTicket(true);
       window.setTimeout(() => setCopiedTicket(false), 1800);
     } catch {
@@ -188,19 +194,31 @@ export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({
       }
     >
       {submittedTicket ? (
-        <div className="space-y-4 py-4 text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-sunken)] text-[var(--success)]">
-            <CheckCircle2 className="h-5 w-5" />
+        <div className="space-y-3 py-1 text-center">
+          <div
+            className={`mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-sunken)] ${
+              submittedTicket.delivered ? "text-[var(--success)]" : "text-[var(--warning)]"
+            }`}
+          >
+            {submittedTicket.delivered ? (
+              <CheckCircle2 className="h-5 w-5" />
+            ) : (
+              <Inbox className="h-5 w-5" />
+            )}
           </div>
           <div>
-            <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">Report dispatched</h3>
+            <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">
+              {submittedTicket.delivered ? "Report dispatched" : "Report queued"}
+            </h3>
             <p className="mx-auto mt-1 max-w-sm text-[10.5px] leading-5 text-[var(--text-secondary)]">
-              The ticket is queued for Lunar support triage. No external browser is required.
+              {submittedTicket.delivered
+                ? "The ticket is open in the Lunar support desk and mirrored to the Discord support channel."
+                : "The ticket is saved in the support queue, but Discord delivery is not configured yet. The team can still see it in Mission Control."}
             </p>
           </div>
           <div className="inline-flex items-center gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-2 font-mono text-[10px]">
             <span className="text-[var(--text-tertiary)]">REF</span>
-            <span className="text-[var(--text-primary)]">{submittedTicket}</span>
+            <span className="text-[var(--text-primary)]">{submittedTicket.ticketId}</span>
             <button
               type="button"
               aria-label="Copy reference"
@@ -210,6 +228,16 @@ export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({
               {copiedTicket ? <Check className="h-3.5 w-3.5 text-[var(--success)]" /> : <Copy className="h-3.5 w-3.5" />}
             </button>
           </div>
+          {!submittedTicket.delivered && (
+            <button
+              type="button"
+              onClick={() => void openLink(serverUrl)}
+              className="mx-auto flex items-center gap-1 text-[9.5px] text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)]"
+            >
+              Open #support-tickets
+              <ExternalLink className="h-2.5 w-2.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void openLink(botUserUrl)}
