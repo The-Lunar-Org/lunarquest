@@ -4,7 +4,8 @@ export type ViewId =
   | "larp"
   | "runners"
   | "leaderboard"
-  | "diagnostics";
+  | "diagnostics"
+  | "guide";
 
 export type LarpPlatform = "desktop" | "ps5" | "xbox" | "ps4";
 

@@ -59,7 +59,7 @@ interface SettingsDialogProps {
   onOpenUpdate: () => void;
   onOpenSupport: () => void;
   onOpenLegal: () => void;
-  onOpenOnboarding: () => void;
+  onOpenSetupGuide: () => void;
   forceParallel: boolean;
   onForceParallelChange: (value: boolean) => void;
   settings: AppSettings;
@@ -259,7 +259,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onOpenUpdate,
   onOpenSupport,
   onOpenLegal,
-  onOpenOnboarding,
+  onOpenSetupGuide,
   forceParallel,
   onForceParallelChange,
   settings,
@@ -894,9 +894,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   <Check className="h-4 w-4" />
                   <span className="flex-1 text-left">Version history and changelog</span>
                 </button>
-                <button type="button" className="sidebar-item" onClick={() => runAndClose(onOpenOnboarding)}>
+                <button type="button" className="sidebar-item" onClick={() => runAndClose(onOpenSetupGuide)}>
                   <Keyboard className="h-4 w-4" />
-                  <span className="flex-1 text-left">Setup guide and keyboard workflow</span>
+                  <span className="flex-1 text-left">Visual setup guide and keyboard workflow</span>
                 </button>
               </div>
             </div>

@@ -14,15 +14,51 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.9.3";
+export const CURRENT_VERSION = "1.9.4";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.9.4",
+    title: "Visual Setup Guide & Guided Quest Walkthroughs",
+    date: "November 21, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "A dedicated visual Setup Guide walks through desktop quests, the extension video method, and the bookmarklet fallback with monochrome previews, keyboard step navigation, and direct actions.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "New Setup Guide view with visual step previews for desktop quests, video plus extension, and the bookmarklet away-shield fallback.",
+      },
+      {
+        type: "ui",
+        description:
+          "Each step previews the exact quest card, launch target, active timer, export folder, chrome://extensions page, Watch control, and auto-advance state.",
+      },
+      {
+        type: "feat",
+        description:
+          "Video Quests and Settings now link directly to the visual guide; the native Help menu and command palette open it too.",
+      },
+      {
+        type: "ui",
+        description:
+          "Onboarding's video companion step gains an Export, Load, Watch visual strip, and the sidebar footer is renamed Onboarding & ToS to remove the duplicate Setup guide label.",
+      },
+      {
+        type: "a11y",
+        description:
+          "Guide steps are keyboard accessible with Back/Next controls, aria-current state, and a Ctrl/Cmd+7 shortcut.",
+      },
+    ],
+  },
   {
     version: "1.9.3",
     title: "Console Presence Polish, Onboarding Fixes & Update Consolidation",
     date: "November 21, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "LARP Studio gains Discord-style console presence headers and compact playtime, onboarding acceptance is decoupled from app versions, update controls are consolidated, and macOS Win32-only quests, active quest lifecycle, game artwork, and release checksums are corrected.",
     highlights: [

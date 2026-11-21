@@ -200,7 +200,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
         <button type="button" className="sidebar-item" onClick={onOpenHelp}>
           <HelpCircle className="h-4 w-4" />
-          <span className="min-w-0 flex-1 truncate">Setup guide</span>
+          <span className="min-w-0 flex-1 truncate">Onboarding &amp; ToS</span>
         </button>
         <button type="button" className="sidebar-item" onClick={onOpenChangelog}>
           <History className="h-4 w-4" />

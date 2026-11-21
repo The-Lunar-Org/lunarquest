@@ -52,7 +52,7 @@ export function useHotkeys({
         return;
       }
 
-      if (/^[1-6]$/.test(event.key)) {
+      if (/^[1-9]$/.test(event.key)) {
         event.preventDefault();
         onNavigate(Number(event.key) - 1);
       }

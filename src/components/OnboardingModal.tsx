@@ -4,8 +4,11 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Download,
   Heart,
   Info,
+  Play,
+  Puzzle,
   Scale,
   ShieldCheck,
   User,
@@ -242,6 +245,31 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               <span className="text-[var(--text-primary)]">Muted slot</span>
             </div>
           </div>
+
+          <div className="grid grid-cols-3 gap-1.5">
+            {[
+              { icon: Download, label: "Export", detail: "Bundled extension" },
+              { icon: Puzzle, label: "Load", detail: "chrome://extensions" },
+              { icon: Play, label: "Watch", detail: "Quest runs 1.0×" },
+            ].map((item, index) => (
+              <div
+                key={item.label}
+                className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-2"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <item.icon className="h-3 w-3 text-[var(--text-secondary)]" />
+                  <span className="font-mono text-[7px] tabular-nums text-[var(--text-tertiary)]">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                </div>
+                <div className="mt-1 text-[9px] font-medium text-[var(--text-primary)]">{item.label}</div>
+                <div className="mt-0.5 font-mono text-[7px] leading-3 text-[var(--text-tertiary)]">{item.detail}</div>
+              </div>
+            ))}
+          </div>
+          <p className="font-mono text-[8px] leading-4 text-[var(--text-tertiary)]">
+            Full visual walkthrough: Setup guide in the sidebar.
+          </p>
         </div>
       ),
     },

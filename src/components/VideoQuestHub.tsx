@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import {
   AlertTriangle,
+  BookOpen,
   Bookmark,
   Check,
   Clock,
@@ -36,7 +37,11 @@ function formatTime(seconds: number): string {
   return `${minutes}:${rest}`;
 }
 
-export const VideoQuestHub: React.FC = () => {
+interface VideoQuestHubProps {
+  onOpenGuide?: () => void;
+}
+
+export const VideoQuestHub: React.FC<VideoQuestHubProps> = ({ onOpenGuide }) => {
   const { actualOs } = usePlatform();
   const [copied, setCopied] = useState(false);
   const [unfocused, setUnfocused] = useState(false);
@@ -124,11 +129,18 @@ export const VideoQuestHub: React.FC = () => {
             never accelerated.
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] px-3 py-2">
-          <Clock className="h-4 w-4 text-[var(--text-tertiary)]" />
-          <div>
-            <div className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">Pacing</div>
-            <div className="font-mono text-[10px] text-[var(--text-secondary)]">~2m 15s at 1.0×</div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {onOpenGuide && (
+            <Button compact icon={<BookOpen className="h-3.5 w-3.5" />} onClick={onOpenGuide}>
+              Visual setup guide
+            </Button>
+          )}
+          <div className="flex items-center gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] px-3 py-2">
+            <Clock className="h-4 w-4 text-[var(--text-tertiary)]" />
+            <div>
+              <div className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">Pacing</div>
+              <div className="font-mono text-[10px] text-[var(--text-secondary)]">~2m 15s at 1.0×</div>
+            </div>
           </div>
         </div>
       </header>

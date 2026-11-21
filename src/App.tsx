@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
+  BookOpen,
   DownloadCloud,
   History,
   LifeBuoy,
@@ -52,6 +53,9 @@ const RunnersHub = lazy(() =>
 );
 const SystemDiagnostics = lazy(() =>
   import("./components/SystemDiagnostics").then((module) => ({ default: module.SystemDiagnostics }))
+);
+const SetupGuide = lazy(() =>
+  import("./components/SetupGuide").then((module) => ({ default: module.SetupGuide }))
 );
 const UpdateModal = lazy(() =>
   import("./components/UpdateModal").then((module) => ({ default: module.UpdateModal }))
@@ -1533,11 +1537,20 @@ export const App: React.FC = () => {
       run: () => setIsChangelogModalOpen(true),
     },
     {
+      id: "guide",
+      title: "Open visual setup guide",
+      detail: "Step-by-step desktop and video quest walkthrough.",
+      group: "Help",
+      icon: BookOpen,
+      keywords: ["setup", "guide", "walkthrough", "quest", "video", "extension"],
+      run: () => navigate("guide"),
+    },
+    {
       id: "onboarding",
-      title: "Open setup guide",
+      title: "Open onboarding and legal agreement",
       group: "Help",
       icon: LifeBuoy,
-      keywords: ["onboarding", "guide", "help"],
+      keywords: ["onboarding", "tos", "agreement", "help"],
       run: () => setIsOnboardingModalOpen(true),
     },
     {
@@ -1632,7 +1645,14 @@ export const App: React.FC = () => {
           />
         );
       case "video":
-        return <VideoQuestHub />;
+        return <VideoQuestHub onOpenGuide={() => navigate("guide")} />;
+      case "guide":
+        return (
+          <SetupGuide
+            onOpenQuests={() => navigate("catalog")}
+            onOpenVideoQuests={() => navigate("video")}
+          />
+        );
       case "leaderboard":
         return <LeaderboardHub />;
       case "larp":
@@ -1778,7 +1798,7 @@ export const App: React.FC = () => {
             onOpenUpdate={() => setIsUpdateModalOpen(true)}
             onOpenSupport={() => setIsDiscordModalOpen(true)}
             onOpenLegal={() => setIsLegalModalOpen(true)}
-            onOpenOnboarding={() => setIsOnboardingModalOpen(true)}
+            onOpenSetupGuide={() => navigate("guide")}
             forceParallel={forceParallel}
             onForceParallelChange={setForceParallel}
             settings={settings}

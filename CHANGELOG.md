@@ -40,10 +40,22 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.9.1` (Anti-Cheat Compatibility Hardening & Clean Uninstaller Suite)
 * `1.9.2` (Security audit hardening, opaque ledger identity, and Minisign payload verification)
 * `1.9.3` (Console presence polish, onboarding policy migration, and unified update center)
+* `1.9.4` (Visual setup guide, guided desktop/video walkthroughs, and keyboard step navigation)
 
 ---
 
-## [1.9.3] - 2026-11-21 (Current Release)
+## [1.9.4] - 2026-11-21 (Current Release)
+### Visual Setup Guide & Guided Quest Walkthroughs
+- **Visual Setup Guide**: A dedicated view provides step-by-step monochrome previews for desktop quests, the extension video method, and the bookmarklet fallback. [FEAT]
+- **Quest Flow**: The walkthrough covers picking a live quest, choosing a launch target, starting the runner, waiting through 15:00, and claiming or queueing the next quest. [FEAT]
+- **Video Flow**: Visual steps show exporting the bundled extension, loading it unpacked, opening a Discord video quest, pressing Watch, background playback, and auto-advance. [FEAT]
+- **Direct Actions**: Open Quests and Video Quests directly from the guide; Settings, the command palette, the native Help menu, and Ctrl/Cmd+7 all open the guide. [UI]
+- **Onboarding Polish**: The video companion step now includes an Export, Load, Watch visual strip, and the sidebar footer is renamed Onboarding & ToS to remove duplicate labels. [UI]
+- **Accessibility**: Every guide step is keyboard accessible with Back/Next controls and aria-current state. [A11Y]
+
+---
+
+## [1.9.3] - 2026-11-21
 ### Console Presence Polish, Onboarding Fixes & Update Consolidation
 - **Console Presence Header**: LARP Studio now prints Discord's `Playing on PlayStation` / `Playing on Xbox` / `Playing on PC` header with the matching vector platform glyph. [FEAT]
 - **Compact Console Playtime**: Console previews use Discord's compact `17:47` / `2:17:47` playtime format with a filled controller glyph. [UI]

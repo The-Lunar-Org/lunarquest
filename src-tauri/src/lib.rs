@@ -437,6 +437,13 @@ fn build_macos_menu<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>>
             true,
             Some("CmdOrCtrl+6"),
         )?)
+        .item(&MenuItem::with_id(
+            handle,
+            "view-guide",
+            "Setup Guide",
+            true,
+            Some("CmdOrCtrl+7"),
+        )?)
         .separator()
         .fullscreen()
         .build()?;
@@ -444,8 +451,15 @@ fn build_macos_menu<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>>
     let help_menu = SubmenuBuilder::new(handle, "Help")
         .item(&MenuItem::with_id(
             handle,
+            "guide",
+            "Visual Setup Guide",
+            true,
+            None::<&str>,
+        )?)
+        .item(&MenuItem::with_id(
+            handle,
             "onboarding",
-            "Setup Guide",
+            "Onboarding & Legal Agreement",
             true,
             None::<&str>,
         )?)

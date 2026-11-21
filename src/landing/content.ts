@@ -312,6 +312,19 @@ export interface ChangelogPreviewEntry {
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
   {
+    version: "1.9.4",
+    title: "Visual Setup Guide & Guided Quest Walkthroughs",
+    date: "November 21, 2026",
+    summary:
+      "A dedicated visual Setup Guide walks through desktop quests, the extension video method, and the bookmarklet fallback with monochrome previews, keyboard navigation, and direct actions.",
+    highlights: [
+      { type: "feat", description: "New Setup Guide view with visual step previews for desktop, video extension, and bookmarklet quest flows." },
+      { type: "ui", description: "Previews show the quest card, launch target, live timer, extension export folder, Chrome extensions page, Watch control, and auto-advance." },
+      { type: "feat", description: "Open the guide from Video Quests, Settings, the command palette, Help menu, or Ctrl/Cmd+7." },
+      { type: "a11y", description: "Keyboard-accessible Back/Next controls with aria-current step state." },
+    ],
+  },
+  {
     version: "1.9.3",
     title: "Console Presence Polish, Onboarding Fixes & Update Consolidation",
     date: "November 21, 2026",

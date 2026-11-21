@@ -1,5 +1,6 @@
 import {
   Activity,
+  BookOpen,
   Film,
   Sparkles,
   Swords,
@@ -68,6 +69,14 @@ export const VIEWS: ViewDefinition[] = [
     icon: Activity,
     shortcut: "view6",
   },
+  {
+    id: "guide",
+    label: "Setup guide",
+    shortLabel: "Guide",
+    description: "Visual walkthrough for desktop and video quests.",
+    icon: BookOpen,
+    shortcut: "view7",
+  },
 ];
 
 export const VIEW_MAP: Record<ViewId, ViewDefinition> = Object.fromEntries(
@@ -80,6 +89,7 @@ export const VIEW_GROUPS = [
   { label: "Library", ids: ["catalog", "video", "leaderboard"] as ViewId[] },
   { label: "Discord", ids: ["larp"] as ViewId[] },
   { label: "System", ids: ["runners", "diagnostics"] as ViewId[] },
+  { label: "Help", ids: ["guide"] as ViewId[] },
 ];
 
 const VIEW_ID = new Set<string>(VIEW_IDS);
