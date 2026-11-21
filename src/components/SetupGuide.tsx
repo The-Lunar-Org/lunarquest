@@ -55,7 +55,7 @@ const METHOD_STEPS: Record<GuideMethod, GuideStep[]> = {
     {
       title: "Choose the launch target",
       detail:
-        "Use Auto for the verified game executable, pick another manifest executable, or choose Direct Discord IPC when the game is anti-cheat protected.",
+        "Use Auto for the verified game executable, pick another manifest executable, or choose Direct Discord IPC when the game is protected-title.",
       visual: "target",
     },
     {

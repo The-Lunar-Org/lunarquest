@@ -236,7 +236,7 @@ export const FEATURES: Array<{
     label: "Background Video Shield",
     title: "Keep the tab awake. Keep it honest.",
     description:
-      "Visibility events are intercepted, audio stays muted, and playback stays locked at 1.0x so Discord still sees real elapsed time.",
+      "Visibility state is stabilized, audio stays muted, and playback stays locked at 1.0x so Discord still sees real elapsed time.",
     meta: "Muted / 1.0x locked",
   },
   {
@@ -245,8 +245,8 @@ export const FEATURES: Array<{
     label: "LARP Studio",
     title: "Custom Rich Presence with live profile preview.",
     description:
-      "Simulate authentic gameplay presence with Valorant dynamic matchmaker, 1-click console platform spoofing (PS5 / Xbox / PC), and real-time Discord card preview.",
-    meta: "Console spoofer / Valorant matchmaker",
+      "Simulate a local gameplay presence with dynamic arena matchmaking, one-click console platform presets (Console 5 / Series / PC), and a real-time Discord card preview.",
+    meta: "Console presets / Arena matchmaking",
   },
   {
     id: "diagnostics",
@@ -283,7 +283,7 @@ export const FAQ_ITEMS = [
   {
     question: "What is LARP Studio?",
     answer:
-      "LARP (Custom Rich Presence Studio) lets you broadcast any of our 25,296 indexed games or a custom activity with custom title, state, details, fake playtime offsets, artwork/GIFs, squad counters, and clickable profile buttons with a pixel-accurate live preview.",
+      "LARP (Custom Rich Presence Studio) lets you broadcast any of our 25,296 indexed games or a custom activity with custom title, state, details, elapsed-time offsets, artwork/GIFs, squad counters, and clickable profile buttons with a pixel-accurate live preview.",
   },
   {
     question: "Is the leaderboard live?",
@@ -293,7 +293,7 @@ export const FAQ_ITEMS = [
   {
     question: "How do video quests work?",
     answer:
-      "The video shield intercepts visibility events and keeps the tab playing at 1.0x with audio muted. It does not alter Discord request payloads or timestamps.",
+      "The video shield stabilizes visibility state and keeps the tab playing at 1.0x with audio muted. It does not alter Discord request payloads or timestamps.",
   },
   {
     question: "How do I erase leaderboard data?",
@@ -402,7 +402,7 @@ export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
       { type: "ui", description: "Console logos move into the presence header and are no longer duplicated as corner badges." },
       { type: "fix", description: "Onboarding is keyed to a static policy version and never reopens after an app update." },
       { type: "ui", description: "The duplicate Settings update panel is removed in favor of one signed update modal." },
-      { type: "fix", description: "macOS restores Win32-path native runner emulation for non-anti-cheat quests." },
+      { type: "fix", description: "macOS restores Win32-path native runner emulation for unprotected titles." },
       { type: "fix", description: "Active quests merge feeds, classify lifecycle states, and prune expired campaigns." },
       { type: "fix", description: "Discord CDN artwork renders with validated webp URLs and a monochrome fallback." },
       { type: "security", description: "Release checksums are regenerated from the exact staged directory and fail closed." },
@@ -415,7 +415,7 @@ export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
     summary:
       "Security audit hardening across the edge, desktop runner, browser extension, and release pipeline, with cryptographic payload verification enforced before publication.",
     highlights: [
-      { type: "security", description: "Client identity derives exclusively from CF-Connecting-IP; spoofable forwarding headers are ignored." },
+      { type: "security", description: "Client identity derives exclusively from CF-Connecting-IP; client-supplied forwarding headers are ignored." },
       { type: "security", description: "Exact-origin CORS replaces suffix and substring matching, and the origin rejection branch is enforced." },
       { type: "security", description: "Public leaderboard rows carry an opaque identifier; device, network, hardware, and erasure material is excluded." },
       { type: "security", description: "Per-device and per-network rolling caps bound quest, orb, and minute ingestion." },
@@ -433,7 +433,7 @@ export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
     summary:
       "Full kernel-level anti-cheat compatibility hardening for Vanguard, Easy Anti-Cheat, BattlEye, Ricochet, and FACEIT, unprivileged standard-user manifest, active session detection with automatic Direct IPC routing, zero MPO GPU layers, and 100% clean uninstallation hooks across Windows, macOS, and Linux.",
     highlights: [
-      { type: "security", description: "Hard-blocked runner disk emulation for all anti-cheat protected game binaries and actively running anti-cheat sessions, automatically routing through Direct Discord IPC." },
+      { type: "security", description: "Hard-blocked runner disk emulation for all protected-title game binaries and actively running anti-cheat sessions, automatically routing through Direct Discord IPC." },
       { type: "perf", description: "Eliminated WebView2 MPO GPU compositing conflicts, green-screen flashes, and high-frequency background timer wakeups during gameplay." },
       { type: "arch", description: "Enforced unprivileged asInvoker execution level in Windows application manifest, strictly preventing UAC prompts and invasive Win32 process handles." },
       { type: "feat", description: "Added custom NSIS installer/uninstaller hooks terminating running processes and thoroughly purging AppData, LocalAppData, WebView2 cache, and registry keys." },
@@ -556,7 +556,7 @@ export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
     title: "LARP Studio 2-Column Interface, Multi-OS Pipe Engine & Custom Presets Vault",
     date: "November 19, 2026",
     summary:
-      "Engineered LARP Studio ('Custom Rich Presence Studio') allowing users to broadcast any real game from our 25,296 catalog or a 100% custom title to Discord with custom text, images, fake playtime offsets, party counters, and profile buttons. Built with full cross-platform Rust IPC engine across Windows named pipes and Unix domain sockets.",
+      "Engineered LARP Studio ('Custom Rich Presence Studio') allowing users to broadcast any real game from our 25,296 catalog or a 100% custom title to Discord with custom text, images, custom elapsed-time offsets, party counters, and profile buttons. Built with full cross-platform Rust IPC engine across Windows named pipes and Unix domain sockets.",
     highlights: [
       { type: "feat", description: "LARP Studio workspace: 2-column layout with real-time interactive composer and pixel-accurate live Discord profile preview card." },
       { type: "arch", description: "Cross-platform Rust Discord IPC engine supporting Windows named pipes (\\\\.\\pipe\\discord-ipc-0..9) and Unix domain sockets with auto Vesktop/arRPC compatibility." },

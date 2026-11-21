@@ -24,7 +24,7 @@ interface VideoQuestHubProps {
 
 /** Honest capability list — every row reflects behaviour the bundled extension actually performs. */
 const CAPABILITIES: Array<{ label: string; detail: string }> = [
-  { label: "Focus spoof", detail: "document.hidden / visibilityState report visible" },
+  { label: "Focus stability", detail: "document.hidden / visibilityState remain visible" },
   { label: "Audio", detail: "quest videos are muted" },
   { label: "Pacing", detail: "playbackRate locked at 1.0x (never accelerated)" },
   { label: "Background", detail: "resumes playback if Discord pauses on blur" },

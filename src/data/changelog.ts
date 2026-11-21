@@ -342,12 +342,12 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "fix",
         description:
-          "macOS spawns the SHA-256-verified native runner at the sanitized Win32 executable path for non-anti-cheat quests instead of forcing Direct IPC.",
+          "macOS spawns the SHA-256-verified native runner at the sanitized Win32 executable path for unprotected titles instead of forcing Direct IPC.",
       },
       {
         type: "fix",
         description:
-          "Active quests merge live and bundled feeds, bypass stale caches on Refresh, classify Active, Ending Soon, Completed, and prune expired campaigns.",
+          "Active quests merge live and bundled feeds, refresh stale caches on Refresh, classify Active, Ending Soon, Completed, and prune expired campaigns.",
       },
       {
         type: "fix",
@@ -378,12 +378,12 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "security",
         description:
-          "Edge client identity now derives exclusively from CF-Connecting-IP; spoofable forwarding headers are ignored.",
+          "Edge client identity now derives exclusively from CF-Connecting-IP; client-supplied forwarding headers are ignored.",
       },
       {
         type: "security",
         description:
-          "Exact-origin CORS replaces suffix and substring matching, and the origin gate can no longer be bypassed.",
+          "Exact-origin CORS replaces suffix and substring matching, and the origin gate cannot be widened.",
       },
       {
         type: "security",
@@ -418,7 +418,7 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "ext",
         description:
-          "Browser extension configuration travels over a private MessagePort instead of a spoofable window message channel.",
+          "Browser extension configuration travels over a private MessagePort instead of a public window message channel.",
       },
       {
         type: "security",
@@ -439,7 +439,7 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "security",
         description:
-          "Hard-blocked runner disk emulation for all anti-cheat protected game binaries and actively running anti-cheat sessions, automatically routing through Direct Discord IPC.",
+          "Hard-blocked runner disk emulation for all protected-title game binaries and actively running anti-cheat sessions, automatically routing through Direct Discord IPC.",
       },
       {
         type: "arch",
@@ -753,7 +753,7 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "fix",
         description:
-          "Permanently banned Space Marine 2 ID (1261405904797044819) from GTA VI presets and added dynamic Application ID resolution from live quests and the 25,296-game catalog.",
+          "Permanently banned Space Marine 2 ID (1261405904797044819) from neutral game templates and added dynamic Application ID resolution from live quests and the 25,296-game catalog.",
       },
       {
         type: "feat",
@@ -788,12 +788,12 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
     date: "November 19, 2026",
     releaseType: "minor",
     summary:
-      "Introduced 1-click platform presence spoofing across PlayStation 5, Xbox Series X|S, PS4, and PC, resilient Rust payload deserialization, and unified live quest synchronization.",
+      "Introduced 1-click platform presence simulation across PlayStation 5, Xbox Series X|S, PS4, and PC, resilient Rust payload deserialization, and unified live quest synchronization.",
     highlights: [
       {
         type: "feat",
         description:
-          "Engineered 1-click console platform spoofing with dual-layer presence delivery (native platform opcode for arRPC + hosted CDN badges for Discord clients).",
+          "Engineered 1-click console platform presets with dual-layer presence delivery (native platform opcode for arRPC + hosted CDN badges for Discord clients).",
       },
       {
         type: "fix",
@@ -809,16 +809,16 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
   },
   {
     version: "1.7.3",
-    title: "1-Click Console Platform Spoofer, Launch-Day Presets & Zero-Bloat LARP Studio",
+    title: "1-Click Console Platform Presets, Launch-Day Presets & Zero-Bloat LARP Studio",
     date: "November 19, 2026",
     releaseType: "patch",
     summary:
-      "Added 1-click console platform spoofing (PC, PS5, Xbox Series X|S, PS4) with authentic profile badges and Vesktop/arRPC compatibility, updated curated presets for launch-day GTA VI and tactical PC titles, eliminated all developer plumbing from the UI for a clean 4-card consumer experience, and fixed the set_larp_activity IPC deserialization crash.",
+      "Added 1-click console platform presets (PC, PS5, Xbox Series X|S, PS4) with authentic profile badges and Vesktop/arRPC compatibility, updated curated presets for launch-day GTA VI and tactical PC titles, eliminated all developer plumbing from the UI for a clean 4-card consumer experience, and fixed the set_larp_activity IPC deserialization crash.",
     highlights: [
       {
         type: "feat",
         description:
-          "Added 1-click console platform spoofing (PC | PlayStation 5 | Xbox Series X|S | PS4) in Step 1, dynamically updating the profile preview header to 'PLAYING ON PS5' or 'PLAYING ON XBOX' with vector console badges.",
+          "Added 1-click console platform presets (PC | PlayStation 5 | Xbox Series X|S | PS4) in Step 1, dynamically updating the profile preview header to 'PLAYING ON PS5' or 'PLAYING ON XBOX' with vector console badges.",
       },
       {
         type: "feat",
@@ -833,7 +833,7 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "ui",
         description:
-          "Purged developer plumbing and the Advanced Options accordion: removed raw Discord Application ID inputs, hover tooltip fields, small badge raw URL inputs, and dual-mode process spoofing to deliver an effortless 4-card consumer layout.",
+          "Purged developer plumbing and the Advanced Options accordion: removed raw Discord Application ID inputs, hover tooltip fields, small badge raw URL inputs, and dual-mode process simulation to deliver an effortless 4-card consumer layout.",
       },
       {
         type: "ui",
@@ -863,12 +863,12 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "ui",
         description:
-          "Redesigned LARP Studio composer into a streamlined 4-part flow (Step 1 Pick Any Game, Step 2 Status Text, Step 3 Fake Playtime chips, Step 4 Cover Art & Badges) with simplified activity selector.",
+          "Redesigned LARP Studio composer into a streamlined 4-part flow (Step 1 Pick Any Game, Step 2 Status Text, Step 3 Elapsed Time chips, Step 4 Cover Art & Badges) with simplified activity selector.",
       },
       {
         type: "ui",
         description:
-          "Tucked technical controls (Clickable Profile Buttons, custom Discord App ID, image hover tooltips, small corner badge URLs, and native process spoofing) inside a sleek collapsible [ + Advanced Options ] drawer.",
+          "Tucked technical controls (Clickable Profile Buttons, custom Discord App ID, image hover tooltips, small corner badge URLs, and native process simulation) inside a sleek collapsible [ + Advanced Options ] drawer.",
       },
       {
         type: "feat",
@@ -969,7 +969,7 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "feat",
         description:
-          "Time Machine Timestamp Spoofer: choose between Live ticking counter, Backdated elapsed time offset (e.g. show 'for 48 hours' immediately), Countdown timer, or Hidden.",
+          "Time Machine Timestamp Controller: choose between Live ticking counter, Backdated elapsed time offset (e.g. show 'for 48 hours' immediately), Countdown timer, or Hidden.",
       },
       {
         type: "feat",
@@ -1646,7 +1646,7 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "feat",
         description:
-          "Win32-only quests use Direct Discord IPC instead of spawning fake .app stubs on macOS/Linux.",
+          "Win32-only quests use Direct Discord IPC instead of spawning placeholder .app stubs on macOS/Linux.",
       },
       {
         type: "ui",

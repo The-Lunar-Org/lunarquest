@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Monitor, Power, Radio, Sparkles, Timer } from "lucide-react";
-import { PlayStationIcon, ValorantIcon, XboxIcon } from "../../../components/brand/ConsoleIcons";
+import { ArenaIcon, ConsoleIcon, HandheldIcon } from "../../../components/brand/ConsoleIcons";
 
 type ConsolePlatform = "desktop" | "ps5" | "xbox";
 
@@ -120,7 +120,7 @@ export const DirectIpcView: React.FC = () => {
           </div>
           <h3>Custom Rich Presence studio with live profile preview.</h3>
           <p>
-            Simulate authentic gameplay presence with 1-click console platform spoofing (PS5 / Xbox / PC), Valorant dynamic matchmaker, and instant local Discord IPC output.
+            Simulate a local gameplay presence with one-click console platform presets (Console 5 / Series / PC), dynamic arena matchmaking, and instant local Discord IPC output.
           </p>
         </div>
         <span className="lq-live-pill" data-active={connected}>
@@ -131,9 +131,9 @@ export const DirectIpcView: React.FC = () => {
 
       <div className="lq-ipc-layout">
         <div className="lq-ipc-editor">
-          {/* Console Platform Spoofer */}
-          <div className="lq-summary-label">1-Click Console Platform Spoofer</div>
-          <div className="lq-larp-platform-bar" role="group" aria-label="Select spoofed gaming platform">
+          {/* Console Platform Presets */}
+          <div className="lq-summary-label">1-Click Console Platform Presets</div>
+          <div className="lq-larp-platform-bar" role="group" aria-label="Select a simulated console platform">
             <button
               type="button"
               className="lq-larp-platform-btn"
@@ -149,7 +149,7 @@ export const DirectIpcView: React.FC = () => {
               data-active={platform === "ps5"}
               onClick={() => handlePlatformChange("ps5")}
             >
-              <PlayStationIcon className="h-3.5 w-3.5" />
+              <HandheldIcon className="h-3.5 w-3.5" />
               <span>PlayStation 5</span>
             </button>
             <button
@@ -158,7 +158,7 @@ export const DirectIpcView: React.FC = () => {
               data-active={platform === "xbox"}
               onClick={() => handlePlatformChange("xbox")}
             >
-              <XboxIcon className="h-3.5 w-3.5" />
+              <ConsoleIcon className="h-3.5 w-3.5" />
               <span>Xbox Series X|S</span>
             </button>
           </div>
@@ -204,7 +204,7 @@ export const DirectIpcView: React.FC = () => {
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                  <ValorantIcon className="h-3.5 w-3.5" />
+                  <ArenaIcon className="h-3.5 w-3.5" />
                   <strong style={{ fontSize: "10px", color: "var(--lq-text)" }}>
                     Valorant Dynamic Matchmaker
                   </strong>
@@ -284,7 +284,7 @@ export const DirectIpcView: React.FC = () => {
                 <input value={badge} onChange={(event) => setBadge(event.target.value)} />
               </label>
               <label className="lq-field">
-                <span>Spoofed Platform Header</span>
+                <span>Simulated Platform Header</span>
                 <input value={headerLabel} readOnly style={{ opacity: 0.7 }} />
               </label>
             </div>
@@ -403,7 +403,7 @@ export const DirectIpcView: React.FC = () => {
             </div>
             <div>
               <span>Platform</span>
-              <strong>{platform.toUpperCase()} Spoof</strong>
+              <strong>{platform.toUpperCase()} Presence</strong>
             </div>
             <div>
               <span>Status</span>

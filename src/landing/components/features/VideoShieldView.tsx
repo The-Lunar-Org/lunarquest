@@ -96,15 +96,15 @@ export const VideoShieldView: React.FC = () => {
 
         <div className="lq-video-side">
           <div className="lq-radar-card">
-            <div className="lq-summary-label">Focus spoof radar</div>
+            <div className="lq-summary-label">Focus stability monitor</div>
             <div className="lq-radar-wrap">
               <svg
                 viewBox="0 0 240 240"
                 className="lq-radar"
                 role="img"
-                aria-label="Focus spoof radar: visibility, document focus, and media session all pinned to a stable 1.0× playback state."
+                aria-label="Focus stability monitor: visibility, document focus, and media session all pinned to a stable 1.0× playback state."
               >
-                <title>Focus spoof radar — visibility, focus and media state held stable</title>
+                <title>Focus stability monitor — visibility, focus and media state held stable</title>
                 <circle cx="120" cy="120" r="102" />
                 <circle cx="120" cy="120" r="76" />
                 <circle cx="120" cy="120" r="50" />

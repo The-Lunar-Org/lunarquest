@@ -6,7 +6,7 @@ import {
   Play,
   Square,
 } from "lucide-react";
-import { AppleIcon, LinuxIcon, WindowsIcon } from "./brand/ConsoleIcons";
+import { LinuxOsIcon, MacOsIcon, WindowsOsIcon } from "./brand/ConsoleIcons";
 import { usePlatform } from "../platform/PlatformProvider";
 
 interface RunnerEntry {
@@ -42,7 +42,7 @@ const RUNNERS: RunnerEntry[] = [
     binary: "lunarquest-runner-windows.exe",
     description: "Native Win32 GUI process for Windows 10 and 11. Registers a real window and process entry.",
     command: 'lunarquest-runner-windows.exe --title "Grand Theft Auto VI"',
-    icon: WindowsIcon,
+    icon: WindowsOsIcon,
   },
   {
     id: "mac",
@@ -52,7 +52,7 @@ const RUNNERS: RunnerEntry[] = [
     binary: "lunarquest-runner-darwin",
     description: "Apple Silicon binary embedded into a generated application bundle with a custom Info.plist.",
     command: './lunarquest-runner-darwin --title "Grand Theft Auto VI"',
-    icon: AppleIcon,
+    icon: MacOsIcon,
   },
   {
     id: "linux",
@@ -62,7 +62,7 @@ const RUNNERS: RunnerEntry[] = [
     binary: "lunarquest-runner-linux",
     description: "Statically linked Musl binary for X11 and Wayland sessions across Linux distributions.",
     command: './lunarquest-runner-linux --title "Grand Theft Auto VI"',
-    icon: LinuxIcon,
+    icon: LinuxOsIcon,
   },
 ];
 
