@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowUpRight } from "lucide-react";
 import { LEGAL_URL, RELEASE } from "../content";
+import { LEGAL_CONTACT_EMAIL, NON_AFFILIATION_NOTICE } from "../../data/legalNotice";
 import { LunarMark, Wordmark } from "./LunarMark";
 import { AccessibilityMenu } from "./AccessibilityMenu";
 import { requestDownload } from "../lib/download";
@@ -35,6 +36,8 @@ const FOOTER_GROUPS = [
       { label: "End-user license", href: "/legal/eula/" },
       { label: "Disclaimer", href: "/legal/disclaimer/" },
       { label: "Data charter", href: "/legal/data/" },
+      { label: "DMCA & takedown", href: "/dmca/" },
+      { label: "Open-source licences", href: "/legal/notices/" },
       { label: "Accessibility statement", href: "/legal/accessibility/" },
     ],
   },
@@ -99,8 +102,8 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenChangelog }) => (
 
       <div className="lq-footer-bottom">
         <span>© {new Date().getFullYear()} Project Lunar Contributors</span>
-        <span>Independent tool. Not affiliated with Discord Inc. or any game publisher.</span>
-        <a href={RELEASE.email}>Contact</a>
+        <span className="lq-footer-disclaimer">{NON_AFFILIATION_NOTICE}</span>
+        <a href={`mailto:${LEGAL_CONTACT_EMAIL}`}>Legal contact</a>
       </div>
     </div>
 

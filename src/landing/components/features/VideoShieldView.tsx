@@ -34,7 +34,7 @@ export const VideoShieldView: React.FC = () => {
             Background video shield
           </div>
           <h3>Keep the tab awake. Keep it honest.</h3>
-          <p>Visibility events are intercepted, audio stays muted, and playback remains at an authentic 1.0× while you use another window.</p>
+          <p>Visibility state is stabilized, audio stays muted, and playback remains at an authentic 1.0× while you use another window.</p>
         </div>
         <div className="lq-live-pill">
           <span className="lq-status-dot" aria-hidden="true" />
@@ -128,7 +128,7 @@ export const VideoShieldView: React.FC = () => {
 
           <div className="lq-signal-list">
             {[
-              ["visibilitychange", shield ? "intercepted" : "native"],
+              ["visibilitychange", shield ? "stabilized" : "native"],
               ["document.hidden", "false"],
               ["visibilityState", "visible"],
               ["playbackRate", "1.0×"],

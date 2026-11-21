@@ -34,18 +34,18 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 - Their inclusion within the Software's catalog is purely for **nominative, descriptive, and technical interoperability purposes** (under 15 U.S.C. § 1115(b)(4)) to identify process targets recognizable by Discord's publicly documented Rich Presence protocol.
 - Such use does not imply any sponsorship, endorsement, joint venture, or affiliation with any trademark holder.
 
-**2.4 DMCA Safe Harbor & Takedown Procedure (17 U.S.C. § 512):** If you are a copyright or trademark owner and believe any asset, identifier, or content within LunarQuest infringes your rights, contact our designated agent at `contact.theraj01@gmail.com`. Disputed content will be expeditiously reviewed and modified or removed within forty-eight (48) hours.
+**2.4 DMCA & Intellectual-Property Takedown Procedure (17 U.S.C. § 512):** If you are a copyright or trademark owner and believe any asset, identifier, or content within LunarQuest infringes your rights, contact our designated agent at `lunarquest.dep8t0@bumpmail.io` (or `contact.theraj01@gmail.com`). The dedicated [DMCA & IP Takedown Policy](/dmca/) describes the information to include. Disputed content will be expeditiously reviewed and modified or removed within forty-eight (48) hours of a valid notice.
 
 ---
 
 ### 3. USER WARRANTIES AND ACCEPTABLE USE POLICY
-**3.1 Legal Capacity & Authority:** User represents and warrants that: (a) User possesses the full legal capacity, competence, and authority to enter into and perform the obligations under this Agreement under the laws of User's jurisdiction; (b) User is at least eighteen (18) years of age or has achieved the age of legal majority in User's jurisdiction; and (c) User's execution and utilization of the Software does not and will not contravene any applicable municipal, state, national, or international statute, ordinance, or regulation.
+**3.1 Age Eligibility & Legal Capacity:** User represents and warrants that: (a) User is at least thirteen (13) years of age, or the minimum age of digital consent in User's jurisdiction if that age is higher; (b) if User is a minor under the law of User's residence, User has obtained verifiable consent from a parent or legal guardian to enter into this Agreement; (c) User possesses the legal capacity and authority to enter into and perform the obligations under this Agreement; and (d) User's execution and utilization of the Software does not and will not contravene any applicable municipal, state, national, or international statute, ordinance, or regulation. The Software is not directed to children under thirteen (13), and Project Lunar does not knowingly permit their use of the Software.
 
 **3.2 Prohibited Conduct:** User covenants, agrees, and warrants that User shall NOT, directly or indirectly, under any circumstance:
 - (i) Utilize the Software for any unlawful, fraudulent, defamatory, malicious, harassing, or tortious purpose;
 - (ii) Deploy, package, or distribute the Software embedded within or alongside malicious payloads, spyware, Trojan horses, rootkits, cryptominers, ransomware, or other hostile code;
 - (iii) Re-brand, distribute, or market the Software under deceptive or misleading representations suggesting official sponsorship, partnership, affiliation, or endorsement by Discord Inc., Riot Games, Sony, Microsoft, or any third-party gaming platform;
-- (iv) Utilize the Software to tamper with, disable, hook, bypass, or circumvent any anti-cheat software (such as Riot Vanguard, Easy Anti-Cheat, BattlEye, Ricochet, VAC), digital rights management (DRM), access controls, or payment mechanisms;
+- (iv) Utilize the Software to tamper with, disable, hook, or circumvent any anti-cheat software (such as Riot Vanguard, Easy Anti-Cheat, BattlEye, Ricochet, VAC), digital rights management (DRM), access controls, or payment mechanisms;
 - (v) Inject code, hook memory, patch binaries, or intercept network traffic belonging to Discord Inc., Riot Games, any digital storefront, or any third-party game publisher;
 - (vi) Harvest, extract, capture, intercept, or log any third-party authentication credentials, Discord user tokens, bot tokens, passwords, session cookies, or private communications;
 - (vii) Attempt to interfere with, disrupt, overload, or degrade third-party remote networks, servers, or cloud infrastructure using the Software;
@@ -59,18 +59,20 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 
 ---
 
-### 4. THIRD-PARTY PLATFORM COMPLIANCE & BAN IMMUNITY DISCLAIMER
-**4.1 Third-Party Terms of Service:** User explicitly acknowledges and agrees that third-party platforms (including without limitation Discord Inc., Riot Games, digital storefronts, and game publishers) enforce independent, proprietary Terms of Service, Acceptable Use Policies, Developer Rules, and automated fraud-detection systems governing user accounts and promotional campaigns ("Quests").
+### 4. USER RESPONSIBILITY, THIRD-PARTY TERMS OF SERVICE COMPLIANCE & ASSUMPTION OF RISK
+**4.1 Sole Responsibility for Third-Party ToS Compliance:** User is solely and exclusively responsible for determining whether any use of the Software complies with the terms, rules, developer policies, community guidelines, and acceptable-use policies of every third-party platform, game publisher, and service that User uses or interacts with, including Discord Inc. Project Lunar does not encourage, induce, or authorise any breach of those terms.
 
-**4.2 Independent Verification Obligation:** User assumes the affirmative and unalterable obligation to independently review, assess, and comply with all third-party rules, contractual obligations, and platform terms governing any external account possessed by User. If using presence simulation tools is restricted or prohibited under any third-party agreement, User is contractually prohibited by Project Lunar from utilizing the Software in that context.
+**4.2 Third-Party Terms of Service:** User explicitly acknowledges and agrees that third-party platforms (including without limitation Discord Inc., Riot Games, digital storefronts, and game publishers) enforce independent, proprietary Terms of Service, Acceptable Use Policies, Developer Rules, and automated fraud-detection systems governing user accounts and promotional campaigns ("Quests").
 
-**4.3 Voluntary Assumption of Risk & Zero Ban Immunity:** User acknowledges and knowingly assumes all foreseeable and unforeseeable risks arising out of or relating to the utilization of the Software, including without limitation:
+**4.3 Independent Verification Obligation:** User assumes the affirmative and unalterable obligation to independently review, assess, and comply with all third-party rules, contractual obligations, and platform terms governing any external account possessed by User. If using presence simulation tools is restricted or prohibited under any third-party agreement, User is contractually prohibited by Project Lunar from utilizing the Software in that context.
+
+**4.4 Voluntary Assumption of Risk & No Guarantee of Account Standing:** User acknowledges and knowingly assumes all foreseeable and unforeseeable risks arising out of or relating to the utilization of the Software, including without limitation:
 - (a) Administrative actions taken by third-party platforms, including warnings, temporary suspensions, rate-limiting, forfeitures of virtual rewards, badges, Orbs, or promotional perks, and permanent account terminations;
 - (b) Functional anomalies, socket connection terminations, or local operating system process crashes;
 - (c) Variations in third-party API specifications, schema alterations, or deprecation of local inter-process communication protocols;
 - (d) Discrepancies between simulated LARP presence and actual server-side account MMR or match history.
 
-**PROJECT LUNAR, ITS FOUNDERS, MAINTAINERS, CONTRIBUTORS, AND AFFILIATES SHALL INCUR NO LIABILITY WHATSOEVER FOR ANY CONSEQUENCE, DISCIPLINARY SANCTION, BAN, LOSS OF REWARDS, OR INCONVENIENCE SUFFERED BY USER IN RELATION TO ANY THIRD-PARTY PLATFORM ACCOUNT OR SERVICE.**
+**NO GUARANTEE OF ACCOUNT STANDING.** Project Lunar does not guarantee that any third-party account will remain in good standing, will not be audited, flagged, rate-limited, suspended, restricted, or terminated, or will retain any reward, badge, virtual item, or promotional benefit. **PROJECT LUNAR, ITS FOUNDERS, MAINTAINERS, CONTRIBUTORS, AND AFFILIATES SHALL INCUR NO LIABILITY WHATSOEVER FOR ANY CONSEQUENCE, DISCIPLINARY SANCTION, BAN, LOSS OF REWARDS, OR INCONVENIENCE SUFFERED BY USER IN RELATION TO ANY THIRD-PARTY PLATFORM ACCOUNT OR SERVICE.**
 
 ---
 
@@ -123,7 +125,7 @@ User agrees to defend, indemnify, and hold harmless Project Lunar, its creators,
 - (b) User's breach or alleged breach of any term, warranty, covenant, or representation set forth in this Agreement, the EULA, or the Privacy Policy;
 - (c) User's violation of any municipal, state, national, or international statute, treaty, or administrative rule;
 - (d) User's infringement, misappropriation, or violation of any intellectual property, proprietary, privacy, or contractual right of any third-party individual or entity;
-- (e) Any dispute, investigation, litigation, or administrative sanction instituted by a third-party platform (such as Discord Inc., Riot Games, Sony, Microsoft, or a game publisher) or governmental regulatory agency concerning User's external account, presence spoofing, or use of the Software.
+- (e) Any dispute, investigation, litigation, or administrative sanction instituted by a third-party platform (such as Discord Inc., Riot Games, Sony, Microsoft, or a game publisher) or governmental regulatory agency concerning User's external account, presence simulation misuse, or use of the Software.
 
 ---
 
@@ -159,4 +161,4 @@ User agrees to defend, indemnify, and hold harmless Project Lunar, its creators,
 **11.5 Revisions and Modifications:** Project Lunar reserves the right to amend, revise, update, or replace this Agreement periodically by committing revised terms to the official project repository. User's continued execution, installation, or use of the Software subsequent to the posting of updated Terms constitutes affirmative and binding acceptance of the revised Terms.
 
 ---
-*Questions, legal notices, or inquiries regarding these Terms of Service may be directed to: `contact.theraj01@gmail.com`.*
+*Questions, legal notices, or inquiries regarding these Terms of Service may be directed to: `lunarquest.dep8t0@bumpmail.io` (backup: `contact.theraj01@gmail.com`).*

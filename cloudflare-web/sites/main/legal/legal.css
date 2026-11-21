@@ -503,6 +503,13 @@ input {
   text-transform: uppercase;
 }
 
+.legal-footer .legal-disclaimer {
+  max-width: 720px;
+  line-height: 1.7;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
 .legal-footer div {
   display: flex;
   flex-wrap: wrap;

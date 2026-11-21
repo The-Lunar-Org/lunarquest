@@ -6,6 +6,7 @@ import {
   getErasureToken,
   setLeaderboardOptIn,
 } from "../lib/telemetry";
+import { invoke } from "@tauri-apps/api/core";
 import { Button } from "./ui/Button";
 
 interface ErasurePanelProps {
@@ -46,6 +47,24 @@ export const ErasurePanel: React.FC<ErasurePanelProps> = ({ onErased, className 
       setStatusTone(result.success ? "success" : "error");
       if (result.success) {
         setLeaderboardOptIn(false);
+        // Clear mirrored identifiers from the native settings store as well, so the next launch
+        // cannot silently re-associate the device with the erased record.
+        try {
+          const current = await invoke<Record<string, unknown>>("get_app_settings");
+          if (current) {
+            await invoke("save_app_settings", {
+              settings: {
+                ...current,
+                deviceId: null,
+                erasureToken: null,
+                machineUsername: null,
+                leaderboardOptIn: false,
+              },
+            });
+          }
+        } catch {
+          // The edge record is already erased; local cleanup is best-effort.
+        }
         setDeviceId(getDeviceId());
         setErasureToken(getErasureToken());
         onErased?.();
@@ -121,10 +140,10 @@ export const ErasurePanel: React.FC<ErasurePanelProps> = ({ onErased, className 
           icon={<Trash2 className="h-3.5 w-3.5" />}
           onClick={() => void handleErase()}
         >
-          {busy ? "Erasing…" : "Erase My Public Record Now"}
+          {busy ? "Deleting…" : "Delete All Cloud & Local Data"}
         </Button>
         <span className="text-[9.5px] leading-4 text-[var(--text-tertiary)]">
-          One click. No copy-paste or support ticket required.
+          Erases every per-user edge row and local privacy identifiers. No support ticket required.
         </span>
       </div>
 

@@ -42,7 +42,7 @@ const PRESETS: LarpPreset[] = [
     platform: "xbox",
     details: "Exploring Vice City",
     state: "Chapter 1 · Jason & Lucia",
-    badge: "Xbox",
+    badge: "Console Series",
   },
   {
     id: "730",
@@ -99,14 +99,14 @@ export const DirectIpcView: React.FC = () => {
   const handlePlatformChange = (p: ConsolePlatform) => {
     setPlatform(p);
     if (p === "ps5") setBadge("PS5");
-    else if (p === "xbox") setBadge("Xbox");
+    else if (p === "xbox") setBadge("Console Series");
     else if (selectedPreset.isValorant) setBadge("Radiant #1");
     else setBadge("PC");
   };
 
   const headerLabel = useMemo(() => {
     if (platform === "ps5") return "PLAYING ON PS5";
-    if (platform === "xbox") return "PLAYING ON XBOX";
+    if (platform === "xbox") return "PLAYING ON CONSOLE";
     return "PLAYING A GAME";
   }, [platform]);
 
@@ -150,7 +150,7 @@ export const DirectIpcView: React.FC = () => {
               onClick={() => handlePlatformChange("ps5")}
             >
               <HandheldIcon className="h-3.5 w-3.5" />
-              <span>PlayStation 5</span>
+              <span>Console 5</span>
             </button>
             <button
               type="button"
@@ -159,7 +159,7 @@ export const DirectIpcView: React.FC = () => {
               onClick={() => handlePlatformChange("xbox")}
             >
               <ConsoleIcon className="h-3.5 w-3.5" />
-              <span>Xbox Series X|S</span>
+              <span>Console Series</span>
             </button>
           </div>
 

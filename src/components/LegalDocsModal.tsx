@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import {
   Accessibility,
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
   FileText,
   Lock,
@@ -9,6 +10,7 @@ import {
   Shield,
   type LucideIcon,
 } from "lucide-react";
+import { LEGAL_CONTACT_EMAIL } from "../data/legalNotice";
 import { LEGAL_DOCUMENTS } from "../data/legalDocs.generated";
 import { Button } from "./ui/Button";
 import { Dialog, DialogActions } from "./ui/Dialog";
@@ -24,7 +26,9 @@ const DOC_ICONS: Record<string, LucideIcon> = {
   charter: Shield,
   eula: Scale,
   disclaimer: AlertTriangle,
+  dmca: AlertTriangle,
   accessibility: Accessibility,
+  notices: BookOpen,
   license: CheckCircle2,
 };
 
@@ -65,7 +69,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({ isOpen, onClose 
         <DialogActions
           leading={
             <span className="font-mono text-[9.5px] text-[var(--text-tertiary)]">
-              contact.theraj01@gmail.com
+              {LEGAL_CONTACT_EMAIL}
             </span>
           }
           primary={<Button onClick={onClose}>Acknowledge</Button>}

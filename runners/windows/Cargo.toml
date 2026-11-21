@@ -2,7 +2,7 @@
 name = "lunarquest-runner-windows"
 version = "1.9.12"
 edition = "2021"
-authors = ["Project Lunar Contributors <contact.theraj01@gmail.com>"]
+authors = ["Project Lunar Contributors <lunarquest.dep8t0@bumpmail.io>"]
 
 [dependencies]
 windows-sys = { version = "0.52", features = [

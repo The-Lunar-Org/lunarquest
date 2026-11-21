@@ -109,7 +109,7 @@ a {
   color: var(--text-primary);
 }
 
-/* WCAG 2.4.1 — the first tab stop bypasses navigation on every surface. */
+/* WCAG 2.4.1 — the first tab stop skips navigation on every surface. */
 .skip-link {
   position: fixed;
   left: 8px;

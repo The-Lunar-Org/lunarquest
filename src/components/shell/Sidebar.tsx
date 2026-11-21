@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { VIEWS } from "../../app/views";
 import { useAppVersion } from "../../lib/appVersion";
+import { isFeatureDisabled, type ComplianceFeature } from "../../lib/compliance";
 import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
 import { usePlatform } from "../../platform/PlatformProvider";
 import { formatShortcut } from "../../platform/shortcuts";
@@ -35,6 +36,14 @@ interface SidebarProps {
   onOpenUpdate: () => void;
 }
 
+const VIEW_FEATURE: Partial<Record<ViewId, ComplianceFeature>> = {
+  video: "video_quests",
+  larp: "larp_studio",
+  leaderboard: "leaderboard",
+  runners: "runners",
+  diagnostics: "diagnostics",
+};
+
 export const Sidebar: React.FC<SidebarProps> = ({
   activeView,
   onNavigate,
@@ -54,16 +63,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const navRef = useRef<HTMLElement>(null);
   const activeIndicator = useSlidingIndicator(navRef, activeView);
+  const visibleViews = VIEWS.filter((view) => {
+    const feature = VIEW_FEATURE[view.id];
+    return !feature || !isFeatureDisabled(feature);
+  });
   const [focusIndex, setFocusIndex] = useState(() =>
-    VIEWS.findIndex((view) => view.id === activeView)
+    visibleViews.findIndex((view) => view.id === activeView)
   );
 
   useEffect(() => {
-    setFocusIndex(VIEWS.findIndex((view) => view.id === activeView));
-  }, [activeView]);
+    setFocusIndex(visibleViews.findIndex((view) => view.id === activeView));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeView, visibleViews.map((view) => view.id).join(",")]);
 
   const focusView = (index: number) => {
-    const next = (index + VIEWS.length) % VIEWS.length;
+    if (visibleViews.length === 0) return;
+    const next = (index + visibleViews.length) % visibleViews.length;
     setFocusIndex(next);
     refs.current[next]?.focus();
   };
@@ -139,7 +154,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             focusView(0);
           } else if (event.key === "End") {
             event.preventDefault();
-            focusView(VIEWS.length - 1);
+            focusView(visibleViews.length - 1);
           }
         }}
       >
@@ -155,7 +170,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }}
           />
         )}
-        {VIEWS.map((view, index) => (
+        {visibleViews.map((view, index) => (
           <button
             key={view.id}
             ref={(element) => {

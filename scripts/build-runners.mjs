@@ -3,6 +3,7 @@ import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { releaseEnv } from "./remap-paths.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,10 +20,13 @@ import os from "node:os";
 const homeDir = os.homedir();
 const defaultCargoBin = path.join(homeDir, ".cargo", "bin");
 const rustupBin = path.join(homeDir, ".rustup", "toolchains", "stable-aarch64-apple-darwin", "bin");
-const env = {
-  ...process.env,
-  PATH: `${rustupBin}:${defaultCargoBin}:${process.env.PATH || ""}`,
-};
+const env = releaseEnv(
+  {
+    ...process.env,
+    PATH: `${rustupBin}:${defaultCargoBin}:${process.env.PATH || ""}`,
+  },
+  rootDir
+);
 
 console.log("[LunarQuest] 1/3: Building macOS Game Runner (ARM64)...");
 const runnerMacosDir = path.join(rootDir, "runners", "macos");

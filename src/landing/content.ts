@@ -18,7 +18,7 @@ export const RELEASE = {
   linuxRpm: `${RELEASE_BASE_URL}/LunarQuest-${INSTALLER_VERSION}-1.x86_64.rpm`,
   releasePage: "/downloads/",
   support: "https://ko-fi.com/1tslunar",
-  email: "mailto:contact.theraj01@gmail.com",
+  email: "mailto:lunarquest.dep8t0@bumpmail.io",
 } as const;
 
 export const LEADERBOARD_URL = "https://lunarquest-leaderboard.pages.dev";
@@ -85,7 +85,7 @@ const RAW_QUESTS: RawQuest[] = [
     name: "World of Warcraft: Forever",
     category: "MMORPG / Blizzard",
     reward: "700 Orbs",
-    iconUrl: "https://cdn.discordapp.com/app-icons/1553234742529364018/2545836bb433906f74f1fa5785a1342e.png",
+    iconUrl: "",
     iconHash: "2545836bb433906f74f1fa5785a1342e",
     executableOptions: {
       macos: ["_forever_/world of warcraft.app"],
@@ -98,7 +98,7 @@ const RAW_QUESTS: RawQuest[] = [
     name: "Delta Force",
     category: "Tactical Shooter / Team Jade",
     reward: "700 Orbs",
-    iconUrl: "https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.png",
+    iconUrl: "",
     iconHash: "4bdf24b519467ca45422f7337d093ea1",
     executableOptions: {
       macos: [],
@@ -111,7 +111,7 @@ const RAW_QUESTS: RawQuest[] = [
     name: "Asphalt Legends",
     category: "Racing / Gameloft",
     reward: "700 Orbs",
-    iconUrl: "https://cdn.discordapp.com/app-icons/1124351901702570034/5ef6801f10b038424d2541b89463df2f.png",
+    iconUrl: "",
     iconHash: "5ef6801f10b038424d2541b89463df2f",
     executableOptions: {
       macos: [],
@@ -124,7 +124,7 @@ const RAW_QUESTS: RawQuest[] = [
     name: "Illegal Soccer on Roblox",
     category: "Metaverse / Roblox Corp",
     reward: "700 Orbs",
-    iconUrl: "https://cdn.discordapp.com/app-icons/363445589247131668/f2b60e350a2097289b3b0b877495e55f.png",
+    iconUrl: "",
     iconHash: "f2b60e350a2097289b3b0b877495e55f",
     executableOptions: {
       macos: ["roblox.app"],
@@ -137,7 +137,7 @@ const RAW_QUESTS: RawQuest[] = [
     name: "ARKNIGHTS: ENDFIELD",
     category: "3D RPG / Gryphline",
     reward: "700 Orbs",
-    iconUrl: "https://cdn.discordapp.com/app-icons/1461154307171811401/a1c43f46f274856e6fb9edc8afda149d.png",
+    iconUrl: "",
     iconHash: "a1c43f46f274856e6fb9edc8afda149d",
     executableOptions: {
       macos: [],
@@ -150,7 +150,7 @@ const RAW_QUESTS: RawQuest[] = [
     name: "MapleStory Classic World",
     category: "MMORPG / Nexon America",
     reward: "700 Orbs",
-    iconUrl: "https://cdn.discordapp.com/app-icons/1565580212664795249/fe17ff11b4cb337c3d03185ac8cdd997.png",
+    iconUrl: "",
     iconHash: "fe17ff11b4cb337c3d03185ac8cdd997",
     executableOptions: {
       macos: ["maplestory classic world.app"],
@@ -163,7 +163,7 @@ const RAW_QUESTS: RawQuest[] = [
     name: "Where Winds Meet",
     category: "Open World Wuxia",
     reward: "700 Orbs",
-    iconUrl: "https://cdn.discordapp.com/app-icons/1437509662303059998/54b48542501564ce5e9837f7fa3171a5.png",
+    iconUrl: "",
     iconHash: "54b48542501564ce5e9837f7fa3171a5",
     executableOptions: {
       macos: [],
@@ -371,7 +371,7 @@ export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
     title: "Console Presence Consent & Explicit Platform Disclosure",
     date: "November 21, 2026",
     summary:
-      "PlayStation, Xbox, and PS4 presets require an explicit one-time Console Presence Disclosure before broadcast, with the platform name and crest on the live card.",
+      "Console 5, Console Series, and Console 4 presets require an explicit one-time Console Presence Disclosure before broadcast, with a neutral console label on the live card.",
     highlights: [
       { type: "legal", description: "Console presets stay locked until the user accepts the console presence disclosure." },
       { type: "feat", description: "The consent gate is enforced in the broadcast path, including saved profiles and simulation updates." },
@@ -398,7 +398,7 @@ export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
     summary:
       "Discord-style console presence headers and compact playtime in LARP Studio, onboarding acceptance decoupled from app versions, one consolidated update center, restored macOS Win32 runner emulation, and rebuilt quest lifecycle and artwork.",
     highlights: [
-      { type: "feat", description: "LARP Studio renders Playing on PlayStation, Xbox, or PC headers with compact console playtime." },
+      { type: "feat", description: "LARP Studio renders a Playing on Console or PC header with compact console playtime." },
       { type: "ui", description: "Console logos move into the presence header and are no longer duplicated as corner badges." },
       { type: "fix", description: "Onboarding is keyed to a static policy version and never reopens after an app update." },
       { type: "ui", description: "The duplicate Settings update panel is removed in favor of one signed update modal." },

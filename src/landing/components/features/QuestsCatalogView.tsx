@@ -51,7 +51,7 @@ export const QuestsCatalogView: React.FC = () => {
         <div className="space-y-3">
           <div className="relative overflow-hidden rounded-[8px] border border-[rgba(255,255,255,0.08)] bg-[#0A0A0A]">
             <img
-              src="/preview/quests-catalog.webp"
+              src="/preview/quests-catalog.svg"
               alt={`LunarQuest v${INSTALLER_VERSION} Active Quests Catalog`}
               className="h-auto w-full object-cover"
               loading="lazy"

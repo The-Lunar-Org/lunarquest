@@ -7,12 +7,12 @@
 **Cross-Platform Discord Quest Companion**  
 *Native Tauri 2 · Rust · React 19 · macOS · Windows · Linux*
 
-[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-white?style=flat-square&logo=apple&logoColor=white)](https://github.com/topics/cross-platform)
-[![Stack](https://img.shields.io/badge/Stack-Tauri%202%20%2B%20Rust%20%2B%20React%2019-white?style=flat-square&logo=tauri&logoColor=black)](https://tauri.app)
+[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-white?style=flat-square)](https://github.com/topics/cross-platform)
+[![Stack](https://img.shields.io/badge/Stack-Tauri%202%20%2B%20Rust%20%2B%20React%2019-white?style=flat-square)](https://tauri.app)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-white?style=flat-square)](#privacy)
 [![License](https://img.shields.io/badge/License-Proprietary-white?style=flat-square)](LICENSE)
 [![Status](https://img.shields.io/badge/Release-v1.9.12-white?style=flat-square)](#)
-[![Runners](https://img.shields.io/badge/Runners-Active-white?style=flat-square&logo=cloudflare&logoColor=white)](#)
+[![Runners](https://img.shields.io/badge/Runners-Active-white?style=flat-square)](#)
 
 </div>
 
@@ -61,7 +61,7 @@ View the full timeline from origin to current release in [CHANGELOG.md](CHANGELO
 | **Multi-Executable Engine** | Inspect & select any platform binary or launcher target with cross-platform fallback |
 | **Custom Game Support** | Add any Discord Application ID and executable with one click |
 | **Zero Credentials** | Never asks for tokens, passwords, or any Discord account access |
-| **Zero Telemetry** | Fully local — no analytics, no crash reporting, no external calls except the Discord IPC socket |
+| **Zero Analytics** | No analytics or crash reporting. Optional leaderboard is opt-in; a minimal identifier-free compliance check keeps rights-holder removals current. |
 | **Cross-Platform** | Native `.app` bundle construction on macOS, Win32 GUI on Windows, static ELF on Linux |
 
 ---
@@ -133,6 +133,15 @@ LunarQuest ships with 46+ verified Quest games out of the box, with instant sear
 
 ---
 
+## Compliance & Release Hygiene
+
+- **Signed kill-switch** — Admin-controlled `blocked_app_ids` and `disabled_features` are published as a signed ECDSA P-256 manifest at `/api/v2/compliance`; desktop clients apply it within minutes without a rebuild. Configure the secret with `wrangler pages secret put COMPLIANCE_PRIVATE_KEY`; the pinned public key lives in `src/lib/compliance.ts`. Rotate both halves with `node scripts/generate-compliance-key.mjs`.
+- **Licence audit** — `pnpm licenses:audit` regenerates `THIRD_PARTY_NOTICES.txt` and fails on GPL/AGPL/LGPL/SSPL contamination.
+- **Binary path scrub** — `.cargo/config.toml` and the release scripts apply `--remap-path-prefix`, so personal build paths never reach release binaries or panic strings.
+- **Privacy controls** — Settings → Privacy & Data exposes JSON export and authenticated cloud + local erasure.
+
+---
+
 ## Architecture
 
 ```
@@ -161,10 +170,12 @@ LunarQuest
 LunarQuest is built with a **zero-surveillance guarantee**:
 
 - No Discord tokens or credentials ever read, captured, or stored
-- No tracking cookies, analytics SDKs, or background telemetry by default
-- No background services or auto-updates phoning home
-- All IPC activity stays 100% on your local machine
-- Runs entirely offline by default (Community Leaderboard participation is strictly opt-in under GDPR Art. 6(1)(a))
+- No tracking cookies, analytics SDKs, advertising identifiers, or background telemetry
+- No Discord tokens, cookies, messages, or account storage are read
+- All IPC activity stays on your local machine
+- Leaderboard participation is strictly opt-in and off on a fresh install (GDPR Art. 6(1)(a))
+- Update checks and the signed rights-holder compliance manifest send no personal identifiers
+- Settings → Privacy & Data provides one-click JSON export and authenticated cloud + local erasure
 
 Full policy: [PRIVACY_POLICY.md](docs/legal/PRIVACY_POLICY.md) | [Data Collection Charter](docs/legal/LEGAL_DATA_COLLECTION_CHARTER.md)
 
@@ -176,17 +187,20 @@ Full policy: [PRIVACY_POLICY.md](docs/legal/PRIVACY_POLICY.md) | [Data Collectio
 - [Privacy Policy](docs/legal/PRIVACY_POLICY.md)
 - [End-User License Agreement](docs/legal/EULA.md)
 - [Disclaimer & Non-Affiliation Notice](docs/legal/DISCLAIMER.md)
+- [DMCA & IP Takedown Policy](docs/legal/DMCA_POLICY.md)
+- [Open-Source Licences](docs/legal/OPEN_SOURCE_NOTICES.md)
+- [Third-Party Notices](THIRD_PARTY_NOTICES.txt)
 
-> **Non-Affiliation Notice:** LunarQuest is an **independent tool** and is in no way affiliated with, sponsored by, or endorsed by Discord Inc., Microsoft Corporation (Xbox), Sony Interactive Entertainment (PlayStation), Valve Corporation, Riot Games Inc., Take-Two Interactive / Rockstar Games, or any game developer or publisher. All trademarks belong to their respective owners.
+> **Non-Affiliation Notice:** LunarQuest is an independent, unofficial utility and is not affiliated with, endorsed by, sponsored by, or connected to Discord Inc., Valve Corporation, Riot Games, Sony Interactive Entertainment, Rockstar Games, or any listed game publisher. All trademarks, service marks, and game titles belong to their respective owners.
 >
-> **Brand & Artwork Notice:** The LunarQuest geometric mark (hex-frame, waxing crescent, and guiding star) and user interface styling are original creations of Project Lunar Contributors. All third-party game names, console badges, and brand assets referenced within LARP Studio and the detectable games catalog are the intellectual property of their respective owners, used solely under statutory nominative fair use (15 U.S.C. § 1115(b)(4)) for technical compatibility and descriptive identification. Inquiries: `contact.theraj01@gmail.com`.
+> **Brand & Artwork Notice:** The LunarQuest geometric mark and user-interface styling are original creations of Project Lunar Contributors. The repository bundles no third-party logos, console badges, game cover art, or publisher artwork. Game titles and application IDs appear only for nominative technical identification. Rights-holder requests are handled through the [DMCA & IP Takedown Policy](docs/legal/DMCA_POLICY.md) and the signed remote compliance kill-switch.
 
 ---
 
 ## Contact & Support
 
 For licensing inquiries, bug reports, and support:  
- **Email:** [contact.theraj01@gmail.com](mailto:contact.theraj01@gmail.com)
+- **Email:** [lunarquest.dep8t0@bumpmail.io](mailto:lunarquest.dep8t0@bumpmail.io) (backup: [contact.theraj01@gmail.com](mailto:contact.theraj01@gmail.com))
 
 ---
 

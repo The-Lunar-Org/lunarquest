@@ -35,6 +35,7 @@ import {
   checkUsernameAvailability,
 } from "../../lib/telemetry";
 import { toErrorMessage } from "../../lib/errors";
+import { LEGAL_CONTACT_EMAIL, NON_AFFILIATION_NOTICE } from "../../data/legalNotice";
 import { formatDuration } from "../../lib/games";
 import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
 import { usePlatform } from "../../platform/PlatformProvider";
@@ -42,6 +43,7 @@ import type { OSProfile, ThemePreference } from "../../platform/types";
 import type { AppSettings, CatalogImportReport } from "../../types";
 import { questAudio } from "../../utils/audioChime";
 import { ErasurePanel } from "../ErasurePanel";
+import { fetchMyCloudRecord } from "../../lib/leaderboardApi";
 import { Button } from "../ui/Button";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Input } from "../ui/Input";
@@ -74,7 +76,7 @@ const SECTIONS: Array<{
 }> = [
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "general", label: "General", icon: SlidersHorizontal },
-  { id: "privacy", label: "Privacy", icon: Shield },
+  { id: "privacy", label: "Privacy & Data", icon: Shield },
   { id: "advanced", label: "Advanced", icon: Globe },
   { id: "about", label: "About", icon: Info },
 ];
@@ -440,6 +442,29 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     runAdvanced("diagnostics", async () => {
       const path = await invoke<string>("export_diagnostics_bundle");
       return `Diagnostics saved to ${path}`;
+    });
+
+  const exportMyData = () =>
+    runAdvanced("export-my-data", async () => {
+      const [settingsSnapshot, userState] = await Promise.all([
+        invoke<Record<string, unknown>>("get_app_settings"),
+        invoke<Record<string, unknown>>("get_user_state"),
+      ]);
+      // The cloud record is fetched only when the user opted in. Erasure identifiers remain local.
+      const cloud = isLeaderboardOptedIn()
+        ? await fetchMyCloudRecord().catch(() => null)
+        : null;
+      const payload = {
+        schemaVersion: 1,
+        exportedAt: new Date().toISOString(),
+        application: "LunarQuest",
+        local: {
+          settings: settingsSnapshot,
+          userState,
+        },
+        cloudRecord: cloud,
+      };
+      return `Personal data saved to ${await invoke<string>("export_personal_data", { payload })}`;
     });
 
   const toggleAudio = (enabled: boolean) => {
@@ -911,7 +936,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           {section === "privacy" && (
             <div className="space-y-6">
               <header>
-                <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Privacy</h3>
+                <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Privacy &amp; Data</h3>
                 <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
                   LunarQuest keeps quest presence local. Only the optional community leaderboard uses network telemetry.
                 </p>
@@ -978,6 +1003,27 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     </span>
                   )}
                 </div>
+              </div>
+
+              <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5 space-y-2.5">
+                <div className="text-[11px] font-medium text-[var(--text-primary)]">Your data, in your hands</div>
+                <p className="text-[10px] leading-5 text-[var(--text-secondary)]">
+                  Export a portable JSON copy of your local settings, library, ledger, and any opted-in
+                  cloud record. Nothing is uploaded to Project Lunar.
+                </p>
+                <Button
+                  compact
+                  icon={<Download className="h-3.5 w-3.5" />}
+                  disabled={busyAction !== null}
+                  onClick={() => void exportMyData()}
+                >
+                  {busyAction === "export-my-data" ? "Preparing export…" : "Export My Data (JSON)"}
+                </Button>
+                {(advancedStatus || settingsError) && (
+                  <p role="status" className={`break-words text-[9.5px] leading-4 ${settingsError ? "text-[var(--warning)]" : "text-[var(--success)]"}`}>
+                    {settingsError || advancedStatus}
+                  </p>
+                )}
               </div>
 
               <ErasurePanel onErased={() => setTelemetryEnabled(false)} />
@@ -1252,8 +1298,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               </div>
 
               <p className="text-[10px] leading-5 text-[var(--text-tertiary)]">
-                LunarQuest is not affiliated with Discord Inc., game publishers, or platform vendors. All trademarks
-                remain the property of their respective owners.
+                {NON_AFFILIATION_NOTICE}
+              </p>
+              <p className="text-[10px] leading-5 text-[var(--text-tertiary)]">
+                Legal contact: <a className="underline underline-offset-2" href={`mailto:${LEGAL_CONTACT_EMAIL}`}>{LEGAL_CONTACT_EMAIL}</a>
               </p>
             </div>
           )}

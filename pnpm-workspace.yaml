@@ -1,2 +1,5 @@
+packages:
+  - cloudflare-web/apps/*
+
 allowBuilds:
   esbuild: true

@@ -135,6 +135,8 @@ run("scp", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=12", tarball, `${HOST}:
 const linuxBuildScript = `#!/usr/bin/env bash
 set -euo pipefail
 export PATH="$HOME/.cargo/bin:$HOME/.local/share/pnpm:$HOME/.npm-global/bin:$PATH"
+# Never compile the builder's personal home path into release artifacts.
+export RUSTFLAGS="--remap-path-prefix=$HOME=/build/project \${RUSTFLAGS:-}"
 
 echo "[remote] distro: $(. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME" || echo unknown)"
 echo "[remote] extracting source"
@@ -178,6 +180,7 @@ echo "[remote] linux build complete"
 const windowsBuildScript = `@echo off
 setlocal
 echo [remote] native Windows bundle build
+set "RUSTFLAGS=--remap-path-prefix=%USERPROFILE%=C:/build/project %RUSTFLAGS%"
 if not exist "%TEMP%\\lq-win" mkdir "%TEMP%\\lq-win"
 tar -xzf "%USERPROFILE%\\lq-src-${head}.tar.gz" -C "%TEMP%\\lq-win"
 cd /d "%TEMP%\\lq-win\\lunarquest"

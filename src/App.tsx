@@ -12,6 +12,7 @@ import {
   Scale,
   Search,
   Settings2,
+  Shield,
   Sparkles,
   Square,
   Sun,
@@ -108,6 +109,7 @@ import {
 } from "./lib/activeQuests";
 import { resolveGameIcon } from "./lib/icons";
 import { recordLocalCompletion } from "./lib/ledger";
+import { initializeCompliance, isAppBlocked, isFeatureDisabled, useCompliance } from "./lib/compliance";
 
 // 15-minute quest + 2m30s buffer for Discord's batched heartbeat (the first tick can take ~90s).
 const DEFAULT_QUEST_DURATION_SECONDS = 15 * 60; // 15:00 exact standard quest length
@@ -231,6 +233,7 @@ export const App: React.FC = () => {
   const catalogLoadingRef = useRef(false);
   const catalogBootstrapRef = useRef(false);
   const [activeGames, setActiveGames] = useState<ActiveGameRecord[]>([]);
+  const compliance = useCompliance();
   const [ipcStatus, setIpcStatus] = useState<DiscordIpcStatus | null>(null);
   const [systemInfo, setSystemInfo] = useState<SystemDiagnosticInfo | null>(null);
 
@@ -351,14 +354,36 @@ export const App: React.FC = () => {
     });
   }, [activeQuests, games, setCompletionStore, showToast]);
 
+  const viewFeature = (view: ViewId): Parameters<typeof isFeatureDisabled>[0] | null => {
+    if (view === "video") return "video_quests";
+    if (view === "larp") return "larp_studio";
+    if (view === "leaderboard") return "leaderboard";
+    if (view === "runners") return "runners";
+    if (view === "diagnostics") return "diagnostics";
+    return null;
+  };
+
   const navigate = useCallback((view: ViewId) => {
+    const feature = viewFeature(view);
+    if (feature && isFeatureDisabled(feature)) {
+      showToast("That module is unavailable under the current compliance manifest.", "info");
+      return;
+    }
     setActiveView(view);
     try {
       localStorage.setItem(LAST_VIEW_STORAGE_KEY, view);
     } catch {
       // View persistence is best-effort.
     }
-  }, []);
+  }, [showToast]);
+
+  useEffect(() => {
+    const feature = viewFeature(activeView);
+    if (feature && isFeatureDisabled(feature)) {
+      setActiveView("catalog");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeView, compliance.disabledFeatures.join(",")]);
 
   const openSettings = useCallback((section: SettingsSection = "appearance") => {
     setSettingsSection(section);
@@ -511,6 +536,24 @@ export const App: React.FC = () => {
   }, []);
 
   const hostPlatform = normalizePlatform(platform.actualOs);
+
+  // Fetch the signed rights-holder compliance manifest once at startup. It contains public
+  // configuration only; the cached copy keeps a known block enforced while offline.
+  useEffect(() => {
+    void initializeCompliance();
+  }, []);
+
+  const blockedKey = compliance.blockedAppIds.join(",");
+  const visibleGames = useMemo(
+    () => games.filter((game) => !isAppBlocked(game.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [games, blockedKey]
+  );
+  const visibleActiveQuests = useMemo(
+    () => activeQuests.filter((quest) => !isAppBlocked(quest.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeQuests, blockedKey]
+  );
 
   const wrapperClient = clientReport?.clients.find((client) => client.kind === "wrapper") ?? null;
   const wrapperOnly = Boolean(
@@ -789,7 +832,9 @@ export const App: React.FC = () => {
       .catch(() => {
         const localEula = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
         const localTosRisk = localStorage.getItem("lunarquest_tos_risk_accepted_v1") === "true";
-        setIsOnboardingModalOpen(!localEula || !localTosRisk);
+        const localPrivacy = localStorage.getItem("lunarquest_privacy_accepted_v1") === "true";
+        const localAge = localStorage.getItem("lunarquest_age_eligible_v1") === "true";
+        setIsOnboardingModalOpen(!localEula || !localTosRisk || !localPrivacy || !localAge);
       });
 
     // Defer process-table scans and remote feeds until the window has painted.
@@ -881,6 +926,15 @@ export const App: React.FC = () => {
   }, [games, ipcFallback, handleQuestCompleted]);
 
   const handleLaunchGame = async (game: GameEntry, execName: string) => {
+    await initializeCompliance();
+    if (isFeatureDisabled("quest_runner")) {
+      showToast("Quest runner is unavailable under the current compliance manifest.", "error");
+      return;
+    }
+    if (isAppBlocked(game.id)) {
+      showToast(`Compliance notice: "${game.name}" is unavailable at the request of its rights holder.`, "error");
+      return;
+    }
     // Safe Pace Mode permits a single active session; warn before the backend rejects it.
     if (settings.safePace && (activeGames.length > 0 || ipcFallback)) {
       showToast(
@@ -1010,6 +1064,15 @@ export const App: React.FC = () => {
   };
 
   const handleStartIpcFallback = async (game: GameEntry) => {
+    await initializeCompliance();
+    if (isFeatureDisabled("quest_runner")) {
+      showToast("Quest runner is unavailable under the current compliance manifest.", "error");
+      return;
+    }
+    if (isAppBlocked(game.id)) {
+      showToast(`Compliance notice: "${game.name}" is unavailable at the request of its rights holder.`, "error");
+      return;
+    }
     if (settings.safePace && (activeGames.length > 0 || ipcFallback)) {
       showToast(
         "Safe Pace Mode is on: only one game may run at a time. Stop the active session or disable it in Settings → General.",
@@ -1189,6 +1252,16 @@ export const App: React.FC = () => {
   };
 
   const handleStartQueue = async (gamesToRun: GameEntry[]) => {
+    await initializeCompliance();
+    if (isFeatureDisabled("quest_runner")) {
+      showToast("Quest runner is unavailable under the current compliance manifest.", "error");
+      return;
+    }
+    const blocked = gamesToRun.find((game) => isAppBlocked(game.id));
+    if (blocked) {
+      showToast(`Compliance notice: "${blocked.name}" is unavailable at the request of its rights holder.`, "error");
+      return;
+    }
     if (gamesToRun.length === 0 || queueControl.current) return;
 
     // The queue owns the process table: clear anything already running first.
@@ -1421,7 +1494,10 @@ export const App: React.FC = () => {
   };
 
   const commands: AppCommand[] = [
-    ...VIEWS.map((view) => ({
+    ...VIEWS.filter((view) => {
+      const feature = viewFeature(view.id);
+      return !feature || !isFeatureDisabled(feature);
+    }).map((view) => ({
       id: `view-${view.id}`,
       title: `Go to ${view.label}`,
       detail: view.description,
@@ -1487,7 +1563,7 @@ export const App: React.FC = () => {
       group: "Actions",
       icon: Sparkles,
       shortcut: "larpStudio",
-      keywords: ["larp", "rich presence", "spoof", "custom game", "studio"],
+      keywords: ["larp", "rich presence", "simulate", "custom game", "studio"],
       run: () => navigate("larp"),
     },
     {
@@ -1496,7 +1572,7 @@ export const App: React.FC = () => {
       detail: "Launch the LARP Rich Presence Studio composer and broadcast to Discord.",
       group: "Actions",
       icon: Sparkles,
-      keywords: ["start", "larp", "broadcast", "presence", "spoof"],
+      keywords: ["start", "larp", "broadcast", "presence", "simulate"],
       run: () => navigate("larp"),
     },
     {
@@ -1635,8 +1711,8 @@ export const App: React.FC = () => {
       case "catalog":
         return (
           <QuestCatalog
-            games={games}
-            activeQuests={activeQuests}
+            games={visibleGames}
+            activeQuests={visibleActiveQuests}
             onRefreshActiveQuests={() => void handleRefreshActiveQuests()}
             isRefreshingActive={isRefreshingActive}
             onOpenVideoQuests={() => navigate("video")}
@@ -1813,6 +1889,18 @@ export const App: React.FC = () => {
           ) : null
         }
       >
+        {(compliance.notice || compliance.blockedAppIds.length > 0 || compliance.disabledFeatures.length > 0) && (
+          <div className="mb-3 flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-2.5">
+            <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
+            <div className="min-w-0 text-[10px] leading-5 text-[var(--text-secondary)]">
+              <span className="font-medium text-[var(--text-primary)]">Compliance notice: </span>
+              {compliance.notice || "Some titles or modules are temporarily unavailable at the request of a rights holder."}
+              <span className="ml-1 font-mono text-[9px] text-[var(--text-tertiary)]">
+                {compliance.blockedAppIds.length} blocked · {compliance.disabledFeatures.length} disabled
+              </span>
+            </div>
+          </div>
+        )}
         {renderView()}
       </AppShell>
 

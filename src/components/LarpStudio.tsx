@@ -29,6 +29,7 @@ import type {
   LarpProfile,
 } from "../types";
 import { ArenaIcon, ConsoleIcon, HandheldIcon } from "./brand/ConsoleIcons";
+import { isAppBlocked, isFeatureDisabled, useCompliance } from "../lib/compliance";
 import { Button } from "./ui/Button";
 import { Dialog, DialogActions } from "./ui/Dialog";
 import { Popover } from "./ui/Popover";
@@ -206,7 +207,7 @@ export const CURATED_PRESETS: LarpProfile[] = [
     largeImage: "",
     largeText: "Open World Night Drive",
     smallImage: CONSOLE_PLATFORMS.ps5.badgeUrl || "",
-    smallText: "PlayStation 5",
+    smallText: "Console 5",
     timeMode: "backdated",
     backdateHours: 0,
     backdateMinutes: 17,
@@ -233,7 +234,7 @@ export const CURATED_PRESETS: LarpProfile[] = [
     largeImage: "",
     largeText: "Open World Night Drive",
     smallImage: CONSOLE_PLATFORMS.xbox.badgeUrl || "",
-    smallText: "Xbox Series X|S",
+    smallText: "Console Series",
     timeMode: "backdated",
     backdateHours: 0,
     backdateMinutes: 48,
@@ -671,6 +672,9 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     matchStartTime: Date.now(),
   });
 
+  const compliance = useCompliance();
+  const consolePresetsDisabled = isFeatureDisabled("console_presets");
+
   // Valorant live client reader state.
   const [isSyncingValorant, setIsSyncingValorant] = useState(false);
   const [valorantLockfileInfo, setValorantLockfileInfo] = useState<string | null>(null);
@@ -770,8 +774,8 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   const applyPlatform = (platform: LarpPlatform) => {
     const isConsole = platform === "ps5" || platform === "xbox" || platform === "ps4";
     // Console presets carry a hosted brand crest: Discord's local card cannot render a
-    // "Playing on PlayStation" header, so the crest is what marks the platform client-side.
-    const consoleBadgeTexts = new Set(["PlayStation 5", "PlayStation 4", "Xbox Series X|S"]);
+    // "Playing on Console" header, so the label is what marks the platform client-side.
+    const consoleBadgeTexts = new Set(["Console 5", "Console 4", "Console Series"]);
     const consoleBadgeUrls = new Set(
       Object.values(CONSOLE_PLATFORMS)
         .map((conf) => conf.badgeUrl)
@@ -881,7 +885,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     }
   }, [current.timeMode, current.backdateHours, current.backdateMinutes, current.countdownMinutes]);
 
-  // Discord-style presence header: "Playing on PlayStation" / "Playing on Xbox" / "Playing on PC".
+  // Discord-style presence header: "Playing on Console" / "Playing on PC".
   const activityHeaderLabel = useMemo(() => {
     let action = "Playing";
     if (current.activityType === 2) action = "Listening to";
@@ -893,7 +897,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
       // Plain Discord activity header for PC presets.
       return action;
     }
-    return `${action} on ${platformLabel || "PlayStation"}`;
+    return `${action} on ${platformLabel || "Console"}`;
   }, [current.activityType, currentPlatform]);
 
   // Helper to construct and send the presence frame to Discord IPC
@@ -1007,6 +1011,22 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
 
   // Broadcast LARP to Discord via the Rust IPC engine.
   const handleBroadcast = async () => {
+    if (isFeatureDisabled("larp_studio")) {
+      showToast("LARP Studio is unavailable under the current compliance manifest.", "error");
+      return;
+    }
+    if (isAppBlocked(current.appId)) {
+      showToast("This game title is unavailable at the request of its rights holder.", "error");
+      return;
+    }
+    if (consolePresetsDisabled && currentPlatform !== "desktop") {
+      showToast("Console presets are unavailable under the current compliance manifest.", "error");
+      return;
+    }
+    if (current.dualMode && isFeatureDisabled("quest_runner")) {
+      showToast("The native quest runner is unavailable under the current compliance manifest.", "error");
+      return;
+    }
     if (currentPlatform !== "desktop" && !consoleConsent) {
       openConsoleConsent();
       showToast("Accept the console presence disclosure to broadcast this preset.", "info");
@@ -1466,7 +1486,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                       setIsSearchOpen(true);
                     }
                   }}
-                  placeholder="Search GTA VI, Valorant, Half-Life 3, or any game..."
+                  placeholder="Search any game or type a custom title..."
                   className="h-[var(--control-height)] min-w-0 flex-1 border-0 bg-transparent font-mono text-[12px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-tertiary)]"
                   aria-label="Search games or type a custom title"
                 />
@@ -1555,7 +1575,9 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
             </div>
 
             <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {(["desktop", "ps5", "xbox", "ps4"] as LarpPlatform[]).map((plt) => {
+              {(["desktop", "ps5", "xbox", "ps4"] as LarpPlatform[])
+                .filter((plt) => plt === "desktop" || !consolePresetsDisabled)
+                .map((plt) => {
                 const conf = CONSOLE_PLATFORMS[plt];
                 const Icon = conf.icon;
                 const isSelected = currentPlatform === plt;
@@ -1932,7 +1954,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                   className="ui-input"
                 />
                 <p className="text-[9px] text-[var(--text-tertiary)]">
-                  Leave blank for a pure PSN / Xbox console look.
+                  Leave blank for a neutral console look.
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -2681,7 +2703,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
           if (!open) handleDeclineConsoleConsent();
         }}
         title="Console presence disclosure"
-        description="Read this before enabling PlayStation or Xbox presence."
+        description="Read this before enabling a console presence preset."
         icon={<Lock className="h-4 w-4" />}
         size="md"
         footer={
@@ -2714,7 +2736,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
           <ul className="space-y-2">
             <li className="flex gap-2">
               <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]" aria-hidden="true" />
-              <span>Discord renders the platform name and the PS/Xbox crest on your activity card.</span>
+              <span>Discord renders a neutral console label on your activity card.</span>
             </li>
             <li className="flex gap-2">
               <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]" aria-hidden="true" />
@@ -2737,7 +2759,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
               className="mt-1 h-3.5 w-3.5 shrink-0 accent-[var(--text-primary)]"
             />
             <span>
-              I understand this is a cosmetic simulation, not a PlayStation or Xbox connection, and I
+              I understand this is a cosmetic simulation, not a console-network connection, and I
               accept the risk.
             </span>
           </label>

@@ -24,6 +24,7 @@ import {
   isLeaderboardOptedIn,
   setLeaderboardOptIn,
 } from "../lib/telemetry";
+import { ONBOARDING_POLICY_VERSION } from "../data/policy";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 
@@ -45,6 +46,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const [hasPreviouslyAccepted, setHasPreviouslyAccepted] = useState(false);
   const [agreeTosRisk, setAgreeTosRisk] = useState(false);
   const [agreeEula, setAgreeEula] = useState(false);
+  const [agreePrivacy, setAgreePrivacy] = useState(false);
+  const [agreeAge, setAgreeAge] = useState(false);
   const [agreeDisclaimer, setAgreeDisclaimer] = useState(false);
   const [handle, setHandle] = useState(() => getMachineUsername());
   const [optInLeaderboard, setOptInLeaderboard] = useState(() => isLeaderboardOptedIn());
@@ -70,17 +73,23 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         if (accepted) {
           setAgreeTosRisk(true);
           setAgreeEula(true);
+          setAgreePrivacy(true);
+          setAgreeAge(true);
           setAgreeDisclaimer(true);
         }
       })
       .catch(() => {
         const accepted =
           localStorage.getItem("lunarquest_eula_accepted_v1") === "true" &&
-          localStorage.getItem("lunarquest_tos_risk_accepted_v1") === "true";
+          localStorage.getItem("lunarquest_tos_risk_accepted_v1") === "true" &&
+          localStorage.getItem("lunarquest_privacy_accepted_v1") === "true" &&
+          localStorage.getItem("lunarquest_age_eligible_v1") === "true";
         setHasPreviouslyAccepted(accepted);
         if (accepted) {
           setAgreeTosRisk(true);
           setAgreeEula(true);
+          setAgreePrivacy(true);
+          setAgreeAge(true);
           setAgreeDisclaimer(true);
         }
       });
@@ -312,6 +321,37 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             <label className="flex cursor-pointer items-start gap-2">
               <input
                 type="checkbox"
+                checked={agreePrivacy}
+                onChange={(event) => setAgreePrivacy(event.target.checked)}
+                className="ui-check mt-0.5"
+              />
+              <span className="text-[9.5px] leading-4 text-[var(--text-secondary)]">
+                I have read the{" "}
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal?.()}
+                  className="font-medium text-[var(--text-primary)] underline underline-offset-2"
+                >
+                  Privacy Policy
+                </button>{" "}
+                and understand that leaderboard participation is off until I enable it.
+              </span>
+            </label>
+            <label className="flex cursor-pointer items-start gap-2">
+              <input
+                type="checkbox"
+                checked={agreeAge}
+                onChange={(event) => setAgreeAge(event.target.checked)}
+                className="ui-check mt-0.5"
+              />
+              <span className="text-[9.5px] leading-4 text-[var(--text-secondary)]">
+                I am at least 13 years old, or the minimum digital-consent age in my jurisdiction,
+                and I have parent or guardian consent if I am a minor.
+              </span>
+            </label>
+            <label className="flex cursor-pointer items-start gap-2">
+              <input
+                type="checkbox"
                 checked={agreeDisclaimer}
                 onChange={(event) => setAgreeDisclaimer(event.target.checked)}
                 className="ui-check mt-0.5"
@@ -320,6 +360,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 I understand this tool operates locally and independently.
               </span>
             </label>
+            <p className="font-mono text-[8px] leading-3 text-[var(--text-tertiary)]">
+              Consent record: policy v{ONBOARDING_POLICY_VERSION} · patch releases do not re-prompt.
+            </p>
           </div>
         </div>
       ),
@@ -330,7 +373,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const isLastStep = currentStep === steps.length - 1;
   const canProceed = isFirstStep
     ? agreeTosRisk
-    : !isLastStep || (agreeEula && agreeDisclaimer);
+    : !isLastStep || (agreeEula && agreePrivacy && agreeAge && agreeDisclaimer);
   const StepIcon = steps[currentStep].icon;
 
   const handleNext = async () => {
@@ -339,7 +382,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       setCurrentStep(currentStep + 1);
       return;
     }
-    if (!agreeEula || !agreeDisclaimer || !agreeTosRisk) return;
+    if (!agreeEula || !agreePrivacy || !agreeAge || !agreeDisclaimer || !agreeTosRisk) return;
 
     const typedHandle = handle.trim().toLowerCase() || initialHandle.current || getMachineUsername();
     const handleChanged = typedHandle !== initialHandle.current;
@@ -359,10 +402,15 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     setMachineUsername(finalHandle);
     setLeaderboardOptIn(finalOptIn, finalHandle);
 
+    const acceptedAt = new Date().toISOString();
     localStorage.setItem("lunarquest_eula_accepted_v1", "true");
-    localStorage.setItem("lunarquest_eula_accepted_timestamp", new Date().toISOString());
+    localStorage.setItem("lunarquest_eula_accepted_timestamp", acceptedAt);
     localStorage.setItem("lunarquest_tos_risk_accepted_v1", "true");
-    localStorage.setItem("lunarquest_tos_risk_accepted_timestamp", new Date().toISOString());
+    localStorage.setItem("lunarquest_tos_risk_accepted_timestamp", acceptedAt);
+    localStorage.setItem("lunarquest_privacy_accepted_v1", "true");
+    localStorage.setItem("lunarquest_privacy_accepted_timestamp", acceptedAt);
+    localStorage.setItem("lunarquest_age_eligible_v1", "true");
+    localStorage.setItem("lunarquest_policy_version", ONBOARDING_POLICY_VERSION);
     localStorage.setItem("lunarquest_onboarding_completed", "true");
     invoke("save_onboarding_accepted", { accepted: true }).catch(() => undefined);
     if (current) {

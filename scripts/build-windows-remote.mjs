@@ -46,7 +46,7 @@ if (!activeHost) {
 console.log(`Connected to Windows builder at ${USER}@${activeHost}!`);
 console.log(`Updating repository and building LunarQuest v${version}...`);
 
-const remoteCmd = `powershell -NoProfile -Command "cd '${REMOTE_PATH}'; git fetch origin; git checkout main; git reset --hard origin/main; pnpm tauri build --no-sign"`;
+const remoteCmd = `powershell -NoProfile -Command "cd '${REMOTE_PATH}'; $env:RUSTFLAGS='--remap-path-prefix=' + $env:USERPROFILE + '=C:/build/project ' + $env:RUSTFLAGS; git fetch origin; git checkout main; git reset --hard origin/main; pnpm tauri build --no-sign"`;
 execFileSync("ssh", ["-o", "BatchMode=yes", `${USER}@${activeHost}`, remoteCmd], { stdio: "inherit" });
 
 const nsisRemote = `C:/Users/thera/Projects/lunarquest/src-tauri/target/release/bundle/nsis/LunarQuest_${version}_x64-setup.exe`;

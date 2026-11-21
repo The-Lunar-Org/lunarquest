@@ -27,11 +27,11 @@
 </header>
 <main class="legal-shell">
   <aside class="legal-sidebar">
-    <div class="legal-kicker">Legal / 05</div>
+    <div class="legal-kicker">Legal / 06</div>
     <h1>Data Collection Charter</h1>
     <p>The exact public fields used by the optional leaderboard and the data that is never collected.</p>
     <div class="legal-meta"><span>Source updated</span><span>November 21, 2026</span></div>
-    <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/legal/data/" aria-current="page"><span>05</span>Data</a><a href="/legal/license/"><span>06</span>License</a><a href="/legal/accessibility/"><span>07</span>A11Y</a></nav>
+    <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/dmca/"><span>05</span>DMCA</a><a href="/legal/data/" aria-current="page"><span>06</span>Data</a><a href="/legal/license/"><span>07</span>License</a><a href="/legal/accessibility/"><span>08</span>A11Y</a><a href="/legal/notices/"><span>09</span>Notices</a></nav>
   </aside>
   <article class="legal-content">
 <p><strong>Published by Project Lunar</strong><br><strong>Last Revised:</strong> November 21, 2026<br><strong>Effective Date:</strong> November 21, 2026<br><strong>Applicable Version: LunarQuest v1.8.5 and later</strong><br><strong>Infrastructure Host:</strong> Cloudflare Global Edge Network  </p>
@@ -58,73 +58,73 @@
 <tbody><tr>
 <td align="left"><strong>Public Pseudonym</strong> (e.g. <code>AstroRunner#4021</code>)</td>
 <td align="left">Voluntary Identifier</td>
-<td align="center">Yes <strong>SAFE</strong></td>
+<td align="center"><strong>SAFE</strong></td>
 <td align="left">User-chosen alias. No real names. Does not reveal real-world identity.</td>
 </tr>
 <tr>
 <td align="left"><strong>Operating System</strong> (e.g. <code>macOS arm64</code>, <code>Windows x64</code>)</td>
 <td align="left">Aggregate Metadata</td>
-<td align="center">Yes <strong>SAFE</strong></td>
+<td align="center"><strong>SAFE</strong></td>
 <td align="left">Standard high-level OS identifier to verify cross-platform runner stability.</td>
 </tr>
 <tr>
 <td align="left"><strong>Quest Name &amp; Game Title</strong> (e.g. <code>Delta Force</code>)</td>
 <td align="left">Gameplay Activity</td>
-<td align="center">Yes <strong>SAFE</strong></td>
+<td align="center"><strong>SAFE</strong></td>
 <td align="left">Public Discord promotional campaign name. Contains zero private data.</td>
 </tr>
 <tr>
 <td align="left"><strong>Emulated Duration</strong> (e.g. <code>15 min</code>)</td>
 <td align="left">Performance Metric</td>
-<td align="center">Yes <strong>SAFE</strong></td>
+<td align="center"><strong>SAFE</strong></td>
 <td align="left">Standard timer elapsed to prove quest milestone completion.</td>
 </tr>
 <tr>
 <td align="left"><strong>Estimated Rewards</strong> (e.g. <code>700 Orbs</code>)</td>
 <td align="left">Public Game Metric</td>
-<td align="center">Yes <strong>SAFE</strong></td>
+<td align="center"><strong>SAFE</strong></td>
 <td align="left">Publicly known reward value set by Discord.</td>
 </tr>
 <tr>
 <td align="left"><strong>Client Version</strong> (e.g. <code>1.8.4</code>)</td>
 <td align="left">Build Metadata</td>
-<td align="center">Yes <strong>SAFE</strong></td>
+<td align="center"><strong>SAFE</strong></td>
 <td align="left">Used only to verify runner compatibility; contains no personal data.</td>
 </tr>
 <tr>
 <td align="left"><strong>Device Identifier</strong> (random UUID)</td>
 <td align="left">Erasure Key</td>
-<td align="center">Yes <strong>SAFE</strong></td>
+<td align="center"><strong>SAFE</strong></td>
 <td align="left">Stored only as a one-way salted hash so you can erase your own record without an account.</td>
 </tr>
 <tr>
 <td align="left"><strong>Erasure Token</strong> (random UUID)</td>
 <td align="left">Erasure Proof</td>
-<td align="center">Yes <strong>SAFE</strong></td>
+<td align="center"><strong>SAFE</strong></td>
 <td align="left">Client-generated. Stored only as a one-way salted hash and never displayed publicly; proves ownership for erasure and access requests.</td>
 </tr>
 <tr>
 <td align="left"><strong>Salted Device Integrity Hash</strong> (SHA-256)</td>
 <td align="left">Anti-Abuse Identifier</td>
-<td align="center">Yes <strong>SAFE</strong></td>
+<td align="center"><strong>SAFE</strong></td>
 <td align="left">Non-reversible salted hash of the random device identifier. Used only for erasure authentication, rate-limiting, and ban enforcement; it cannot be reversed to the raw device identifier.</td>
 </tr>
 <tr>
 <td align="left"><strong>Salted Rate-Limit Hash</strong> (SHA-256, daily-rotating salt)</td>
 <td align="left">Ephemeral Anti-Abuse Identifier</td>
-<td align="center">Yes <strong>SAFE</strong></td>
+<td align="center"><strong>SAFE</strong></td>
 <td align="left">Non-reversible, daily-rotating hash of the network address derived at the Cloudflare edge. Used exclusively for rate-limiting and DDoS mitigation. Rotates every UTC day — cannot be linked across days or reversed to a plaintext IP. Never written to D1 or KV as plaintext.</td>
 </tr>
 <tr>
 <td align="left"><strong>Persistent Network Ban Hash</strong> (SHA-256, <code>net:&lt;ip&gt;:&lt;pepper&gt;</code>)</td>
 <td align="left">Permanent Anti-Abuse Identifier</td>
-<td align="center">Yes <strong>SAFE</strong></td>
+<td align="center"><strong>SAFE</strong></td>
 <td align="left">Non-reversible, pepper-only hash using the prefix <code>net:</code> to namespace it from rate-limit keys. Used exclusively for persistent network-level ban enforcement so bans survive midnight UTC rotation. The pepper (<code>HASH_PEPPER</code> Cloudflare secret) is never exposed. Plaintext IP addresses are never written to D1 or KV.</td>
 </tr>
 <tr>
 <td align="left"><strong>Automated Risk Score</strong> (0–100)</td>
 <td align="left">Moderation Metric</td>
-<td align="center">Yes <strong>SAFE</strong></td>
+<td align="center"><strong>SAFE</strong></td>
 <td align="left">Derived from plausibility checks (orb bounds, quest duration, timestamp velocity, duplicates). Used to detect synthetic score inflation; contains no content, handle, or identity.</td>
 </tr>
 <tr>
@@ -230,8 +230,8 @@
 </article>
 </main>
 <footer class="legal-footer">
-  <span>Project Lunar / independent software</span>
-  <div><a href="/legal/">Legal center</a><a href="mailto:contact.theraj01@gmail.com">Contact</a><a href="/">Back to LunarQuest</a></div>
+  <span class="legal-disclaimer">LunarQuest is an independent, unofficial utility and is not affiliated with, endorsed by, sponsored by, or connected to Discord Inc., Valve Corporation, Riot Games, Sony Interactive Entertainment, Rockstar Games, or any listed game publisher. All trademarks, service marks, and game titles belong to their respective owners.</span>
+  <div><a href="/legal/">Legal center</a><a href="/dmca/">Takedown</a><a href="mailto:lunarquest.dep8t0@bumpmail.io">Contact</a><a href="/">Back to LunarQuest</a></div>
 </footer>
 </body>
 </html>

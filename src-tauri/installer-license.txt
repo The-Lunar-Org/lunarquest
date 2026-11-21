@@ -42,10 +42,10 @@ IF YOU DO NOT AGREE TO EACH AND EVERY TERM OF THIS EULA, YOU HAVE NO RIGHT TO AC
 ----------------------------------------------
 2.1 Licensor Intellectual Property: The Software, including its proprietary codebase, architecture, visual interfaces, icons, geometric brand emblems ("LunarQuest", "Project Lunar"), and documentation, is the exclusive intellectual property of Project Lunar and its contributors, protected by copyright, trademark, and trade secret laws.
 
-2.2 Third-Party Trademarks & Absolute Non-Affiliation:
+2.2 Third-Party Trademarks & Non-Affiliation:
 - All third-party game names, corporate trade names, trademarks, service marks, logos, console identifiers, and digital storefront identifiers (including but not limited to "Discord", "PlayStation", "Xbox", "Riot Games", "VALORANT", "Valve", "Counter-Strike", "Take-Two", "Rockstar Games", "Steam", "Epic Games", "HoYoverse", "EA", "Blizzard") referenced in the Software, LARP presets, or documentation are the exclusive property of their respective owners.
 - Inclusion of third-party names, rank badges, or Application IDs within the Software is solely for nominative, descriptive, and technical interoperability purposes to identify process targets compatible with Discord's public Rich Presence IPC interface.
-- LUNARQUEST AND PROJECT LUNAR ARE COMPLETELY INDEPENDENT AND HAVE ZERO AFFILIATION, SPONSORSHIP, AUTHORIZATION, OR ENDORSEMENT BY DISCORD INC., RIOT GAMES, SONY, MICROSOFT, OR ANY GAME PUBLISHER.
+- LunarQuest is an independent, unofficial utility and is not affiliated with, endorsed by, sponsored by, or connected to Discord Inc., Valve Corporation, Riot Games, Sony Interactive Entertainment, Rockstar Games, or any listed game publisher. All trademarks, service marks, and game titles belong to their respective owners.
 
 ------------------------------------------------------------------------
 
@@ -53,7 +53,7 @@ IF YOU DO NOT AGREE TO EACH AND EVERY TERM OF THIS EULA, YOU HAVE NO RIGHT TO AC
 ---------------------------------------------------
 You expressly agree and covenant that you shall NOT, directly or indirectly:
 - 3.1 Malicious Distribution: Bundle, embed, or distribute the Software with any trojan horse, worm, ransomware, adware, spyware, keylogger, cryptominer, remote access trojan (RAT), or any other malicious or unauthorized code.
-- 3.2 Anti-Cheat & Security Non-Circumvention: Use the Software to tamper with, disable, hook, bypass, or circumvent any anti-cheat software (such as Riot Vanguard, Easy Anti-Cheat, BattlEye, Ricochet, Valve Anti-Cheat), digital rights management (DRM), access controls, or payment mechanisms of any platform or game.
+- 3.2 Anti-Cheat & Security Non-Circumvention: Use the Software to tamper with, disable, hook, or circumvent any anti-cheat software (such as Riot Vanguard, Easy Anti-Cheat, BattlEye, Ricochet, Valve Anti-Cheat), digital rights management (DRM), access controls, or payment mechanisms of any platform or game.
 - 3.3 Memory Injection & Tampering: Inject code, manipulate process memory, patch binaries, or intercept network traffic belonging to Discord Inc., Riot Games, digital storefronts, or third-party game publishers.
 - 3.4 Credential Harvesting & Cybercrime: Intercept, capture, harvest, or log any third-party user credentials, Discord authentication tokens, passwords, session cookies, or private communications.
 - 3.5 Deceptive Misrepresentation & Tournament Fraud: Use LARP Studio or simulated presence to deceive tournament organizers, misrepresent identity in competitive leagues, commit fraud, or present the Software as an official product released or authorized by Discord Inc. or any game publisher.
@@ -155,7 +155,7 @@ This EULA, together with the Proprietary Software License (LICENSE), Terms of Se
 14. CONTACT INFORMATION
 -----------------------
 For licensing inquiries, legal notices, or formal questions regarding this EULA:
-Email: contact.theraj01@gmail.com
+Email: lunarquest.dep8t0@bumpmail.io (backup: contact.theraj01@gmail.com)
 
 ========================================================================
 TERMS OF SERVICE
@@ -201,19 +201,19 @@ IF YOU DO NOT CONSENT TO BE BOUND BY THIS AGREEMENT IN ITS ENTIRETY, YOU MUST IM
 - Their inclusion within the Software's catalog is purely for nominative, descriptive, and technical interoperability purposes (under 15 U.S.C. § 1115(b)(4)) to identify process targets recognizable by Discord's publicly documented Rich Presence protocol.
 - Such use does not imply any sponsorship, endorsement, joint venture, or affiliation with any trademark holder.
 
-2.4 DMCA Safe Harbor & Takedown Procedure (17 U.S.C. § 512): If you are a copyright or trademark owner and believe any asset, identifier, or content within LunarQuest infringes your rights, contact our designated agent at contact.theraj01@gmail.com. Disputed content will be expeditiously reviewed and modified or removed within forty-eight (48) hours.
+2.4 DMCA & Intellectual-Property Takedown Procedure (17 U.S.C. § 512): If you are a copyright or trademark owner and believe any asset, identifier, or content within LunarQuest infringes your rights, contact our designated agent at lunarquest.dep8t0@bumpmail.io (or contact.theraj01@gmail.com). The dedicated DMCA & IP Takedown Policy (/dmca/) describes the information to include. Disputed content will be expeditiously reviewed and modified or removed within forty-eight (48) hours of a valid notice.
 
 ------------------------------------------------------------------------
 
 3. USER WARRANTIES AND ACCEPTABLE USE POLICY
 --------------------------------------------
-3.1 Legal Capacity & Authority: User represents and warrants that: (a) User possesses the full legal capacity, competence, and authority to enter into and perform the obligations under this Agreement under the laws of User's jurisdiction; (b) User is at least eighteen (18) years of age or has achieved the age of legal majority in User's jurisdiction; and (c) User's execution and utilization of the Software does not and will not contravene any applicable municipal, state, national, or international statute, ordinance, or regulation.
+3.1 Age Eligibility & Legal Capacity: User represents and warrants that: (a) User is at least thirteen (13) years of age, or the minimum age of digital consent in User's jurisdiction if that age is higher; (b) if User is a minor under the law of User's residence, User has obtained verifiable consent from a parent or legal guardian to enter into this Agreement; (c) User possesses the legal capacity and authority to enter into and perform the obligations under this Agreement; and (d) User's execution and utilization of the Software does not and will not contravene any applicable municipal, state, national, or international statute, ordinance, or regulation. The Software is not directed to children under thirteen (13), and Project Lunar does not knowingly permit their use of the Software.
 
 3.2 Prohibited Conduct: User covenants, agrees, and warrants that User shall NOT, directly or indirectly, under any circumstance:
 - (i) Utilize the Software for any unlawful, fraudulent, defamatory, malicious, harassing, or tortious purpose;
 - (ii) Deploy, package, or distribute the Software embedded within or alongside malicious payloads, spyware, Trojan horses, rootkits, cryptominers, ransomware, or other hostile code;
 - (iii) Re-brand, distribute, or market the Software under deceptive or misleading representations suggesting official sponsorship, partnership, affiliation, or endorsement by Discord Inc., Riot Games, Sony, Microsoft, or any third-party gaming platform;
-- (iv) Utilize the Software to tamper with, disable, hook, bypass, or circumvent any anti-cheat software (such as Riot Vanguard, Easy Anti-Cheat, BattlEye, Ricochet, VAC), digital rights management (DRM), access controls, or payment mechanisms;
+- (iv) Utilize the Software to tamper with, disable, hook, or circumvent any anti-cheat software (such as Riot Vanguard, Easy Anti-Cheat, BattlEye, Ricochet, VAC), digital rights management (DRM), access controls, or payment mechanisms;
 - (v) Inject code, hook memory, patch binaries, or intercept network traffic belonging to Discord Inc., Riot Games, any digital storefront, or any third-party game publisher;
 - (vi) Harvest, extract, capture, intercept, or log any third-party authentication credentials, Discord user tokens, bot tokens, passwords, session cookies, or private communications;
 - (vii) Attempt to interfere with, disrupt, overload, or degrade third-party remote networks, servers, or cloud infrastructure using the Software;
@@ -227,19 +227,21 @@ IF YOU DO NOT CONSENT TO BE BOUND BY THIS AGREEMENT IN ITS ENTIRETY, YOU MUST IM
 
 ------------------------------------------------------------------------
 
-4. THIRD-PARTY PLATFORM COMPLIANCE & BAN IMMUNITY DISCLAIMER
-------------------------------------------------------------
-4.1 Third-Party Terms of Service: User explicitly acknowledges and agrees that third-party platforms (including without limitation Discord Inc., Riot Games, digital storefronts, and game publishers) enforce independent, proprietary Terms of Service, Acceptable Use Policies, Developer Rules, and automated fraud-detection systems governing user accounts and promotional campaigns ("Quests").
+4. USER RESPONSIBILITY, THIRD-PARTY TERMS OF SERVICE COMPLIANCE & ASSUMPTION OF RISK
+------------------------------------------------------------------------
+4.1 Sole Responsibility for Third-Party ToS Compliance: User is solely and exclusively responsible for determining whether any use of the Software complies with the terms, rules, developer policies, community guidelines, and acceptable-use policies of every third-party platform, game publisher, and service that User uses or interacts with, including Discord Inc. Project Lunar does not encourage, induce, or authorise any breach of those terms.
 
-4.2 Independent Verification Obligation: User assumes the affirmative and unalterable obligation to independently review, assess, and comply with all third-party rules, contractual obligations, and platform terms governing any external account possessed by User. If using presence simulation tools is restricted or prohibited under any third-party agreement, User is contractually prohibited by Project Lunar from utilizing the Software in that context.
+4.2 Third-Party Terms of Service: User explicitly acknowledges and agrees that third-party platforms (including without limitation Discord Inc., Riot Games, digital storefronts, and game publishers) enforce independent, proprietary Terms of Service, Acceptable Use Policies, Developer Rules, and automated fraud-detection systems governing user accounts and promotional campaigns ("Quests").
 
-4.3 Voluntary Assumption of Risk & Zero Ban Immunity: User acknowledges and knowingly assumes all foreseeable and unforeseeable risks arising out of or relating to the utilization of the Software, including without limitation:
+4.3 Independent Verification Obligation: User assumes the affirmative and unalterable obligation to independently review, assess, and comply with all third-party rules, contractual obligations, and platform terms governing any external account possessed by User. If using presence simulation tools is restricted or prohibited under any third-party agreement, User is contractually prohibited by Project Lunar from utilizing the Software in that context.
+
+4.4 Voluntary Assumption of Risk & No Guarantee of Account Standing: User acknowledges and knowingly assumes all foreseeable and unforeseeable risks arising out of or relating to the utilization of the Software, including without limitation:
 - (a) Administrative actions taken by third-party platforms, including warnings, temporary suspensions, rate-limiting, forfeitures of virtual rewards, badges, Orbs, or promotional perks, and permanent account terminations;
 - (b) Functional anomalies, socket connection terminations, or local operating system process crashes;
 - (c) Variations in third-party API specifications, schema alterations, or deprecation of local inter-process communication protocols;
 - (d) Discrepancies between simulated LARP presence and actual server-side account MMR or match history.
 
-PROJECT LUNAR, ITS FOUNDERS, MAINTAINERS, CONTRIBUTORS, AND AFFILIATES SHALL INCUR NO LIABILITY WHATSOEVER FOR ANY CONSEQUENCE, DISCIPLINARY SANCTION, BAN, LOSS OF REWARDS, OR INCONVENIENCE SUFFERED BY USER IN RELATION TO ANY THIRD-PARTY PLATFORM ACCOUNT OR SERVICE.
+NO GUARANTEE OF ACCOUNT STANDING. Project Lunar does not guarantee that any third-party account will remain in good standing, will not be audited, flagged, rate-limited, suspended, restricted, or terminated, or will retain any reward, badge, virtual item, or promotional benefit. PROJECT LUNAR, ITS FOUNDERS, MAINTAINERS, CONTRIBUTORS, AND AFFILIATES SHALL INCUR NO LIABILITY WHATSOEVER FOR ANY CONSEQUENCE, DISCIPLINARY SANCTION, BAN, LOSS OF REWARDS, OR INCONVENIENCE SUFFERED BY USER IN RELATION TO ANY THIRD-PARTY PLATFORM ACCOUNT OR SERVICE.
 
 ------------------------------------------------------------------------
 
@@ -296,7 +298,7 @@ User agrees to defend, indemnify, and hold harmless Project Lunar, its creators,
 - (b) User's breach or alleged breach of any term, warranty, covenant, or representation set forth in this Agreement, the EULA, or the Privacy Policy;
 - (c) User's violation of any municipal, state, national, or international statute, treaty, or administrative rule;
 - (d) User's infringement, misappropriation, or violation of any intellectual property, proprietary, privacy, or contractual right of any third-party individual or entity;
-- (e) Any dispute, investigation, litigation, or administrative sanction instituted by a third-party platform (such as Discord Inc., Riot Games, Sony, Microsoft, or a game publisher) or governmental regulatory agency concerning User's external account, presence spoofing, or use of the Software.
+- (e) Any dispute, investigation, litigation, or administrative sanction instituted by a third-party platform (such as Discord Inc., Riot Games, Sony, Microsoft, or a game publisher) or governmental regulatory agency concerning User's external account, presence simulation misuse, or use of the Software.
 
 ------------------------------------------------------------------------
 
@@ -335,7 +337,7 @@ User agrees to defend, indemnify, and hold harmless Project Lunar, its creators,
 11.5 Revisions and Modifications: Project Lunar reserves the right to amend, revise, update, or replace this Agreement periodically by committing revised terms to the official project repository. User's continued execution, installation, or use of the Software subsequent to the posting of updated Terms constitutes affirmative and binding acceptance of the revised Terms.
 
 ------------------------------------------------------------------------
-*Questions, legal notices, or inquiries regarding these Terms of Service may be directed to: contact.theraj01@gmail.com.*
+*Questions, legal notices, or inquiries regarding these Terms of Service may be directed to: lunarquest.dep8t0@bumpmail.io (backup: contact.theraj01@gmail.com).*
 
 ========================================================================
 PRIVACY POLICY
@@ -363,7 +365,7 @@ Scope of the Video Shield. The Video Shield runs only inside discord.com pages t
 1. SUMMARY OF PRIVACY COMMITMENTS
 ---------------------------------
 - Zero Account Credentials Ingested: We do NOT ask for, read, inspect, store, or transmit your Discord credentials, user authentication tokens, email addresses, passwords, or Multi-Factor Authentication (MFA) secrets.
-- Zero Remote Telemetry & Tracking by Default: We do NOT incorporate tracking cookies, remote analytics beacons, telemetry daemons, crash collectors, or fingerprinting scripts.
+- Zero Remote Telemetry & Tracking by Default: We do NOT incorporate tracking cookies, advertising beacons, third-party analytics, crash collectors, or fingerprinting scripts. The only network calls are the optional leaderboard you explicitly enable and a minimal, identifier-free compliance-manifest check described in Section 2.8.
 - No Centralized Account Database: Project Lunar operates no account system and no data brokering network. The only remote surface is the optional, opt-in community leaderboard described in Section 7, which is strictly disabled until you explicitly enable it.
 - 100% Local Processing: Window generation, process orchestration, LARP Studio match simulation, and IPC socket communications occur strictly on your physical machine.
 - Auditable & Transparent Architecture: All process managers, lockfile readers, and network interfaces are fully documented for user transparency and verification.
@@ -404,11 +406,47 @@ LunarQuest performs operations strictly within the perimeter of your local opera
 - Purpose & Scope: To check whether a newer version of LunarQuest is available and verify the update's Minisign cryptographic signature.
 - Storage & Transmission: Standard anonymous static file fetch. Zero machine identifiers, tokens, personal data, or telemetry variables are appended or transmitted.
 
-2.6 BACKGROUND SYSTEM TRAY DAEMON
+2.6 LOCAL SETTINGS, LEDGER, AND VAULT
+-------------------------------------
+- Nature of Variable: Theme and density preferences, quest duration, safe-pace choice, sound setting, pinned games, custom game entries, local completion ledger, and LARP profiles.
+- Purpose & Scope: To remember your configuration and show your local achievements without an account.
+- Storage & Transmission: Stored only in your operating system application-support directory and browser local storage. Never transmitted to Project Lunar.
+
+2.7 LOCAL PRIVACY CONTROLS
+--------------------------
+- Nature of Variable: Leaderboard opt-in flag, machine handle, random installation identifier (deviceId), and random erasure token.
+- Purpose & Scope: To keep leaderboard participation strictly opt-in and to let you access or erase your public record without an account.
+- Storage & Transmission: The identifiers and token are stored locally. If, and only if, you enable the leaderboard, the edge stores only salted one-way hashes of the identifier and token. Neither value is stored in plaintext.
+
+2.8 SIGNED COMPLIANCE MANIFEST (RIGHTS-HOLDER KILL-SWITCH)
+----------------------------------------------------------
+- Nature of Variable: The installed client version. No device identifier, handle, erasure token, account data, or network address hash is sent.
+- Purpose & Scope: To fetch a signed list of blocked application IDs and disabled features so a rights-holder removal request can be applied to every client within minutes without a binary rebuild. This is a legal-compliance and anti-abuse safeguard under GDPR Article 6(1)(f) and equivalent legitimate-interest rules.
+- Storage & Transmission: A cacheable HTTPS GET on launch and before a quest session starts. The response contains only public configuration and a cryptographic signature. The last verified copy is cached locally so the client can keep enforcing a known block while offline. You can inspect the request in the app's diagnostics log.
+
+2.9 BACKGROUND SYSTEM TRAY DAEMON
 ---------------------------------
 - Nature of Variable: Local window visibility and process execution state.
 - Purpose & Scope: When minimized to the system tray, the application sustains local IPC presence without keeping an active foreground window open.
 - Storage & Transmission: Governed entirely by local operating system APIs. Zero network telemetry is generated.
+
+2.10 DATA INVENTORY, LAWFUL BASIS, AND RETENTION
+------------------------------------------------
+
+| Data point | Where it lives | Purpose | Lawful basis | Retention |
+|---|---|---|---|---|
+| Theme, density, duration, safe-pace, sound, pinned games | Local device only | Remember your settings | Not applicable (local processing) | Until you change or delete it |
+| Custom games, LARP profiles, local ledger | Local device only | Local library and achievements | Not applicable (local processing) | Until you delete it or wipe local data |
+| Machine handle, deviceId, erasure token | Local device; salted hash at the edge only if opted in | Pseudonymous leaderboard identity and self-serve erasure | Consent (GDPR Art. 6(1)(a)) | Until you erase the record or withdraw consent |
+| Handle, platform category, client version, quest counts, minutes, orbs, completion timestamps | Cloudflare D1 (opt-in only) | Public leaderboard and aggregate totals | Consent | Until you erase the record; aggregate counters contain no identifier |
+| Daily-rotating rate-limit IP hash | Cloudflare D1 | Throttle abuse and flooding | Legitimate interests (security) | Two days, then deleted by the rate-limit sweeper |
+| Persistent network-ban hash (net:) | Cloudflare D1 | Keep a network-level abuse ban effective | Legitimate interests (security) | While the ban is active and for a short review period afterward; no plaintext IP is stored |
+| On-demand hardware hash (hwid_hash) | Cloudflare D1 | Enforce a hardware ban after severe abuse | Legitimate interests (security) | While the ban is active; never collected during normal use |
+| Moderation, abuse, and admin audit records | Cloudflare D1 | Investigate abuse and defend legal claims | Legitimate interests / legal obligation | Up to 24 months unless a legal hold applies |
+| Support request content you submit | Cloudflare D1 | Respond to your report | Consent / legitimate interests | Up to 12 months after the ticket closes |
+| Signed compliance manifest | Cloudflare Pages / local cache | Apply rights-holder removals | Legitimate interests / legal compliance | Response cached for minutes; no personal data |
+
+We do not sell personal information, do not use it for cross-context behavioural advertising, and do not build advertising profiles.
 
 ------------------------------------------------------------------------
 
@@ -436,7 +474,7 @@ The compiled executable artifacts are strictly limited to the necessary Tauri / 
 
 5. CHILDREN’S PRIVACY AND STATUTORY COMPLIANCE
 ----------------------------------------------
-5.1 COPPA Compliance: LunarQuest does not knowingly collect, harvest, solicit, or store personal information from children under the age of thirteen (13), or under the applicable age of digital consent specified by local jurisdiction (such as sixteen (16) under the European Union General Data Protection Regulation - GDPR).
+5.1 Age Eligibility (13+): LunarQuest is not directed to children under thirteen (13). We do not knowingly collect, harvest, solicit, or store personal information from children under thirteen (13), or under the applicable age of digital consent in the user's jurisdiction if that age is higher (for example, sixteen (16) in some EU member states). Where local law requires parental consent for a minor, the minor may use the Software only with that consent.
 
 5.2 Parental Inquiries: Because the Software operates purely as a local utility without unauthorized data retention capabilities, Project Lunar holds zero identifiable child data. Parents or legal guardians may inspect documentation or supervise the local computer environment directly.
 
@@ -455,7 +493,8 @@ The compiled executable artifacts are strictly limited to the necessary Tauri / 
 
 6.3 India Digital Personal Data Protection Act, 2023 (DPDP Act) & Global Statutory Rights:
 - Where the DPDP Act 2023 applies, Project Lunar acts as a Data Fiduciary only for the optional leaderboard data you explicitly consent to publish, and processes it solely for the purpose described in Section 7. Consent is free, specific, informed, unconditional, and revocable at any time under Section 6 of the DPDP Act 2023.
-- You may exercise rights of access, correction, erasure, grievance redressal, and nomination through the self-serve controls in Section 7.8 or by contacting contact.theraj01@gmail.com.
+- You may exercise rights of access, correction, erasure, grievance redressal, and nomination through the self-serve controls in Section 7.8 or by contacting lunarquest.dep8t0@bumpmail.io (or contact.theraj01@gmail.com).
+- How to exercise access, correction, and erasure: Open Settings → Privacy & Data and choose Export My Data (JSON) for a portable copy of your local settings, ledger, and any opted-in cloud record, or Delete All Cloud & Local Data to erase the public record and local identifiers. You may also email lunarquest.dep8t0@bumpmail.io (or contact.theraj01@gmail.com); we will verify the request using the device identifier and erasure token so a third party cannot erase or enumerate your record.
 - Consumer Statutory Rights Savings Clause: Nothing in this Policy limits any non-waivable right you hold under applicable consumer-protection, accessibility, or data-protection law in your country of residence, including the DPDP Act 2023 (India), GDPR (EU/EEA), UK GDPR, CCPA/CPRA (California), and the Australian Privacy Principles.
 
 ------------------------------------------------------------------------
@@ -501,15 +540,16 @@ Diagnostic telemetry records (such as client IP network hash, OS platform/versio
 The application may display feature-flagged, non-intrusive, strictly muted sponsorship cards during active quest emulation. Such containers are lazy-loaded exclusively while a quest is running, contain zero unmuted audio, spawn zero background WebViews, and unmount immediately when the quest stops.
 
 7.7 Administrative Moderation & Network Abuse Mitigation:
-To safeguard the community network against DDoS attacks, automated scraping, bot spamming, and fraudulent quest spoofing, Cloudflare edge nodes enforce velocity checks. Two distinct hashed identifiers are derived from client network addresses at the Cloudflare edge: (1) an ephemeral daily-rotating rate-limit hash that expires at midnight UTC and cannot be linked across days, used exclusively for request throttling; and (2) an isolated persistent network ban hash (prefixed net:) that does not rotate, used exclusively when a network-level ban must remain enforced across days. Both are one-way SHA-256 hashes; your plaintext IP address is never stored or exposed. Project Lunar administrators reserve the right to enforce administrative actions against abusive traffic, including:
+To safeguard the community network against DDoS attacks, automated scraping, bot spamming, and fraudulent quest submissions, Cloudflare edge nodes enforce velocity checks. Two distinct hashed identifiers are derived from client network addresses at the Cloudflare edge: (1) an ephemeral daily-rotating rate-limit hash that expires at midnight UTC and cannot be linked across days, used exclusively for request throttling; and (2) an isolated persistent network ban hash (prefixed net:) that does not rotate, used exclusively when a network-level ban must remain enforced across days. Both are one-way SHA-256 hashes; your plaintext IP address is never stored or exposed. Project Lunar administrators reserve the right to enforce administrative actions against abusive traffic, including:
 - Immediate disqualification and removal from the public community leaderboard;
 - Non-reversible, anonymous salted ban hashes (prefixed net:) to prevent ban-evasion re-registration without retaining plaintext IP addresses;
 - Discarding synthetic or fraudulent quest submissions.
 
 7.8 Data Retention and Right to be Forgotten (GDPR Article 17 / CCPA / DPDP §12):
 Any user may exercise their Right to Erasure at any time:
-- Users may submit a self-service purge request via Settings → Privacy or the automated endpoint POST /api/user/delete.
-- Upon receipt of the request authenticated by the device erasure token, all records, handles, cumulative counters, and quest logs associated with the identifier are permanently expunged from Cloudflare D1 within sixty (60) seconds.
+- Users may submit a self-service purge request via Settings → Privacy & Data → Delete All Cloud & Local Data or the automated endpoint POST /api/user/delete.
+- Upon receipt of the request authenticated by the device erasure token, every per-user row is permanently expunged from Cloudflare D1: events, member_stats, telemetry, moderation, abuse_flags, and members. The operation completes within sixty (60) seconds. Network-level ban hashes are not linked to your public record and are retained only while an abuse ban remains necessary.
+- Export before erasure: use Export My Data (JSON) to download your local settings, ledger, and any opted-in cloud record. The export is generated locally and is not uploaded to Project Lunar.
 
 ------------------------------------------------------------------------
 
@@ -532,7 +572,7 @@ Project Lunar reserves the prerogative to amend, revise, or refine this Privacy 
 10. CONTACT INFORMATION
 -----------------------
 For privacy questions, data protection inquiries, or statutory rights requests regarding this Privacy Policy:
-Email: contact.theraj01@gmail.com
+Email: lunarquest.dep8t0@bumpmail.io (backup: contact.theraj01@gmail.com)
 
 ========================================================================
 LEGAL DISCLAIMER
@@ -551,7 +591,7 @@ Applicable Version: LunarQuest v1.8.5 and later
 --------------------------------------------------------------
 LunarQuest (developed under Project Lunar) is an independent, community-developed desktop utility, presence companion, and simulation studio.
 
-LUNARQUEST, PROJECT LUNAR, AND ITS DEVELOPERS ARE NOT AFFILIATED WITH, ASSOCIATED WITH, AUTHORIZED BY, ENDORSED BY, SPONSORED BY, CERTIFIED BY, OR IN ANY WAY OFFICIALLY CONNECTED WITH DISCORD INC., VALVE CORPORATION, EPIC GAMES INC., MIHOYO CO., LTD. / COGNOSPHERE PTE. LTD. (HOYOVERSE), RIOT GAMES INC., TAKE-TWO INTERACTIVE SOFTWARE INC. / ROCKSTAR GAMES, BLIZZARD ENTERTAINMENT INC., ELECTRONIC ARTS INC. (EA), MICROSOFT CORPORATION (XBOX), SONY INTERACTIVE ENTERTAINMENT INC. (PLAYSTATION), UBISOFT ENTERTAINMENT SA, KRAFTON INC., BUNGIE INC., OR ANY OF THEIR PARENT COMPANIES, SUBSIDIARIES, OR AFFILIATES.
+LunarQuest is an independent, unofficial utility and is not affiliated with, endorsed by, sponsored by, or connected to Discord Inc., Valve Corporation, Riot Games, Sony Interactive Entertainment, Rockstar Games, or any listed game publisher. All trademarks, service marks, and game titles belong to their respective owners.
 
 The official Discord platform and client software are operated and owned solely by Discord Inc. at https://discord.com (https://discord.com). The use in this software, documentation, or accompanying materials of the word "Discord", "PlayStation", "Xbox", "Riot", "Valorant", "Steam", or any specific game title is strictly for descriptive, identification, and technical compatibility purposes.
 
@@ -578,19 +618,19 @@ LunarQuest has been developed strictly as a client-side interoperability, develo
 
 ------------------------------------------------------------------------
 
-4. NON-CIRCUMVENTION, NON-TAMPERING & NO ANTI-CHEAT BYPASS
-----------------------------------------------------------
+4. NON-CIRCUMVENTION, NON-TAMPERING & NO ANTI-CHEAT INTERFERENCE
+----------------------------------------------------------------
 To protect platform integrity and prevent any unauthorized computer access claims:
 1. No Code Injection or Memory Tampering: LunarQuest does NOT inject DLLs, dylibs, shellcode, or threads into the memory space of the Discord desktop application, any game executable, or any anti-cheat software.
-2. No Anti-Cheat Interference: LunarQuest does NOT disable, bypass, tamper with, defeat, or manipulate any anti-cheat software (including, without limitation, Riot Vanguard, Easy Anti-Cheat, BattlEye, Valve Anti-Cheat, Ricochet, or Denuvo).
-3. No Network Traffic Interception: LunarQuest does NOT perform man-in-the-middle (MitM) attacks, proxy interception, packet spoofing, or protocol cracking against Discord's remote servers, Riot's game servers, or any publisher servers.
+2. No Anti-Cheat Interference: LunarQuest does NOT disable, interfere with, tamper with, defeat, or manipulate any anti-cheat software (including, without limitation, Riot Vanguard, Easy Anti-Cheat, BattlEye, Valve Anti-Cheat, Ricochet, or Denuvo).
+3. No Network Traffic Interception: LunarQuest does NOT perform man-in-the-middle (MitM) attacks, proxy interception, packet forgery, or protocol cracking against Discord's remote servers, Riot's game servers, or any publisher servers.
 4. Standard Local IPC Only: LunarQuest communicates strictly via Discord's published local Inter-Process Communication (IPC) socket/pipe interfaces (discord-ipc-0 through discord-ipc-9) or standard operating system process table entries created with user-level privileges.
 5. No Credential Harvesting (CFAA Compliance): LunarQuest NEVER asks for, captures, extracts, stores, or transmits user authentication tokens, passwords, session tokens, cookies, or multi-factor authentication codes. Use of this software does not constitute unauthorized access under the Computer Fraud and Abuse Act (18 U.S.C. § 1030) or any state or international cybercrime statute.
 
 ------------------------------------------------------------------------
 
-5. LARP STUDIO, CONSOLE SPOOFING & PRESENCE SIMULATION DISCLOSURE
------------------------------------------------------------------
+5. LARP STUDIO & CONSOLE PRESENCE SIMULATION DISCLOSURE
+-------------------------------------------------------
 5.1 Nature of Simulated Presence: The LARP Studio (Live Activity & Roleplay Studio) module is an interactive presence composer designed for cosmetic roleplay, streaming display, and developer testing. Features including dynamic round-by-round score progression, competitive rank badges (e.g., Radiant, Immortal), match phase simulation (In Game, Agent Select, In Queue), and platform badges (PLAYING ON PS5, PLAYING ON XBOX) are formatted purely as text and asset keys transmitted across the local Discord IPC socket.
 
 5.2 No External Account Tampering:
@@ -669,12 +709,13 @@ Please send a formal Notice of Infringement containing:
 4. A statement of good faith belief that the disputed use is not authorized;
 5. A statement, under penalty of perjury, that the information in the notification is accurate and that you are the owner or authorized to act on behalf of the owner.
 
-Designated DMCA / IP Contact Email: contact.theraj01@gmail.com
-*Project Lunar commits to expeditiously reviewing and removing or modifying any disputed material within forty-eight (48) hours of verified notification.*
+Designated DMCA / IP Contact Email: lunarquest.dep8t0@bumpmail.io (or contact.theraj01@gmail.com)
+
+The dedicated DMCA & IP Takedown Policy (/dmca/) explains the information a rights holder should include. Project Lunar commits to reviewing and removing or modifying any disputed material within forty-eight (48) hours of a valid notification.
 
 ------------------------------------------------------------------------
 
 12. CONTACT & LEGAL INQUIRIES
 -----------------------------
 For all formal legal notices, regulatory inquiries, or licensing requests:
-Email: contact.theraj01@gmail.com
+Email: lunarquest.dep8t0@bumpmail.io (backup: contact.theraj01@gmail.com)

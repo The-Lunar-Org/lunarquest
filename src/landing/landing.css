@@ -4742,6 +4742,13 @@ img {
   color: var(--lq-text);
 }
 
+.lq-footer-disclaimer {
+  max-width: 560px;
+  line-height: 1.6;
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+
 .lq-footer-wordmark {
   max-width: 100%;
   overflow: hidden;

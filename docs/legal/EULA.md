@@ -27,17 +27,17 @@ BY CLICKING "I AGREE", DOWNLOADING, INSTALLING, EXECUTING, OR OTHERWISE USING TH
 ### 2. INTELLECTUAL PROPERTY & BRANDING DISCLOSURE
 **2.1 Licensor Intellectual Property:** The Software, including its proprietary codebase, architecture, visual interfaces, icons, geometric brand emblems ("LunarQuest", "Project Lunar"), and documentation, is the exclusive intellectual property of Project Lunar and its contributors, protected by copyright, trademark, and trade secret laws.
 
-**2.2 Third-Party Trademarks & Absolute Non-Affiliation:**
+**2.2 Third-Party Trademarks & Non-Affiliation:**
 - All third-party game names, corporate trade names, trademarks, service marks, logos, console identifiers, and digital storefront identifiers (including but not limited to "Discord", "PlayStation", "Xbox", "Riot Games", "VALORANT", "Valve", "Counter-Strike", "Take-Two", "Rockstar Games", "Steam", "Epic Games", "HoYoverse", "EA", "Blizzard") referenced in the Software, LARP presets, or documentation are the exclusive property of their respective owners.
 - Inclusion of third-party names, rank badges, or Application IDs within the Software is solely for **nominative, descriptive, and technical interoperability purposes** to identify process targets compatible with Discord's public Rich Presence IPC interface.
-- **LUNARQUEST AND PROJECT LUNAR ARE COMPLETELY INDEPENDENT AND HAVE ZERO AFFILIATION, SPONSORSHIP, AUTHORIZATION, OR ENDORSEMENT BY DISCORD INC., RIOT GAMES, SONY, MICROSOFT, OR ANY GAME PUBLISHER.**
+- **LunarQuest is an independent, unofficial utility and is not affiliated with, endorsed by, sponsored by, or connected to Discord Inc., Valve Corporation, Riot Games, Sony Interactive Entertainment, Rockstar Games, or any listed game publisher. All trademarks, service marks, and game titles belong to their respective owners.**
 
 ---
 
 ### 3. STRICT LICENSE RESTRICTIONS & PROHIBITED CONDUCT
 You expressly agree and covenant that you shall NOT, directly or indirectly:
 - **3.1 Malicious Distribution:** Bundle, embed, or distribute the Software with any trojan horse, worm, ransomware, adware, spyware, keylogger, cryptominer, remote access trojan (RAT), or any other malicious or unauthorized code.
-- **3.2 Anti-Cheat & Security Non-Circumvention:** Use the Software to tamper with, disable, hook, bypass, or circumvent any anti-cheat software (such as Riot Vanguard, Easy Anti-Cheat, BattlEye, Ricochet, Valve Anti-Cheat), digital rights management (DRM), access controls, or payment mechanisms of any platform or game.
+- **3.2 Anti-Cheat & Security Non-Circumvention:** Use the Software to tamper with, disable, hook, or circumvent any anti-cheat software (such as Riot Vanguard, Easy Anti-Cheat, BattlEye, Ricochet, Valve Anti-Cheat), digital rights management (DRM), access controls, or payment mechanisms of any platform or game.
 - **3.3 Memory Injection & Tampering:** Inject code, manipulate process memory, patch binaries, or intercept network traffic belonging to Discord Inc., Riot Games, digital storefronts, or third-party game publishers.
 - **3.4 Credential Harvesting & Cybercrime:** Intercept, capture, harvest, or log any third-party user credentials, Discord authentication tokens, passwords, session cookies, or private communications.
 - **3.5 Deceptive Misrepresentation & Tournament Fraud:** Use LARP Studio or simulated presence to deceive tournament organizers, misrepresent identity in competitive leagues, commit fraud, or present the Software as an official product released or authorized by Discord Inc. or any game publisher.
@@ -128,4 +128,4 @@ This EULA, together with the Proprietary Software License (`LICENSE`), Terms of 
 
 ### 14. CONTACT INFORMATION
 For licensing inquiries, legal notices, or formal questions regarding this EULA:  
-**Email:** `contact.theraj01@gmail.com`
+**Email:** `lunarquest.dep8t0@bumpmail.io` (backup: `contact.theraj01@gmail.com`)

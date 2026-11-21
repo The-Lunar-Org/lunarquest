@@ -9,7 +9,7 @@
 ### 1. ABSOLUTE NON-AFFILIATION NOTICE (DISCORD & GAME PUBLISHERS)
 **LunarQuest** (developed under **Project Lunar**) is an independent, community-developed desktop utility, presence companion, and simulation studio. 
 
-**LUNARQUEST, PROJECT LUNAR, AND ITS DEVELOPERS ARE NOT AFFILIATED WITH, ASSOCIATED WITH, AUTHORIZED BY, ENDORSED BY, SPONSORED BY, CERTIFIED BY, OR IN ANY WAY OFFICIALLY CONNECTED WITH DISCORD INC., VALVE CORPORATION, EPIC GAMES INC., MIHOYO CO., LTD. / COGNOSPHERE PTE. LTD. (HOYOVERSE), RIOT GAMES INC., TAKE-TWO INTERACTIVE SOFTWARE INC. / ROCKSTAR GAMES, BLIZZARD ENTERTAINMENT INC., ELECTRONIC ARTS INC. (EA), MICROSOFT CORPORATION (XBOX), SONY INTERACTIVE ENTERTAINMENT INC. (PLAYSTATION), UBISOFT ENTERTAINMENT SA, KRAFTON INC., BUNGIE INC., OR ANY OF THEIR PARENT COMPANIES, SUBSIDIARIES, OR AFFILIATES.**
+**LunarQuest is an independent, unofficial utility and is not affiliated with, endorsed by, sponsored by, or connected to Discord Inc., Valve Corporation, Riot Games, Sony Interactive Entertainment, Rockstar Games, or any listed game publisher. All trademarks, service marks, and game titles belong to their respective owners.**
 
 The official Discord platform and client software are operated and owned solely by Discord Inc. at [https://discord.com](https://discord.com). The use in this software, documentation, or accompanying materials of the word "Discord", "PlayStation", "Xbox", "Riot", "Valorant", "Steam", or any specific game title is strictly for descriptive, identification, and technical compatibility purposes.
 
@@ -34,17 +34,17 @@ LunarQuest has been developed strictly as a client-side interoperability, develo
 
 ---
 
-### 4. NON-CIRCUMVENTION, NON-TAMPERING & NO ANTI-CHEAT BYPASS
+### 4. NON-CIRCUMVENTION, NON-TAMPERING & NO ANTI-CHEAT INTERFERENCE
 To protect platform integrity and prevent any unauthorized computer access claims:
 1. **No Code Injection or Memory Tampering:** LunarQuest does **NOT** inject DLLs, dylibs, shellcode, or threads into the memory space of the Discord desktop application, any game executable, or any anti-cheat software.
-2. **No Anti-Cheat Interference:** LunarQuest does **NOT** disable, bypass, tamper with, defeat, or manipulate any anti-cheat software (including, without limitation, Riot Vanguard, Easy Anti-Cheat, BattlEye, Valve Anti-Cheat, Ricochet, or Denuvo).
-3. **No Network Traffic Interception:** LunarQuest does **NOT** perform man-in-the-middle (MitM) attacks, proxy interception, packet spoofing, or protocol cracking against Discord's remote servers, Riot's game servers, or any publisher servers.
+2. **No Anti-Cheat Interference:** LunarQuest does **NOT** disable, interfere with, tamper with, defeat, or manipulate any anti-cheat software (including, without limitation, Riot Vanguard, Easy Anti-Cheat, BattlEye, Valve Anti-Cheat, Ricochet, or Denuvo).
+3. **No Network Traffic Interception:** LunarQuest does **NOT** perform man-in-the-middle (MitM) attacks, proxy interception, packet forgery, or protocol cracking against Discord's remote servers, Riot's game servers, or any publisher servers.
 4. **Standard Local IPC Only:** LunarQuest communicates strictly via Discord's published local Inter-Process Communication (IPC) socket/pipe interfaces (`discord-ipc-0` through `discord-ipc-9`) or standard operating system process table entries created with user-level privileges.
 5. **No Credential Harvesting (CFAA Compliance):** LunarQuest **NEVER** asks for, captures, extracts, stores, or transmits user authentication tokens, passwords, session tokens, cookies, or multi-factor authentication codes. Use of this software does not constitute unauthorized access under the Computer Fraud and Abuse Act (18 U.S.C. § 1030) or any state or international cybercrime statute.
 
 ---
 
-### 5. LARP STUDIO, CONSOLE SPOOFING & PRESENCE SIMULATION DISCLOSURE
+### 5. LARP STUDIO & CONSOLE PRESENCE SIMULATION DISCLOSURE
 **5.1 Nature of Simulated Presence:** The LARP Studio (Live Activity & Roleplay Studio) module is an interactive presence composer designed for cosmetic roleplay, streaming display, and developer testing. Features including dynamic round-by-round score progression, competitive rank badges (e.g., Radiant, Immortal), match phase simulation (`In Game`, `Agent Select`, `In Queue`), and platform badges (`PLAYING ON PS5`, `PLAYING ON XBOX`) are formatted purely as text and asset keys transmitted across the local Discord IPC socket.
 
 **5.2 No External Account Tampering:**
@@ -118,11 +118,12 @@ Please send a formal Notice of Infringement containing:
 4. A statement of good faith belief that the disputed use is not authorized;
 5. A statement, under penalty of perjury, that the information in the notification is accurate and that you are the owner or authorized to act on behalf of the owner.
 
-**Designated DMCA / IP Contact Email:** `contact.theraj01@gmail.com`  
-*Project Lunar commits to expeditiously reviewing and removing or modifying any disputed material within forty-eight (48) hours of verified notification.*
+**Designated DMCA / IP Contact Email:** `lunarquest.dep8t0@bumpmail.io` (or `contact.theraj01@gmail.com`)
+
+The dedicated [DMCA & IP Takedown Policy](/dmca/) explains the information a rights holder should include. Project Lunar commits to reviewing and removing or modifying any disputed material within forty-eight (48) hours of a valid notification.
 
 ---
 
 ### 12. CONTACT & LEGAL INQUIRIES
 For all formal legal notices, regulatory inquiries, or licensing requests:  
-**Email:** `contact.theraj01@gmail.com`
+**Email:** `lunarquest.dep8t0@bumpmail.io` (backup: `contact.theraj01@gmail.com`)

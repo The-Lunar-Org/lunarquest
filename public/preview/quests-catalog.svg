@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="606" viewBox="0 0 1024 606" role="img" aria-label="LunarQuest catalog interface illustration">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0C0D10"/>
+      <stop offset="1" stop-color="#050507"/>
+    </linearGradient>
+    <linearGradient id="rail" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#121317"/>
+      <stop offset="1" stop-color="#0C0D10"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="606" fill="#050507"/>
+  <rect x="1" y="1" width="1022" height="604" rx="10" fill="url(#bg)" stroke="#1A1B20"/>
+
+  <!-- window chrome -->
+  <rect x="1" y="1" width="1022" height="34" rx="10" fill="#0C0D10"/>
+  <rect x="1" y="26" width="1022" height="9" fill="#0C0D10"/>
+  <line x1="1" y1="35" x2="1023" y2="35" stroke="#1A1B20"/>
+  <circle cx="22" cy="18" r="4" fill="#2A2B31"/>
+  <circle cx="38" cy="18" r="4" fill="#222329"/>
+  <circle cx="54" cy="18" r="4" fill="#1C1D22"/>
+  <text x="512" y="22" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="10" fill="#8A8B92" letter-spacing="0.08em">LUNARQUEST · LOCAL PRESENCE</text>
+
+  <!-- sidebar -->
+  <rect x="1" y="35" width="188" height="570" fill="url(#rail)"/>
+  <line x1="189" y1="35" x2="189" y2="605" stroke="#1A1B20"/>
+
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="11">
+    <rect x="16" y="55" width="158" height="28" rx="6" fill="#14151A" stroke="#24252C"/>
+    <circle cx="32" cy="69" r="4" fill="#E6E7EA"/>
+    <text x="44" y="73" fill="#E6E7EA" letter-spacing="0.04em">QUESTS</text>
+    <text x="32" y="112" fill="#6E7078" letter-spacing="0.04em">VIDEO QUESTS</text>
+    <text x="32" y="140" fill="#6E7078" letter-spacing="0.04em">LARP STUDIO</text>
+    <text x="32" y="168" fill="#6E7078" letter-spacing="0.04em">RUNNERS</text>
+    <text x="32" y="196" fill="#6E7078" letter-spacing="0.04em">LEADERBOARD</text>
+    <text x="32" y="224" fill="#6E7078" letter-spacing="0.04em">DIAGNOSTICS</text>
+  </g>
+
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+    <!-- header row -->
+    <rect x="210" y="56" width="792" height="52" rx="8" fill="#0C0D10" stroke="#1E1F25"/>
+    <text x="230" y="80" font-size="12" fill="#E6E7EA" letter-spacing="0.02em">Active quests</text>
+    <text x="230" y="96" font-size="9" fill="#6E7078" letter-spacing="0.06em">SIX LOCAL SESSIONS · NO TOKEN ACCESS</text>
+    <rect x="854" y="68" width="128" height="28" rx="6" fill="#E6E7EA"/>
+    <text x="918" y="86" font-size="9" text-anchor="middle" fill="#050507" font-weight="600" letter-spacing="0.05em">START ALL</text>
+
+    <!-- search -->
+    <rect x="210" y="124" width="596" height="32" rx="6" fill="#0C0D10" stroke="#1E1F25"/>
+    <circle cx="230" cy="140" r="5" fill="none" stroke="#6E7078" stroke-width="1.4"/>
+    <line x1="234" y1="144" x2="238" y2="148" stroke="#6E7078" stroke-width="1.4"/>
+    <text x="248" y="144" font-size="10" fill="#6E7078">Search 25,296 titles by name or Client ID</text>
+    <rect x="818" y="124" width="184" height="32" rx="6" fill="#0C0D10" stroke="#1E1F25"/>
+    <text x="910" y="144" font-size="9" text-anchor="middle" fill="#A3A4AA" letter-spacing="0.04em">SYNC LIBRARY</text>
+
+    <!-- tabs -->
+    <text x="210" y="184" font-size="10" fill="#E6E7EA" letter-spacing="0.04em">ACTIVE QUEST MATRIX</text>
+    <text x="386" y="184" font-size="10" fill="#6E7078" letter-spacing="0.04em">ALL GAMES</text>
+    <text x="474" y="184" font-size="10" fill="#6E7078" letter-spacing="0.04em">POPULAR</text>
+    <text x="552" y="184" font-size="10" fill="#6E7078" letter-spacing="0.04em">WINDOWS</text>
+    <text x="630" y="184" font-size="10" fill="#6E7078" letter-spacing="0.04em">LINUX</text>
+
+    <!-- cards -->
+    <g>
+      <rect x="210" y="204" width="252" height="160" rx="8" fill="#0C0D10" stroke="#24252C"/>
+      <rect x="226" y="220" width="38" height="38" rx="7" fill="#14151A" stroke="#2A2B31"/>
+      <path d="M236 232h18M236 238h12M236 244h16" stroke="#E6E7EA" stroke-width="1.5" stroke-linecap="round"/>
+      <text x="278" y="238" font-size="11" fill="#E6E7EA">Open World Sandbox</text>
+      <text x="278" y="252" font-size="9" fill="#6E7078">Adventure / Sandbox</text>
+      <rect x="226" y="276" width="220" height="26" rx="4" fill="#101116" stroke="#1E1F25"/>
+      <text x="236" y="292" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" fill="#8A8B92">openworld.exe</text>
+      <rect x="376" y="281" width="60" height="16" rx="3" fill="#1A1B20"/>
+      <text x="406" y="292" font-size="8" text-anchor="middle" fill="#A3A4AA">WIN32</text>
+      <rect x="226" y="312" width="220" height="30" rx="5" fill="#14151A" stroke="#2A2B31"/>
+      <text x="336" y="331" font-size="9" text-anchor="middle" fill="#E6E7EA" letter-spacing="0.05em">START QUEST</text>
+    </g>
+
+    <g>
+      <rect x="480" y="204" width="252" height="160" rx="8" fill="#0C0D10" stroke="#24252C"/>
+      <rect x="496" y="220" width="38" height="38" rx="7" fill="#14151A" stroke="#2A2B31"/>
+      <circle cx="515" cy="239" r="10" fill="none" stroke="#E6E7EA" stroke-width="1.5"/>
+      <path d="M515 229v20M505 239h20" stroke="#E6E7EA" stroke-width="1.2" stroke-opacity="0.6"/>
+      <text x="548" y="238" font-size="11" fill="#E6E7EA">Tactical Extraction</text>
+      <text x="548" y="252" font-size="9" fill="#6E7078">Shooter / Tactical</text>
+      <rect x="496" y="276" width="220" height="26" rx="4" fill="#101116" stroke="#1E1F25"/>
+      <text x="506" y="292" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" fill="#8A8B92">tactical.exe</text>
+      <rect x="646" y="281" width="60" height="16" rx="3" fill="#1A1B20"/>
+      <text x="676" y="292" font-size="8" text-anchor="middle" fill="#A3A4AA">WIN32</text>
+      <rect x="496" y="312" width="220" height="30" rx="5" fill="#14151A" stroke="#2A2B31"/>
+      <text x="606" y="331" font-size="9" text-anchor="middle" fill="#E6E7EA" letter-spacing="0.05em">START QUEST</text>
+    </g>
+
+    <g>
+      <rect x="750" y="204" width="252" height="160" rx="8" fill="#0C0D10" stroke="#24252C"/>
+      <rect x="766" y="220" width="38" height="38" rx="7" fill="#14151A" stroke="#2A2B31"/>
+      <path d="M785 228l10 6v12l-10 6-10-6v-12l10-6Z" fill="none" stroke="#E6E7EA" stroke-width="1.5"/>
+      <text x="818" y="238" font-size="11" fill="#E6E7EA">Arena Competitive</text>
+      <text x="818" y="252" font-size="9" fill="#6E7078">Arena / Competitive</text>
+      <rect x="766" y="276" width="220" height="26" rx="4" fill="#101116" stroke="#1E1F25"/>
+      <text x="776" y="292" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" fill="#8A8B92">arena.app</text>
+      <rect x="916" y="281" width="60" height="16" rx="3" fill="#1A1B20"/>
+      <text x="946" y="292" font-size="8" text-anchor="middle" fill="#A3A4AA">DARWIN</text>
+      <rect x="766" y="312" width="220" height="30" rx="5" fill="#14151A" stroke="#2A2B31"/>
+      <text x="876" y="331" font-size="9" text-anchor="middle" fill="#E6E7EA" letter-spacing="0.05em">START QUEST</text>
+    </g>
+
+    <g>
+      <rect x="210" y="382" width="252" height="160" rx="8" fill="#0C0D10" stroke="#24252C"/>
+      <rect x="226" y="398" width="38" height="38" rx="7" fill="#14151A" stroke="#2A2B31"/>
+      <path d="M236 414h18M245 405v18" stroke="#E6E7EA" stroke-width="1.5" stroke-linecap="round"/>
+      <text x="278" y="416" font-size="11" fill="#E6E7EA">Strategy Campaign</text>
+      <text x="278" y="430" font-size="9" fill="#6E7078">Strategy / Turn-based</text>
+      <rect x="226" y="454" width="220" height="26" rx="4" fill="#101116" stroke="#1E1F25"/>
+      <text x="236" y="470" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" fill="#8A8B92">strategy.exe</text>
+      <rect x="376" y="459" width="60" height="16" rx="3" fill="#1A1B20"/>
+      <text x="406" y="470" font-size="8" text-anchor="middle" fill="#A3A4AA">WIN32</text>
+      <rect x="226" y="490" width="220" height="30" rx="5" fill="#14151A" stroke="#2A2B31"/>
+      <text x="336" y="509" font-size="9" text-anchor="middle" fill="#E6E7EA" letter-spacing="0.05em">START QUEST</text>
+    </g>
+
+    <g>
+      <rect x="480" y="382" width="252" height="160" rx="8" fill="#0C0D10" stroke="#24252C"/>
+      <rect x="496" y="398" width="38" height="38" rx="7" fill="#14151A" stroke="#2A2B31"/>
+      <circle cx="515" cy="417" r="9" fill="none" stroke="#E6E7EA" stroke-width="1.4"/>
+      <path d="M509 417l4 4 8-8" stroke="#E6E7EA" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="548" y="416" font-size="11" fill="#E6E7EA">Co-op Adventure</text>
+      <text x="548" y="430" font-size="9" fill="#6E7078">Action / Co-op</text>
+      <rect x="496" y="454" width="220" height="26" rx="4" fill="#101116" stroke="#1E1F25"/>
+      <text x="506" y="470" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" fill="#8A8B92">coop.app</text>
+      <rect x="646" y="459" width="60" height="16" rx="3" fill="#1A1B20"/>
+      <text x="676" y="470" font-size="8" text-anchor="middle" fill="#A3A4AA">DARWIN</text>
+      <rect x="496" y="490" width="220" height="30" rx="5" fill="#14151A" stroke="#2A2B31"/>
+      <text x="606" y="509" font-size="9" text-anchor="middle" fill="#E6E7EA" letter-spacing="0.05em">START QUEST</text>
+    </g>
+
+    <g>
+      <rect x="750" y="382" width="252" height="160" rx="8" fill="#0C0D10" stroke="#24252C"/>
+      <rect x="766" y="398" width="38" height="38" rx="7" fill="#14151A" stroke="#2A2B31"/>
+      <path d="M775 419l10-8 10 8-10 8-10-8Z" fill="none" stroke="#E6E7EA" stroke-width="1.4"/>
+      <text x="818" y="416" font-size="11" fill="#E6E7EA">Racing Circuit</text>
+      <text x="818" y="430" font-size="9" fill="#6E7078">Racing / Simulation</text>
+      <rect x="766" y="454" width="220" height="26" rx="4" fill="#101116" stroke="#1E1F25"/>
+      <text x="776" y="470" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" fill="#8A8B92">racing.exe</text>
+      <rect x="916" y="459" width="60" height="16" rx="3" fill="#1A1B20"/>
+      <text x="946" y="470" font-size="8" text-anchor="middle" fill="#A3A4AA">WIN32</text>
+      <rect x="766" y="490" width="220" height="30" rx="5" fill="#14151A" stroke="#2A2B31"/>
+      <text x="876" y="509" font-size="9" text-anchor="middle" fill="#E6E7EA" letter-spacing="0.05em">START QUEST</text>
+    </g>
+
+    <text x="210" y="578" font-size="8" fill="#4E5057" letter-spacing="0.08em">ORIGINAL INTERFACE ILLUSTRATION · NO THIRD-PARTY GAME ART OR LOGOS</text>
+  </g>
+</svg>

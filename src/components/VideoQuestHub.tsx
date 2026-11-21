@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { isFeatureDisabled } from "../lib/compliance";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import {
   AlertTriangle,
@@ -38,6 +39,11 @@ export const VideoQuestHub: React.FC<VideoQuestHubProps> = ({ onOpenGuide }) => 
   const [pathCopied, setPathCopied] = useState(false);
 
   const downloadExtension = async () => {
+    if (isFeatureDisabled("extension")) {
+      setExportState("error");
+      setExportError("The extension is unavailable under the current compliance manifest.");
+      return;
+    }
     setExportState("working");
     setExportError(null);
     try {
@@ -84,8 +90,8 @@ export const VideoQuestHub: React.FC<VideoQuestHubProps> = ({ onOpenGuide }) => 
             Background video quests
           </h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">
-            Keep playback running while the tab is unfocused. The bundled MV3 extension intercepts
-            visibility events, mutes audio, pins playback to 1.0x, and caps the player size. Claiming
+            Keep playback running while the tab is unfocused. The bundled MV3 extension stabilizes
+            visibility state, mutes audio, pins playback to 1.0x, and caps the player size. Claiming
             and moving to the next quest are manual.
           </p>
         </div>

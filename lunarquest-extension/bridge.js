@@ -1,6 +1,6 @@
 // LunarQuest Companion — settings relay (ISOLATED world).
 // The MAIN-world playback script cannot use chrome.* APIs. This bridge reads the popup
-// settings and pushes them over a private MessageChannel port, so page script cannot spoof
+// settings and pushes them over a private MessageChannel port, so page script cannot forge
 // the configuration by posting window messages.
 
 (function () {

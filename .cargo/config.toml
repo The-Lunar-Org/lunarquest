@@ -1,0 +1,15 @@
+# Release-path hygiene.
+#
+# Rust embeds source paths in debug info and in some panic/backtrace strings. These remaps keep
+# personal build locations out of shipped .dmg, .exe, .deb, .rpm, and .AppImage artifacts. The
+# release scripts also append a full-home remap derived at build time (see scripts/remap-paths.mjs).
+[build]
+rustflags = [
+  "--remap-path-prefix=/Users=/build",
+  "--remap-path-prefix=/home=/build",
+  "--remap-path-prefix=/private/var/folders=/build/tmp",
+  "--remap-path-prefix=C:/Users=C:/build",
+]
+
+[term]
+verbose = false

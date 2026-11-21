@@ -8,6 +8,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /** Single source of truth for the published revision date on every legal surface. */
 const LEGAL_REVISION_DATE = "November 21, 2026";
 
+/** Configurable legal contact. Set LEGAL_CONTACT_EMAIL in the build environment to override. */
+const CONTACT_EMAIL = process.env.LEGAL_CONTACT_EMAIL || "lunarquest.dep8t0@bumpmail.io";
+
+/** Canonical non-affiliation notice. Keep verbatim on every public surface. */
+const NON_AFFILIATION_NOTICE =
+  "LunarQuest is an independent, unofficial utility and is not affiliated with, endorsed by, sponsored by, or connected to Discord Inc., Valve Corporation, Riot Games, Sony Interactive Entertainment, Rockstar Games, or any listed game publisher. All trademarks, service marks, and game titles belong to their respective owners.";
+
 const LEGAL_DOCS = [
   {
     slug: "terms",
@@ -38,6 +45,14 @@ const LEGAL_DOCS = [
     summary: "Non-affiliation notice, platform risk disclosure, and third-party trademark attribution.",
   },
   {
+    slug: "dmca",
+    file: "docs/legal/DMCA_POLICY.md",
+    label: "DMCA & IP Takedown",
+    short: "DMCA",
+    summary: "How rights holders request review or removal of a title, mark, or feature.",
+    path: "/dmca/",
+  },
+  {
     slug: "data",
     file: "docs/legal/LEGAL_DATA_COLLECTION_CHARTER.md",
     label: "Data Collection Charter",
@@ -57,6 +72,13 @@ const LEGAL_DOCS = [
     label: "Accessibility Statement",
     short: "A11Y",
     summary: "WCAG 2.2 AA conformance target, keyboard operation, motion and contrast controls, and feedback channels.",
+  },
+  {
+    slug: "notices",
+    file: "docs/legal/OPEN_SOURCE_NOTICES.md",
+    label: "Open-Source Licenses",
+    short: "Notices",
+    summary: "Attributions for every MIT, Apache-2.0, BSD, and ISC dependency bundled with LunarQuest.",
   },
 ];
 
@@ -85,6 +107,8 @@ function rewriteMarkdownLinks(html) {
     "DISCLAIMER.md": "/legal/disclaimer/",
     "LEGAL_DATA_COLLECTION_CHARTER.md": "/legal/data/",
     "ACCESSIBILITY.md": "/legal/accessibility/",
+    "DMCA_POLICY.md": "/dmca/",
+    "OPEN_SOURCE_NOTICES.md": "/legal/notices/",
     "LICENSE": "/legal/license/",
     "LICENSE.md": "/legal/license/",
   };
@@ -124,7 +148,7 @@ function renderDocument(doc, index) {
   );
   const updated = LEGAL_REVISION_DATE;
   const nav = LEGAL_DOCS.map(
-    (item, itemIndex) => `<a href="/legal/${item.slug}/"${item.slug === doc.slug ? ' aria-current="page"' : ""}><span>${String(itemIndex + 1).padStart(2, "0")}</span>${escapeHtml(item.short)}</a>`
+    (item, itemIndex) => `<a href="${item.path || `/legal/${item.slug}/`}"${item.slug === doc.slug ? ' aria-current="page"' : ""}><span>${String(itemIndex + 1).padStart(2, "0")}</span>${escapeHtml(item.short)}</a>`
   ).join("");
 
   return `<!doctype html>
@@ -165,8 +189,8 @@ function renderDocument(doc, index) {
   <article class="legal-content">${rendered}</article>
 </main>
 <footer class="legal-footer">
-  <span>Project Lunar / independent software</span>
-  <div><a href="/legal/">Legal center</a><a href="mailto:contact.theraj01@gmail.com">Contact</a><a href="/">Back to LunarQuest</a></div>
+  <span class="legal-disclaimer">${escapeHtml(NON_AFFILIATION_NOTICE)}</span>
+  <div><a href="/legal/">Legal center</a><a href="/dmca/">Takedown</a><a href="mailto:${CONTACT_EMAIL}">Contact</a><a href="/">Back to LunarQuest</a></div>
 </footer>
 </body>
 </html>`;
@@ -175,7 +199,7 @@ function renderDocument(doc, index) {
 function renderHub() {
   const items = LEGAL_DOCS.map((doc, index) => {
     const updated = LEGAL_REVISION_DATE;
-    return `<a class="legal-card" href="/legal/${doc.slug}/">
+    return `<a class="legal-card" href="${doc.path || `/legal/${doc.slug}/`}">
       <span class="legal-card-index">${String(index + 1).padStart(2, "0")}</span>
       <span class="legal-card-copy"><strong>${escapeHtml(doc.label)}</strong><span>${escapeHtml(doc.summary)}</span></span>
       <span class="legal-card-meta"><span>${updated}</span><span>Open</span></span>
@@ -216,8 +240,8 @@ function renderHub() {
   <div class="legal-card-list">${items}</div>
 </main>
 <footer class="legal-footer">
-  <span>Project Lunar / independent software</span>
-  <div><a href="/">Main site</a><a href="/#faq">FAQ</a><a href="mailto:contact.theraj01@gmail.com">Contact</a></div>
+  <span class="legal-disclaimer">${escapeHtml(NON_AFFILIATION_NOTICE)}</span>
+  <div><a href="/">Main site</a><a href="/#faq">FAQ</a><a href="/dmca/">Takedown</a><a href="mailto:${CONTACT_EMAIL}">Contact</a></div>
 </footer>
 </body>
 </html>`;
@@ -228,7 +252,7 @@ export function buildLegalDocs(targetRoot) {
   fs.mkdirSync(legalRoot, { recursive: true });
 
   LEGAL_DOCS.forEach((doc, index) => {
-    const directory = path.join(legalRoot, doc.slug);
+    const directory = doc.path ? path.join(targetRoot, doc.path) : path.join(legalRoot, doc.slug);
     fs.rmSync(directory, { recursive: true, force: true });
     fs.mkdirSync(directory, { recursive: true });
     fs.writeFileSync(path.join(directory, "index.html"), renderDocument(doc, index));
@@ -238,7 +262,7 @@ export function buildLegalDocs(targetRoot) {
 }
 
 /** Desktop-only ids kept stable for the LegalDocsModal. */
-const DESKTOP_ID = { terms: "tos", data: "charter" };
+const DESKTOP_ID = { terms: "tos", data: "charter", dmca: "dmca", notices: "notices" };
 
 /** Strip the leading H1 so the modal can render its own heading. */
 function markdownToModalHtml(file) {

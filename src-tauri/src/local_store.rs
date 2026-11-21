@@ -17,7 +17,7 @@ pub const USER_STATE_FILE: &str = "user_state.json";
 /// This is intentionally decoupled from `CARGO_PKG_VERSION`: shipping a new app release must never
 /// re-open the onboarding wizard. Bump this only for an explicit, material legal-policy change that
 /// requires renewed consent.
-pub const ONBOARDING_POLICY_VERSION: &str = "1";
+pub const ONBOARDING_POLICY_VERSION: &str = "2";
 
 /// Hard ceilings so a hostile or corrupted file can never exhaust memory.
 const MAX_STATE_BYTES: u64 = 4 * 1024 * 1024;

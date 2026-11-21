@@ -17,7 +17,7 @@ This Privacy Policy ("Policy") provides exhaustive legal disclosure detailing ho
 
 ### 1. SUMMARY OF PRIVACY COMMITMENTS
 - **Zero Account Credentials Ingested:** We do NOT ask for, read, inspect, store, or transmit your Discord credentials, user authentication tokens, email addresses, passwords, or Multi-Factor Authentication (MFA) secrets.
-- **Zero Remote Telemetry & Tracking by Default:** We do NOT incorporate tracking cookies, remote analytics beacons, telemetry daemons, crash collectors, or fingerprinting scripts.
+- **Zero Remote Telemetry & Tracking by Default:** We do NOT incorporate tracking cookies, advertising beacons, third-party analytics, crash collectors, or fingerprinting scripts. The only network calls are the optional leaderboard you explicitly enable and a minimal, identifier-free compliance-manifest check described in Section 2.8.
 - **No Centralized Account Database:** Project Lunar operates no account system and no data brokering network. The only remote surface is the optional, opt-in community leaderboard described in Section 7, which is strictly disabled until you explicitly enable it.
 - **100% Local Processing:** Window generation, process orchestration, LARP Studio match simulation, and IPC socket communications occur strictly on your physical machine.
 - **Auditable & Transparent Architecture:** All process managers, lockfile readers, and network interfaces are fully documented for user transparency and verification.
@@ -52,10 +52,42 @@ LunarQuest performs operations strictly within the perimeter of your local opera
 - **Purpose & Scope:** To check whether a newer version of LunarQuest is available and verify the update's **Minisign** cryptographic signature.
 - **Storage & Transmission:** Standard anonymous static file fetch. Zero machine identifiers, tokens, personal data, or telemetry variables are appended or transmitted.
 
-#### 2.6 Background System Tray Daemon
+#### 2.6 Local Settings, Ledger, and Vault
+- **Nature of Variable:** Theme and density preferences, quest duration, safe-pace choice, sound setting, pinned games, custom game entries, local completion ledger, and LARP profiles.
+- **Purpose & Scope:** To remember your configuration and show your local achievements without an account.
+- **Storage & Transmission:** Stored only in your operating system application-support directory and browser local storage. Never transmitted to Project Lunar.
+
+#### 2.7 Local Privacy Controls
+- **Nature of Variable:** Leaderboard opt-in flag, machine handle, random installation identifier (`deviceId`), and random erasure token.
+- **Purpose & Scope:** To keep leaderboard participation strictly opt-in and to let you access or erase your public record without an account.
+- **Storage & Transmission:** The identifiers and token are stored locally. If, and only if, you enable the leaderboard, the edge stores only salted one-way hashes of the identifier and token. Neither value is stored in plaintext.
+
+#### 2.8 Signed Compliance Manifest (Rights-Holder Kill-Switch)
+- **Nature of Variable:** The installed client version. No device identifier, handle, erasure token, account data, or network address hash is sent.
+- **Purpose & Scope:** To fetch a signed list of blocked application IDs and disabled features so a rights-holder removal request can be applied to every client within minutes without a binary rebuild. This is a legal-compliance and anti-abuse safeguard under GDPR Article 6(1)(f) and equivalent legitimate-interest rules.
+- **Storage & Transmission:** A cacheable HTTPS `GET` on launch and before a quest session starts. The response contains only public configuration and a cryptographic signature. The last verified copy is cached locally so the client can keep enforcing a known block while offline. You can inspect the request in the app's diagnostics log.
+
+#### 2.9 Background System Tray Daemon
 - **Nature of Variable:** Local window visibility and process execution state.
 - **Purpose & Scope:** When minimized to the system tray, the application sustains local IPC presence without keeping an active foreground window open.
 - **Storage & Transmission:** Governed entirely by local operating system APIs. Zero network telemetry is generated.
+
+#### 2.10 Data Inventory, Lawful Basis, and Retention
+
+| Data point | Where it lives | Purpose | Lawful basis | Retention |
+|---|---|---|---|---|
+| Theme, density, duration, safe-pace, sound, pinned games | Local device only | Remember your settings | Not applicable (local processing) | Until you change or delete it |
+| Custom games, LARP profiles, local ledger | Local device only | Local library and achievements | Not applicable (local processing) | Until you delete it or wipe local data |
+| Machine handle, `deviceId`, erasure token | Local device; salted hash at the edge only if opted in | Pseudonymous leaderboard identity and self-serve erasure | Consent (GDPR Art. 6(1)(a)) | Until you erase the record or withdraw consent |
+| Handle, platform category, client version, quest counts, minutes, orbs, completion timestamps | Cloudflare D1 (opt-in only) | Public leaderboard and aggregate totals | Consent | Until you erase the record; aggregate counters contain no identifier |
+| Daily-rotating rate-limit IP hash | Cloudflare D1 | Throttle abuse and flooding | Legitimate interests (security) | Two days, then deleted by the rate-limit sweeper |
+| Persistent network-ban hash (`net:`) | Cloudflare D1 | Keep a network-level abuse ban effective | Legitimate interests (security) | While the ban is active and for a short review period afterward; no plaintext IP is stored |
+| On-demand hardware hash (`hwid_hash`) | Cloudflare D1 | Enforce a hardware ban after severe abuse | Legitimate interests (security) | While the ban is active; never collected during normal use |
+| Moderation, abuse, and admin audit records | Cloudflare D1 | Investigate abuse and defend legal claims | Legitimate interests / legal obligation | Up to 24 months unless a legal hold applies |
+| Support request content you submit | Cloudflare D1 | Respond to your report | Consent / legitimate interests | Up to 12 months after the ticket closes |
+| Signed compliance manifest | Cloudflare Pages / local cache | Apply rights-holder removals | Legitimate interests / legal compliance | Response cached for minutes; no personal data |
+
+We do not sell personal information, do not use it for cross-context behavioural advertising, and do not build advertising profiles.
 
 ---
 
@@ -80,7 +112,7 @@ The compiled executable artifacts are strictly limited to the necessary Tauri / 
 ---
 
 ### 5. CHILDREN’S PRIVACY AND STATUTORY COMPLIANCE
-**5.1 COPPA Compliance:** LunarQuest does not knowingly collect, harvest, solicit, or store personal information from children under the age of thirteen (13), or under the applicable age of digital consent specified by local jurisdiction (such as sixteen (16) under the European Union General Data Protection Regulation - GDPR).
+**5.1 Age Eligibility (13+):** LunarQuest is not directed to children under thirteen (13). We do not knowingly collect, harvest, solicit, or store personal information from children under thirteen (13), or under the applicable age of digital consent in the user's jurisdiction if that age is higher (for example, sixteen (16) in some EU member states). Where local law requires parental consent for a minor, the minor may use the Software only with that consent.
 
 **5.2 Parental Inquiries:** Because the Software operates purely as a local utility without unauthorized data retention capabilities, Project Lunar holds zero identifiable child data. Parents or legal guardians may inspect documentation or supervise the local computer environment directly.
 
@@ -98,7 +130,8 @@ The compiled executable artifacts are strictly limited to the necessary Tauri / 
 
 **6.3 India Digital Personal Data Protection Act, 2023 (DPDP Act) & Global Statutory Rights:**
 - Where the DPDP Act 2023 applies, Project Lunar acts as a Data Fiduciary only for the optional leaderboard data you explicitly consent to publish, and processes it solely for the purpose described in Section 7. Consent is free, specific, informed, unconditional, and revocable at any time under Section 6 of the DPDP Act 2023.
-- You may exercise rights of access, correction, erasure, grievance redressal, and nomination through the self-serve controls in Section 7.8 or by contacting `contact.theraj01@gmail.com`.
+- You may exercise rights of access, correction, erasure, grievance redressal, and nomination through the self-serve controls in Section 7.8 or by contacting `lunarquest.dep8t0@bumpmail.io` (or `contact.theraj01@gmail.com`).
+- **How to exercise access, correction, and erasure:** Open **Settings → Privacy & Data** and choose **Export My Data (JSON)** for a portable copy of your local settings, ledger, and any opted-in cloud record, or **Delete All Cloud & Local Data** to erase the public record and local identifiers. You may also email `lunarquest.dep8t0@bumpmail.io` (or `contact.theraj01@gmail.com`); we will verify the request using the device identifier and erasure token so a third party cannot erase or enumerate your record.
 - **Consumer Statutory Rights Savings Clause:** Nothing in this Policy limits any non-waivable right you hold under applicable consumer-protection, accessibility, or data-protection law in your country of residence, including the DPDP Act 2023 (India), GDPR (EU/EEA), UK GDPR, CCPA/CPRA (California), and the Australian Privacy Principles.
 
 ---
@@ -143,15 +176,16 @@ Diagnostic telemetry records (such as client IP network hash, OS platform/versio
 The application may display feature-flagged, non-intrusive, strictly muted sponsorship cards during active quest emulation. Such containers are lazy-loaded exclusively while a quest is running, contain zero unmuted audio, spawn zero background WebViews, and unmount immediately when the quest stops.
 
 **7.7 Administrative Moderation & Network Abuse Mitigation:**
-To safeguard the community network against DDoS attacks, automated scraping, bot spamming, and fraudulent quest spoofing, Cloudflare edge nodes enforce velocity checks. Two distinct hashed identifiers are derived from client network addresses at the Cloudflare edge: (1) an ephemeral daily-rotating rate-limit hash that expires at midnight UTC and cannot be linked across days, used exclusively for request throttling; and (2) an isolated persistent network ban hash (prefixed `net:`) that does not rotate, used exclusively when a network-level ban must remain enforced across days. Both are one-way SHA-256 hashes; your plaintext IP address is never stored or exposed. Project Lunar administrators reserve the right to enforce administrative actions against abusive traffic, including:
+To safeguard the community network against DDoS attacks, automated scraping, bot spamming, and fraudulent quest submissions, Cloudflare edge nodes enforce velocity checks. Two distinct hashed identifiers are derived from client network addresses at the Cloudflare edge: (1) an ephemeral daily-rotating rate-limit hash that expires at midnight UTC and cannot be linked across days, used exclusively for request throttling; and (2) an isolated persistent network ban hash (prefixed `net:`) that does not rotate, used exclusively when a network-level ban must remain enforced across days. Both are one-way SHA-256 hashes; your plaintext IP address is never stored or exposed. Project Lunar administrators reserve the right to enforce administrative actions against abusive traffic, including:
 - Immediate disqualification and removal from the public community leaderboard;
 - Non-reversible, anonymous salted ban hashes (prefixed `net:`) to prevent ban-evasion re-registration without retaining plaintext IP addresses;
 - Discarding synthetic or fraudulent quest submissions.
 
 **7.8 Data Retention and Right to be Forgotten (GDPR Article 17 / CCPA / DPDP §12):**
 Any user may exercise their **Right to Erasure** at any time:
-- Users may submit a self-service purge request via Settings → Privacy or the automated endpoint `POST /api/user/delete`.
-- Upon receipt of the request authenticated by the device erasure token, all records, handles, cumulative counters, and quest logs associated with the identifier are permanently expunged from Cloudflare D1 within sixty (60) seconds.
+- Users may submit a self-service purge request via **Settings → Privacy & Data → Delete All Cloud & Local Data** or the automated endpoint `POST /api/user/delete`.
+- Upon receipt of the request authenticated by the device erasure token, every per-user row is permanently expunged from Cloudflare D1: `events`, `member_stats`, `telemetry`, `moderation`, `abuse_flags`, and `members`. The operation completes within sixty (60) seconds. Network-level ban hashes are not linked to your public record and are retained only while an abuse ban remains necessary.
+- **Export before erasure:** use **Export My Data (JSON)** to download your local settings, ledger, and any opted-in cloud record. The export is generated locally and is not uploaded to Project Lunar.
 
 ---
 
@@ -171,4 +205,4 @@ Project Lunar reserves the prerogative to amend, revise, or refine this Privacy 
 
 ### 10. CONTACT INFORMATION
 For privacy questions, data protection inquiries, or statutory rights requests regarding this Privacy Policy:  
-**Email:** `contact.theraj01@gmail.com`
+**Email:** `lunarquest.dep8t0@bumpmail.io` (backup: `contact.theraj01@gmail.com`)
