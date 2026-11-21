@@ -1552,7 +1552,7 @@
         e.preventDefault();
         const pwd = document.getElementById("password")?.value || "";
         if (loginStatus) {
-          loginStatus.textContent = "Authenticating with Cloudflare D1...";
+          loginStatus.textContent = "Verifying...";
           loginStatus.className = "ops-form-status";
         }
         try {
@@ -1565,7 +1565,7 @@
           }
         } catch (err) {
           if (loginStatus) {
-            loginStatus.textContent = err.message || "Invalid administrative key.";
+            loginStatus.textContent = err.message || "Invalid key.";
             loginStatus.className = "ops-form-status ops-form-status--error";
           }
         }

@@ -407,85 +407,36 @@ button {
   padding: 40px 24px;
   align-items: center;
   justify-content: center;
-  gap: 60px;
-  max-width: 1040px;
   margin: 0 auto;
-}
-
-.ops-gate-copy {
-  flex: 1;
-  max-width: 440px;
-}
-
-.ops-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 10px;
-  font-family: var(--mono);
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--label);
-  margin-bottom: 12px;
-}
-
-.ops-gate-copy h1 {
-  font-size: 42px;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  font-weight: 800;
-  color: var(--text);
-  margin: 0 0 16px 0;
-}
-
-.ops-gate-copy h1 span {
-  color: var(--label);
-}
-
-.ops-gate-copy p {
-  color: var(--body);
-  font-size: 14px;
-  line-height: 1.6;
-  margin: 0 0 24px 0;
-}
-
-.ops-gate-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.ops-gate-meta span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-family: var(--mono);
-  color: var(--label);
 }
 
 .ops-gate-panel {
   width: 100%;
-  max-width: 380px;
+  max-width: 360px;
   background: var(--surface);
   border: 1px solid var(--border);
-  box-shadow: var(--catchlight);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7), var(--catchlight);
   border-radius: 8px;
-  padding: 24px;
+  padding: 32px 28px;
 }
 
-.ops-panel-label {
-  display: flex;
-  justify-content: space-between;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+.ops-panel-head {
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+.ops-gate-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  margin: 0 0 6px 0;
+}
+
+.ops-gate-subtitle {
+  font-size: 13px;
   color: var(--label);
-  margin-bottom: 20px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
+  margin: 0;
 }
 
 .ops-login-form {
@@ -494,38 +445,21 @@ button {
   gap: 14px;
 }
 
-.ops-login-form label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-}
-
 .ops-login-form input {
   background: var(--canvas);
   border: 1px solid var(--border-strong);
   color: #ffffff;
-  padding: 10px 12px;
+  padding: 10px 14px;
   border-radius: 5px;
   font-size: 13px;
   outline: none;
   transition: border-color 120ms ease;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .ops-login-form input:focus {
   border-color: rgba(255, 255, 255, 0.4);
-}
-
-.ops-gate-foot {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 20px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-  font-size: 10px;
-  font-family: var(--mono);
-  color: var(--muted);
 }
 
 .ops-form-status {

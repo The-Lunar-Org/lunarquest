@@ -83,28 +83,17 @@
     <main class="ops-main" id="ops-main" tabindex="-1">
       <!-- Operator Gate View -->
       <section class="ops-gate" id="login-view" aria-labelledby="gate-title">
-        <div class="ops-gate-copy">
-          <div class="ops-eyebrow"><span class="status-dot" aria-hidden="true"></span> Zero-Trust Security Perimeter</div>
-          <h1 id="gate-title">Mission<br /><span>control.</span></h1>
-          <p>
-            Restricted surface for community moderation, real-time telemetry, anti-bot triage, and release security.
-            Access requires an authenticated HttpOnly signed session with CSRF binding.
-          </p>
-          <div class="ops-gate-meta">
-            <span><svg class="icon"><use href="#i-shield"></use></svg> Isolated Host Domain</span>
-            <span><svg class="icon"><use href="#i-key"></use></svg> HMAC-Signed Session</span>
-            <span><svg class="icon"><use href="#i-activity"></use></svg> Cloudflare D1 Ledger</span>
-          </div>
-        </div>
         <div class="ops-gate-panel">
-          <div class="ops-panel-label"><span>Operator Authentication</span><span>01</span></div>
+          <div class="ops-panel-head">
+            <h1 id="gate-title" class="ops-gate-title">Mission Control</h1>
+            <p class="ops-gate-subtitle">Enter key to proceed.</p>
+          </div>
           <form id="login-form" class="ops-login-form" autocomplete="on">
-            <label for="password">Administrator key</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter administrator key" required minlength="1" maxlength="200" />
+            <label for="password" class="sr-only">Key</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Key" required minlength="1" maxlength="200" />
             <button type="submit" id="login-btn" class="ops-btn ops-btn--primary">Authenticate</button>
             <p class="ops-form-status" id="login-status" role="status" aria-live="polite"></p>
           </form>
-          <div class="ops-gate-foot"><span>Exact-Origin Enforced</span><span>Zero Client Credentials</span></div>
         </div>
       </section>
 
