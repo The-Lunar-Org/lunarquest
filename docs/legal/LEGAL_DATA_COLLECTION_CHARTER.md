@@ -1,8 +1,8 @@
 # 🛡️ LUNARQUEST: SAFE DATA COLLECTION & LEGAL TRANSPARENCY CHARTER
 
 **Published by Project Lunar**  
-**Last Revised:** November 19, 2026  
-**Effective Date:** November 19, 2026  
+**Last Revised:** November 21, 2026  
+**Effective Date:** November 21, 2026  
 **Applicable Version: LunarQuest v1.8.5 and later**  
 **Infrastructure Host:** Cloudflare Global Edge Network  
 
