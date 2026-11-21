@@ -44,7 +44,16 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [1.9.4] - 2026-11-21 (Current Release)
+## [1.9.5] - 2026-11-21 (Current Release)
+### Console Presence Consent & Explicit Platform Disclosure
+- **Console Consent Gate**: PS5 / Xbox / PS4 presets remain locked until the user affirmatively accepts the in-app Console Presence Disclosure. The gate is enforced in the broadcast path itself, including saved profiles and simulation updates. [LEGAL]
+- **Disclosure Copy**: The modal states that the platform line and crest are cosmetic, that no PSN or Xbox Live connection exists, that Discord's `Playing on …` header is reserved for linked consoles, and that platform misrepresentation carries account risk. [LEGAL]
+- **Locked UI**: Console platform chips show a lock until consent is granted, with an inline Review action and a matching Console Presence Consent section in the EULA and Disclaimer. [UI]
+- **Honest Live Card**: The activity card carries the platform name (`PlayStation 5` / `Xbox Series X|S`) and the PS/Xbox crest; the studio's console-style header stays a labeled preview flourish. [UI]
+
+---
+
+## [1.9.4] - 2026-11-21
 ### Visual Setup Guide & Guided Quest Walkthroughs
 - **Visual Setup Guide**: A dedicated view provides step-by-step monochrome previews for desktop quests, the extension video method, and the bookmarklet fallback. [FEAT]
 - **Quest Flow**: The walkthrough covers picking a live quest, choosing a launch target, starting the runner, waiting through 15:00, and claiming or queueing the next quest. [FEAT]
@@ -52,7 +61,6 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 - **Direct Actions**: Open Quests and Video Quests directly from the guide; Settings, the command palette, the native Help menu, and Ctrl/Cmd+7 all open the guide. [UI]
 - **Onboarding Polish**: The video companion step now includes an Export, Load, Watch visual strip, and the sidebar footer is renamed Onboarding & ToS to remove duplicate labels. [UI]
 - **Accessibility**: Every guide step is keyboard accessible with Back/Next controls and aria-current state. [A11Y]
-- **Console Presence Consent**: PS5 / Xbox / PS4 presets are locked until the user explicitly accepts the in-app Console Presence Disclosure; the EULA and Disclaimer now document the cosmetic scope and the client-side header limitation. [LEGAL]
 
 ---
 

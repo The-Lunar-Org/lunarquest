@@ -14,17 +14,43 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.9.4";
+export const CURRENT_VERSION = "1.9.5";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
   {
-    version: "1.9.4",
-    title: "Visual Setup Guide, Guided Quest Walkthroughs & Console Consent",
+    version: "1.9.5",
+    title: "Console Presence Consent & Explicit Platform Disclosure",
     date: "November 21, 2026",
     releaseType: "patch",
     isLatest: true,
     summary:
-      "A dedicated visual Setup Guide walks through desktop quests, the extension video method, and the bookmarklet fallback, while console platform presets now require an explicit cosmetic-presence disclosure before broadcasting.",
+      "PlayStation, Xbox, and PS4 presets now require an explicit one-time Console Presence Disclosure before they can be broadcast, and the live card carries the platform name plus brand crest while Discord's console-only header is clearly documented.",
+    highlights: [
+      {
+        type: "legal",
+        description:
+          "Console presets stay locked until the user affirmatively accepts a disclosure covering the cosmetic scope, the absence of any PSN/Xbox Live connection, the console-only Discord header, and the account risk of platform misrepresentation.",
+      },
+      {
+        type: "feat",
+        description:
+          "The disclosure gate is enforced in the broadcast path itself, including saved profiles and dynamic simulation updates, so a console preset can never be sent without consent.",
+      },
+      {
+        type: "ui",
+        description:
+          "Console chips display a lock until consent is granted, with an inline Review action and a matching Console Presence Consent section in the EULA and Disclaimer.",
+      },
+    ],
+  },
+  {
+    version: "1.9.4",
+    title: "Visual Setup Guide & Guided Quest Walkthroughs",
+    date: "November 21, 2026",
+    releaseType: "patch",
+    isLatest: false,
+    summary:
+      "A dedicated visual Setup Guide walks through desktop quests, the extension video method, and the bookmarklet fallback with monochrome previews, keyboard step navigation, and direct actions.",
     highlights: [
       {
         type: "feat",
@@ -50,11 +76,6 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
         type: "a11y",
         description:
           "Guide steps are keyboard accessible with Back/Next controls, aria-current state, and a Ctrl/Cmd+7 shortcut.",
-      },
-      {
-        type: "legal",
-        description:
-          "Console presets are locked behind a one-time Console Presence Disclosure that must be explicitly accepted; the EULA and Disclaimer document the cosmetic scope and Discord's console-header limitation.",
       },
     ],
   },
