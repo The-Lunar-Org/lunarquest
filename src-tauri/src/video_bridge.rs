@@ -154,6 +154,31 @@ fn handle_connection(mut stream: TcpStream, app: &AppHandle, bridge: &VideoBridg
         return;
     }
 
+    // Tokenless discovery for Chrome Web Store builds: the exported build already receives a
+    // token at export time, but a store build cannot. Only extension origins may read the token,
+    // so a normal web page (Origin: https://…) can never harvest it.
+    if method.eq_ignore_ascii_case("GET") && path.starts_with("/handshake") {
+        let origin = head
+            .split("\r\n")
+            .skip(1)
+            .find_map(|line| {
+                let (name, value) = line.split_once(':')?;
+                name.eq_ignore_ascii_case("origin").then(|| value.trim())
+            })
+            .unwrap_or("");
+        if !origin.starts_with("chrome-extension://") {
+            let _ = respond(&mut stream, 403, "Forbidden", "{\"ok\":false}");
+            return;
+        }
+        let payload = format!(
+            "{{\"version\":\"{}\",\"token\":\"{}\"}}",
+            env!("CARGO_PKG_VERSION"),
+            bridge.secret
+        );
+        let _ = respond(&mut stream, 200, "OK", &payload);
+        return;
+    }
+
     // Accept the token from the query string (`?t=…`) or an `X-LQ-Token` header.
     let query_token = path
         .split_once("t=")

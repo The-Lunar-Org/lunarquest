@@ -7,6 +7,7 @@
 dist/
 dist-runners/
 dist-release/
+dist-extension/
 release-assets/
 *.dmg
 *.exe

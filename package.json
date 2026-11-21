@@ -18,6 +18,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "build:runners": "node scripts/build-runners.mjs",
+    "build:extension": "node scripts/build-extension-zip.mjs",
+    "publish:extension": "node scripts/publish-extension.mjs",
     "build:linux:remote": "node scripts/build-linux-remote.mjs",
     "build:windows:remote": "node scripts/build-linux-remote.mjs --windows",
     "tauri:build": "node scripts/build-runners.mjs && tauri build",
