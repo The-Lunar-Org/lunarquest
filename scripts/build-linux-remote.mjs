@@ -210,7 +210,7 @@ const writeRemoteScript = (remotePathWin, remotePathWsl, content) => {
 log("Running Linux build inside WSL (this compiles the full Tauri app; expect several minutes)");
 writeRemoteScript(`${WIN_HOME}/lq-build-linux.sh`, `${WIN_HOME_WSL}/lq-build-linux.sh`, linuxBuildScript);
 const linuxRun = ssh(
-  `wsl -d ${JSON.stringify(distro)} -e bash -lc "bash '${WIN_HOME_WSL}/lq-build-linux.sh'"`,
+  `wsl -d ${distro} -e bash -lc "bash '${WIN_HOME_WSL}/lq-build-linux.sh'"`,
   { allowFailure: true, timeout: 45 * 60 * 1000 }
 );
 if (linuxRun.status !== 0) {
