@@ -312,6 +312,19 @@ export interface ChangelogPreviewEntry {
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
   {
+    version: "1.9.8",
+    title: "Leaderboard v2 Rebuild",
+    date: "November 22, 2026",
+    summary:
+      "An event-first D1 schema, modular v2 edge API, typed client, live completion feed, and rebuilt desktop and public rankings experience.",
+    highlights: [
+      { type: "arch", description: "New lb_* profile, event, stats, rate-limit, ban, abuse, and audit tables." },
+      { type: "feat", description: "Typed v2 API for rankings, stats, events, profiles, consent, ingestion, identity, and erasure." },
+      { type: "ui", description: "Rebuilt desktop leaderboard with server-driven filters, cursor pagination, live events, and local vault." },
+      { type: "security", description: "Device and network rolling caps, campaign/day dedup, shadow bans, and transactional erasure retained." },
+    ],
+  },
+  {
     version: "1.9.6",
     title: "Ingestion Integrity, Runtime Performance & Motion Pass",
     date: "November 21, 2026",

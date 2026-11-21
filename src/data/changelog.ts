@@ -14,15 +14,56 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.9.7";
+export const CURRENT_VERSION = "1.9.8";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.9.8",
+    title: "Leaderboard v2 Rebuild",
+    date: "November 22, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "The community leaderboard is rebuilt around an event-first D1 schema, a modular v2 edge API, typed client, live completion feed, server-driven filters, and a cleaner desktop and public rankings experience.",
+    highlights: [
+      {
+        type: "arch",
+        description:
+          "New lb_profiles, lb_events, lb_profile_stats, lb_daily_stats, lb_rate_limits, lb_bans, lb_abuse_flags, and lb_audit_log tables replace aggregate-only user rows.",
+      },
+      {
+        type: "feat",
+        description:
+          "Typed v2 API for leaderboard, stats, live events, profiles, consent, quest events, identity, and erasure, with legacy endpoints kept as compatibility shims.",
+      },
+      {
+        type: "ui",
+        description:
+          "Desktop leaderboard rebuilt with server-driven window, platform, and sort filters, cursor pagination, live completions, and a private local vault.",
+      },
+      {
+        type: "feat",
+        description:
+          "Public leaderboard now reads the v2 edge ledger directly with the same canonical data as the desktop app.",
+      },
+      {
+        type: "security",
+        description:
+          "Ingestion keeps device and network rolling caps, campaign/day deduplication, ban and shadow-ban checks, content filters, and salted identity hashes.",
+      },
+      {
+        type: "security",
+        description:
+          "Erasure removes canonical events, profile stats, profile rows, and the compatibility mirror in one transaction.",
+      },
+    ],
+  },
   {
     version: "1.9.7",
     title: "Clean GTA VI Presence & Minimal Card",
     date: "November 21, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "GTA VI now defaults to a clean PC activity — Playing, the game name, artwork, and the compact green timer — with no console label or crest. Saved PlayStation/Xbox GTA profiles migrate automatically.",
     highlights: [

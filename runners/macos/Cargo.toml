@@ -1,6 +1,6 @@
 [package]
 name = "lunarquest-runner-macos"
-version = "1.9.7"
+version = "1.9.8"
 edition = "2021"
 authors = ["Project Lunar Contributors <contact.theraj01@gmail.com>"]
 

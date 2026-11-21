@@ -1,5 +1,6 @@
 import { evaluateIngestion, commitTelemetry, recordRiskAttempt, handleAdminSuite, getSystemFlags, findActiveBan, recordAudit, addAbuseFlag } from "./admin_suite.js";
 import { isSupabaseConfigured, syncToSupabase } from "./supabase.js";
+import { handleLeaderboardV2 } from "./leaderboard_v2.js";
 
 const ALLOWED_ORIGINS = [
   "https://lunarquest.pages.dev",
@@ -853,7 +854,11 @@ export async function onRequest(context) {
     path === "username/update" ||
     path === "user/delete" ||
     path === "user/logs" ||
-    path === "reports";
+    path === "reports" ||
+    path === "v2/consent" ||
+    path === "v2/quest-events" ||
+    path === "v2/identity" ||
+    path === "v2/erase";
   if (needsPepper && !env.HASH_PEPPER) {
     return jsonResponse({ success: false, error: "Service unavailable." }, 503, origin);
   }
@@ -871,12 +876,17 @@ export async function onRequest(context) {
     "user/logs",
     "reports",
   ].includes(path);
-  if (needsDatabase && !db) {
+  if ((needsDatabase || path.startsWith("v2/")) && !db) {
     return jsonResponse({ success: false, error: "Leaderboard database is not configured." }, 503, origin);
   }
 
   if (isAdminHost(url.hostname, env) && !path.startsWith("admin/")) {
     return jsonResponse({ success: false, error: "Endpoint not found." }, 404, origin);
+  }
+
+  if (path.startsWith("v2/")) {
+    const v2Response = await handleLeaderboardV2({ path, request, url, db, env, origin });
+    return v2Response || jsonResponse({ success: false, error: "Endpoint not found." }, 404, origin);
   }
 
   if (path.startsWith("admin/")) {

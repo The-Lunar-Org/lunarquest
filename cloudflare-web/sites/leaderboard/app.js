@@ -427,7 +427,7 @@ async function fetchJson(path, options = {}) {
 }
 
 async function loadLeaderboard() {
-  const payload = await fetchJson(`/api/leaderboard?limit=50&window=${encodeURIComponent(state.window)}`);
+  const payload = await fetchJson(`/api/v2/leaderboard?limit=50&window=${encodeURIComponent(state.window)}`);
   if (!payload?.success || !Array.isArray(payload.users)) throw new Error("Invalid leaderboard response");
   state.users = payload.users;
   render();
@@ -442,7 +442,7 @@ async function load() {
   setStatus("loading");
   try {
     const [statsPayload] = await Promise.all([
-      fetchJson("/api/stats"),
+      fetchJson("/api/v2/stats"),
       loadLeaderboard(),
     ]);
     if (!statsPayload?.success || !statsPayload.stats) throw new Error("Invalid stats response");

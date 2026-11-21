@@ -217,7 +217,7 @@ export async function findActiveBan(db, { deviceHash = "", networkHash = "" }) {
     .first();
 }
 
-async function matchContentFilter(db, handle) {
+export async function matchContentFilter(db, handle) {
   const normalized = cleanHandle(handle).toLowerCase();
   if (!normalized) return null;
   const now = Date.now();

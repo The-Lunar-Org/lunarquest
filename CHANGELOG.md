@@ -43,7 +43,19 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.9.4` (Visual setup guide, guided desktop/video walkthroughs, and keyboard step navigation)
 * `1.9.5` (Console presence consent and explicit platform disclosure)
 * `1.9.6` (Ingestion integrity, runtime performance, and motion pass)
+* `1.9.8` (Leaderboard v2 rebuild: event-first D1 schema, modular edge API, typed client, live feed, and rebuilt rankings UI)
 * `1.9.7` (Clean GTA VI presence and minimal card)
+
+---
+
+## [1.9.8] - 2026-11-22 (Current Release)
+### Leaderboard v2 Rebuild
+- **Event-First Schema**: Profiles, events, aggregates, daily stats, rate limits, bans, abuse flags, and audit logs now live in dedicated `lb_*` tables. [ARCH]
+- **Modular v2 API**: Leaderboard, stats, events, profiles, consent, quest ingestion, identity, and erasure endpoints are split from the legacy monolith. [ARCH]
+- **Typed Client**: Desktop and public leaderboards use one typed client with window, platform, sort, search, cursor pagination, and event feed support. [FEAT]
+- **Rebuilt Desktop UI**: Modular overview, rankings, live completions, privacy identity, and local vault components replace the previous monolithic screen. [UI]
+- **Compatibility**: Legacy endpoints and tables remain mirrored so admin moderation, bans, and erasure continue to work during the transition. [ARCH]
+- **Security Parity**: Rolling device/network caps, campaign/day dedup, filtered handles, shadow bans, salted hashes, and transactional erasure are retained. [SEC]
 
 ---
 
