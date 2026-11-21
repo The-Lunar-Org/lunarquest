@@ -2577,6 +2577,63 @@ fn prepare_for_update() {
     process_manager::cleanup_all_sessions();
 }
 
+/// Remove the timestamped app backups Tauri's macOS updater leaves in the Trash, plus any
+/// duplicate `LunarQuest <n>.app` bundles created by Finder's "Keep Both". Without this every
+/// update leaves another copy behind and Spotlight/LaunchServices shows a pile of LunarQuest icons.
+#[cfg(target_os = "macos")]
+fn prune_stale_app_copies() {
+    use std::path::PathBuf;
+
+    const LSREGISTER: &str =
+        "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+
+    fn is_duplicate(name: &str) -> bool {
+        let Some(rest) = name.strip_prefix("LunarQuest ") else {
+            return false;
+        };
+        let Some(stem) = rest.strip_suffix(".app") else {
+            return false;
+        };
+        stem.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false)
+    }
+
+    let Ok(home) = std::env::var("HOME") else {
+        return;
+    };
+    let running = std::env::current_exe().ok();
+    let dirs = [
+        PathBuf::from(&home).join(".Trash"),
+        PathBuf::from("/Applications"),
+        PathBuf::from(&home).join("Applications"),
+    ];
+
+    for dir in dirs {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !is_duplicate(&name) {
+                continue;
+            }
+            let path = entry.path();
+            // Never remove the bundle this process is running from.
+            if running
+                .as_ref()
+                .map(|exe| exe.starts_with(&path))
+                .unwrap_or(false)
+            {
+                continue;
+            }
+            let _ = std::process::Command::new(LSREGISTER)
+                .arg("-u")
+                .arg(&path)
+                .status();
+            let _ = std::fs::remove_dir_all(&path);
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(target_os = "windows")]
@@ -2653,6 +2710,7 @@ pub fn run() {
         .setup(|app| {
             #[cfg(target_os = "macos")]
             {
+                prune_stale_app_copies();
                 let menu = build_macos_menu(app.handle())?;
                 app.set_menu(menu)?;
             }
