@@ -74,7 +74,8 @@ export const CONSOLE_PLATFORMS: Record<
   {
     label: string;
     shortLabel: string;
-    previewHeader: string;
+    /** Brand family shown in Discord's "Playing on …" presence header. */
+    presenceLabel: string;
     badgeUrl?: string;
     badgeText?: string;
     platformKey: string;
@@ -84,14 +85,14 @@ export const CONSOLE_PLATFORMS: Record<
   desktop: {
     label: "PC",
     shortLabel: "PC",
-    previewHeader: "PLAYING A GAME",
+    presenceLabel: "PC",
     platformKey: "desktop",
     icon: Monitor,
   },
   ps5: {
     label: "PlayStation 5",
     shortLabel: "PS5",
-    previewHeader: "PLAYING ON PS5",
+    presenceLabel: "PlayStation",
     badgeUrl: "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/playstation.png",
     badgeText: "PlayStation 5",
     platformKey: "ps5",
@@ -100,7 +101,7 @@ export const CONSOLE_PLATFORMS: Record<
   xbox: {
     label: "Xbox Series X|S",
     shortLabel: "Xbox",
-    previewHeader: "PLAYING ON XBOX",
+    presenceLabel: "Xbox",
     badgeUrl: "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/xbox.png",
     badgeText: "Xbox Series X|S",
     platformKey: "xbox",
@@ -109,7 +110,7 @@ export const CONSOLE_PLATFORMS: Record<
   ps4: {
     label: "PlayStation 4",
     shortLabel: "PS4",
-    previewHeader: "PLAYING ON PS4",
+    presenceLabel: "PlayStation",
     badgeUrl: "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/playstation.png",
     badgeText: "PlayStation 4",
     platformKey: "ps4",
@@ -173,15 +174,15 @@ export const CURATED_PRESETS: LarpProfile[] = [
     appId: "1445160676522856458",
     activityName: "Grand Theft Auto VI",
     activityType: 0,
-    details: "Story Mode — Leonida",
-    state: "Vice City",
+    details: "",
+    state: "",
     largeImage: "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
     largeText: "Grand Theft Auto VI",
-    smallImage: CONSOLE_PLATFORMS.ps5.badgeUrl || "",
-    smallText: "PlayStation 5",
+    smallImage: "",
+    smallText: "",
     timeMode: "backdated",
-    backdateHours: 2,
-    backdateMinutes: 14,
+    backdateHours: 0,
+    backdateMinutes: 17,
     countdownMinutes: 60,
     partyEnabled: false,
     partyCurrent: 1,
@@ -200,15 +201,15 @@ export const CURATED_PRESETS: LarpProfile[] = [
     appId: "1445160676522856458",
     activityName: "Grand Theft Auto VI",
     activityType: 0,
-    details: "Exploring Vice City",
-    state: "Chapter 1 · Jason & Lucia",
+    details: "",
+    state: "",
     largeImage: "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
     largeText: "Grand Theft Auto VI",
-    smallImage: CONSOLE_PLATFORMS.xbox.badgeUrl || "",
-    smallText: "Xbox Series X|S",
+    smallImage: "",
+    smallText: "",
     timeMode: "backdated",
-    backdateHours: 4,
-    backdateMinutes: 30,
+    backdateHours: 0,
+    backdateMinutes: 48,
     countdownMinutes: 60,
     partyEnabled: false,
     partyCurrent: 1,
@@ -372,6 +373,28 @@ function formatClock(totalSeconds: number): string {
   return `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`;
 }
 
+/** Discord's compact playtime badge: `17:47` under an hour, `2:17:47` above it. */
+function formatCompactClock(totalSeconds: number): string {
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = Math.floor(totalSeconds % 60);
+  return hours > 0
+    ? `${hours}:${pad2(minutes)}:${pad2(seconds)}`
+    : `${pad2(minutes)}:${pad2(seconds)}`;
+}
+
+/** Filled controller glyph Discord prints next to the green playtime on console cards. */
+const GameActivityGlyph: React.FC<{ className?: string }> = ({ className = "h-3.5 w-3.5" }) => (
+  <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+    <path
+      fill="currentColor"
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M6.9 6.8h10.2a4.8 4.8 0 0 1 4.73 4.01l.8 5.02a2.75 2.75 0 0 1-4.9 2.24l-1.42-1.83a2.1 2.1 0 0 0-1.64-.75H9.33a2.1 2.1 0 0 0-1.64.75L6.27 18.1a2.75 2.75 0 0 1-4.9-2.24l.8-5.02A4.8 4.8 0 0 1 6.9 6.8ZM8 9.6a.9.9 0 0 0-.9.9v.9h-.9a.9.9 0 1 0 0 1.8h.9v.9a.9.9 0 1 0 1.8 0v-.9h.9a.9.9 0 1 0 0-1.8h-.9v-.9a.9.9 0 0 0-.9-.9Zm7.35 1.15a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm1.9 2.35a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"
+    />
+  </svg>
+);
+
 /** Leaf clock so the one-second tick never re-renders the entire Larp studio. */
 const PreviewClock = memo(
   ({
@@ -380,12 +403,15 @@ const PreviewClock = memo(
     backdateMinutes,
     countdownMinutes,
     fallback,
+    compact = false,
   }: {
     timeMode: "elapsed" | "backdated" | "countdown" | "off";
     backdateHours: number;
     backdateMinutes: number;
     countdownMinutes: number;
     fallback: string;
+    /** Discord console cards print the bare `17:47` clock with no suffix. */
+    compact?: boolean;
   }) => {
     const [now, setNow] = useState(() => Date.now());
     const anchorRef = useRef(Date.now());
@@ -408,12 +434,15 @@ const PreviewClock = memo(
     const drifted = Math.max(0, Math.floor((now - anchorRef.current) / 1000));
     if (timeMode === "countdown") {
       const remaining = Math.max(0, (countdownMinutes || 30) * 60 - drifted);
+      if (compact) return <>{formatCompactClock(remaining)} left</>;
       return <>{formatClock(remaining)} remaining</>;
     }
 
     const offsetSeconds =
       timeMode === "backdated" ? (backdateHours || 0) * 3600 + (backdateMinutes || 0) * 60 : 0;
-    return <>{formatClock(offsetSeconds + drifted)} elapsed</>;
+    const elapsed = offsetSeconds + drifted;
+    if (compact) return <>{formatCompactClock(elapsed)}</>;
+    return <>{formatClock(elapsed)} elapsed</>;
   }
 );
 PreviewClock.displayName = "PreviewClock";
@@ -595,6 +624,9 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   const [valorantLockfileInfo, setValorantLockfileInfo] = useState<string | null>(null);
 
   const currentPlatform: LarpPlatform = current.platform || "desktop";
+  const isConsolePresence = currentPlatform !== "desktop";
+  const PresenceIcon =
+    currentPlatform === "xbox" ? XboxIcon : currentPlatform === "desktop" ? Monitor : PlayStationIcon;
 
   // Debounced 25,296-game catalog search.
   useEffect(() => {
@@ -684,17 +716,18 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   // 1-click platform switcher.
   const handleSelectPlatform = (platform: LarpPlatform) => {
     const isConsole = platform === "ps5" || platform === "xbox" || platform === "ps4";
+    // The console logo now lives in Discord's "Playing on …" header, so drop the legacy
+    // artwork corner badge instead of duplicating the same emblem twice on the card.
+    const consoleBadgeTexts = new Set(["PlayStation 5", "PlayStation 4", "Xbox Series X|S"]);
+    const consoleBadgeUrls = new Set(
+      Object.values(CONSOLE_PLATFORMS)
+        .map((conf) => conf.badgeUrl)
+        .filter((url): url is string => Boolean(url))
+    );
     let smallImage = current.smallImage;
     let smallText = current.smallText;
 
-    if (platform === "ps5" || platform === "xbox" || platform === "ps4") {
-      smallImage = CONSOLE_PLATFORMS[platform].badgeUrl || "";
-      smallText = CONSOLE_PLATFORMS[platform].badgeText || "";
-    } else if (
-      smallText === "PlayStation 5" ||
-      smallText === "Xbox Series X|S" ||
-      smallText === "PlayStation 4"
-    ) {
+    if (consoleBadgeTexts.has(smallText) || consoleBadgeUrls.has(smallImage)) {
       smallImage = "";
       smallText = "";
     }
@@ -742,18 +775,18 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     }
   }, [current.timeMode, current.backdateHours, current.backdateMinutes, current.countdownMinutes]);
 
-  // Dynamic console / activity header string.
+  // Discord-style presence header: "Playing on PlayStation" / "Playing on Xbox" / "Playing on PC".
   const activityHeaderLabel = useMemo(() => {
-    let action = "PLAYING";
-    if (current.activityType === 2) action = "LISTENING TO";
-    else if (current.activityType === 3) action = "WATCHING";
-    else if (current.activityType === 5) action = "COMPETING IN";
+    let action = "Playing";
+    if (current.activityType === 2) action = "Listening to";
+    else if (current.activityType === 3) action = "Watching";
+    else if (current.activityType === 5) action = "Competing in";
 
-    if (currentPlatform === "ps5") return `${action} ON PS5`;
-    if (currentPlatform === "xbox") return `${action} ON XBOX`;
-    if (currentPlatform === "ps4") return `${action} ON PS4`;
-    if (current.activityType === 0) return "PLAYING A GAME";
-    return action;
+    const platformLabel = CONSOLE_PLATFORMS[currentPlatform]?.presenceLabel;
+    if (currentPlatform === "desktop") {
+      return current.activityType === 0 ? "Playing on PC" : action;
+    }
+    return `${action} on ${platformLabel || "PlayStation"}`;
   }, [current.activityType, currentPlatform]);
 
   // Helper to construct and send the presence frame to Discord IPC
@@ -777,16 +810,13 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     let smallImage = profile.smallImage?.trim() || undefined;
     let smallText = profile.smallText?.trim() || undefined;
 
-    if (currentPlat !== "desktop") {
-      if (!smallImage || smallImage === CONSOLE_PLATFORMS[currentPlat]?.badgeUrl) {
-        smallImage = CONSOLE_PLATFORMS[currentPlat]?.badgeUrl;
-        smallText = CONSOLE_PLATFORMS[currentPlat]?.badgeText;
-      }
-    } else {
+    if (currentPlat !== "desktop" && smallImage === CONSOLE_PLATFORMS[currentPlat]?.badgeUrl) {
+      // Console identity is conveyed by the platform header, not a duplicated corner badge.
+      smallImage = undefined;
+      smallText = undefined;
+    } else if (currentPlat === "desktop" && smallImage && !smallText) {
       // On desktop, if smallImage is set, ensure smallText is never blank
-      if (smallImage && !smallText) {
-        smallText = "Ranked";
-      }
+      smallText = "Ranked";
     }
 
     if (smallImage?.startsWith("data:") || smallImage?.startsWith("blob:")) {
@@ -2036,21 +2066,10 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
               <span className="text-[11px] font-medium text-[var(--text-secondary)]">Corner badge</span>
               <div className="mt-2 flex flex-wrap gap-2">
                 {currentPlatform !== "desktop" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const conf = CONSOLE_PLATFORMS[currentPlatform];
-                      setCurrent({
-                        ...current,
-                        smallImage: conf.badgeUrl || "",
-                        smallText: conf.badgeText || "",
-                      });
-                    }}
-                    className="larp-chip"
-                    data-active={current.smallImage === CONSOLE_PLATFORMS[currentPlatform]?.badgeUrl}
-                  >
-                    Auto console badge
-                  </button>
+                  <span className="flex items-center gap-1.5 self-center font-mono text-[9px] leading-tight text-[var(--text-tertiary)]">
+                    <PresenceIcon className="h-3 w-3 shrink-0" />
+                    {CONSOLE_PLATFORMS[currentPlatform].presenceLabel} logo lives in the presence header
+                  </span>
                 )}
                 <button
                   type="button"
@@ -2267,16 +2286,15 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
               <span className="font-mono text-[9px] text-[var(--text-tertiary)]">Click elements to edit</span>
             </div>
 
+            {/* Discord console-style "Playing on …" presence header */}
+            <div className="mt-3 flex items-center gap-1.5 px-1 text-[13px] font-medium leading-none text-[var(--text-primary)]">
+              <span>{activityHeaderLabel}</span>
+              <PresenceIcon className="h-[13px] w-[13px] shrink-0" />
+            </div>
+
             {/* Authentic Discord dark card */}
             <div className="larp-preview mt-2 select-none p-4 text-white">
-              <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-white/45">
-                {currentPlatform === "ps5" && <PlayStationIcon className="h-3.5 w-3.5 shrink-0 text-white" />}
-                {currentPlatform === "xbox" && <XboxIcon className="h-3.5 w-3.5 shrink-0 text-white" />}
-                {currentPlatform === "ps4" && <PlayStationIcon className="h-3.5 w-3.5 shrink-0 text-white" />}
-                <span>{activityHeaderLabel}</span>
-              </div>
-
-              <div className="mt-3 flex items-start gap-3.5">
+              <div className="flex items-start gap-3.5">
                 <div
                   className="group relative shrink-0 cursor-pointer"
                   onClick={() => focusInput(artworkInputRef)}
@@ -2297,25 +2315,27 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                     )}
                   </div>
 
-                  {current.smallImage && !smallImgFailed && (
-                    <div
-                      className="absolute -bottom-1.5 -right-1.5 h-6 w-6 overflow-hidden rounded-full border-2 border-[#111214] bg-white/10 transition-transform group-hover:scale-110"
-                      title={current.smallText || "Status badge"}
-                    >
-                      <img
-                        src={current.smallImage}
-                        alt=""
-                        onError={() => setSmallImgFailed(true)}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                  )}
+                  {current.smallImage &&
+                    current.smallImage !== CONSOLE_PLATFORMS[currentPlatform]?.badgeUrl &&
+                    !smallImgFailed && (
+                      <div
+                        className="absolute -bottom-1.5 -right-1.5 h-6 w-6 overflow-hidden rounded-full border-2 border-[#111214] bg-white/10 transition-transform group-hover:scale-110"
+                        title={current.smallText || "Status badge"}
+                      >
+                        <img
+                          src={current.smallImage}
+                          alt=""
+                          onError={() => setSmallImgFailed(true)}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-0.5 pt-0.5 text-xs">
                   <div
                     onClick={() => focusInput(gameInputRef)}
-                    className="larp-preview-click -mx-1 truncate px-1 font-bold text-white"
+                    className="larp-preview-click -mx-1 truncate px-1 text-[15px] font-bold leading-tight text-white"
                     title="Click to edit the game"
                   >
                     {current.activityName || "Select a game..."}
@@ -2350,15 +2370,21 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
 
                   <div
                     onClick={() => focusInput(timeSectionRef)}
-                    className="larp-preview-click -mx-1 px-1 font-mono text-[11px] text-white/45"
+                    className={`larp-preview-click -mx-1 flex items-center gap-1 px-1 ${
+                      isConsolePresence
+                        ? "text-[13px] font-semibold text-emerald-400"
+                        : "font-mono text-[11px] text-white/45"
+                    }`}
                     title="Click to edit playtime"
                   >
+                    {isConsolePresence && <GameActivityGlyph className="h-3.5 w-3.5 shrink-0" />}
                     <PreviewClock
                       timeMode={current.timeMode}
                       backdateHours={current.backdateHours}
                       backdateMinutes={current.backdateMinutes}
                       countdownMinutes={current.countdownMinutes}
-                      fallback="00:00:00 elapsed"
+                      fallback="00:00 elapsed"
+                      compact={isConsolePresence}
                     />
                   </div>
                 </div>

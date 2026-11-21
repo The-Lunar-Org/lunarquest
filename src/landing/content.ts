@@ -312,6 +312,23 @@ export interface ChangelogPreviewEntry {
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
   {
+    version: "1.9.3",
+    title: "Console Presence Polish, Onboarding Fixes & Update Consolidation",
+    date: "November 21, 2026",
+    summary:
+      "Discord-style console presence headers and compact playtime in LARP Studio, onboarding acceptance decoupled from app versions, one consolidated update center, restored macOS Win32 runner emulation, and rebuilt quest lifecycle and artwork.",
+    highlights: [
+      { type: "feat", description: "LARP Studio renders Playing on PlayStation, Xbox, or PC headers with compact console playtime." },
+      { type: "ui", description: "Console logos move into the presence header and are no longer duplicated as corner badges." },
+      { type: "fix", description: "Onboarding is keyed to a static policy version and never reopens after an app update." },
+      { type: "ui", description: "The duplicate Settings update panel is removed in favor of one signed update modal." },
+      { type: "fix", description: "macOS restores Win32-path native runner emulation for non-anti-cheat quests." },
+      { type: "fix", description: "Active quests merge feeds, classify lifecycle states, and prune expired campaigns." },
+      { type: "fix", description: "Discord CDN artwork renders with validated webp URLs and a monochrome fallback." },
+      { type: "security", description: "Release checksums are regenerated from the exact staged directory and fail closed." },
+    ],
+  },
+  {
     version: "1.9.2",
     title: "Security Audit Hardening & Release Integrity",
     date: "November 21, 2026",

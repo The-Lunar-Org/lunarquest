@@ -14,15 +14,71 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.9.2";
+export const CURRENT_VERSION = "1.9.3";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.9.3",
+    title: "Console Presence Polish, Onboarding Fixes & Update Consolidation",
+    date: "November 21, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "LARP Studio gains Discord-style console presence headers and compact playtime, onboarding acceptance is decoupled from app versions, update controls are consolidated, and macOS Win32-only quests, active quest lifecycle, game artwork, and release checksums are corrected.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "LARP Studio prints Discord's console-style Playing on PlayStation, Xbox, or PC header with a compact 17:47 / 2:17:47 playtime and controller glyph.",
+      },
+      {
+        type: "ui",
+        description:
+          "Console platform logos now live in the presence header instead of being duplicated as corner badges, with a cleaner authentic Discord card preview.",
+      },
+      {
+        type: "fix",
+        description:
+          "Onboarding and ToS acceptance are keyed to a static legal-policy version, so app updates never reopen the wizard or overwrite an existing handle and leaderboard preference.",
+      },
+      {
+        type: "ui",
+        description:
+          "The duplicate Settings software-update panel is removed; one signed update modal is the single update surface.",
+      },
+      {
+        type: "fix",
+        description:
+          "macOS spawns the SHA-256-verified native runner at the sanitized Win32 executable path for non-anti-cheat quests instead of forcing Direct IPC.",
+      },
+      {
+        type: "fix",
+        description:
+          "Active quests merge live and bundled feeds, bypass stale caches on Refresh, classify Active, Ending Soon, Completed, and prune expired campaigns.",
+      },
+      {
+        type: "fix",
+        description:
+          "Discord CDN app icons and campaign artwork render through validated webp URLs with no-referrer and a monochrome fallback instead of blank tiles.",
+      },
+      {
+        type: "fix",
+        description:
+          "Running cards match sessions by canonical app ID, duplicate toasts are collapsed, and completion counters no longer truncate.",
+      },
+      {
+        type: "security",
+        description:
+          "Release staging regenerates SHA256SUMS from the exact artifact directory and refuses stale, unlisted, or mis-signed payloads.",
+      },
+    ],
+  },
   {
     version: "1.9.2",
     title: "Security Audit Hardening & Release Integrity",
     date: "November 21, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Security audit hardening across the edge, desktop runner, browser extension, and release pipeline, with cryptographic payload verification enforced before publication.",
     highlights: [

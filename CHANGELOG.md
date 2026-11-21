@@ -39,10 +39,26 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.9.0` (Universal Cross-Platform Auto-Updater & Full Ecosystem Hardening)
 * `1.9.1` (Anti-Cheat Compatibility Hardening & Clean Uninstaller Suite)
 * `1.9.2` (Security audit hardening, opaque ledger identity, and Minisign payload verification)
+* `1.9.3` (Console presence polish, onboarding policy migration, and unified update center)
 
 ---
 
-## [1.9.2] - 2026-11-21 (Current Release)
+## [1.9.3] - 2026-11-21 (Current Release)
+### Console Presence Polish, Onboarding Fixes & Update Consolidation
+- **Console Presence Header**: LARP Studio now prints Discord's `Playing on PlayStation` / `Playing on Xbox` / `Playing on PC` header with the matching vector platform glyph. [FEAT]
+- **Compact Console Playtime**: Console previews use Discord's compact `17:47` / `2:17:47` playtime format with a filled controller glyph. [UI]
+- **No Duplicate Badges**: Console identity lives in the presence header; the legacy corner badge is no longer duplicated on the card. [UI]
+- **Onboarding Policy Version**: Acceptance is keyed to a static legal-policy version instead of `CARGO_PKG_VERSION`; updates never reopen onboarding or overwrite an existing machine handle and leaderboard preference. [FIX]
+- **Single Update Surface**: The duplicate Settings software-update panel is removed and the signed update modal is the only update control. [UI]
+- **macOS Win32 Emulation**: Non-anti-cheat Win32-only quests spawn the SHA-256-verified native runner at the sanitized `.exe` path. [FIX]
+- **Quest Lifecycle**: Active, Ending Soon, Completed, and Expired states are classified, persisted locally, and refreshed with cache-busted feeds. [FIX]
+- **Game Artwork**: Validated Discord CDN `.webp` icons and campaign artwork replace blank tiles, with a monochrome monogram fallback. [FIX]
+- **Card and Toast Consistency**: Sessions match by canonical app ID, duplicate toasts collapse within five seconds, and completion counters stay on one line. [FIX]
+- **Release Integrity**: `SHA256SUMS.txt` is regenerated from the exact staged directory and verified in both directions. [SEC]
+
+---
+
+## [1.9.2] - 2026-11-21
 ### Security Audit Hardening & Release Integrity
 - **Edge Identity Binding**: Client identity for rate limits, login lockout, and network bans derives exclusively from `CF-Connecting-IP`; `X-Forwarded-For` and `X-Real-IP` are no longer trusted. [SEC]
 - **Exact-Origin CORS**: Origin matching is now an exact allowlist; wildcard `.pages.dev` and substring `localhost` acceptance is removed, and the origin rejection branch is enforced. [SEC]
