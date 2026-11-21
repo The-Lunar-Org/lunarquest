@@ -9,9 +9,9 @@
 ### PREAMBLE: ZERO-SURVEILLANCE ARCHITECTURAL COMMITMENT
 Project Lunar and its contributors ("Project Lunar", "we", "us", or "our") hold the fundamental privacy rights and digital autonomy of software users in the highest regard. LunarQuest ("LunarQuest", the "Application", or the "Software") is fundamentally conceived, engineered, and maintained pursuant to an uncompromising **Privacy-by-Design** and **Local-Execution-First** paradigm.
 
-This Privacy Policy ("Policy") provides exhaustive legal disclosure detailing how information is handled, processed, safeguarded, and isolated during the operation of LunarQuest across host operating systems including **Apple macOS, Microsoft Windows, and GNU/Linux**, together with the bundled **LunarQuest Video Shield** browser extension and bookmarklet.
+This Privacy Policy ("Policy") provides exhaustive legal disclosure detailing how information is handled, processed, safeguarded, and isolated during the operation of LunarQuest across host operating systems including **Apple macOS, Microsoft Windows, and GNU/Linux**, together with the bundled **LunarQuest Video Shield** browser extension.
 
-**Scope of the Video Shield.** The Video Shield runs only inside `discord.com` pages that you open. It performs local DOM visibility observation and audio muting so a quest video keeps playing at 1.0× while its tab is unfocused. It makes **zero network requests**, performs **no remote logging**, reads **no Discord storage, cookies, or account data**, and never touches authentication tokens or credentials. Its full source is visible in the unpacked extension folder for local inspection.
+**Scope of the Video Shield.** The Video Shield runs only inside `discord.com` pages that you open. It performs local DOM visibility observation and audio muting so a quest video keeps playing at 1.0× while its tab is unfocused. It makes **no external network requests** — the only outbound call is a loopback (`127.0.0.1`) report to the LunarQuest desktop app when a video quest completes, guarded by a per-install secret. It performs **no remote logging**, reads **no Discord storage, cookies, or account data**, and never touches authentication tokens or credentials. Its full source is visible in the unpacked extension folder for local inspection.
 
 ---
 

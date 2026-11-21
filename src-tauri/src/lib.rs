@@ -6,6 +6,7 @@ mod discord_ipc;
 mod extension;
 mod local_store;
 mod process_manager;
+mod video_bridge;
 
 use detectable_games::{DetectableGame, GameConflict};
 use discord_ipc::{ActivityPayload, DiscordIpcStatus, DISCORD_SESSION};
@@ -39,6 +40,8 @@ const PROCESS_SCAN_INTERVAL: Duration = Duration::from_millis(1500);
 pub struct RuntimeState {
     system: StdMutex<System>,
     last_refresh: StdMutex<Option<Instant>>,
+    /// Loopback bridge the exported browser extension reports real video-quest completions to.
+    video_bridge: StdMutex<Option<video_bridge::VideoBridge>>,
 }
 
 impl RuntimeState {
@@ -46,7 +49,24 @@ impl RuntimeState {
         Self {
             system: StdMutex::new(System::new()),
             last_refresh: StdMutex::new(None),
+            video_bridge: StdMutex::new(None),
         }
+    }
+
+    fn set_video_bridge(&self, bridge: Option<video_bridge::VideoBridge>) {
+        *self
+            .video_bridge
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = bridge;
+    }
+
+    /// URL the extension should POST to, or `None` when the listener could not bind.
+    fn video_bridge_url(&self) -> Option<String> {
+        self.video_bridge
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+            .map(|bridge| bridge.completion_url())
     }
 }
 
@@ -1303,12 +1323,13 @@ fn get_active_game_conflicts(
 /// Writes the unpacked browser extension to the user's Downloads folder so it can be loaded via
 /// `chrome://extensions` → "Load unpacked". Returns the folder path.
 #[tauri::command]
-fn export_extension_package(handle: AppHandle) -> Result<String, String> {
+fn export_extension_package(handle: AppHandle, state: tauri::State<RuntimeState>) -> Result<String, String> {
     let download_dir = handle
         .path()
         .download_dir()
         .map_err(|e| format!("Failed to resolve the Downloads folder: {}", e))?;
-    let target = extension::export_extension(&download_dir)?;
+    let bridge_url = state.video_bridge_url();
+    let target = extension::export_extension(&download_dir, bridge_url.as_deref())?;
     Ok(target.to_string_lossy().to_string())
 }
 
@@ -2792,6 +2813,22 @@ pub fn run() {
             }
 
             let _ = builder.build(app)?;
+
+            // Start the loopback completion bridge the exported extension reports to. This is
+            // entirely local (127.0.0.1) and only forwards quest titles; it never touches the
+            // network or Discord credentials.
+            let bridge = match video_bridge::start(app.handle().clone()) {
+                Ok(bridge) => Some(bridge),
+                Err(error) => {
+                    eprintln!(
+                        "LunarQuest: video completion bridge unavailable ({}); \
+                         the extension will still play and auto-advance quests.",
+                        error
+                    );
+                    None
+                }
+            };
+            app.state::<RuntimeState>().set_video_bridge(bridge);
 
             // Warm the process table on a background thread *after* the window is created so the
             // first UI frame is never blocked by an OS-wide process scan.

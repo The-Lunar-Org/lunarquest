@@ -1,21 +1,18 @@
-// LunarQuest Companion — Background Video Quest Sequencer  v1.7.0
-// Manifest V3, MAIN world. Non-invasive: we never override EventTarget/prototype
-// methods globally (that broke Discord's own event system). Instead we spoof the
-// visibility/focus signals and swallow only the away-detection events in capture
-// phase, then drive a small, conservative sequencer.
+// LunarQuest Companion — Background Video Quest Sequencer  v1.9.8 (event-driven rebuild)
+// Manifest V3, MAIN world. Non-invasive: we never override EventTarget or its prototype methods
+// globally (that broke Discord's own event system). Instead we spoof the visibility/focus signals,
+// swallow only the away-detection events in the capture phase, and drive a small sequencer that
+// reacts to real media/DOM events instead of polling every frame.
 //
-// SAFETY RULES (v1.7.0):
-//   • NEVER auto-click "Claim Reward" — Discord's hCaptcha fires on
-//     synthetic clicks (event.isTrusted === false).  Claiming is always
-//     left to the user's real mouse click.
-//   • PAUSE the sequencer whenever hCaptcha or a "Congratulations!" reward
-//     modal is on screen; resume as soon as it closes.
-//   • "Watch 30s+" is now a first-class button label (matches /\bwatch\b/i).
+// SAFETY RULES:
+//   • NEVER auto-click "Claim Reward" — Discord's hCaptcha fires on synthetic clicks
+//     (event.isTrusted === false). Claiming is always left to the user's real mouse click.
+//   • PAUSE the sequencer whenever hCaptcha or a "Congratulations!" reward modal is on screen.
+//   • Playback stays at 1.0× and muted; Discord validates wall-clock time.
 //
-// Flow (auto advance):
-//   start a video → it plays muted at 1.0x → reaches 100% → LunarQuest
-//   closes the completion modal (Escape / close button) → starts the next
-//   video quest → repeats → stops once no further video quests are found.
+// FLOW (auto advance):
+//   start a video → it plays muted at 1.0× → reaches the end → LunarQuest reports completion,
+//   closes the modal, starts the next video quest → repeats → stops once none remain.
 
 (function () {
   'use strict';
@@ -23,29 +20,28 @@
   const TOAST_ID = 'lunarquest-pill';
 
   // ---------------------------------------------------------------------------
-  // Config relayed from the isolated-world bridge (chrome.storage → postMessage).
+  // Config relayed from the isolated-world bridge (chrome.storage → MessagePort).
   // ---------------------------------------------------------------------------
   const config = {
-    autoAdvance: true,  // after completion, close the modal and start the next quest
-    autoClaim: false,   // SAFETY DEFAULT: never auto-click Claim Reward (triggers hCaptcha)
-    running: true,      // master switch for the sequencer
+    autoAdvance: true,
+    autoClaim: false,
+    running: true,
   };
 
   function applyConfig(next) {
     if (!next || typeof next !== 'object') return;
     if (typeof next.autoAdvance === 'boolean') config.autoAdvance = next.autoAdvance;
-    if (typeof next.autoClaim  === 'boolean') config.autoClaim  = next.autoClaim;
-    if (typeof next.running    === 'boolean') config.running    = next.running;
+    if (typeof next.autoClaim === 'boolean') config.autoClaim = next.autoClaim;
+    if (typeof next.running === 'boolean') config.running = next.running;
   }
 
-  // Private configuration channel (see bridge.js). A transferred MessagePort cannot be
-  // addressed by page script, so Discord code cannot spoof sequencer configuration or fake a
-  // completion signal the way a `window.postMessage` listener allowed.
+  // Private two-way channel (see bridge.js). A transferred MessagePort cannot be addressed by page
+  // script, so Discord cannot spoof configuration or fake a completion signal.
   const bridgeChannel = new MessageChannel();
   bridgeChannel.port1.onmessage = (event) => {
     const data = event.data;
-    if (!data || data.source !== 'lunarquest-bridge' || data.type !== 'config') return;
-    applyConfig(data.config);
+    if (!data || data.source !== 'lunarquest-bridge') return;
+    if (data.type === 'config') applyConfig(data.config);
   };
 
   function requestBridgeConfig() {
@@ -56,13 +52,18 @@
     } catch (_) {}
   }
 
-  // Ask the bridge for the current config as soon as we are alive.
+  function reportCompletion(payload) {
+    try {
+      bridgeChannel.port1.postMessage({ source: 'lunarquest', type: 'completed', payload });
+    } catch (_) {}
+  }
+
   requestBridgeConfig();
 
   const isTopFrame = window === window.top;
 
   // ---------------------------------------------------------------------------
-  // Layer 1 — spoof visibility/focus signals (cheap, no timers).
+  // Layer 1 — spoof visibility/focus signals.
   // ---------------------------------------------------------------------------
   // Preserve native-looking Function.prototype.toString for our wrappers so page scripts cannot
   // fingerprint the extension by inspecting `fn.toString()`.
@@ -108,8 +109,7 @@
     } catch (_) {}
   }
 
-  // Swallow only the events that away-tracking relies on. This is far narrower
-  // than the old approach of replacing addEventListener for every listener.
+  // Swallow only the events away-tracking relies on. Narrower than replacing addEventListener.
   function swallow(event) {
     try {
       event.stopImmediatePropagation();
@@ -117,7 +117,7 @@
   }
   function swallowWindowBlur(event) {
     try {
-      // Only swallow window/document blur so input fields inside Discord keep normal blur behavior
+      // Only swallow window/document blur so input fields inside Discord keep normal blur behavior.
       if (event.target === window || event.target === document) {
         event.stopImmediatePropagation();
       }
@@ -185,12 +185,13 @@
   // ---------------------------------------------------------------------------
   // Sequencer state.
   // ---------------------------------------------------------------------------
-  let handledVideo    = null;
-  let handledComplete = false;
-  let pendingAdvance  = false;
-  let advanceTicks    = 0;
-  // Bounded: quest cards are capped per session; evict oldest when full so a
-  // long Discord session can never grow this set without limit.
+  let currentVideo = null;
+  let currentComplete = false;
+  let pendingAdvance = false;
+  let advanceTicks = 0;
+
+  // Bounded: quest cards are capped per session; evict oldest so a long Discord session can never
+  // grow this set without limit.
   const doneKeys = new Set();
   const DONE_KEYS_MAX = 300;
   function rememberDoneKey(key) {
@@ -213,6 +214,70 @@
     } catch (_) {
       return document.body;
     }
+  }
+
+  function isVisible(element) {
+    return Boolean(element && element.offsetParent !== null);
+  }
+
+  function findClickable(predicate) {
+    const nodes = Array.from(
+      document.querySelectorAll('button, [role="button"], a[role="button"]')
+    );
+    return nodes.find((node) => {
+      if (!isVisible(node)) return false;
+      if (node.disabled || node.getAttribute('aria-disabled') === 'true') return false;
+      try {
+        return predicate(node);
+      } catch (_) {
+        return false;
+      }
+    });
+  }
+
+  /** Only touch media when the page is actually showing Discord Quests. */
+  function isQuestSurface() {
+    try {
+      if (/quest/i.test(window.location.pathname)) return true;
+      return Boolean(document.querySelector('[role="dialog"] video'));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // hCaptcha / Congratulations guard — pause the sequencer when these appear.
+  // ---------------------------------------------------------------------------
+  // Cheap DOM probes run every scan; the innerText scan forces a synchronous layout on Discord's
+  // heavy DOM, so it runs at most once every ~3 scans.
+  let textScanTick = 0;
+  function isCaptchaOrRewardBlocking() {
+    try {
+      if (document.querySelector('iframe[src*="hcaptcha"]')) return true;
+      textScanTick += 1;
+      if (textScanTick % 3 !== 0) return false;
+      const scope = document.querySelector('[role="dialog"]') || document.body;
+      const text = scope && scope.innerText ? scope.innerText : '';
+      if (/are you human/i.test(text)) return true;
+      if (/congratulations/i.test(text) && document.querySelector('[role="dialog"]')) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function findActiveVideo() {
+    const videos = Array.from(document.querySelectorAll('video')).filter((video) => {
+      const rect = video.getBoundingClientRect();
+      return rect.width > 40 && rect.height > 40;
+    });
+    if (videos.length === 0) return null;
+    // Prefer a playing, then longer video.
+    videos.sort((a, b) => {
+      const ap = a.paused ? 0 : 1;
+      const bp = b.paused ? 0 : 1;
+      if (ap !== bp) return bp - ap;
+      return (b.duration || 0) - (a.duration || 0);
+    });
+    return videos[0];
   }
 
   function questKey(video) {
@@ -240,130 +305,75 @@
     }
   }
 
-  function findActiveVideo() {
-    const videos = Array.from(document.querySelectorAll('video')).filter((video) => {
-      const rect = video.getBoundingClientRect();
-      return rect.width > 40 && rect.height > 40;
-    });
-    if (videos.length === 0) return null;
-    // Prefer a playing, then longer video.
-    videos.sort((a, b) => {
-      const ap = a.paused ? 0 : 1;
-      const bp = b.paused ? 0 : 1;
-      if (ap !== bp) return bp - ap;
-      return (b.duration || 0) - (a.duration || 0);
-    });
-    return videos[0];
-  }
-
-  function isVisible(element) {
-    return Boolean(element && element.offsetParent !== null);
-  }
-
-  function findClickable(predicate) {
-    const nodes = Array.from(
-      document.querySelectorAll('button, [role="button"], a[role="button"]')
-    );
-    return nodes.find((node) => {
-      if (!isVisible(node)) return false;
-      if (node.disabled || node.getAttribute('aria-disabled') === 'true') return false;
-      try {
-        return predicate(node);
-      } catch (_) {
-        return false;
-      }
-    });
-  }
-
-  // ---------------------------------------------------------------------------
-  // hCaptcha / Congratulations guard — pause the sequencer when these appear.
-  // ---------------------------------------------------------------------------
-  // Cheap DOM probes run every tick; the innerText scans force a synchronous
-  // layout on Discord's heavy DOM, so they run at most once every ~2.1 s.
-  let textScanTick = 0;
-  function isCaptchaOrRewardBlocking() {
+  /** Best-effort Discord application id from the quest card, for app-side matching. */
+  function extractAppId(container) {
     try {
-      // hCaptcha iframe (cheap attribute check)
-      if (document.querySelector('iframe[src*="hcaptcha"]')) return true;
-      textScanTick += 1;
-      if (textScanTick % 3 !== 0) return false;
-      // Scope the expensive innerText read to the visible dialog when one exists;
-      // falling back to body only when no dialog is mounted.
-      const scope = document.querySelector('[role="dialog"]') || document.body;
-      const text = scope && scope.innerText ? scope.innerText : '';
-      if (/are you human/i.test(text)) return true;
-      // "Congratulations!" reward modal — present but claim NOT yet clicked
-      if (/congratulations/i.test(text) && document.querySelector('[role="dialog"]')) return true;
-    } catch (_) {}
-    return false;
-  }
-
-  // ---------------------------------------------------------------------------
-  // dismissCard — close the active video modal reliably.
-  // ---------------------------------------------------------------------------
-  function dismissCard() {
-    // Strategy 1: labelled close button inside the dialog.
-    const dialog = document.querySelector('[role="dialog"]') || document;
-    const buttons = Array.from(dialog.querySelectorAll('button, [role="button"]'));
-    const closeBtn = buttons.find((node) => {
-      if (!isVisible(node)) return false;
-      const label = (
-        (node.getAttribute('aria-label') || '') +
-        ' ' +
-        (node.textContent || '')
-      ).toLowerCase();
-      return /(^close$|^dismiss$|^cancel$|\bclose\b|\bdismiss\b|\bcancel\b|\bskip\b|not now|no thanks|maybe later)/.test(label);
-    });
-    if (closeBtn) {
-      try {
-        closeBtn.click();
-        return;
-      } catch (_) {}
-    }
-
-    // Strategy 2: dispatch Escape on the active dialog element, then document.
-    const activeDialog = document.querySelector('[role="dialog"]');
-    const escEvent = new KeyboardEvent('keydown', {
-      key: 'Escape',
-      code: 'Escape',
-      keyCode: 27,
-      which: 27,
-      bubbles: true,
-      cancelable: true,
-    });
-    try {
-      if (activeDialog) activeDialog.dispatchEvent(escEvent);
-      else document.dispatchEvent(escEvent);
-    } catch (_) {}
-  }
-
-  // Verify the modal actually closed after dismissCard() — used by the
-  // completion path to retry once if the first attempt did nothing.
-  let dismissAttempts = 0;
-  function dismissAndVerify() {
-    dismissCard();
-    dismissAttempts = 0;
-    // Schedule a re-check; if the dialog is still there after 800 ms, try Escape on document.
-    setTimeout(() => {
-      if (document.querySelector('[role="dialog"]')) {
-        try {
-          document.dispatchEvent(
-            new KeyboardEvent('keydown', {
-              key: 'Escape',
-              code: 'Escape',
-              keyCode: 27,
-              which: 27,
-              bubbles: true,
-              cancelable: true,
-            })
-          );
-        } catch (_) {}
+      const link = container.querySelector(
+        'a[href*="/application/"], a[href*="application_id="]'
+      );
+      if (link) {
+        const href = link.getAttribute('href') || '';
+        const match =
+          href.match(/application\/(\d{5,})/) || href.match(/application_id=(\d{5,})/);
+        if (match) return match[1];
       }
-    }, 800);
+      const img = container.querySelector('img[src*="/app-icons/"]');
+      if (img) {
+        const match = (img.getAttribute('src') || '').match(/\/app-icons\/(\d{5,})\//);
+        if (match) return match[1];
+      }
+      const dataEl = container.querySelector('[data-app-id], [data-application-id]');
+      if (dataEl) {
+        return (
+          dataEl.getAttribute('data-app-id') ||
+          dataEl.getAttribute('data-application-id') ||
+          ''
+        );
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  /** Best-effort quest/game title from the card. */
+  function extractTitle(container, video) {
+    try {
+      const heading = container.querySelector('h1, h2, h3, [role="heading"]');
+      const text = heading && heading.textContent ? heading.textContent.trim() : '';
+      if (text) return text.slice(0, 120);
+    } catch (_) {}
+    try {
+      const full = (container.textContent || '').replace(/\s+/g, ' ').trim();
+      if (full) return full.slice(0, 80);
+    } catch (_) {}
+    return 'Video quest ' + Math.round((video && video.duration) || 0);
+  }
+
+  // ---------------------------------------------------------------------------
+  // findNextWatchButton — matches Watch 30s+, Watch Video, Watch, Resume, etc.
+  // Explicitly SKIPS cards that already show Claim Reward / View Reward / claimed.
+  // ---------------------------------------------------------------------------
+  function findNextWatchButton() {
+    return findClickable((node) => {
+      const text = (node.textContent || '').trim();
+      if (/view reward|claim reward|you claimed|claimed this reward/i.test(text)) return false;
+
+      const isWatch = /\bwatch\b/i.test(text) || /\bplay now\b/i.test(text);
+      if (!isWatch) return false;
+
+      // Don't click a plain "Play Now" that is NOT on a video quest card.
+      if (/\bplay now\b/i.test(text) && !/\bwatch\b/i.test(text)) {
+        const card = semanticContainer(node);
+        const cardText = card ? card.textContent || '' : '';
+        if (/\bwatch\b/i.test(cardText)) return false;
+      }
+
+      const key = buttonKey(node);
+      if (key && doneKeys.has(key)) return false;
+      return true;
+    });
   }
 
   function clickResumeIfPresent() {
-    // 1. Clickable buttons explicitly asking to resume / continue
     const resume = findClickable((node) => {
       const text = (node.textContent || '').trim().toLowerCase();
       return (
@@ -379,8 +389,6 @@
         return;
       } catch (_) {}
     }
-
-    // 2. Click any overlay banner indicating "We paused the video while you are away"
     try {
       const overlays = document.querySelectorAll(
         '[role="dialog"] div, div[class*="paused" i], div[class*="overlay" i], div[class*="backdrop" i]'
@@ -388,65 +396,95 @@
       for (const el of overlays) {
         if (!isVisible(el)) continue;
         const text = (el.textContent || '').trim().toLowerCase();
-        if (text.includes('paused the video while you are away') || text.includes('resume to continue')) {
+        if (
+          text.includes('paused the video while you are away') ||
+          text.includes('resume to continue')
+        ) {
           el.click();
           break;
         }
       }
     } catch (_) {}
+  }
 
-    // 3. If video is paused, trigger playback
-    const video = findActiveVideo();
-    if (video && video.paused && Date.now() - lastUserPauseAt > 1500) {
-      const dialog = semanticContainer(video);
-      const playBtn = dialog.querySelector('button[aria-label*="Play" i]');
-      if (playBtn && isVisible(playBtn)) {
-        try {
-          playBtn.click();
-        } catch (_) {}
-      }
+  function dispatchEscape(target) {
+    try {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        code: 'Escape',
+        keyCode: 27,
+        which: 27,
+        bubbles: true,
+        cancelable: true,
+      });
+      (target || document).dispatchEvent(event);
+    } catch (_) {}
+  }
+
+  /** Close the active video modal reliably: labelled close control first, then Escape. */
+  function dismissCard() {
+    const dialog = document.querySelector('[role="dialog"]') || document;
+    const buttons = Array.from(dialog.querySelectorAll('button, [role="button"]'));
+    const closeBtn = buttons.find((node) => {
+      if (!isVisible(node)) return false;
+      const label = (
+        (node.getAttribute('aria-label') || '') +
+        ' ' +
+        (node.textContent || '')
+      ).toLowerCase();
+      return /(^close$|^dismiss$|^cancel$|\bclose\b|\bdismiss\b|\bcancel\b|\bskip\b|not now|no thanks|maybe later)/.test(
+        label
+      );
+    });
+    if (closeBtn) {
       try {
-        video.play().catch(() => {});
+        closeBtn.click();
+        return;
       } catch (_) {}
     }
+    dispatchEscape(document.querySelector('[role="dialog"]') || document);
   }
 
   // ---------------------------------------------------------------------------
-  // findNextWatchButton — matches Watch 30s+, Watch Video, Watch, Resume, etc.
-  // Explicitly SKIPS cards that already show Claim Reward / View Reward / claimed.
+  // Completion handling.
   // ---------------------------------------------------------------------------
-  function findNextWatchButton() {
-    return findClickable((node) => {
-      const text = (node.textContent || '').trim();
-      const textLower = text.toLowerCase();
+  function markFinished(video) {
+    if (currentComplete) return;
+    currentComplete = true;
+    pendingAdvance = true;
+    advanceTicks = 0;
 
-      // Skip completed/claimed cards.
-      if (/view reward|claim reward|you claimed|claimed this reward/i.test(text)) return false;
+    const container = semanticContainer(video);
+    const payload = {
+      title: extractTitle(container, video),
+      appId: extractAppId(container),
+      key: questKey(video),
+    };
+    rememberDoneKey(payload.key || payload.title);
 
-      // Match any "watch …" variant case-insensitively, plus Play Now when
-      // it appears alongside a Watch button on the same card.
-      const isWatch = /\bwatch\b/i.test(text) || /\bplay now\b/i.test(text);
-      if (!isWatch) return false;
+    if (isTopFrame) {
+      toast(
+        'VIDEO COMPLETE',
+        config.autoAdvance
+          ? 'Reporting it and starting the next quest…'
+          : 'Close the modal to continue.'
+      );
+    }
+    reportCompletion(payload);
 
-      // But don't click a plain "Play Now" that is NOT on a video quest card
-      // (some hybrid cards show both "Watch 30s+" and "Play Now"; only the
-      // Watch button should trigger sequencing).
-      if (/\bplay now\b/i.test(text) && !/\bwatch\b/i.test(text)) {
-        // Only advance via "Play Now" if no Watch sibling is present on the same card.
-        const card = semanticContainer(node);
-        const cardText = card ? card.textContent || '' : '';
-        if (/\bwatch\b/i.test(cardText)) return false;
-      }
-
-      const key = buttonKey(node);
-      if (key && doneKeys.has(key)) return false;
-      return true;
-    });
+    if (config.autoAdvance && isTopFrame) {
+      // SAFETY: never auto-click Claim Reward — that triggers hCaptcha. Just close the modal so
+      // the sequencer can find the next quest.
+      setTimeout(dismissCard, 1500);
+      setTimeout(() => {
+        if (document.querySelector('[role="dialog"]')) dispatchEscape(document);
+      }, 2400);
+    }
   }
 
   function stopSequence(message) {
     pendingAdvance = false;
-    advanceTicks   = 0;
+    advanceTicks = 0;
     toast('SEQUENCE STOPPED', message);
   }
 
@@ -459,13 +497,10 @@
       }
       return;
     }
-    const key = buttonKey(nextBtn);
-    rememberDoneKey(key);
+    rememberDoneKey(buttonKey(nextBtn));
     pendingAdvance = false;
-    advanceTicks   = 0;
+    advanceTicks = 0;
     toast('NEXT QUEST', 'Starting the next video quest…');
-
-    // Scroll the quest grid container to bring the target into view, then click.
     try {
       nextBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (_) {}
@@ -477,99 +512,123 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Layer 4 — the heartbeat (single interval, ~0.01% CPU).
+  // Layer 4 — event-driven scan.
   // ---------------------------------------------------------------------------
-  // Only touch media when the page is actually showing Discord Quests. Semantics only: the quest
-  // route, or a video inside a dialog. Never obfuscated React class names, which Discord rewrites.
-  function isQuestSurface() {
+  function bindVideo(video) {
+    if (!video || video.__lqBound) return;
     try {
-      if (/quest/i.test(window.location.pathname)) return true;
-      return Boolean(document.querySelector('[role="dialog"] video'));
+      video.__lqBound = true;
+      video.addEventListener('ended', () => scan(), { passive: true });
+      video.addEventListener('playing', () => {
+        currentComplete = false;
+      }, { passive: true });
+      video.addEventListener(
+        'pause',
+        () => {
+          // Treat an away-pause as a resume request, but honor a deliberate user pause.
+          if (Date.now() - lastUserPauseAt < 1500) return;
+          setTimeout(() => {
+            try {
+              if (video.paused) {
+                const play = video.play();
+                if (play && play.catch) play.catch(() => {});
+              }
+            } catch (_) {}
+          }, 300);
+        },
+        { passive: true }
+      );
+    } catch (_) {}
+  }
+
+  let scanning = false;
+  function scan() {
+    if (scanning) return;
+    scanning = true;
+    try {
+      scanInner();
     } catch (_) {
-      return false;
+    } finally {
+      scanning = false;
     }
   }
 
-  function tick() {
+  function scanInner() {
     if (!config.running) return;
     if (!isQuestSurface()) return;
 
-    // ---- hCaptcha / Congratulations guard ----
-    // If a captcha challenge or reward-claim dialog is on screen, pause the
-    // sequencer entirely and wait for the user to interact.
-    if (isCaptchaOrRewardBlocking()) {
-      // Don't fire toast repeatedly; just be silent and wait.
-      return;
-    }
+    // hCaptcha / Congratulations guard: pause entirely until it closes.
+    if (isCaptchaOrRewardBlocking()) return;
 
     const video = findActiveVideo();
 
     if (video) {
-      if (video !== handledVideo) {
-        handledVideo    = video;
-        handledComplete = false;
+      if (video !== currentVideo) {
+        currentVideo = video;
+        currentComplete = false;
       }
+      bindVideo(video);
 
       if (!video.muted) video.muted = true;
       if (video.playbackRate !== 1.0) video.playbackRate = 1.0;
 
       const duration = Number.isFinite(video.duration) ? video.duration : 0;
-      const finished =
-        video.ended || (duration > 0 && video.currentTime >= duration - 0.5);
+      const finished = video.ended || (duration > 0 && video.currentTime >= duration - 0.5);
 
       if (finished) {
-        if (handledComplete) return;
-        handledComplete = true;
-        pendingAdvance  = true;
-        advanceTicks    = 0;
-        const key = questKey(video);
-        rememberDoneKey(key);
-
-        if (isTopFrame) {
-          toast(
-            'VIDEO COMPLETE',
-            config.autoAdvance
-              ? 'Closing the modal and starting the next quest…'
-              : 'Close the modal to continue.'
-          );
-        }
-
-        if (config.autoAdvance) {
-          if (isTopFrame) {
-            // SAFETY: Never auto-click Claim Reward — that triggers hCaptcha.
-            // Just close the modal so the sequencer can find the next quest.
-            setTimeout(dismissAndVerify, 1500);
-          }
-        }
+        markFinished(video);
         return;
       }
 
-      // Still playing. Re-arm completion tracking if the same <video> element was
-      // reused for a new clip (or the user rewound it), and cancel any stale advance.
-      if (handledComplete) handledComplete = false;
+      // Still playing. Re-arm completion tracking if the same element was reused for a new clip.
+      if (currentComplete) currentComplete = false;
       pendingAdvance = false;
 
       if (video.paused && Date.now() - lastUserPauseAt > 1500) {
-        video.play().catch(() => {});
+        try {
+          const play = video.play();
+          if (play && play.catch) play.catch(() => {});
+        } catch (_) {}
       }
       clickResumeIfPresent();
       return;
     }
 
-    // No video on screen. Only advance if a preceding video actually completed,
-    // so we never start a quest on a cold page load.
+    // No video on screen. Only advance if a preceding video actually completed, so we never start
+    // a quest on a cold page load.
     if (!pendingAdvance || !isTopFrame) return;
-    // Manual mode never auto-starts the next quest; the user drives it.
     if (!config.autoAdvance) {
       pendingAdvance = false;
       return;
     }
     advanceTicks += 1;
-    if (advanceTicks < 3) return; // ~2 s grace for the modal to close
+    if (advanceTicks < 3) return; // ~2 scans grace for the modal to close
     advanceToNext();
   }
 
-  setInterval(tick, 700);
+  // React to Discord's React re-renders without a tight poll.
+  let scanScheduled = false;
+  function scheduleScan() {
+    if (scanScheduled) return;
+    scanScheduled = true;
+    const run = () => {
+      scanScheduled = false;
+      scan();
+    };
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(run);
+    } else {
+      window.setTimeout(run, 16);
+    }
+  }
+
+  try {
+    const observer = new MutationObserver(scheduleScan);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  } catch (_) {}
+
+  // Low-frequency safety net for currentTime completion and late-rendered buttons.
+  setInterval(scan, 1500);
 
   // ---------------------------------------------------------------------------
   // Layer 5 — minimal monochrome toast.

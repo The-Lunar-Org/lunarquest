@@ -322,6 +322,8 @@ export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
       { type: "feat", description: "Typed v2 API for rankings, stats, events, profiles, consent, ingestion, identity, and erasure." },
       { type: "ui", description: "Rebuilt desktop leaderboard with server-driven filters, cursor pagination, live events, and local vault." },
       { type: "security", description: "Device and network rolling caps, campaign/day dedup, shadow bans, and transactional erasure retained." },
+      { type: "ext", description: "Video-quest extension rebuilt as an event-driven sequencer with one shared visibility shield and no bookmarklet." },
+      { type: "feat", description: "Finished video quests report into the desktop app over a loopback-only bridge and mark the catalog entry complete." },
     ],
   },
   {

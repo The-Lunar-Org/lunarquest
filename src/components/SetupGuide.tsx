@@ -13,7 +13,6 @@ import {
   Globe,
   Keyboard,
   Monitor,
-  MousePointerClick,
   Play,
   Puzzle,
   ShieldCheck,
@@ -25,7 +24,7 @@ import { usePlatform } from "../platform/PlatformProvider";
 import { Button } from "./ui/Button";
 import { SegmentedControl } from "./ui/SegmentedControl";
 
-type GuideMethod = "desktop" | "video" | "bookmarklet";
+type GuideMethod = "desktop" | "video";
 
 type VisualKind =
   | "catalog"
@@ -37,9 +36,7 @@ type VisualKind =
   | "discord"
   | "watch"
   | "progress"
-  | "auto"
-  | "bookmarklet-copy"
-  | "bookmark";
+  | "auto";
 
 interface GuideStep {
   title: string;
@@ -112,38 +109,11 @@ const METHOD_STEPS: Record<GuideMethod, GuideStep[]> = {
       visual: "auto",
     },
   ],
-  bookmarklet: [
-    {
-      title: "Copy the away-shield bookmarklet",
-      detail:
-        "The Video Quests page includes a copy-ready bookmarklet for browsers where unpacked extensions are unavailable.",
-      visual: "bookmarklet-copy",
-    },
-    {
-      title: "Add it to your bookmarks bar",
-      detail:
-        "Create a new bookmark and paste the copied code as its URL. Name it something obvious like LQ Shield.",
-      visual: "bookmark",
-    },
-    {
-      title: "Run it before Watch",
-      detail:
-        "Open the Discord video quest, click the bookmark once, then press Watch. The shield stays active for that tab.",
-      visual: "watch",
-    },
-    {
-      title: "Keep the tab in the background",
-      detail:
-        "The shield keeps focus events and away-pause from stopping playback. Leave Discord open until the timer completes.",
-      visual: "progress",
-    },
-  ],
 };
 
 const METHOD_OPTIONS = [
   { value: "desktop" as const, label: "Desktop quests", icon: <Monitor className="h-3 w-3" /> },
   { value: "video" as const, label: "Video + extension", icon: <Puzzle className="h-3 w-3" /> },
-  { value: "bookmarklet" as const, label: "Bookmarklet", icon: <BookOpen className="h-3 w-3" /> },
 ];
 
 const MockFrame: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
@@ -417,36 +387,6 @@ const GuideVisual: React.FC<{ kind: VisualKind }> = ({ kind }) => {
           </div>
         </MockFrame>
       );
-    case "bookmarklet-copy":
-      return (
-        <MockFrame label="Video Quests / Bookmarklet">
-          <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-2">
-            <div className="truncate font-mono text-[7.5px] text-[var(--text-tertiary)]">
-              javascript:(function()&#123;...&#125;)();
-            </div>
-          </div>
-          <MockPrimary icon={<Copy className="h-2.5 w-2.5" />}>Copy bookmarklet</MockPrimary>
-          <p className="font-mono text-[7.5px] leading-4 text-[var(--text-tertiary)]">
-            Semantic selectors only · no Discord tokens · no network requests.
-          </p>
-        </MockFrame>
-      );
-    case "bookmark":
-      return (
-        <MockFrame label="Browser bookmarks bar">
-          <div className="flex items-center gap-1.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-1.5">
-            <span className="rounded px-1.5 py-0.5 font-mono text-[8px] text-[var(--text-tertiary)]">Discord</span>
-            <span className="rounded border border-[var(--text-primary)] bg-[var(--text-primary)] px-1.5 py-0.5 font-mono text-[8px] uppercase text-[var(--text-inverted)]">
-              LQ Shield
-            </span>
-            <span className="rounded px-1.5 py-0.5 font-mono text-[8px] text-[var(--text-tertiary)]">Docs</span>
-          </div>
-          <div className="flex items-center gap-1.5 font-mono text-[8px] text-[var(--text-tertiary)]">
-            <MousePointerClick className="h-3 w-3" />
-            Click once on the Discord quest tab
-          </div>
-        </MockFrame>
-      );
     default:
       return null;
   }
@@ -467,8 +407,7 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({ onOpenQuests, onOpenVide
 
   const methodSummary = useMemo(() => {
     if (method === "desktop") return "Native runner · exact executable path · Direct IPC fallback";
-    if (method === "video") return "Bundled MV3 extension · muted 1.0× playback · auto-advance";
-    return "No install · browser bookmarklet · away-pause protection";
+    return "Bundled MV3 extension · muted 1.0× playback · auto-advance";
   }, [method]);
 
   const chooseMethod = (next: GuideMethod) => {

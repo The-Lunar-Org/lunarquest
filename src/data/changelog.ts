@@ -56,6 +56,21 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
         description:
           "Erasure removes canonical events, profile stats, profile rows, and the compatibility mirror in one transaction.",
       },
+      {
+        type: "ext",
+        description:
+          "The bundled video-quest extension is rebuilt as a single event-driven sequencer: MutationObserver plus native media events replace the 700ms poll, the visibility shield is one shared implementation, and the duplicated away-shield bookmarklet is removed everywhere.",
+      },
+      {
+        type: "feat",
+        description:
+          "Real video-quest completions now report back into the desktop app over a loopback-only (127.0.0.1) bridge and mark the matching quest complete in the catalog — no external network, no credentials.",
+      },
+      {
+        type: "ui",
+        description:
+          "Video Quests and the extension popup replace simulated telemetry with honest live status, and the extension popup shows a real per-session completion count and last completed quest.",
+      },
     ],
   },
   {

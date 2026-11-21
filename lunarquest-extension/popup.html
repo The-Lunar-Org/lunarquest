@@ -247,19 +247,15 @@
 
   <main>
   <section class="card" aria-labelledby="engine-title">
-    <h2 class="card-label" id="engine-title">Core Engine Telemetry</h2>
+    <h2 class="card-label" id="engine-title">Session</h2>
     <div class="spec-grid">
       <div class="spec-row">
-        <span class="spec-name">Tab Focus Spoof</span>
-        <span class="spec-val">LOCKED TRUE</span>
+        <span class="spec-name">Completed this session</span>
+        <span class="spec-val" id="completed-count">0</span>
       </div>
       <div class="spec-row">
-        <span class="spec-name">Audio State</span>
-        <span class="spec-val">MUTED</span>
-      </div>
-      <div class="spec-row">
-        <span class="spec-name">Playback Pacing</span>
-        <span class="spec-val">1.0x</span>
+        <span class="spec-name">Last completed</span>
+        <span class="spec-val" id="last-completed">&mdash;</span>
       </div>
       <div class="spec-row">
         <span class="spec-name">Sequence</span>
@@ -279,7 +275,7 @@
   </section>
 
   <div class="hint-box">
-    <strong>How it runs:</strong> press <em>Watch</em> on a quest — it plays muted in the background at 1.0x. At 100% the card is dismissed and the next quest starts automatically. When no further video quests remain, the sequence stops and stays stopped.
+    <strong>How it runs:</strong> press <em>Watch</em> on a quest — it plays muted in the background at 1.0x. At the end the completion is reported to LunarQuest, the card is dismissed, and the next quest starts automatically. When no further video quests remain, the sequence stops and stays stopped.
   </div>
 
   <button type="button" id="open-quests-btn" class="btn-primary">

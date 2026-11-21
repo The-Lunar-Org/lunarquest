@@ -3,7 +3,7 @@
 **Published by Project Lunar**
 **Last Revised:** November 21, 2026
 **Effective Date:** November 21, 2026
-**Applies to:** LunarQuest desktop application (v1.8.5+), website, community leaderboard, admin console, and the LunarQuest Video Shield browser extension and bookmarklet.
+**Applies to:** LunarQuest desktop application (v1.8.5+), website, community leaderboard, admin console, and the LunarQuest Video Shield browser extension.
 
 ---
 
@@ -60,7 +60,7 @@ These settings override the operating-system flags and are stored locally on you
 
 ### Video Shield — keyboard-only setup
 
-The bookmarklet never requires dragging. Use **Copy bookmarklet URL**, then add a bookmark by keyboard (⌘⌥B / Ctrl+Shift+O → Add bookmark) and paste the `javascript:` URL. Dragging the chip is an optional shortcut only.
+The Video Shield ships as an unpacked MV3 extension and is fully loadable with the keyboard: **Export extension folder**, then open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the folder. No dragging, bookmark editing, or mouse-only step is required.
 
 ### Website — footer → Accessibility preferences
 

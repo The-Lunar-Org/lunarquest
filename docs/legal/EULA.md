@@ -7,7 +7,7 @@
 ---
 
 ### IMPORTANT NOTICE TO ALL USERS: BINDING LEGAL AGREEMENT
-PLEASE CAREFULLY REVIEW THIS END-USER LICENSE AGREEMENT ("EULA" OR "AGREEMENT") BEFORE DOWNLOADING, INSTALLING, COPYING, RUNNING, OR USING THE LUNARQUEST APPLICATION, ITS DESKTOP BINARIES, PLATFORM RUNNERS, SYSTEM TRAY BACKGROUND DAEMON, LARP STUDIO MODULES, THE LUNARQUEST VIDEO SHIELD BROWSER EXTENSION AND BOOKMARKLET, ACCOMPANYING DOCUMENTATION, AND ASSOCIATED SOFTWARE ARTIFACTS (COLLECTIVELY, THE "SOFTWARE"), DEVELOPED BY PROJECT LUNAR ("LICENSOR", "WE", "US", OR "PROJECT LUNAR").
+PLEASE CAREFULLY REVIEW THIS END-USER LICENSE AGREEMENT ("EULA" OR "AGREEMENT") BEFORE DOWNLOADING, INSTALLING, COPYING, RUNNING, OR USING THE LUNARQUEST APPLICATION, ITS DESKTOP BINARIES, PLATFORM RUNNERS, SYSTEM TRAY BACKGROUND DAEMON, LARP STUDIO MODULES, THE LUNARQUEST VIDEO SHIELD BROWSER EXTENSION, ACCOMPANYING DOCUMENTATION, AND ASSOCIATED SOFTWARE ARTIFACTS (COLLECTIVELY, THE "SOFTWARE"), DEVELOPED BY PROJECT LUNAR ("LICENSOR", "WE", "US", OR "PROJECT LUNAR").
 
 BY CLICKING "I AGREE", DOWNLOADING, INSTALLING, EXECUTING, OR OTHERWISE USING THE SOFTWARE, YOU ("USER", "LICENSEE", OR "YOU") CONFIRM THAT YOU HAVE READ, UNDERSTOOD, AND AGREE TO BE UNCONDITIONALLY BOUND BY ALL PROVISIONS OF THIS EULA. 
 
@@ -16,7 +16,7 @@ BY CLICKING "I AGREE", DOWNLOADING, INSTALLING, EXECUTING, OR OTHERWISE USING TH
 ---
 
 ### 1. GRANT OF LIMITED, REVOCABLE LICENSE
-**1.1 License Scope:** Subject to your ongoing, strict compliance with all provisions of this EULA and the Proprietary Software License (`LICENSE`), Licensor hereby grants you a personal, revocable, non-exclusive, non-transferable, non-sublicensable, royalty-free, limited license to install and execute the compiled binary distributions of the Software — including the LARP Studio presence suite, system tray daemon, and bundled **LunarQuest Video Shield** browser extension and bookmarklet — solely on hardware that you personally own or legitimately control, running compatible versions of Apple macOS, Microsoft Windows, or GNU/Linux.
+**1.1 License Scope:** Subject to your ongoing, strict compliance with all provisions of this EULA and the Proprietary Software License (`LICENSE`), Licensor hereby grants you a personal, revocable, non-exclusive, non-transferable, non-sublicensable, royalty-free, limited license to install and execute the compiled binary distributions of the Software — including the LARP Studio presence suite, system tray daemon, and bundled **LunarQuest Video Shield** browser extension — solely on hardware that you personally own or legitimately control, running compatible versions of Apple macOS, Microsoft Windows, or GNU/Linux.
 
 **1.2 Non-Commercial Evaluation & Personal Companion Use:** This license is granted strictly for personal, non-commercial, developer interoperability, cosmetic roleplay, and simulation testing purposes. You may not sell, resell, rent, lease, sublicense, distribute on a commercial basis, host as a commercial cloud service, or monetize the Software or its compiled binaries in any manner.
 

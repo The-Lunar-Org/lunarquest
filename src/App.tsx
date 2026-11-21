@@ -76,7 +76,7 @@ import { getAppVersion, useAppVersion } from "./lib/appVersion";
 import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
 import { toErrorMessage } from "./lib/errors";
 import { normalizePlatform, resolveLaunch } from "./lib/executables";
-import { subscribeToMenuCommands } from "./platform/nativeWindow";
+import { subscribeToMenuCommands, subscribeToVideoCompletions } from "./platform/nativeWindow";
 import { usePlatform } from "./platform/PlatformProvider";
 import { LAST_VIEW_STORAGE_KEY } from "./platform/preferences";
 import { useHotkeys } from "./platform/useHotkeys";
@@ -101,6 +101,7 @@ import {
   isQuestExpired,
   loadQuestCompletionStore,
   markQuestCompleted,
+  normalizedTitle,
   questCompletionKey,
   toggleQuestCompleted,
   type QuestCompletionStore,
@@ -323,6 +324,32 @@ export const App: React.FC = () => {
     },
     [activeQuests, games]
   );
+
+  // Real video-quest completions arrive from the bundled extension over the local loopback
+  // bridge. Match the reported app id or title to a catalog entry and mark it complete.
+  useEffect(() => {
+    return subscribeToVideoCompletions((payload) => {
+      const appId = (payload.appId || "").trim();
+      const normalized = normalizedTitle(payload.title || "");
+      const haystack = normalizedTitle(`${payload.title || ""} ${payload.key || ""}`);
+      const pool = [...activeQuests, ...games];
+      const byName = (entry: GameEntry) => {
+        const name = normalizedTitle(entry.name);
+        if (name && name === normalized) return true;
+        const quest = entry.questTitle ? normalizedTitle(entry.questTitle) : "";
+        if (quest && quest === normalized) return true;
+        // Fallback: the Discord card headline/text often wraps the catalog name.
+        if (name.length >= 4 && haystack.includes(name)) return true;
+        return quest.length >= 4 && haystack.includes(quest);
+      };
+      const game =
+        (appId ? pool.find((entry) => String(entry.id) === appId) : undefined) ??
+        (normalized || haystack ? pool.find(byName) : undefined);
+      if (!game) return;
+      setCompletionStore(markQuestCompleted(game));
+      showToast(`Video quest completed: "${game.name}"`, "success");
+    });
+  }, [activeQuests, games, setCompletionStore, showToast]);
 
   const navigate = useCallback((view: ViewId) => {
     setActiveView(view);

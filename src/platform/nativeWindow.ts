@@ -192,6 +192,34 @@ export function subscribeToNativeTheme(
   };
 }
 
+export interface VideoCompletionPayload {
+  title?: string;
+  appId?: string;
+  key?: string;
+}
+
+export function subscribeToVideoCompletions(
+  callback: (payload: VideoCompletionPayload) => void
+): () => void {
+  if (!isTauriRuntime()) return () => undefined;
+
+  let disposed = false;
+  let unlisten: UnlistenFn | undefined;
+
+  listen<VideoCompletionPayload>("lunarquest://video-completed", ({ payload }) => {
+    if (!disposed && payload) callback(payload);
+  })
+    .then((dispose) => {
+      unlisten = dispose;
+    })
+    .catch(() => undefined);
+
+  return () => {
+    disposed = true;
+    unlisten?.();
+  };
+}
+
 export function subscribeToMenuCommands(
   callback: (commandId: string) => void
 ): () => void {
