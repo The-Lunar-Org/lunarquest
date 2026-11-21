@@ -1,23 +1,23 @@
 {
-  "version": "1.9.7",
-  "notes": "LunarQuest 1.9.7 desktop companion release.",
-  "pub_date": "2026-11-21T13:03:10.981Z",
+  "version": "1.9.8",
+  "notes": "LunarQuest 1.9.8 desktop companion release.",
+  "pub_date": "2026-11-21T13:33:38.104Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaHNpN1RQZXNLS2Q5UlE4dUpnSGVlblFpN0JQbXByQko3U1ZkMEhYOVBYZlZ3UHFYMjdpcGVFU2ttUjlmWEE3akd4eFVKWldWcUlaZThNVlVheTh5cGtGR1plK0hKVlFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MjY2MTg4CWZpbGU6THVuYXJRdWVzdF8xLjkuN19hYXJjaDY0LmFwcC50YXIuZ3oJdmVyc2lvbjoxLjkuNwpncWlOOFJTRkhhR3BncUhqOUJGSGpxYVMyaWZ2MG1BZ3VoSTVvVnlMbmdqRXpzNU9qdTdyRFIrZmpxYlFlTzZZZ2RveXNCVmtjWG1KQ3JnU1NlOTVDUT09Cg==",
-      "url": "https://lunarquest.pages.dev/releases/LunarQuest_1.9.7_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaHNpN1RQZXNLS2N6RnhhSGNNZDZpUHUvMVVKNkZEU1FwQkVaR2l3N2h3QUdHV2tMM1VyMzQvSmFabzE3MWRXQ1UvTEFRemRyK01oOGVTNS9RWnllU1NuOE1IUlN0d0FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MjY3ODY0CWZpbGU6THVuYXJRdWVzdC5hcHAudGFyLmd6CXZlcnNpb246MS45LjgKVko4aEYveHE3bFFIMFMvQmdKRXErWForYjhDa2Z2NExtdFdMdTlyMytQMTJXZFJVWCtKZkZUUzdFcGFtU0xZOTk0dkJxbkdIaWlqaGRnOGRsQm9hRFE9PQo=",
+      "url": "https://lunarquest.pages.dev/releases/LunarQuest_1.9.8_aarch64.app.tar.gz"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaHNpN1RQZXNLS2ZRdnh6VCtRT2I3d2ZHUW1lU3c3MWNlaWswdGNOK1BuZ1N2QUVodnhXY21peW0rSEJNcFQxTzltekwwUmZ2TCtrem5oeWlSREpTcFY3WkNZdytkZ3djPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MjY2MTg5CWZpbGU6THVuYXJRdWVzdF8xLjkuN194NjQtc2V0dXAuZXhlCXZlcnNpb246MS45LjcKWEl0OVJxUmkzdTFHQnRncWYrd1FyQ1QrWWxmUEJBWXE1b1RsTlY2UTFzNTdTQm5PcTlYOTVweHFUclR4Rnh5c0xXUUMxdWduR3V0TnQ1bDJlUHRsQVE9PQo=",
-      "url": "https://lunarquest.pages.dev/releases/LunarQuest_1.9.7_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaHNpN1RQZXNLS2F4VUt0ZmRUamR4RmJSRDFaQXJ4OHNCUjJSV24zOC9kR0oyVHJOTE41ZlY2THhTaXY2TUY3MEIweXFuelJvUkR3TU84cUVIUGhLWCs1L0NCc1ZiVnc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MjY3MjUyCWZpbGU6THVuYXJRdWVzdF8xLjkuOF94NjQtc2V0dXAuZXhlCXZlcnNpb246MS45LjgKRVI1V0Z5ZzRaTFpVOTdLVWNsbEdUb2Jwb28ybjREQVJBaHpIdk03ZkpPUDk3WDZscWFMYjlmV0NoOXlGRnhjSUx1aUFraTI0a0Jwb0NSdVVIYjVyREE9PQo=",
+      "url": "https://lunarquest.pages.dev/releases/LunarQuest_1.9.8_x64-setup.exe"
     },
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaHNpN1RQZXNLS2FmMVZLMnFiSmJpM1V3ZUtLUU9LaU1wR1h2T3lvRXpySGJQYkcvSVJDK0dBUXRvcDlYcTY0TlF6d2REc25mK3Q1dVB4bDUzNThZUkVtQlBMclVrcEFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MjY2MTg5CWZpbGU6THVuYXJRdWVzdF8xLjkuN19hbWQ2NC5kZWIJdmVyc2lvbjoxLjkuNwovdDZNWUx1Y3NqQVY5d1BodHZSN2d3dTFtYTFMSHEwS1RhdTF2a3EvSW9aUk5FWGl6RVlUdVBSeHZtcCtaRDFtVWFLQWl6SkI4dnNnK0xjVUtEMldDdz09Cg==",
-      "url": "https://lunarquest.pages.dev/releases/LunarQuest_1.9.7_amd64.deb"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaHNpN1RQZXNLS1VscHJQQVFlcFV1OFVSYkdCV2pvNU5CUWVxSmJhVm95RmMvZWV6ZW51UmlEdktQQ1Nyak1DT3FiUWI5NDkvNlRQT3R4ckpsRGNuUHlxaGR4TGtVaWdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MjY3NjIwCWZpbGU6THVuYXJRdWVzdF8xLjkuOF9hbWQ2NC5kZWIJdmVyc2lvbjoxLjkuOAovbGR4RkpZZlN2UURURG16d0FHdFhhaVhWVmNkN0xYLzczc1BsRi92cHRLZVpZSkd4Uy92anJPSUl6Ym8zNlVLdFg2dDVmVXBYMVlhSS9zNWhvWVZEQT09Cg==",
+      "url": "https://lunarquest.pages.dev/releases/LunarQuest_1.9.8_amd64.deb"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaHNpN1RQZXNLS1E1cEJvRU55RkM3RkZJVG1ZcUdkbzRQQTlHMmNIZGhwYzlTZFJGZkV3bXpFMUNzUzNPS3NuSjViRzk0V2UyTFpuUGJOVXFwemRNOTBHdHZQUWRCaHdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MjY1OTk2CWZpbGU6THVuYXJRdWVzdF8xLjkuN194NjQuYXBwLnRhci5negl2ZXJzaW9uOjEuOS43Ck9EWkhXRkFRdW1HeXd3T3JpSG9aVVdqY1ZiVE9iWVl3VWQ5U05ZQjdmMmt3My9HMk1sOWplRTJXczlFeTF3YjV1N1MwWDJHMWIrbW9kem4raEVzQkRBPT0K",
-      "url": "https://lunarquest.pages.dev/releases/LunarQuest_1.9.7_x64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaHNpN1RQZXNLS2VFaFFQNFkrRUN0RDdzNFJ3cWcrZWEwN2FRdUg4QmpYZmx3cndiWnBoK1l3a1JwSHlNWlFkcEtoekxaVlJ0NHEvVFBNbWNNNVhLaVVkZm9jSVJaN2dJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MjY3OTk2CWZpbGU6THVuYXJRdWVzdC5hcHAudGFyLmd6CXZlcnNpb246MS45LjgKVUJ2bzJmemxpT1lDUHdFZS9malV5K0VSY1g0aVJSdHBsdU9WVnNmZ2lkcVl3NTNRVm9vWFVZSDFQVlJyZjExZEpjN09ad1ZnLzhjQWlCZGo1UXhXQUE9PQo=",
+      "url": "https://lunarquest.pages.dev/releases/LunarQuest_1.9.8_x64.app.tar.gz"
     }
   }
 }
