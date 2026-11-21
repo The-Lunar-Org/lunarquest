@@ -312,6 +312,19 @@ export interface ChangelogPreviewEntry {
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
   {
+    version: "1.9.9",
+    title: "Leaderboard v2 Admin and Telemetry Parity",
+    date: "November 22, 2026",
+    summary:
+      "Desktop telemetry writes directly to the v2 ledger, legacy clients mirror into it, and Mission Control reads and mutates canonical profiles, events, and stats.",
+    highlights: [
+      { type: "feat", description: "Consent, completions, handle updates, and erasure now use the v2 API." },
+      { type: "arch", description: "Legacy heartbeat and completion routes mirror into canonical lb_* tables." },
+      { type: "ui", description: "Admin dashboard, health, moderation, events, and snapshots read v2 data." },
+      { type: "security", description: "Bans, resets, revokes, sanitization, bulk actions, and erasure update v2 records." },
+    ],
+  },
+  {
     version: "1.9.8",
     title: "Leaderboard v2 Rebuild",
     date: "November 22, 2026",

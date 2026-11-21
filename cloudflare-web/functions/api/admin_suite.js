@@ -460,6 +460,50 @@ async function hideProfile(db, userId, reason) {
     .run();
 }
 
+/** Rebuild the canonical v2 aggregate from lb_events after an admin mutation. */
+async function recomputeV2ProfileStats(db, userId) {
+  const aggregate = await db
+    .prepare(
+      `SELECT COUNT(*) AS quests,
+              COALESCE(SUM(duration_minutes),0) AS minutes,
+              COALESCE(SUM(orbs),0) AS orbs,
+              COUNT(DISTINCT SUBSTR(completed_at,1,10)) AS active_days,
+              COALESCE(MAX(completed_at),'') AS last_completed_at
+       FROM lb_events WHERE profile_id = ?`
+    )
+    .bind(userId)
+    .first();
+  const lastGame = await db
+    .prepare("SELECT game_name FROM lb_events WHERE profile_id = ? ORDER BY completed_at DESC LIMIT 1")
+    .bind(userId)
+    .first();
+  await db
+    .prepare(
+      `INSERT INTO lb_profile_stats
+        (profile_id, total_quests, total_minutes, total_orbs, active_days, last_completed_at, favorite_game, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(profile_id) DO UPDATE SET
+         total_quests = excluded.total_quests,
+         total_minutes = excluded.total_minutes,
+         total_orbs = excluded.total_orbs,
+         active_days = excluded.active_days,
+         last_completed_at = excluded.last_completed_at,
+         favorite_game = excluded.favorite_game,
+         updated_at = excluded.updated_at`
+    )
+    .bind(
+      userId,
+      Number(aggregate?.quests || 0),
+      Number(aggregate?.minutes || 0),
+      Number(aggregate?.orbs || 0),
+      Number(aggregate?.active_days || 0),
+      aggregate?.last_completed_at || "",
+      lastGame?.game_name || "General Quests",
+      nowIso()
+    )
+    .run();
+}
+
 async function restoreProfileIfClean(db, deviceHash, networkHash) {
   const active = await db
     .prepare(
@@ -476,6 +520,7 @@ async function restoreProfileIfClean(db, deviceHash, networkHash) {
       )
       .bind(user.id, nowIso())
       .run();
+    await db.prepare("UPDATE lb_profiles SET status = 'active' WHERE public_id = ?").bind(user.id).run();
   }
 }
 
@@ -582,7 +627,7 @@ export async function handleAdminSuite(ctx) {
     const userId = cleanText(url.searchParams.get("userId"), 64);
     const result = await db
       .prepare(
-        "SELECT id, game_id, game_name, quest_title, duration_minutes, orbs_earned, completed_at FROM quest_events WHERE user_id = ? ORDER BY completed_at DESC LIMIT 250"
+        "SELECT id, game_id, game_name, quest_title, method, duration_minutes, orbs AS orbs_earned, completed_at FROM lb_events WHERE profile_id = ? ORDER BY completed_at DESC LIMIT 250"
       )
       .bind(userId)
       .all();
@@ -596,6 +641,8 @@ export async function handleAdminSuite(ctx) {
     const eventId = cleanText(body.eventId, 64);
     if (!userId || !eventId) return json({ success: false, error: "Event id required." }, 400, origin);
     await db.prepare("DELETE FROM quest_events WHERE id = ? AND user_id = ?").bind(eventId, userId).run();
+    await db.prepare("DELETE FROM lb_events WHERE id = ? AND profile_id = ?").bind(eventId, userId).run();
+    await recomputeV2ProfileStats(db, userId);
     const agg = await db
       .prepare("SELECT COUNT(*) AS quests, COALESCE(SUM(duration_minutes),0) AS minutes, COALESCE(SUM(orbs_earned),0) AS orbs FROM quest_events WHERE user_id = ?")
       .bind(userId)
@@ -654,11 +701,14 @@ export async function handleAdminSuite(ctx) {
     if (action === "sanitize") {
       const sanitized = cleanHandle(user.display_name) || "Runner";
       await db.prepare("UPDATE community_users SET display_name = ? WHERE id = ?").bind(sanitized, userId).run();
+      await db.prepare("UPDATE lb_profiles SET handle = ? WHERE public_id = ?").bind(sanitized, userId).run();
       await audit("member.sanitize", userId, sanitized);
       return json({ success: true, displayName: sanitized }, 200, origin);
     }
     if (action === "reset") {
       await db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(userId).run();
+      await db.prepare("DELETE FROM lb_events WHERE profile_id = ?").bind(userId).run();
+      await recomputeV2ProfileStats(db, userId);
       await db.prepare("UPDATE community_users SET total_quests = 0, total_minutes = 0, total_orbs = 0 WHERE id = ?").bind(userId).run();
       await db.prepare("UPDATE member_telemetry SET risk_score = 0, flagged = 0, last_event_at = '', orbs_1h = 0, updated_at = ? WHERE user_id = ?").bind(nowIso(), userId).run();
       await audit("member.reset", userId, "stats zeroed");
@@ -673,11 +723,15 @@ export async function handleAdminSuite(ctx) {
         .prepare("UPDATE community_users SET total_quests = ?, total_minutes = ?, total_orbs = ? WHERE id = ?")
         .bind(Number(agg?.quests || 0), Number(agg?.minutes || 0), Number(agg?.orbs || 0), userId)
         .run();
+      await recomputeV2ProfileStats(db, userId);
       await audit("member.recalculate", userId, "totals recomputed from events");
       return json({ success: true, totals: { quests: Number(agg?.quests || 0), minutes: Number(agg?.minutes || 0), orbs: Number(agg?.orbs || 0) } }, 200, origin);
     }
     if (action === "purge") {
       await db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(userId).run();
+      await db.prepare("DELETE FROM lb_events WHERE profile_id = ?").bind(userId).run();
+      await db.prepare("DELETE FROM lb_profile_stats WHERE profile_id = ?").bind(userId).run();
+      await db.prepare("DELETE FROM lb_profiles WHERE public_id = ?").bind(userId).run();
       await db.prepare("DELETE FROM leaderboard_moderation WHERE user_id = ?").bind(userId).run();
       await db.prepare("DELETE FROM member_telemetry WHERE user_id = ?").bind(userId).run();
       await db.prepare("DELETE FROM abuse_flags WHERE user_id = ?").bind(userId).run();
@@ -788,6 +842,8 @@ export async function handleAdminSuite(ctx) {
         .bind(`ban_${crypto.randomUUID()}`, user.device_hash, telemetry?.network_hash || "", mode, reason, nowIso())
         .run();
       await db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(userId).run();
+      await db.prepare("DELETE FROM lb_events WHERE profile_id = ?").bind(userId).run();
+      await recomputeV2ProfileStats(db, userId);
       await db.prepare("UPDATE community_users SET total_quests = 0, total_minutes = 0, total_orbs = 0 WHERE id = ?").bind(userId).run();
       await hideProfile(db, userId, `${mode}: ${reason}`);
       count += 1;
@@ -858,7 +914,7 @@ export async function handleAdminSuite(ctx) {
   }
 
   if (path === "admin/snapshot" && method === "GET") {
-    const [users, events, support, moderation, bans, flags, auditLogs, state] = await Promise.all([
+    const [users, events, support, moderation, bans, flags, auditLogs, state, v2Profiles, v2Events, v2Stats] = await Promise.all([
       db.prepare("SELECT * FROM community_users LIMIT 5000").all(),
       db.prepare("SELECT * FROM quest_events LIMIT 5000").all(),
       db.prepare("SELECT * FROM support_requests LIMIT 2000").all(),
@@ -867,6 +923,9 @@ export async function handleAdminSuite(ctx) {
       db.prepare("SELECT * FROM abuse_flags LIMIT 2000").all(),
       db.prepare("SELECT * FROM admin_audit_logs LIMIT 2000").all(),
       db.prepare("SELECT key, value FROM system_state").all(),
+      db.prepare("SELECT * FROM lb_profiles LIMIT 5000").all(),
+      db.prepare("SELECT * FROM lb_events LIMIT 5000").all(),
+      db.prepare("SELECT * FROM lb_profile_stats LIMIT 5000").all(),
     ]);
     return json(
       {
@@ -881,6 +940,9 @@ export async function handleAdminSuite(ctx) {
           abuse_flags: flags.results || [],
           admin_audit_logs: auditLogs.results || [],
           system_state: state.results || [],
+          lb_profiles: v2Profiles.results || [],
+          lb_events: v2Events.results || [],
+          lb_profile_stats: v2Stats.results || [],
         },
       },
       200,

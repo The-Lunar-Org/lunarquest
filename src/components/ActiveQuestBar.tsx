@@ -73,6 +73,7 @@ const SingleActiveGameRow: React.FC<{
             questTitle: `${game.game_name} Quest`,
             durationMinutes: targetSeconds / 60,
             orbsEarned: orbs,
+            method: "desktop",
           }).catch((error) => {
             console.warn("[LunarQuest Safe Telemetry]", error);
           });
@@ -192,7 +193,7 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
     // Zero-network rule: When not opted into leaderboard, never open outbound connections during questing
     if (!isLeaderboardOptedIn()) return;
     let isMounted = true;
-    fetch(`${LEADERBOARD_API_ORIGIN}/api/stats`)
+    fetch(`${LEADERBOARD_API_ORIGIN}/api/v2/stats`)
       .then((res) => res.json())
       .then((data) => {
         if (isMounted && data?.adsEnabled) {

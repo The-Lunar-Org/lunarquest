@@ -43,8 +43,19 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.9.4` (Visual setup guide, guided desktop/video walkthroughs, and keyboard step navigation)
 * `1.9.5` (Console presence consent and explicit platform disclosure)
 * `1.9.6` (Ingestion integrity, runtime performance, and motion pass)
+* `1.9.9` (Leaderboard v2 admin and telemetry parity: direct v2 writes, legacy mirror, canonical admin actions)
 * `1.9.8` (Leaderboard v2 rebuild: event-first D1 schema, modular edge API, typed client, live feed, and rebuilt rankings UI)
 * `1.9.7` (Clean GTA VI presence and minimal card)
+
+---
+
+## [1.9.9] - 2026-11-22 (Current Release)
+### Leaderboard v2 Admin and Telemetry Parity
+- **Direct v2 Telemetry**: Desktop consent, quest completion, handle updates, and erasure now use the v2 endpoints. [FEAT]
+- **Legacy Mirror**: Old heartbeat and completion routes mirror into canonical `lb_*` tables so pre-v2 clients still appear on the rebuilt board. [ARCH]
+- **Admin v2 Reads**: Mission Control dashboard, health, moderation, member events, and snapshot export read canonical profiles, events, and aggregates. [UI]
+- **Admin v2 Writes**: Bans, resets, event revokes, sanitization, bulk actions, and erasure update canonical v2 records and stats. [SEC]
+- **Single Source**: Desktop, public leaderboard, and admin console now share one event-first D1 ledger. [WEB]
 
 ---
 

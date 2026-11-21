@@ -20,6 +20,7 @@ export interface SafeQuestReportPayload {
   questTitle: string;
   durationMinutes?: number;
   orbsEarned?: number;
+  method?: "desktop" | "video";
   deviceId?: string;
   erasureToken?: string;
 }
@@ -116,8 +117,8 @@ export const LEADERBOARD_API_ORIGIN = resolveApiOrigin(
     : undefined
 );
 
-const DEFAULT_EDGE_API_URL = `${LEADERBOARD_API_ORIGIN}/api/telemetry/quest-complete`;
-const DEFAULT_EDGE_DELETE_URL = `${LEADERBOARD_API_ORIGIN}/api/user/delete`;
+const DEFAULT_EDGE_API_URL = `${LEADERBOARD_API_ORIGIN}/api/v2/quest-events`;
+const DEFAULT_EDGE_DELETE_URL = `${LEADERBOARD_API_ORIGIN}/api/v2/erase`;
 const STORAGE_OPTIN_KEY = "lunarquest_leaderboard_optin";
 const STORAGE_ALT_OPTIN_KEY = "lunarquest_leaderboard_opt_in";
 const STORAGE_HANDLE_KEY = "lunarquest_leaderboard_handle";
@@ -184,7 +185,7 @@ export async function checkUsernameAvailability(
     const clean = candidate.trim().toLowerCase();
     const params = new URLSearchParams({ name: clean });
     if (userId) params.set("userId", userId);
-    const res = await fetch(`${LEADERBOARD_API_ORIGIN}/api/username/check?${params.toString()}`);
+    const res = await fetch(`${LEADERBOARD_API_ORIGIN}/api/v2/identity?${params.toString()}`);
     if (!res.ok) {
       return { available: false, reason: `Server returned HTTP ${res.status}` };
     }
@@ -205,7 +206,7 @@ export async function updateMachineUsername(
       erasureToken: getErasureToken(),
       username: clean,
     };
-    const res = await fetch(`${LEADERBOARD_API_ORIGIN}/api/username/update`, {
+    const res = await fetch(`${LEADERBOARD_API_ORIGIN}/api/v2/identity`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -340,7 +341,7 @@ export function setLeaderboardOptIn(enabled: boolean, handle?: string): void {
 }
 
 export async function sendTelemetryHeartbeat(
-  apiUrl: string = `${LEADERBOARD_API_ORIGIN}/api/telemetry/heartbeat`
+  apiUrl: string = `${LEADERBOARD_API_ORIGIN}/api/v2/consent`
 ): Promise<{ success: boolean; message: string; status?: number }> {
   if (!isLeaderboardOptedIn()) {
     return {
@@ -406,7 +407,7 @@ export async function sendTelemetryHeartbeat(
     const message = result.message || result.error || (ok ? "Heartbeat registered." : `HTTP ${response.status}`);
 
     addTelemetryLog({
-      endpoint: "/api/telemetry/heartbeat",
+      endpoint: "/api/v2/consent",
       method: "POST",
       status: response.status,
       ok,
@@ -422,7 +423,7 @@ export async function sendTelemetryHeartbeat(
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : "Network request failed";
     addTelemetryLog({
-      endpoint: "/api/telemetry/heartbeat",
+      endpoint: "/api/v2/consent",
       method: "POST",
       status: "ERR",
       ok: false,
@@ -572,7 +573,7 @@ export async function reportQuestCompletionSafely(
     }
 
     addTelemetryLog({
-      endpoint: "/api/telemetry/quest-complete",
+      endpoint: "/api/v2/quest-events",
       method: "POST",
       status: response.status,
       ok: true,
@@ -588,7 +589,7 @@ export async function reportQuestCompletionSafely(
     const errorMsg = error instanceof Error ? error.message : "Failed to broadcast quest";
     console.warn("[LunarQuest Telemetry] Notice:", errorMsg);
     addTelemetryLog({
-      endpoint: "/api/telemetry/quest-complete",
+      endpoint: "/api/v2/quest-events",
       method: "POST",
       status: "ERR",
       ok: false,

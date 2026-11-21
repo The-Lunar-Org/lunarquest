@@ -1026,16 +1026,17 @@ export async function onRequest(context) {
         .prepare(
           `SELECT
             COUNT(*) AS totalUsers,
-            COALESCE(SUM(total_quests), 0) AS totalQuests,
-            COALESCE(SUM(total_minutes), 0) AS totalMinutes,
-            COALESCE(SUM(total_orbs), 0) AS totalOrbs,
-            COALESCE(SUM(CASE WHEN LOWER(platform) LIKE '%extension%' THEN 1 ELSE 0 END), 0) AS extensionUsers
-          FROM community_users`
+            COALESCE(SUM(s.total_quests), 0) AS totalQuests,
+            COALESCE(SUM(s.total_minutes), 0) AS totalMinutes,
+            COALESCE(SUM(s.total_orbs), 0) AS totalOrbs,
+            COALESCE(SUM(CASE WHEN LOWER(p.platform) LIKE '%extension%' THEN 1 ELSE 0 END), 0) AS extensionUsers
+          FROM lb_profiles p
+          LEFT JOIN lb_profile_stats s ON s.profile_id = p.public_id`
         )
         .first();
 
       const active = await db
-        .prepare("SELECT COUNT(*) AS activeNow FROM community_users WHERE last_active_at >= ?")
+        .prepare("SELECT COUNT(*) AS activeNow FROM lb_profiles WHERE last_active_at >= ?")
         .bind(new Date(Date.now() - 5 * 60 * 1000).toISOString())
         .first();
 
@@ -1201,20 +1202,24 @@ export async function onRequest(context) {
     if (path === "admin/moderation" && request.method === "GET") {
       const rows = await db
         .prepare(
-          `SELECT u.id, u.display_name, u.platform, u.total_quests, u.total_minutes, u.total_orbs,
-                  u.last_active_at, COALESCE(m.status, 'clear') AS moderation_status,
+          `SELECT p.public_id AS id, p.handle AS display_name, p.platform,
+                  COALESCE(s.total_quests,0) AS total_quests,
+                  COALESCE(s.total_minutes,0) AS total_minutes,
+                  COALESCE(s.total_orbs,0) AS total_orbs,
+                  p.last_active_at, COALESCE(m.status, 'clear') AS moderation_status,
                   COALESCE(m.reason, '') AS moderation_reason,
-                  (SELECT COUNT(DISTINCT substr(completed_at, 1, 10)) FROM quest_events WHERE user_id = u.id) AS active_days,
+                  COALESCE(s.active_days,0) AS active_days,
                   CASE
-                    WHEN u.total_quests > 0 AND (
-                      u.total_minutes > u.total_quests * 180 OR
-                      u.total_orbs > u.total_quests * 2000 OR
-                      u.total_minutes < u.total_quests * 5
+                    WHEN COALESCE(s.total_quests,0) > 0 AND (
+                      COALESCE(s.total_minutes,0) > COALESCE(s.total_quests,0) * 180 OR
+                      COALESCE(s.total_orbs,0) > COALESCE(s.total_quests,0) * 2000 OR
+                      COALESCE(s.total_minutes,0) < COALESCE(s.total_quests,0) * 5
                     ) THEN 1 ELSE 0
                   END AS flagged
-           FROM community_users u
-           LEFT JOIN leaderboard_moderation m ON m.user_id = u.id
-           ORDER BY flagged DESC, u.total_orbs DESC, u.last_active_at DESC
+           FROM lb_profiles p
+           LEFT JOIN lb_profile_stats s ON s.profile_id = p.public_id
+           LEFT JOIN leaderboard_moderation m ON m.user_id = p.public_id
+           ORDER BY flagged DESC, COALESCE(s.total_orbs,0) DESC, p.last_active_at DESC
            LIMIT 250`
         )
         .all();
@@ -1240,6 +1245,9 @@ export async function onRequest(context) {
       if (action === "erase") {
         await db.batch([
           db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(userId),
+          db.prepare("DELETE FROM lb_events WHERE profile_id = ?").bind(userId),
+          db.prepare("DELETE FROM lb_profile_stats WHERE profile_id = ?").bind(userId),
+          db.prepare("DELETE FROM lb_profiles WHERE public_id = ?").bind(userId),
           db.prepare("DELETE FROM leaderboard_moderation WHERE user_id = ?").bind(userId),
           db.prepare("DELETE FROM member_telemetry WHERE user_id = ?").bind(userId),
           db.prepare("DELETE FROM abuse_flags WHERE user_id = ?").bind(userId),
@@ -1248,6 +1256,10 @@ export async function onRequest(context) {
       } else if (action === "reset") {
         await db.batch([
           db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(userId),
+          db.prepare("DELETE FROM lb_events WHERE profile_id = ?").bind(userId),
+          db.prepare(
+            "UPDATE lb_profile_stats SET total_quests = 0, total_minutes = 0, total_orbs = 0, active_days = 0, last_completed_at = '', favorite_game = 'General Quests', updated_at = ? WHERE profile_id = ?"
+          ).bind(now, userId),
           db.prepare(
             "UPDATE community_users SET total_quests = 0, total_minutes = 0, total_orbs = 0, favorite_game = 'General Quests', last_active_at = ? WHERE id = ?"
           ).bind(now, userId),
@@ -1261,6 +1273,10 @@ export async function onRequest(context) {
              ON CONFLICT(user_id) DO UPDATE SET status = excluded.status, reason = excluded.reason, updated_at = excluded.updated_at`
           )
           .bind(userId, status, reason, now)
+          .run();
+        await db
+          .prepare("UPDATE lb_profiles SET status = ? WHERE public_id = ?")
+          .bind(status === "banned" ? "banned" : "active", userId)
           .run();
       }
       return jsonResponse({ success: true, action, userId }, 200, origin);
@@ -1347,8 +1363,8 @@ export async function onRequest(context) {
 
     if (path === "admin/health" && request.method === "GET") {
       const started = performance.now();
-      const users = await db.prepare("SELECT COUNT(*) AS count FROM community_users").first();
-      const events = await db.prepare("SELECT COUNT(*) AS count FROM quest_events").first();
+      const users = await db.prepare("SELECT COUNT(*) AS count FROM lb_profiles").first();
+      const events = await db.prepare("SELECT COUNT(*) AS count FROM lb_events").first();
       const support = await db.prepare("SELECT COUNT(*) AS count FROM support_requests").first();
       const openSupport = await db.prepare("SELECT COUNT(*) AS count FROM support_requests WHERE status = 'open'").first();
       const moderation = await db.prepare("SELECT COUNT(*) AS count FROM leaderboard_moderation WHERE status = 'banned'").first();
@@ -1589,16 +1605,20 @@ export async function onRequest(context) {
         .prepare("SELECT id FROM community_users WHERE username = ? COLLATE NOCASE")
         .bind(candidate)
         .first();
+      const v2Collision = await db
+        .prepare("SELECT public_id FROM lb_profiles WHERE handle = ? COLLATE NOCASE")
+        .bind(candidate)
+        .first();
 
-      if (collision && collision.id !== userId) {
+      if ((collision && collision.id !== userId) || (v2Collision && v2Collision.public_id !== userId)) {
         return jsonResponse({ success: false, error: "Username is already taken by another runner." }, 409, origin);
       }
 
       if (user) {
-        await db
-          .prepare("UPDATE community_users SET username = ?, display_name = ? WHERE id = ?")
-          .bind(candidate, candidate, userId)
-          .run();
+        await db.batch([
+          db.prepare("UPDATE community_users SET username = ?, display_name = ? WHERE id = ?").bind(candidate, candidate, userId),
+          db.prepare("UPDATE lb_profiles SET handle = ? WHERE public_id = ?").bind(candidate, userId),
+        ]);
       } else {
         // The row is created without binding an erasure hash. If we stored the caller's hash
         // here, anyone who learned a device id could pre-register it with their own erasure
@@ -1851,6 +1871,31 @@ export async function onRequest(context) {
         .bind(userId, deviceHash, networkHash, now, now)
         .run();
 
+      // Mirror the legacy heartbeat into the canonical v2 tables so clients that predate the
+      // v2 client still appear on the rebuilt leaderboard.
+      await db.batch([
+        db
+          .prepare(
+            `INSERT INTO lb_profiles
+              (public_id, device_hash, erasure_hash, handle, platform, client_version, opt_in_at, last_active_at, status, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)
+             ON CONFLICT(device_hash) DO UPDATE SET
+               erasure_hash = CASE WHEN lb_profiles.erasure_hash = '' THEN excluded.erasure_hash ELSE lb_profiles.erasure_hash END,
+               handle = excluded.handle,
+               platform = excluded.platform,
+               client_version = excluded.client_version,
+               last_active_at = excluded.last_active_at`
+          )
+          .bind(userId, deviceHash, erasureHash, finalUsername, platform, clientVersion, now, now, now),
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO lb_profile_stats
+              (profile_id, total_quests, total_minutes, total_orbs, active_days, last_completed_at, favorite_game, updated_at)
+             VALUES (?, 0, 0, 0, 0, '', 'General Quests', ?)`
+          )
+          .bind(userId, now),
+      ]);
+
       syncToSupabase(env, "member_telemetry", {
         user_id: userId,
         device_hash: deviceHash,
@@ -2043,6 +2088,78 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Duplicate completion already recorded." }, 409, origin);
       }
 
+      // Mirror the legacy completion into the canonical v2 ledger. Old clients keep working while
+      // the rebuilt leaderboard reads lb_events and lb_profile_stats.
+      const v2Method = String(payload?.method || payload?.taskType || "desktop").toLowerCase() === "video" ? "video" : "desktop";
+      try {
+        await db.batch([
+          db
+            .prepare(
+              `INSERT INTO lb_profiles
+                (public_id, device_hash, erasure_hash, handle, platform, client_version, opt_in_at, last_active_at, status, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)
+               ON CONFLICT(device_hash) DO UPDATE SET
+                 erasure_hash = CASE WHEN lb_profiles.erasure_hash = '' THEN excluded.erasure_hash ELSE lb_profiles.erasure_hash END,
+                 handle = CASE WHEN excluded.handle <> '' THEN excluded.handle ELSE lb_profiles.handle END,
+                 platform = excluded.platform,
+                 client_version = excluded.client_version,
+                 last_active_at = excluded.last_active_at`
+            )
+            .bind(userId, deviceHash, erasureHash, handle, platform, clientVersion, now, now, now),
+          db
+            .prepare(
+              `INSERT OR IGNORE INTO lb_events
+                (id, profile_id, campaign_id, game_id, game_name, quest_title, method, duration_minutes, orbs, completed_at, dedup_key)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .bind(
+              `evt_${crypto.randomUUID()}`,
+              userId,
+              resolveCampaignKey(gameId),
+              gameId || "0",
+              gameName,
+              questTitle,
+              v2Method,
+              durationMinutes,
+              orbsEarned,
+              now,
+              dedupKey
+            ),
+        ]);
+        await db
+          .prepare(
+            `INSERT INTO lb_profile_stats
+              (profile_id, total_quests, total_minutes, total_orbs, active_days, last_completed_at, favorite_game, updated_at)
+             SELECT ?, COUNT(*), COALESCE(SUM(duration_minutes),0), COALESCE(SUM(orbs),0),
+                    COUNT(DISTINCT SUBSTR(completed_at,1,10)), MAX(completed_at), ?, ?
+             FROM lb_events WHERE profile_id = ?
+             ON CONFLICT(profile_id) DO UPDATE SET
+               total_quests = excluded.total_quests,
+               total_minutes = excluded.total_minutes,
+               total_orbs = excluded.total_orbs,
+               active_days = excluded.active_days,
+               last_completed_at = excluded.last_completed_at,
+               favorite_game = excluded.favorite_game,
+               updated_at = excluded.updated_at`
+          )
+          .bind(userId, gameName, now, userId)
+          .run();
+        await db
+          .prepare(
+            `INSERT INTO lb_daily_stats (day, platform, quest_count, minutes, orbs)
+             VALUES (?, ?, 1, ?, ?)
+             ON CONFLICT(day, platform) DO UPDATE SET
+               quest_count = lb_daily_stats.quest_count + 1,
+               minutes = lb_daily_stats.minutes + excluded.minutes,
+               orbs = lb_daily_stats.orbs + excluded.orbs`
+          )
+          .bind(now.slice(0, 10), platform, durationMinutes, orbsEarned)
+          .run();
+      } catch {
+        // Legacy completion is already durable; mirror failures are repaired by the nightly
+        // backfill or an admin recalculation.
+      }
+
       await commitTelemetry(db, {
         userId,
         deviceHash,
@@ -2110,6 +2227,9 @@ export async function onRequest(context) {
       // Execute each delete explicitly and verify the final row count so we never claim a
       // successful erasure when nothing was actually purged.
       await db.prepare("DELETE FROM quest_events WHERE user_id = ?").bind(user.id).run();
+      await db.prepare("DELETE FROM lb_events WHERE profile_id = ?").bind(user.id).run();
+      await db.prepare("DELETE FROM lb_profile_stats WHERE profile_id = ?").bind(user.id).run();
+      await db.prepare("DELETE FROM lb_profiles WHERE public_id = ?").bind(user.id).run();
       await db.prepare("DELETE FROM leaderboard_moderation WHERE user_id = ?").bind(user.id).run();
       await db.prepare("DELETE FROM member_telemetry WHERE user_id = ?").bind(user.id).run();
       await db.prepare("DELETE FROM abuse_flags WHERE user_id = ?").bind(user.id).run();

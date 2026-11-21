@@ -14,15 +14,51 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.9.8";
+export const CURRENT_VERSION = "1.9.9";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.9.9",
+    title: "Leaderboard v2 Admin and Telemetry Parity",
+    date: "November 22, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Every leaderboard surface now uses the v2 ledger: desktop telemetry writes directly to v2, legacy clients mirror into v2, and Mission Control reads and mutates canonical profiles, events, stats, bans, and audit data.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "Desktop consent, quest completion, handle updates, and erasure now call the v2 consent, quest-events, identity, and erase endpoints.",
+      },
+      {
+        type: "arch",
+        description:
+          "Legacy heartbeat and quest-complete routes mirror into lb_profiles, lb_events, lb_profile_stats, and lb_daily_stats so older clients keep feeding the rebuilt leaderboard.",
+      },
+      {
+        type: "ui",
+        description:
+          "Mission Control dashboard, health, moderation, member events, and snapshot export now read canonical v2 tables.",
+      },
+      {
+        type: "security",
+        description:
+          "Admin bans, resets, event revokes, sanitization, bulk actions, and erasure update canonical v2 profiles and aggregates in the same operation.",
+      },
+      {
+        type: "web",
+        description:
+          "Public leaderboard, desktop leaderboard, and admin console now share one event-first source of truth.",
+      },
+    ],
+  },
   {
     version: "1.9.8",
     title: "Leaderboard v2 Rebuild",
     date: "November 22, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "The community leaderboard is rebuilt around an event-first D1 schema, a modular v2 edge API, typed client, live completion feed, server-driven filters, and a cleaner desktop and public rankings experience.",
     highlights: [
