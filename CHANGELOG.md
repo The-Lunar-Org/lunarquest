@@ -43,10 +43,19 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.9.4` (Visual setup guide, guided desktop/video walkthroughs, and keyboard step navigation)
 * `1.9.5` (Console presence consent and explicit platform disclosure)
 * `1.9.6` (Ingestion integrity, runtime performance, and motion pass)
+* `1.9.7` (Clean GTA VI presence and minimal card)
 
 ---
 
-## [1.9.6] - 2026-11-21 (Current Release)
+## [1.9.7] - 2026-11-21 (Current Release)
+### Clean GTA VI Presence & Minimal Card
+- **GTA VI · Clean**: A new default preset renders only `Playing`, `Grand Theft Auto VI`, the artwork, and the compact playtime — no console label, no crest. [UI]
+- **Universal Compact Timer**: The green controller and `17:47` / `2:17:47` clock now apply to every Playing activity on PC, matching Discord's live card. [UI]
+- **Saved Profile Migration**: Existing GTA VI PlayStation 5 and Xbox profiles move to the clean preset on launch. [FIX]
+
+---
+
+## [1.9.6] - 2026-11-21
 ### Ingestion Integrity & Runtime Performance
 - **Velocity Baseline**: Heartbeats no longer seed the quest velocity window, removing a false-positive risk score on the first completion after opt-in. [FIX]
 - **Rejection Trace**: Rejected and shadowed submissions persist a flagged risk attempt without resetting the rolling economy counters. [SEC]

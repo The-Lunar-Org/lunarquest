@@ -14,15 +14,41 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.9.6";
+export const CURRENT_VERSION = "1.9.7";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.9.7",
+    title: "Clean GTA VI Presence & Minimal Card",
+    date: "November 21, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "GTA VI now defaults to a clean PC activity — Playing, the game name, artwork, and the compact green timer — with no console label or crest. Saved PlayStation/Xbox GTA profiles migrate automatically.",
+    highlights: [
+      {
+        type: "ui",
+        description:
+          "Added a GTA VI · Clean preset that renders only the game name, artwork, and compact playtime.",
+      },
+      {
+        type: "ui",
+        description:
+          "The compact green controller timer now applies to every Playing activity, matching Discord's live card on PC as well as consoles.",
+      },
+      {
+        type: "fix",
+        description:
+          "Saved GTA VI PlayStation 5 and Xbox profiles migrate to the clean preset on launch.",
+      },
+    ],
+  },
   {
     version: "1.9.6",
     title: "Ingestion Integrity, Runtime Performance & Motion Pass",
     date: "November 21, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Closes ingestion and client-side integrity loopholes, removes redundant work from the hot paths, and adds reduced-motion-safe table, toast, skeleton, and counter motion.",
     highlights: [

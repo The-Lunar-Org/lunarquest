@@ -1,6 +1,6 @@
 [package]
 name = "lunarquest"
-version = "1.9.6"
+version = "1.9.7"
 description = "LunarQuest - Game Bridge & Activity Simulator"
 authors = ["Project Lunar Contributors <contact.theraj01@gmail.com>"]
 edition = "2021"

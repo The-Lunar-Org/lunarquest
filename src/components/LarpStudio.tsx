@@ -170,6 +170,33 @@ export const VALORANT_STAGE_OPTIONS: ValorantStageOption[] = [
 // Curated launch-day presets (console and PC LARP).
 export const CURATED_PRESETS: LarpProfile[] = [
   {
+    id: "gta-6-clean",
+    name: "GTA VI · Clean",
+    platform: "desktop",
+    appId: "1445160676522856458",
+    activityName: "Grand Theft Auto VI",
+    activityType: 0,
+    details: "",
+    state: "",
+    largeImage: "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
+    largeText: "Grand Theft Auto VI",
+    smallImage: "",
+    smallText: "",
+    timeMode: "backdated",
+    backdateHours: 0,
+    backdateMinutes: 17,
+    countdownMinutes: 60,
+    partyEnabled: false,
+    partyCurrent: 1,
+    partyMax: 4,
+    buttonsEnabled: false,
+    button1: { label: "Rockstar Games", url: "https://www.rockstargames.com" },
+    button2Enabled: false,
+    button2: { label: "Rockstar Games", url: "https://www.rockstargames.com" },
+    dualMode: false,
+    execName: "GTA6.exe",
+  },
+  {
     id: "gta-6-ps5",
     name: "GTA VI · PlayStation 5",
     platform: "ps5",
@@ -517,6 +544,11 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
         const p = JSON.parse(stored);
         if (p?.id && p?.activityName) {
           let updated = { ...p };
+          // The console GTA presets are being retired in favor of the clean card
+          // (Playing / Grand Theft Auto VI / artwork / timer).
+          if (updated.id === "gta-6-ps5" || updated.id === "gta-6-xbox") {
+            updated = { ...CURATED_PRESETS[0] };
+          }
           if (
             updated.appId === "1261405904797044819" ||
             (updated.activityName?.toLowerCase().includes("grand theft auto vi") &&
@@ -647,6 +679,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
 
   const currentPlatform: LarpPlatform = current.platform || "desktop";
   const isConsolePresence = currentPlatform !== "desktop";
+  const isPlayingGame = current.activityType === 0;
   const PresenceIcon =
     currentPlatform === "xbox" ? XboxIcon : currentPlatform === "desktop" ? Monitor : PlayStationIcon;
 
@@ -859,7 +892,8 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
 
     const platformLabel = CONSOLE_PLATFORMS[currentPlatform]?.presenceLabel;
     if (currentPlatform === "desktop") {
-      return current.activityType === 0 ? "Playing on PC" : action;
+      // Plain Discord activity header for PC presets.
+      return action;
     }
     return `${action} on ${platformLabel || "PlayStation"}`;
   }, [current.activityType, currentPlatform]);
@@ -2507,20 +2541,20 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                   <div
                     onClick={() => focusInput(timeSectionRef)}
                     className={`larp-preview-click -mx-1 flex items-center gap-1 px-1 ${
-                      isConsolePresence
+                      isPlayingGame
                         ? "text-[13px] font-semibold text-emerald-400"
                         : "font-mono text-[11px] text-white/45"
                     }`}
                     title="Click to edit playtime"
                   >
-                    {isConsolePresence && <GameActivityGlyph className="h-3.5 w-3.5 shrink-0" />}
+                    {isPlayingGame && <GameActivityGlyph className="h-3.5 w-3.5 shrink-0" />}
                     <PreviewClock
                       timeMode={current.timeMode}
                       backdateHours={current.backdateHours}
                       backdateMinutes={current.backdateMinutes}
                       countdownMinutes={current.countdownMinutes}
                       fallback="00:00 elapsed"
-                      compact={isConsolePresence}
+                      compact={isPlayingGame}
                     />
                   </div>
                 </div>
