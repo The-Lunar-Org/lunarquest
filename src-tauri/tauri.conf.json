@@ -59,7 +59,6 @@
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": true,
-    "licenseFile": "installer-license.rtf",
     "publisher": "Project Lunar",
     "category": "Utility",
     "shortDescription": "Run Discord quests without installing the game.",

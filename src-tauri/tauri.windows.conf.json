@@ -19,5 +19,8 @@
         "backgroundColor": "#00000000"
       }
     ]
+  },
+  "bundle": {
+    "licenseFile": "installer-license.rtf"
   }
 }
