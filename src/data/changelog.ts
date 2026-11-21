@@ -14,15 +14,66 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.9.5";
+export const CURRENT_VERSION = "1.9.6";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.9.6",
+    title: "Ingestion Integrity, Runtime Performance & Motion Pass",
+    date: "November 21, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Closes ingestion and client-side integrity loopholes, removes redundant work from the hot paths, and adds reduced-motion-safe table, toast, skeleton, and counter motion.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Heartbeats no longer seed the quest velocity window, removing the false-positive risk score on the first completion after opt-in.",
+      },
+      {
+        type: "security",
+        description:
+          "Rejected and shadowed submissions persist a flagged risk attempt without resetting the rolling economy counters, so threshold probing is no longer free.",
+      },
+      {
+        type: "security",
+        description:
+          "Per-device economy ceilings use atomic counters, closing the concurrent-submission race in the previous read-then-insert check.",
+      },
+      {
+        type: "security",
+        description:
+          "Completion deduplication binds to the server-known campaign snowflake instead of the client-supplied game id.",
+      },
+      {
+        type: "security",
+        description:
+          "Rate-limit identity collapses IPv6 to its /64 prefix, and user log access accepts the erasure token in a POST body.",
+      },
+      {
+        type: "security",
+        description:
+          "Desktop image policy is an explicit host allowlist instead of a wildcard scheme.",
+      },
+      {
+        type: "perf",
+        description:
+          "Content filters are cached per isolate, leaderboard active-day counts use a grouped join, desktop polling is staggered, catalog search uses a precomputed index, and LARP simulation skips unchanged ticks.",
+      },
+      {
+        type: "ui",
+        description:
+          "Added a toast auto-dismiss hairline, staggered leaderboard row reveal, loading skeleton, and count-up totals, all disabled under reduced motion.",
+      },
+    ],
+  },
   {
     version: "1.9.5",
     title: "Console Presence Consent & Explicit Platform Disclosure",
     date: "November 21, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "PlayStation, Xbox, and PS4 presets now require an explicit one-time Console Presence Disclosure before they can be broadcast, and the live card carries the platform name plus brand crest while Discord's console-only header is clearly documented.",
     highlights: [

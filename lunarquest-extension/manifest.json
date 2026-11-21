@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LunarQuest \u2014 Discord Quest Auto-Companion",
-  "version": "1.9.5",
+  "version": "1.9.6",
   "description": "Plays Discord video quests muted in the background, auto-advances to the next quest after each one completes, and stops when the queue is done.",
   "permissions": [
     "storage"

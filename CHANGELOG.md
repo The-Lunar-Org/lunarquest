@@ -42,10 +42,11 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.9.3` (Console presence polish, onboarding policy migration, and unified update center)
 * `1.9.4` (Visual setup guide, guided desktop/video walkthroughs, and keyboard step navigation)
 * `1.9.5` (Console presence consent and explicit platform disclosure)
+* `1.9.6` (Ingestion integrity, runtime performance, and motion pass)
 
 ---
 
-## [Unreleased]
+## [1.9.6] - 2026-11-21 (Current Release)
 ### Ingestion Integrity & Runtime Performance
 - **Velocity Baseline**: Heartbeats no longer seed the quest velocity window, removing a false-positive risk score on the first completion after opt-in. [FIX]
 - **Rejection Trace**: Rejected and shadowed submissions persist a flagged risk attempt without resetting the rolling economy counters. [SEC]
@@ -63,7 +64,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [1.9.5] - 2026-11-21 (Current Release)
+## [1.9.5] - 2026-11-21
 ### Console Presence Consent & Explicit Platform Disclosure
 - **Console Consent Gate**: PS5 / Xbox / PS4 presets remain locked until the user affirmatively accepts the in-app Console Presence Disclosure. The gate is enforced in the broadcast path itself, including saved profiles and simulation updates. [LEGAL]
 - **Disclosure Copy**: The modal states that the platform line and crest are cosmetic, that no PSN or Xbox Live connection exists, that Discord's `Playing on …` header is reserved for linked consoles, and that platform misrepresentation carries account risk. [LEGAL]

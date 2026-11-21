@@ -312,6 +312,33 @@ export interface ChangelogPreviewEntry {
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
   {
+    version: "1.9.6",
+    title: "Ingestion Integrity, Runtime Performance & Motion Pass",
+    date: "November 21, 2026",
+    summary:
+      "Closes ingestion and client-side integrity loopholes, removes redundant work from the hot paths, and adds reduced-motion-safe table, toast, skeleton, and counter motion.",
+    highlights: [
+      { type: "fix", description: "Heartbeats no longer seed the quest velocity window (first-completion false positive removed)." },
+      { type: "security", description: "Rejected and shadowed submissions record a flagged risk attempt without resetting economy counters." },
+      { type: "security", description: "Atomic per-device ceilings, campaign-bound deduplication, and IPv6 /64 rate-limit buckets." },
+      { type: "perf", description: "Content-filter cache, grouped leaderboard aggregation, staggered polling, and an indexed catalog search." },
+      { type: "security", description: "Desktop image policy is an explicit host allowlist instead of a wildcard scheme." },
+      { type: "ui", description: "Toast hairline, staggered row reveal, loading skeleton, and count-up totals, all reduced-motion safe." },
+    ],
+  },
+  {
+    version: "1.9.5",
+    title: "Console Presence Consent & Explicit Platform Disclosure",
+    date: "November 21, 2026",
+    summary:
+      "PlayStation, Xbox, and PS4 presets require an explicit one-time Console Presence Disclosure before broadcast, with the platform name and crest on the live card.",
+    highlights: [
+      { type: "legal", description: "Console presets stay locked until the user accepts the console presence disclosure." },
+      { type: "feat", description: "The consent gate is enforced in the broadcast path, including saved profiles and simulation updates." },
+      { type: "ui", description: "Locked console chips with an inline review action and matching legal sections." },
+    ],
+  },
+  {
     version: "1.9.4",
     title: "Visual Setup Guide & Guided Quest Walkthroughs",
     date: "November 21, 2026",
