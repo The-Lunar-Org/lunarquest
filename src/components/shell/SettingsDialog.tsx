@@ -967,7 +967,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   </span>
                 </div>
                 <p className="text-[10px] leading-relaxed text-[var(--text-secondary)]">
-                  Each machine installation is assigned a globally unique pseudonym on the Cloudflare ledger. You can customize your handle below.
+                  Each machine installation is assigned a globally unique pseudonym on the community ledger. You can customize your handle below.
                 </p>
                 <div className="flex gap-2">
                   <Input

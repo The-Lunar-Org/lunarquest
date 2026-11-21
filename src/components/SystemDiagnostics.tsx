@@ -706,7 +706,7 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
         {telemetryLogs.some((l) => !l.ok) && (
           <div className="flex items-center gap-2 border-b border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] px-4 py-2 text-[10px] text-[var(--danger)]">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-            <span>Telemetry notice: Recent ingestion dispatch encountered a non-2xx edge response. Check D1 and network status below.</span>
+            <span>Telemetry notice: Recent ingestion dispatch encountered a non-2xx edge response. Check network status below.</span>
           </div>
         )}
 

@@ -140,42 +140,42 @@
 </tr>
 <tr>
 <td>Handle, platform category, client version, quest counts, minutes, orbs, completion timestamps</td>
-<td>Cloudflare D1 (opt-in only)</td>
+<td>Encrypted Edge Database (opt-in only)</td>
 <td>Public leaderboard and aggregate totals</td>
 <td>Consent</td>
 <td>Until you erase the record; aggregate counters contain no identifier</td>
 </tr>
 <tr>
 <td>Daily-rotating rate-limit IP hash</td>
-<td>Cloudflare D1</td>
+<td>Encrypted Edge Database</td>
 <td>Throttle abuse and flooding</td>
 <td>Legitimate interests (security)</td>
 <td>Two days, then deleted by the rate-limit sweeper</td>
 </tr>
 <tr>
 <td>Persistent network-ban hash (<code>net:</code>)</td>
-<td>Cloudflare D1</td>
+<td>Encrypted Edge Database</td>
 <td>Keep a network-level abuse ban effective</td>
 <td>Legitimate interests (security)</td>
 <td>While the ban is active and for a short review period afterward; no plaintext IP is stored</td>
 </tr>
 <tr>
 <td>On-demand hardware hash (<code>hwid_hash</code>)</td>
-<td>Cloudflare D1</td>
+<td>Encrypted Edge Database</td>
 <td>Enforce a hardware ban after severe abuse</td>
 <td>Legitimate interests (security)</td>
 <td>While the ban is active; never collected during normal use</td>
 </tr>
 <tr>
 <td>Moderation, abuse, and admin audit records</td>
-<td>Cloudflare D1</td>
+<td>Encrypted Edge Database</td>
 <td>Investigate abuse and defend legal claims</td>
 <td>Legitimate interests / legal obligation</td>
 <td>Up to 24 months unless a legal hold applies</td>
 </tr>
 <tr>
 <td>Support request content you submit</td>
-<td>Cloudflare D1</td>
+<td>Encrypted Edge Database</td>
 <td>Respond to your report</td>
 <td>Consent / legitimate interests</td>
 <td>Up to 12 months after the ticket closes</td>
@@ -238,7 +238,7 @@ Community Leaderboard telemetry is <strong>STRICTLY DISABLED BY DEFAULT</strong>
 <p><strong>7.2 Permitted Telemetry Categories (Strictly Public &amp; Non-Sensitive):</strong>
 Pursuant to the principle of <strong>Data Minimization (GDPR Article 5(1)(c))</strong>, only the following non-sensitive attributes are collected when the user voluntarily submits quest activity:</p>
 <ol>
-<li><strong>Unique Machine Username / Handle:</strong> A unique lowercase alphanumeric pseudonym (e.g., <code>lunar-a4f2</code>) generated per installation and registered with a unique constraint in Cloudflare D1 to prevent collisions. Users may customize their handle from Settings subject to real-time availability validation.</li>
+<li><strong>Unique Machine Username / Handle:</strong> A unique lowercase alphanumeric pseudonym (e.g., <code>lunar-a4f2</code>) generated per installation and registered with a unique constraint in our edge infrastructure to prevent collisions. Users may customize their handle from Settings subject to real-time availability validation.</li>
 <li><strong>Operating System Platform:</strong> High-level platform architecture classification (e.g., <code>macOS arm64</code>, <code>Windows x64</code>, <code>Linux ELF</code>) for compatibility analytics.</li>
 <li><strong>Quest Completion Statistics:</strong> The Discord Application ID, game title (e.g., <code>Delta Force</code>), quest campaign name, emulated duration in minutes, and estimated Orbs earned.</li>
 <li><strong>Cumulative Counters:</strong> Total count of completed quests, total minutes emulated, and ISO 8601 timestamps of quest completions.</li>
@@ -274,7 +274,7 @@ To safeguard the community network against DDoS attacks, automated scraping, bot
 Any user may exercise their <strong>Right to Erasure</strong> at any time:</p>
 <ul>
 <li>Users may submit a self-service purge request via <strong>Settings → Privacy &amp; Data → Delete All Cloud &amp; Local Data</strong> or the automated endpoint <code>POST /api/user/delete</code>.</li>
-<li>Upon receipt of the request authenticated by the device erasure token, every per-user row is permanently expunged from Cloudflare D1: <code>events</code>, <code>member_stats</code>, <code>telemetry</code>, <code>moderation</code>, <code>abuse_flags</code>, and <code>members</code>. The operation completes within sixty (60) seconds. Network-level ban hashes are not linked to your public record and are retained only while an abuse ban remains necessary.</li>
+<li>Upon receipt of the request authenticated by the device erasure token, every per-user row is permanently expunged from the edge database: user profile, statistics, telemetry records, moderation status, and quest completion logs. The operation completes within sixty (60) seconds. Network-level ban hashes are not linked to your public record and are retained only while an abuse ban remains necessary.</li>
 <li><strong>Export before erasure:</strong> use <strong>Export My Data (JSON)</strong> to download your local settings, ledger, and any opted-in cloud record. The export is generated locally and is not uploaded to Project Lunar.</li>
 </ul>
 <hr>

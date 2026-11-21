@@ -113,13 +113,13 @@
 <td align="left"><strong>Salted Rate-Limit Hash</strong> (SHA-256, daily-rotating salt)</td>
 <td align="left">Ephemeral Anti-Abuse Identifier</td>
 <td align="center"><strong>SAFE</strong></td>
-<td align="left">Non-reversible, daily-rotating hash of the network address derived at the Cloudflare edge. Used exclusively for rate-limiting and DDoS mitigation. Rotates every UTC day — cannot be linked across days or reversed to a plaintext IP. Never written to D1 or KV as plaintext.</td>
+<td align="left">Non-reversible, daily-rotating hash of the network address derived at the Cloudflare edge. Used exclusively for rate-limiting and DDoS mitigation. Rotates every UTC day — cannot be linked across days or reversed to a plaintext IP. Never written to the database or cache as plaintext.</td>
 </tr>
 <tr>
 <td align="left"><strong>Persistent Network Ban Hash</strong> (SHA-256, <code>net:&lt;ip&gt;:&lt;pepper&gt;</code>)</td>
 <td align="left">Permanent Anti-Abuse Identifier</td>
 <td align="center"><strong>SAFE</strong></td>
-<td align="left">Non-reversible, pepper-only hash using the prefix <code>net:</code> to namespace it from rate-limit keys. Used exclusively for persistent network-level ban enforcement so bans survive midnight UTC rotation. The pepper (<code>HASH_PEPPER</code> Cloudflare secret) is never exposed. Plaintext IP addresses are never written to D1 or KV.</td>
+<td align="left">Non-reversible, pepper-only hash using the prefix <code>net:</code> to namespace it from rate-limit keys. Used exclusively for persistent network-level ban enforcement so bans survive midnight UTC rotation. The pepper (<code>HASH_PEPPER</code> Cloudflare secret) is never exposed. Plaintext IP addresses are never written to the database or cache.</td>
 </tr>
 <tr>
 <td align="left"><strong>Automated Risk Score</strong> (0–100)</td>
@@ -155,7 +155,7 @@
 <td align="left"><strong>Persistent Plaintext IP Addresses</strong></td>
 <td align="left">Network Identifier</td>
 <td align="center"><strong>STRICTLY FORBIDDEN</strong></td>
-<td align="left">Never written to D1. Rate-limit keys use a salted SHA-256 hash that rotates daily (<code>anonymizeIp</code>).</td>
+<td align="left">Never written to the database. Rate-limit keys use a salted SHA-256 hash that rotates daily (<code>anonymizeIp</code>).</td>
 </tr>
 <tr>
 <td align="left"><strong>Discord Snowflake IDs</strong></td>
@@ -192,7 +192,7 @@
 <li><strong>Desktop App:</strong> Settings → Privacy → <strong>Erase my leaderboard data</strong> (withdraws consent and deletes locally and at the edge).</li>
 <li><strong>Web Interface:</strong> Open <strong>Erase my handle</strong> on the leaderboard website (header, privacy section, or footer) and submit your device identifier together with the erasure token shown in the app&#39;s Privacy section.</li>
 <li><strong>Automated API:</strong> Dispatch a <code>POST</code> request to <code>https://lunarquest.pages.dev/api/user/delete</code> with <code>{&quot;deviceId&quot;: &quot;&lt;your-device-identifier&gt;&quot;, &quot;erasureToken&quot;: &quot;&lt;your-erasure-token&gt;&quot;}</code>. Only the salted hash of each value is stored, so possessing the token is what authorises deletion — third parties cannot grief-erase your record.</li>
-<li>All records in Cloudflare D1 (profile, quest events, moderation state) are permanently removed within sixty (60) seconds. No email or support ticket is required.</li>
+<li>All records in the edge database (profile, quest events, moderation state) are permanently removed within sixty (60) seconds. No email or support ticket is required.</li>
 <li><strong>Erasure timing and sealed ban-hash carve-out:</strong> Your public handle, profile, cumulative counters, and quest history are permanently purged within sixty (60) seconds. If a device or network hash was previously sanctioned for platform abuse, only the non-reversible, anonymous salted ban hash — containing zero PII, no handle, and no raw identifier — may be retained strictly to prevent ban-evasion re-registration, as expressly permitted by GDPR Article 6(1)(f) (legitimate security interest) and Article 17(3)(b)/(e).</li>
 </ul>
 <h3>5.2 Right to Access &amp; Transparency (GDPR Article 15 / DPDP §11)</h3>
@@ -206,7 +206,7 @@
 <p>Our web platform is hosted on the Cloudflare global network, providing:</p>
 <ol>
 <li><strong>DDoS Protection &amp; Web Application Firewall (WAF):</strong> Mitigates abusive automated queries.</li>
-<li><strong>Payload Sanitization &amp; Security Shield:</strong> The Cloudflare Worker inspects every telemetry, erasure, and support-report payload before it reaches the database. Requests matching Discord user-token shapes, <code>Bearer</code> credentials, <code>password</code>, or <code>authorization</code> patterns are rejected with <strong>400 Bad Request</strong> and are never written to D1 or KV.</li>
+<li><strong>Payload Sanitization &amp; Security Shield:</strong> The Cloudflare Worker inspects every telemetry, erasure, and support-report payload before it reaches the database. Requests matching Discord user-token shapes, <code>Bearer</code> credentials, <code>password</code>, or <code>authorization</code> patterns are rejected with <strong>400 Bad Request</strong> and are never written to the server database or cache.</li>
 <li><strong>No Plaintext Network Addresses:</strong> Rate-limit keys use an ephemeral, non-reversible salted SHA-256 hash of the client network address that rotates every UTC day (<code>hashClientIp</code>), while persistent ban enforcement uses an isolated, non-rotating salted hash (<code>net:&lt;ip&gt;:&lt;pepper&gt;</code>). Plaintext IP addresses are never written to any database table or log, and no IP address is ever exposed via public endpoints.</li>
 <li><strong>Automated Velocity &amp; Integrity Checks:</strong> Every opted-in leaderboard submission undergoes automated plausibility checks before it reaches the leaderboard: per-quest Orb bounds (a single event may not claim more than 2,500 Orbs), realistic quest-duration thresholds, duplicate/replay detection, and timestamp velocity (for example, more than one completion within fourteen minutes, or more than 10,000 Orbs within one hour, per device or network integrity hash). High-risk submissions are flagged, and when <strong>Strict Auto-Shield</strong> is enabled they are silently discarded server-side.</li>
 <li><strong>Hash-Based Enforcement, Never Plaintext Surveillance:</strong> Administrative bans are keyed only to non-reversible salted device and network integrity hashes. Permanent bans, automatically expiring temporary bans, and silent shadow-restrictions never require or retain a plaintext IP address.</li>

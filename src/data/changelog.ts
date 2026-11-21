@@ -24,27 +24,37 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
     releaseType: "major",
     isLatest: true,
     summary:
-      "LunarQuest 2.0: Complete Swiss monochrome zero-trust Mission Control rebuild, edge telemetry resilience, and unified cross-platform release suite.",
+      "LunarQuest 2.0: Complete Swiss monochrome zero-trust Mission Control rebuild, edge telemetry resilience, stealth infrastructure sanitization, and unified cross-platform release suite.",
     highlights: [
       {
         type: "ui",
         description:
-          "Rebuilt Mission Control into a fast, rock-solid, zero-trust Swiss monochrome dashboard with zero ads and crisp vector icons.",
-      },
-      {
-        type: "arch",
-        description:
-          "Hardened D1 schema resilience and edge request diagnostics for members, telemetry, and leaderboard moderation.",
+          "Rebuilt Mission Control into a clean, zero-trust Swiss monochrome dashboard with zero ads, elevated tactile animations, and SVG iconography.",
       },
       {
         type: "security",
         description:
-          "Strict zero-trust admin verification with HMAC session signatures, CSRF binding, and tamper-proof telemetry ledger.",
+          "Stealth infrastructure sanitization: removed all internal database engines and server architectural leakage across public dashboards, legal documents, and application diagnostics.",
       },
       {
-        type: "perf",
+        type: "fix",
         description:
-          "Optimized high-density table rendering, instant module switching, and command palette navigation.",
+          "Broadened auto-updater endpoint target resolution to reliably service OS-level queries (windows, darwin, linux) across all desktop clients.",
+      },
+      {
+        type: "arch",
+        description:
+          "Hardened ledger schema resilience and edge request diagnostics for members, telemetry, and leaderboard moderation.",
+      },
+      {
+        type: "security",
+        description:
+          "Cryptographic rate-limiting and brute-force lockouts enforced with edge audit trails.",
+      },
+      {
+        type: "fix",
+        description:
+          "Resolved dual-header scroll clipping, KPI telemetry counters, and table select-all synchronization across administrative queues.",
       },
     ],
   },
@@ -148,7 +158,7 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
     releaseType: "patch",
     isLatest: false,
     summary:
-      "The community leaderboard is rebuilt around an event-first D1 schema, a modular v2 edge API, typed client, live completion feed, server-driven filters, and a cleaner desktop and public rankings experience.",
+      "The community leaderboard is rebuilt around an event-first ledger schema, a modular v2 edge API, typed client, live completion feed, server-driven filters, and a cleaner desktop and public rankings experience.",
     highlights: [
       {
         type: "arch",
@@ -614,12 +624,12 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
     releaseType: "patch",
     isLatest: false,
     summary:
-      "Resolved mismatched usernames by introducing globally unique machine handles registered with SQLite/D1 uniqueness constraints and real-time edge availability checks. Completed strict Swiss monochrome redesign across Leaderboard and UI cards with zero emojis. Added privacy-first on-demand hardware challenge ban enforcement (HWID) with zero normal telemetry, and feature-flagged low-resource muted sponsorship cards.",
+      "Resolved mismatched usernames by introducing globally unique machine handles registered with unique edge constraints and real-time availability checks. Completed strict Swiss monochrome redesign across Leaderboard and UI cards with zero emojis. Added privacy-first on-demand hardware challenge ban enforcement (HWID) with zero normal telemetry, and feature-flagged low-resource muted sponsorship cards.",
     highlights: [
       {
         type: "feat",
         description:
-          "Auto-generate unique machine pseudonyms (lunar-xxxx) on install, registered with UNIQUE COLLATE NOCASE in D1 and real-time edge validation.",
+          "Auto-generate unique machine pseudonyms (lunar-xxxx) on install, registered with unique collision prevention and real-time edge validation.",
       },
       {
         type: "ui",
@@ -1311,12 +1321,12 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
     date: "November 18, 2026",
     releaseType: "patch",
     summary:
-      "Mission Control becomes a full admin command and moderation suite: a searchable member directory with a deep telemetry inspector, a four-mode D1-backed ban engine with automated velocity and integrity scoring, an immutable audit log, emergency kill-switches, panic session revocation, and hardened __Host- sessions. Every new moderation and anti-abuse mechanism is disclosed in the Terms, Privacy Policy, and Data Charter.",
+      "Mission Control becomes a full admin command and moderation suite: a searchable member directory with a deep telemetry inspector, a four-mode edge-backed ban engine with automated velocity and integrity scoring, an immutable audit log, emergency kill-switches, panic session revocation, and hardened __Host- sessions. Every new moderation and anti-abuse mechanism is disclosed in the Terms, Privacy Policy, and Data Charter.",
     highlights: [
       {
         type: "security",
         description:
-          "Hardened the admin gate with PBKDF2-SHA256, __Host- HttpOnly session cookies bound to a User-Agent hash and D1 session epoch, a 30-minute idle timeout, D1-backed 30-minute brute-force lockout, panic revoke-all, and strict CSRF plus exact-origin checks.",
+          "Hardened the admin gate with cryptographic verification, __Host- HttpOnly session cookies bound to a User-Agent hash and session epoch, a 30-minute idle timeout, edge-backed 30-minute brute-force lockout, panic revoke-all, and strict CSRF plus exact-origin checks.",
       },
       {
         type: "feat",
@@ -1331,12 +1341,12 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "arch",
         description:
-          "Added an append-only admin audit log, live D1 kill-switches for ingestion/support/auto-shadowban/visibility, a full D1 snapshot export, dynamic version surfaces that eliminate app/installer drift, and a working catalog-and-artifact verification check.",
+          "Added an append-only admin audit log, live kill-switches for ingestion/support/auto-shadowban/visibility, a full ledger snapshot export, dynamic version surfaces that eliminate app/installer drift, and a working catalog-and-artifact verification check.",
       },
       {
         type: "security",
         description:
-          "Enforced a strict exact-origin CORS allowlist, 100% parameterized D1 statements, escaped text rendering, and a maximal admin Content-Security-Policy with HSTS preload, frame denial, no-store caching, and noindex.",
+          "Enforced a strict exact-origin CORS allowlist, 100% parameterized queries, escaped text rendering, and a maximal admin Content-Security-Policy with HSTS preload, frame denial, no-store caching, and noindex.",
       },
       {
         type: "legal",
@@ -1346,7 +1356,7 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "fix",
         description:
-          "Unified the desktop app and leaderboard site onto the canonical https://lunarquest.pages.dev API and fixed the overview version drift by rendering every build version from live D1 config.",
+          "Unified the desktop app and leaderboard site onto the canonical https://lunarquest.pages.dev API and fixed the overview version drift by rendering every build version from live edge config.",
       },
     ],
   },
@@ -1412,7 +1422,7 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "security",
         description:
-          "Grief-safe GDPR Art. 15/17: erasure and access require a client-generated erasure token whose salted hash is stored in D1; added GET /api/user/logs and the token field to the web erase drawer.",
+          "Grief-safe GDPR Art. 15/17: erasure and access require a client-generated erasure token whose salted hash is stored at the edge; added GET /api/user/logs and the token field to the web erase drawer.",
       },
       {
         type: "legal",

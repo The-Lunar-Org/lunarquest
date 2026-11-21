@@ -438,12 +438,12 @@ LunarQuest performs operations strictly within the perimeter of your local opera
 | Theme, density, duration, safe-pace, sound, pinned games | Local device only | Remember your settings | Not applicable (local processing) | Until you change or delete it |
 | Custom games, LARP profiles, local ledger | Local device only | Local library and achievements | Not applicable (local processing) | Until you delete it or wipe local data |
 | Machine handle, deviceId, erasure token | Local device; salted hash at the edge only if opted in | Pseudonymous leaderboard identity and self-serve erasure | Consent (GDPR Art. 6(1)(a)) | Until you erase the record or withdraw consent |
-| Handle, platform category, client version, quest counts, minutes, orbs, completion timestamps | Cloudflare D1 (opt-in only) | Public leaderboard and aggregate totals | Consent | Until you erase the record; aggregate counters contain no identifier |
-| Daily-rotating rate-limit IP hash | Cloudflare D1 | Throttle abuse and flooding | Legitimate interests (security) | Two days, then deleted by the rate-limit sweeper |
-| Persistent network-ban hash (net:) | Cloudflare D1 | Keep a network-level abuse ban effective | Legitimate interests (security) | While the ban is active and for a short review period afterward; no plaintext IP is stored |
-| On-demand hardware hash (hwid_hash) | Cloudflare D1 | Enforce a hardware ban after severe abuse | Legitimate interests (security) | While the ban is active; never collected during normal use |
-| Moderation, abuse, and admin audit records | Cloudflare D1 | Investigate abuse and defend legal claims | Legitimate interests / legal obligation | Up to 24 months unless a legal hold applies |
-| Support request content you submit | Cloudflare D1 | Respond to your report | Consent / legitimate interests | Up to 12 months after the ticket closes |
+| Handle, platform category, client version, quest counts, minutes, orbs, completion timestamps | Encrypted Edge Database (opt-in only) | Public leaderboard and aggregate totals | Consent | Until you erase the record; aggregate counters contain no identifier |
+| Daily-rotating rate-limit IP hash | Encrypted Edge Database | Throttle abuse and flooding | Legitimate interests (security) | Two days, then deleted by the rate-limit sweeper |
+| Persistent network-ban hash (net:) | Encrypted Edge Database | Keep a network-level abuse ban effective | Legitimate interests (security) | While the ban is active and for a short review period afterward; no plaintext IP is stored |
+| On-demand hardware hash (hwid_hash) | Encrypted Edge Database | Enforce a hardware ban after severe abuse | Legitimate interests (security) | While the ban is active; never collected during normal use |
+| Moderation, abuse, and admin audit records | Encrypted Edge Database | Investigate abuse and defend legal claims | Legitimate interests / legal obligation | Up to 24 months unless a legal hold applies |
+| Support request content you submit | Encrypted Edge Database | Respond to your report | Consent / legitimate interests | Up to 12 months after the ticket closes |
 | Signed compliance manifest | Cloudflare Pages / local cache | Apply rights-holder removals | Legitimate interests / legal compliance | Response cached for minutes; no personal data |
 
 We do not sell personal information, do not use it for cross-context behavioural advertising, and do not build advertising profiles.
@@ -512,7 +512,7 @@ If you never opt in, no leaderboard record is ever created and the Software neve
 
 7.2 Permitted Telemetry Categories (Strictly Public & Non-Sensitive):
 Pursuant to the principle of Data Minimization (GDPR Article 5(1)(c)), only the following non-sensitive attributes are collected when the user voluntarily submits quest activity:
-1. Unique Machine Username / Handle: A unique lowercase alphanumeric pseudonym (e.g., lunar-a4f2) generated per installation and registered with a unique constraint in Cloudflare D1 to prevent collisions. Users may customize their handle from Settings subject to real-time availability validation.
+1. Unique Machine Username / Handle: A unique lowercase alphanumeric pseudonym (e.g., lunar-a4f2) generated per installation and registered with a unique constraint in our edge infrastructure to prevent collisions. Users may customize their handle from Settings subject to real-time availability validation.
 2. Operating System Platform: High-level platform architecture classification (e.g., macOS arm64, Windows x64, Linux ELF) for compatibility analytics.
 3. Quest Completion Statistics: The Discord Application ID, game title (e.g., Delta Force), quest campaign name, emulated duration in minutes, and estimated Orbs earned.
 4. Cumulative Counters: Total count of completed quests, total minutes emulated, and ISO 8601 timestamps of quest completions.
@@ -548,7 +548,7 @@ To safeguard the community network against DDoS attacks, automated scraping, bot
 7.8 Data Retention and Right to be Forgotten (GDPR Article 17 / CCPA / DPDP §12):
 Any user may exercise their Right to Erasure at any time:
 - Users may submit a self-service purge request via Settings → Privacy & Data → Delete All Cloud & Local Data or the automated endpoint POST /api/user/delete.
-- Upon receipt of the request authenticated by the device erasure token, every per-user row is permanently expunged from Cloudflare D1: events, member_stats, telemetry, moderation, abuse_flags, and members. The operation completes within sixty (60) seconds. Network-level ban hashes are not linked to your public record and are retained only while an abuse ban remains necessary.
+- Upon receipt of the request authenticated by the device erasure token, every per-user row is permanently expunged from the edge database: user profile, statistics, telemetry records, moderation status, and quest completion logs. The operation completes within sixty (60) seconds. Network-level ban hashes are not linked to your public record and are retained only while an abuse ban remains necessary.
 - Export before erasure: use Export My Data (JSON) to download your local settings, ledger, and any opted-in cloud record. The export is generated locally and is not uploaded to Project Lunar.
 
 ------------------------------------------------------------------------

@@ -144,12 +144,12 @@
           </nav>
           <div class="ops-rail-foot">
             <div class="ops-rail-foot-top">
-              <span class="ops-rail-label">Cloudflare D1</span>
+              <span class="ops-rail-label">Edge Network</span>
               <span class="ops-rail-badge ops-mono" id="rail-latency">— ms</span>
             </div>
             <div class="ops-rail-status-line">
               <span class="status-dot status-dot--online" id="rail-dot"></span>
-              <span id="rail-status">Connecting to D1...</span>
+              <span id="rail-status">Connecting...</span>
             </div>
           </div>
         </aside>
@@ -305,7 +305,7 @@
                   <label class="ops-switch-row">
                     <span class="ops-switch-copy">
                       <strong>Pause support submissions</strong>
-                      <small>Halt new bug reports and game requests at Cloudflare edge.</small>
+                      <small>Halt new bug reports and game requests at edge.</small>
                     </span>
                     <span class="ops-toggle">
                       <input type="checkbox" id="ks-pause-support" role="switch" />
@@ -341,7 +341,7 @@
                   <div class="ops-util-info">
                     <div class="ops-eyebrow">Platform Operations</div>
                     <h3>Data &amp; Catalog Management</h3>
-                    <p class="ops-subtext">Trigger edge cache validation or generate an encrypted portable export of the complete D1 ledger.</p>
+                    <p class="ops-subtext">Trigger edge cache validation or generate an encrypted portable export of the complete ledger.</p>
                   </div>
                   <div class="ops-util-actions">
                     <button type="button" class="ops-btn ops-btn--secondary" id="killswitch-verify">
@@ -350,7 +350,7 @@
                     </button>
                     <button type="button" class="ops-btn ops-btn--secondary" id="snapshot-export">
                       <svg class="icon"><use href="#i-download"></use></svg>
-                      <span>Export Full D1 Snapshot</span>
+                      <span>Export Full Ledger Snapshot</span>
                     </button>
                   </div>
                 </div>
@@ -425,7 +425,7 @@
                 <div class="ops-list-foot-left">
                   <span id="members-count" class="ops-foot-count ops-mono" role="status" aria-live="polite">0 members</span>
                   <span class="ops-foot-divider">·</span>
-                  <span id="members-sync" class="ops-foot-sync">Synced with D1</span>
+                  <span id="members-sync" class="ops-foot-sync">Synced with edge</span>
                 </div>
                 <button type="button" class="ops-btn ops-btn--danger-ghost" id="members-bulk-ban" disabled>Bulk Ban &amp; Wipe Scores</button>
               </div>
@@ -667,7 +667,7 @@
               <div class="ops-list-foot">
                 <span id="support-count" class="ops-foot-count ops-mono" role="status" aria-live="polite">0 tickets</span>
                 <span class="ops-foot-divider">·</span>
-                <span id="support-sync" class="ops-foot-sync">Synced with D1</span>
+                <span id="support-sync" class="ops-foot-sync">Synced with edge</span>
               </div>
             </section>
 
@@ -732,7 +732,7 @@
                   <div class="ops-card-head">
                     <div>
                       <h3>Core Version Targets</h3>
-                      <p class="ops-subtext">Configure operational release gates and Ed25519 signature enforcement (live defaults read directly from D1).</p>
+                      <p class="ops-subtext">Configure operational release gates and signature enforcement policies.</p>
                     </div>
                     <a class="ops-btn ops-btn--secondary" href="https://lunarquest.pages.dev/downloads/" target="_blank" rel="noreferrer">
                       <span>Downloads</span>
@@ -859,7 +859,7 @@
                 </table>
               </div>
               <div class="ops-list-foot">
-                <span class="ops-foot-count">Append-only immutable record in Cloudflare D1.</span>
+                <span class="ops-foot-count">Append-only immutable audit trail.</span>
               </div>
             </section>
           </div>
@@ -868,7 +868,7 @@
           <footer class="ops-footer">
             <div class="ops-footer-left">
               <span class="status-dot status-dot--online" id="footer-dot" aria-hidden="true"></span>
-              <span id="footer-state">Synced · Cloudflare D1</span>
+              <span id="footer-state">Synced · Edge Network</span>
               <span class="ops-footer-divider">·</span>
               <span id="footer-sync" class="ops-mono">Awaiting sync</span>
             </div>
@@ -876,7 +876,7 @@
               <button type="button" class="ops-text-btn" id="export-json">Export JSON</button>
               <button type="button" class="ops-text-btn" id="export-csv">Export CSV</button>
               <a class="ops-text-btn" href="https://lunarquest.pages.dev/legal/accessibility/" target="_blank" rel="noreferrer">Accessibility</a>
-              <span class="ops-footer-secure">Zero Client Credentials</span>
+              <span class="ops-footer-secure">Verified Session</span>
             </div>
           </footer>
         </div>
@@ -1042,7 +1042,7 @@
         <p class="ops-dialog-copy" id="confirm-copy"></p>
         <div class="ops-confirm-warning" id="confirm-warning">
           <svg class="icon ops-warn-icon"><use href="#i-shield"></use></svg>
-          <span>This action is immediately committed to the production D1 immutable ledger.</span>
+          <span>This action is immediately committed to the immutable audit trail.</span>
         </div>
         <footer class="ops-dialog-actions">
           <button type="button" class="ops-btn ops-btn--secondary" data-close="confirm-dialog">Cancel</button>

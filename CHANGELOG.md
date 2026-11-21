@@ -55,7 +55,11 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 ## [2.0.0] - 2026-11-22 (Current Release)
 ### Mission Control 2.0 & Universal Operations Suite
 - **Mission Control Rebuild**: Rebuilt the LunarQuest admin suite into a zero-trust Swiss monochrome dashboard with zero ads and crisp SVG vector icons. [UI]
-- **D1 Schema Resilience**: Hardened all admin telemetry endpoints (`/api/admin/overview`, `/api/admin/members`, `/api/admin/leaderboard`) with defensive fallbacks and schema indexing. [ARCH]
+- **Stealth Infrastructure Sanitization**: Sanitized all references to internal database engines, specific table names, and server architecture across public leaderboards, legal privacy documents, and in-app diagnostics. [SEC]
+- **Authentication Gate Elevation**: Elevated Mission Control authentication gate with physical feedback animations, subtle atmospheric radial illumination, responsive key indicator badges, and error recoil. [UI]
+- **Updater Engine Target Expansion**: Broadened update endpoint platform target parsing to seamlessly service OS-level requests (`windows`, `darwin`, `linux`) alongside arch-specific strings. [FIX]
+- **Admin UX Hardening**: Resolved dual-header scroll clipping, telemetry counter synchronization, and two-way table row selection in support/member tables. [FIX]
+- **Edge Schema Resilience**: Hardened all admin telemetry endpoints (`/api/admin/overview`, `/api/admin/members`, `/api/admin/leaderboard`) with defensive fallbacks and schema indexing. [ARCH]
 - **Zero-Trust Admin Security**: Implemented HMAC session token signing bound to User-Agent, epoch, and expiry, with strict CSRF header enforcement. [SEC]
 - **Universal Release Engine**: Updated cross-platform release pipeline and version governors across desktop, web, extension, and runners. [FEAT]
 

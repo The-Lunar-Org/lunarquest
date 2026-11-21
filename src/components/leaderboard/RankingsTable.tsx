@@ -110,7 +110,7 @@ export const RankingsTable: React.FC<RankingsTableProps> = ({
             </h3>
             <p className="mx-auto mt-1 max-w-sm text-[11px] leading-relaxed text-[var(--text-secondary)]">
               {status === "offline"
-                ? "Check your connection or Cloudflare edge availability. Your local vault remains available offline."
+                ? "Check your connection or server availability. Your local vault remains available offline."
                 : "Opt in from Privacy and complete a quest. Nothing is seeded or substituted."}
             </p>
             <div className="mt-4 flex justify-center">

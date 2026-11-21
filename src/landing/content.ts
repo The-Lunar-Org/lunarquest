@@ -341,7 +341,7 @@ export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
     title: "Leaderboard v2 Rebuild",
     date: "November 22, 2026",
     summary:
-      "An event-first D1 schema, modular v2 edge API, typed client, live completion feed, and rebuilt desktop and public rankings experience.",
+      "An event-first ledger schema, modular v2 edge API, typed client, live completion feed, and rebuilt desktop and public rankings experience.",
     highlights: [
       { type: "arch", description: "New lb_* profile, event, stats, rate-limit, ban, abuse, and audit tables." },
       { type: "feat", description: "Typed v2 API for rankings, stats, events, profiles, consent, ingestion, identity, and erasure." },
@@ -495,9 +495,9 @@ export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
     title: "Unique Machine Usernames, Swiss Monochrome Redesign & On-Demand HWID Bans",
     date: "November 20, 2026",
     summary:
-      "Resolved mismatched usernames by introducing globally unique machine handles registered with SQLite/D1 uniqueness constraints and real-time edge availability checks. Completed strict Swiss monochrome redesign across Leaderboard and UI cards with zero emojis. Added privacy-first on-demand hardware challenge ban enforcement (HWID) with zero normal telemetry, and feature-flagged low-resource muted sponsorship cards.",
+      "Resolved mismatched usernames by introducing globally unique machine handles registered with unique edge constraints and real-time availability checks. Completed strict Swiss monochrome redesign across Leaderboard and UI cards with zero emojis. Added privacy-first on-demand hardware challenge ban enforcement (HWID) with zero normal telemetry, and feature-flagged low-resource muted sponsorship cards.",
     highlights: [
-      { type: "feat", description: "Auto-generate unique machine pseudonyms (lunar-xxxx) on install, registered with UNIQUE COLLATE NOCASE in D1 and real-time edge validation." },
+      { type: "feat", description: "Auto-generate unique machine pseudonyms (lunar-xxxx) on install, registered with unique collision prevention and real-time edge validation." },
       { type: "ui", description: "Strict Swiss monochrome overhaul: #050507 canvas, #0C0D10 surfaces, hairline borders, and zero emojis throughout the leaderboard and UI." },
       { type: "security", description: "On-demand hardware ban enforcement (HWID challenge) with zero hardware scanning during normal use, computing salted SHA-256 hashes only when challenged." },
       { type: "feat", description: "Feature-flagged low-resource muted mini-ad container during active quest emulation with zero background WebViews and instant unmounting." },

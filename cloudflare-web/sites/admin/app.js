@@ -187,7 +187,7 @@
           endpoint: url,
           statusCode: err.status || 0,
           statusText: err.status ? `HTTP ${err.status}` : "Network Error",
-          reason: err.message || "Failed to reach Cloudflare Edge endpoint.",
+          reason: err.message || "Failed to reach edge endpoint.",
           retryFn: () => api(path, options),
         });
         updateSyncStatus("Degraded · Edge Unreachable", "danger");
@@ -248,7 +248,7 @@
   /* ---------------- Navigation & View Switching ---------------- */
   const SECTIONS = {
     overview: { kicker: "Mission Telemetry", title: "Overview", desc: "Real-time edge telemetry, platform health, and operational kill-switches." },
-    members: { kicker: "Registry Ledger", title: "Members & Telemetry", desc: "Searchable, sortable member ledger backed by indexed D1 queries." },
+    members: { kicker: "Registry Ledger", title: "Members & Telemetry", desc: "Searchable, sortable member directory backed by indexed ledger queries." },
     abuse: { kicker: "Integrity Enforcement", title: "Abuse, Bans & Anti-Bot Queue", desc: "High-risk anti-bot queues, hardware blacklist challenges, and content filters." },
     moderation: { kicker: "Public Standings", title: "Leaderboard Moderation", desc: "Audit anomalous totals, exclude profiles from public standings, or erase fraudulent data." },
     support: { kicker: "User Inquiries", title: "Support & Triage", desc: "Bug reports and missing-game requests submitted by the desktop app." },
@@ -1343,7 +1343,7 @@
       { label: "Release & Security Config", kicker: "⌘7", run: () => switchSection("release") },
       { label: "Immutable Audit Log", kicker: "⌘8", run: () => switchSection("audit") },
       { label: "Verify Active Quests Mirror", kicker: "API", run: () => verifyCatalogMirror() },
-      { label: "Export Full D1 Snapshot", kicker: "DUMP", run: () => exportSnapshot() },
+      { label: "Export Full Ledger Snapshot", kicker: "DUMP", run: () => exportSnapshot() },
       { label: "Panic: Revoke Sessions", kicker: "SECURITY", run: () => panicRevokeSessions() },
     ];
 
@@ -1418,7 +1418,7 @@
       const blob = new Blob([JSON.stringify(res.snapshot, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `lunarquest-d1-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `lunarquest-ledger-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
     } catch (err) {
       console.error("Export snapshot error:", err);
@@ -1706,7 +1706,7 @@
         const target = document.getElementById("ban-target")?.value.trim() || "";
         const reason = document.getElementById("ban-reason")?.value.trim() || "";
 
-        if (banStatus) banStatus.textContent = "Committing sanction to D1...";
+        if (banStatus) banStatus.textContent = "Applying sanction...";
 
         try {
           const body = { mode, duration, reason };
@@ -1916,7 +1916,7 @@
         const channel = document.getElementById("release-channel")?.value || "stable";
         const requireSignatures = Boolean(document.getElementById("release-require-sigs")?.checked);
 
-        if (releaseStatus) releaseStatus.textContent = "Updating release policy in D1...";
+        if (releaseStatus) releaseStatus.textContent = "Updating release policy...";
 
         try {
           await api("admin/release", {
@@ -1932,7 +1932,7 @@
             },
           });
           if (releaseStatus) {
-            releaseStatus.textContent = "Release policy successfully committed to edge D1.";
+            releaseStatus.textContent = "Release policy successfully committed to edge.";
             releaseStatus.className = "ops-form-status ops-form-status--success";
           }
           loadRelease();

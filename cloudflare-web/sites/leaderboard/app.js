@@ -448,7 +448,7 @@ async function load() {
     if (!statsPayload?.success || !statsPayload.stats) throw new Error("Invalid stats response");
     setStatus(statsPayload.leaderboardStatus === "live" ? "live" : "in_build");
     setStats(statsPayload.stats);
-    elements.syncMeta.textContent = `Synced ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} / D1 edge`;
+    elements.syncMeta.textContent = `Synced ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} / edge`;
   } catch {
     setStatus("offline");
     clearStats();

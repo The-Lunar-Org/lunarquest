@@ -19,6 +19,9 @@ const UPDATER_TARGETS = new Set([
   "windows-aarch64",
   "linux-x86_64",
   "linux-aarch64",
+  "windows",
+  "darwin",
+  "linux",
 ]);
 
 function parseSemver(value) {
@@ -81,11 +84,16 @@ export async function onRequestGet(context) {
       }
 
       // If targeted platform is requested but lacks a valid signature, don't serve a broken update
-      if (targetParam && !validPlatforms[targetParam]) {
-        return new Response(null, {
-          status: 204,
-          headers: corsHeaders(context.request),
-        });
+      if (targetParam) {
+        const matchesTarget =
+          Boolean(validPlatforms[targetParam]) ||
+          Object.keys(validPlatforms).some((p) => p.startsWith(`${targetParam}-`));
+        if (!matchesTarget) {
+          return new Response(null, {
+            status: 204,
+            headers: corsHeaders(context.request),
+          });
+        }
       }
 
       if (Object.keys(validPlatforms).length === 0) {

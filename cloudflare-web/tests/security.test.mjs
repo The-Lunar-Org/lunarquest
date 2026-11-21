@@ -1001,7 +1001,7 @@ test("public leaderboard projection never leaks device, network, HWID, or erasur
 /* ------------------------------------------------------------------ */
 
 test("updater semver gate blocks downgrades and malformed versions", () => {
-  const { semverGt, parseSemver, corsHeaders } = updater;
+  const { semverGt, parseSemver, corsHeaders, UPDATER_TARGETS } = updater;
   assert.equal(semverGt("1.9.2", "1.9.1"), true);
   assert.equal(semverGt("1.10.0", "1.9.9"), true);
   assert.equal(semverGt("1.9.1", "1.9.1"), false);
@@ -1009,6 +1009,11 @@ test("updater semver gate blocks downgrades and malformed versions", () => {
   assert.equal(semverGt("1.9.1", "garbage"), false);
   assert.deepEqual(parseSemver("v1.9.1"), [1, 9, 1]);
   assert.equal(parseSemver("1.9"), null);
+
+  assert.ok(UPDATER_TARGETS.has("windows"));
+  assert.ok(UPDATER_TARGETS.has("darwin"));
+  assert.ok(UPDATER_TARGETS.has("linux"));
+  assert.ok(UPDATER_TARGETS.has("windows-x86_64"));
 
   const hostile = new Request("https://lunarquest.pages.dev/api/update", {
     headers: { Origin: "https://evil.pages.dev" },
