@@ -1111,23 +1111,32 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
         }
       }
 
-      // Update current profile state and silently broadcast over IPC if currently broadcasting
-      setCurrent((old) => ({
-        ...old,
-        details: newDetails,
-        state: newState,
-        largeImage: newLargeImage,
-        largeText: newLargeText,
-      }));
-
-      if (activeBroadcastProfileId !== null && ipcStatus?.is_connected) {
-        sendPresenceUpdate({
+      // Update current profile state and silently broadcast over IPC if currently broadcasting.
+      // Most one-second ticks do not change any visible field; returning the same object avoids a
+      // full composer re-render and a redundant Discord IPC frame per second.
+      setCurrent((old) => {
+        const unchanged =
+          old.details === newDetails &&
+          old.state === newState &&
+          old.largeImage === newLargeImage &&
+          old.largeText === newLargeText;
+        if (unchanged) return old;
+        if (activeBroadcastProfileId !== null && ipcStatus?.is_connected) {
+          sendPresenceUpdate({
+            details: newDetails,
+            state: newState,
+            largeImage: newLargeImage,
+            largeText: newLargeText,
+          }).catch(() => {});
+        }
+        return {
+          ...old,
           details: newDetails,
           state: newState,
           largeImage: newLargeImage,
           largeText: newLargeText,
-        }).catch(() => {});
-      }
+        };
+      });
 
       return {
         phase,

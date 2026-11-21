@@ -260,6 +260,50 @@ test("heartbeat handle path applies the same impersonation filter as the rename 
   assert.equal(await edge.matchesHandleFilter(db, "lunar-runner"), false);
 });
 
+test("IPv6 rate-limit identity collapses to a /64 prefix", () => {
+  const { normalizeRateLimitAddress } = edge;
+  assert.equal(normalizeRateLimitAddress("203.0.113.9"), "203.0.113.9");
+  assert.equal(
+    normalizeRateLimitAddress("2001:db8:abcd:1234:5678:9abc:def0:1111"),
+    "2001:db8:abcd:1234::/64"
+  );
+  assert.equal(
+    normalizeRateLimitAddress("2001:db8:abcd:1234::1"),
+    "2001:db8:abcd:1234::/64"
+  );
+  assert.equal(
+    normalizeRateLimitAddress("2001:0db8:0000:0000:0000:0000:0000:0001"),
+    "2001:db8:0:0::/64"
+  );
+  // IPv4-mapped addresses bucket by the embedded IPv4 address.
+  assert.equal(normalizeRateLimitAddress("::ffff:198.51.100.7"), "198.51.100.7");
+});
+
+test("completion dedup binds to the server-known campaign", () => {
+  const { resolveCampaignKey } = edge;
+  assert.equal(resolveCampaignKey("1314682894106497096"), "1314682894106497096");
+  assert.equal(resolveCampaignKey("1314682894106497096\n"), "1314682894106497096");
+  assert.equal(resolveCampaignKey("not-a-snowflake"), "0");
+  assert.equal(resolveCampaignKey(""), "0");
+});
+
+test("rejected ingestion records a flagged risk attempt without resetting counters", async () => {
+  const db = fakeDb(() => null);
+  await edge.recordRiskAttempt(db, {
+    userId: USER_ID,
+    deviceHash: "aa".repeat(32),
+    networkHash: "bb".repeat(32),
+    risk: 90,
+  });
+  const call = db.calls.find((entry) => entry.sql.includes("INSERT INTO member_telemetry"));
+  assert.ok(call, "risk attempt must be persisted");
+  assert.ok(call.sql.includes("ON CONFLICT(user_id) DO UPDATE SET"));
+  assert.ok(!call.sql.includes("orbs_1h"), "risk attempt must not reset the orb window");
+  assert.ok(!call.sql.includes("last_event_ts"), "risk attempt must not seed the velocity window");
+  assert.equal(call.binds[3], 90);
+  assert.equal(call.binds[4], 1);
+});
+
 test("public leaderboard projection never leaks device, network, HWID, or erasure material", async () => {
   const row = {
     id: USER_ID,

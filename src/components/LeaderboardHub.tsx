@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   Award,
@@ -48,6 +48,46 @@ const EMPTY_STATS: CommunityLeaderboardStats = {
   totalHours: 0,
   totalOrbs: 0,
   activeNow: 0,
+};
+
+/** Monochrome count-up for edge totals. Respects the reduced-motion preference. */
+const AnimatedNumber: React.FC<{ value: number; suffix?: string }> = ({ value, suffix = "" }) => {
+  const [display, setDisplay] = useState(value);
+  const previous = useRef(value);
+
+  useEffect(() => {
+    const from = previous.current;
+    const to = value;
+    previous.current = value;
+    if (from === to) {
+      setDisplay(to);
+      return;
+    }
+    const reduced =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
+      document.documentElement.dataset.reducedMotion === "reduce";
+    if (reduced) {
+      setDisplay(to);
+      return;
+    }
+    const started = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - started) / 520);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(from + (to - from) * eased));
+      if (progress < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+
+  return (
+    <>
+      {display.toLocaleString()}
+      {suffix}
+    </>
+  );
 };
 
 type LeaderboardStatus = "loading" | "live" | "building" | "offline";
@@ -492,28 +532,32 @@ export const LeaderboardHub: React.FC = () => {
             {[
               {
                 label: "Total quests completed",
-                value: stats.totalQuests.toLocaleString(),
+                numeric: stats.totalQuests,
+                suffix: "",
                 icon: Award,
                 detail: "Verified edge completions",
                 color: "text-amber-400",
               },
               {
                 label: "Community orbs claimed",
-                value: stats.totalOrbs.toLocaleString(),
+                numeric: stats.totalOrbs,
+                suffix: "",
                 icon: Sparkles,
                 detail: "Total rewards unlocked",
                 color: "text-purple-400",
               },
               {
                 label: "Active community runners",
-                value: stats.totalUsers > 0 ? stats.totalUsers.toLocaleString() : "0",
+                numeric: stats.totalUsers,
+                suffix: "",
                 icon: Users,
                 detail: `${stats.desktopRunners} desktop · ${stats.extensionUsers} extension`,
                 color: "text-blue-400",
               },
               {
                 label: "Emulated time",
-                value: `${stats.totalHours.toLocaleString()}h`,
+                numeric: stats.totalHours,
+                suffix: "h",
                 icon: Clock,
                 detail: "Total verified playtime",
                 color: "text-emerald-400",
@@ -531,7 +575,7 @@ export const LeaderboardHub: React.FC = () => {
                   </span>
                 </div>
                 <div className="mt-2 font-mono text-[22px] tabular-nums tracking-[-0.04em] text-[var(--text-primary)]">
-                  {metric.value}
+                  <AnimatedNumber value={metric.numeric} suffix={metric.suffix} />
                 </div>
                 <div className="mt-1 whitespace-nowrap text-[9px] text-[var(--text-tertiary)]">{metric.detail}</div>
               </div>
@@ -687,7 +731,19 @@ export const LeaderboardHub: React.FC = () => {
 
           {/* Leaderboard Table */}
           <div className="surface-card overflow-hidden rounded-[var(--window-radius)] border border-[var(--border-subtle)]">
-            {filteredUsers.length === 0 ? (
+            {filteredUsers.length === 0 && isLoading && users.length === 0 && !searchQuery && platformFilter === "all" ? (
+              <div className="divide-y divide-[var(--border-subtle)]" aria-label="Loading verified records" role="status">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <div key={index} className="flex items-center gap-3 px-3 py-3">
+                    <span className="skeleton-block h-4 w-8 rounded" />
+                    <span className="skeleton-block h-4 flex-1 rounded" />
+                    <span className="skeleton-block hidden h-4 w-20 rounded sm:block" />
+                    <span className="skeleton-block h-4 w-16 rounded" />
+                    <span className="skeleton-block hidden h-4 w-24 rounded md:block" />
+                  </div>
+                ))}
+              </div>
+            ) : filteredUsers.length === 0 ? (
               <div className="p-8 text-center">
                 <Trophy className="mx-auto h-8 w-8 text-[var(--text-tertiary)] opacity-50" />
                 <h3 className="mt-2 text-[13px] font-semibold text-[var(--text-primary)]">
@@ -728,7 +784,7 @@ export const LeaderboardHub: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-subtle)]">
-                    {filteredUsers.map((user) => {
+                    {filteredUsers.map((user, index) => {
                       const isCurrentUser =
                         currentHandleClean &&
                         user.displayName.toLowerCase().includes(currentHandleClean);
@@ -736,7 +792,8 @@ export const LeaderboardHub: React.FC = () => {
                       return (
                         <tr
                           key={user.id}
-                          className={`transition-colors hover:bg-[var(--surface-hover)] ${
+                          style={{ animationDelay: `${Math.min(index, 24) * 16}ms` }}
+                          className={`row-enter transition-colors hover:bg-[var(--surface-hover)] ${
                             isCurrentUser
                               ? "bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] font-medium"
                               : ""

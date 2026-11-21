@@ -83,7 +83,7 @@ export const ToastViewport: React.FC<ToastViewportProps> = ({ toasts, onDismiss 
       <div
         key={toast.id}
         role="status"
-        className="toast-enter pointer-events-auto flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3 py-2.5 shadow-[0_18px_50px_rgba(0,0,0,.32)]"
+        className="toast-enter pointer-events-auto relative flex items-start gap-2.5 overflow-hidden rounded-[var(--control-radius)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3 py-2.5 shadow-[0_18px_50px_rgba(0,0,0,.32)]"
       >
         {toast.tone === "success" ? (
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success)]" />
@@ -101,6 +101,10 @@ export const ToastViewport: React.FC<ToastViewportProps> = ({ toasts, onDismiss 
         >
           <X className="h-3.5 w-3.5" />
         </button>
+        <span
+          aria-hidden="true"
+          className="toast-progress absolute inset-x-0 bottom-0 h-px bg-[var(--text-tertiary)]/40"
+        />
       </div>
     ))}
   </div>

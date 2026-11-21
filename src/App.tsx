@@ -785,23 +785,30 @@ export const App: React.FC = () => {
   ]);
 
   // Adaptive polling: fast only while a quest is running, slow when idle, fully paused when the
-  // window is hidden or minimized. No timers fire while the app is in the background.
+  // window is hidden or minimized. No timers fire while the app is in the background. Process
+  // table scans (Discord clients) and conflict detection are heavier than session state, so they
+  // refresh on every second and third tick instead of every poll.
   useEffect(() => {
     const sessionActive = activeGames.length > 0 || Boolean(ipcFallback) || Boolean(queue);
     const intervalMs = sessionActive ? 3000 : 15000;
+    let tickCount = 0;
 
     const tick = () => {
       if (document.visibilityState !== "visible") return;
       void refreshActiveGames();
       void refreshIpcStatus();
       void refreshIpcFallback();
-      void refreshDiscordStatus();
-      void refreshConflicts();
+      if (tickCount % 2 === 0) void refreshDiscordStatus();
+      if (tickCount % 3 === 0) void refreshConflicts();
+      tickCount += 1;
     };
 
     const interval = window.setInterval(tick, intervalMs);
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") tick();
+      if (document.visibilityState === "visible") {
+        tickCount = 0;
+        tick();
+      }
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
 

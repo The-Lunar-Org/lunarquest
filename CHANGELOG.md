@@ -41,6 +41,25 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.9.2` (Security audit hardening, opaque ledger identity, and Minisign payload verification)
 * `1.9.3` (Console presence polish, onboarding policy migration, and unified update center)
 * `1.9.4` (Visual setup guide, guided desktop/video walkthroughs, and keyboard step navigation)
+* `1.9.5` (Console presence consent and explicit platform disclosure)
+
+---
+
+## [Unreleased]
+### Ingestion Integrity & Runtime Performance
+- **Velocity Baseline**: Heartbeats no longer seed the quest velocity window, removing a false-positive risk score on the first completion after opt-in. [FIX]
+- **Rejection Trace**: Rejected and shadowed submissions persist a flagged risk attempt without resetting the rolling economy counters. [SEC]
+- **Atomic Device Ceilings**: Per-device economy bounds use atomic counters, closing the concurrent-submission race in the previous read-then-insert check. [SEC]
+- **Campaign Deduplication**: Completion deduplication binds to the server-known campaign snowflake instead of the client-supplied game id. [SEC]
+- **IPv6 Bucketing**: Rate-limit identity collapses IPv6 to its /64 prefix so host-bit rotation cannot reset limits. [SEC]
+- **Erasure Token Transport**: User log access accepts the erasure token in a POST body; the GET form remains for older clients. [SEC]
+- **Filter Cache**: Content filters are cached per isolate for one minute, removing a table read from every ingestion. [PERF]
+- **Leaderboard Aggregation**: Active-day counts use a grouped join instead of a per-row correlated subquery. [PERF]
+- **Polling Cadence**: Discord client scans and process conflicts refresh on the second and third poll tick. [PERF]
+- **Catalog Search Index**: One lowercase haystack per game replaces per-keystroke lowercasing across the full catalog. [PERF]
+- **LARP Re-render Guard**: Simulation ticks that change no visible field skip the composer re-render and IPC broadcast. [PERF]
+- **Image CSP**: Desktop image policy is an explicit host allowlist instead of a wildcard scheme. [SEC]
+- **Motion Polish**: Toast auto-dismiss hairline, staggered row reveal, loading skeleton, and count-up totals, all reduced-motion safe. [UI]
 
 ---
 

@@ -43,6 +43,12 @@ function nowMs() {
   return Date.now();
 }
 
+/**
+ * Content filters are edited rarely by administrators. Cache them per isolate for one minute so
+ * ingestion does not re-read the whole table on every submission.
+ */
+let contentFilterCache = { fetchedAt: 0, patterns: [] };
+
 function cleanText(value, maxLength) {
   return String(value || "")
     .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/gi, "")
@@ -214,10 +220,22 @@ export async function findActiveBan(db, { deviceHash = "", networkHash = "" }) {
 async function matchContentFilter(db, handle) {
   const normalized = cleanHandle(handle).toLowerCase();
   if (!normalized) return null;
-  const rows = await db.prepare("SELECT pattern FROM content_filters").all();
-  for (const row of rows.results || []) {
-    const pattern = String(row.pattern || "").toLowerCase().trim();
-    if (pattern && normalized.includes(pattern)) return pattern;
+  const now = Date.now();
+  if (now - contentFilterCache.fetchedAt >= 60_000 || contentFilterCache.patterns.length === 0) {
+    try {
+      const rows = await db.prepare("SELECT pattern FROM content_filters").all();
+      contentFilterCache = {
+        fetchedAt: now,
+        patterns: (rows.results || [])
+          .map((row) => String(row.pattern || "").toLowerCase().trim())
+          .filter(Boolean),
+      };
+    } catch {
+      // Keep the previous snapshot.
+    }
+  }
+  for (const pattern of contentFilterCache.patterns) {
+    if (normalized.includes(pattern)) return pattern;
   }
   return null;
 }
@@ -347,8 +365,7 @@ export async function evaluateIngestion(db, { userId, deviceHash, networkHash, h
   };
 }
 
-export async function commitTelemetry(db, { userId, deviceHash, networkHash, risk, telemetry }) {
-  const ts = nowMs();
+export async function commitTelemetry(db, { userId, deviceHash, networkHash, risk, telemetry }) {  const ts = nowMs();
   const flagged = risk >= 70 ? 1 : 0;
   await db
     .prepare(
@@ -379,6 +396,42 @@ export async function commitTelemetry(db, { userId, deviceHash, networkHash, ris
       nowIso()
     )
     .run();
+}
+
+/**
+ * Record an enforcement decision without touching the rolling economy counters.
+ *
+ * Rejected and shadowed submissions previously left no trace, so an attacker could probe the
+ * thresholds indefinitely at zero risk. This marks the member without resetting the orb/minute
+ * window (which a normal `commitTelemetry` call would do).
+ */
+export async function recordRiskAttempt(db, { userId, deviceHash, networkHash, risk }) {
+  if (!userId) return;
+  try {
+    await db
+      .prepare(
+        `INSERT INTO member_telemetry
+          (user_id, device_hash, network_hash, risk_score, flagged, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET
+           device_hash = excluded.device_hash,
+           network_hash = excluded.network_hash,
+           risk_score = MAX(member_telemetry.risk_score, excluded.risk_score),
+           flagged = MAX(member_telemetry.flagged, excluded.flagged),
+           updated_at = excluded.updated_at`
+      )
+      .bind(
+        userId,
+        deviceHash || "",
+        networkHash || "",
+        toInt(risk, 0, 100, 0),
+        risk >= 70 ? 1 : 0,
+        nowIso()
+      )
+      .run();
+  } catch {
+    // Best-effort observation.
+  }
 }
 
 /* ------------------------------------------------------------------ */

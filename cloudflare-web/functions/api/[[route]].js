@@ -1,4 +1,4 @@
-import { evaluateIngestion, commitTelemetry, handleAdminSuite, getSystemFlags, findActiveBan, recordAudit, addAbuseFlag } from "./admin_suite.js";
+import { evaluateIngestion, commitTelemetry, recordRiskAttempt, handleAdminSuite, getSystemFlags, findActiveBan, recordAudit, addAbuseFlag } from "./admin_suite.js";
 import { isSupabaseConfigured, syncToSupabase } from "./supabase.js";
 
 const ALLOWED_ORIGINS = [
@@ -15,14 +15,34 @@ const ALLOWED_ORIGINS = [
   "https://ipc.localhost",
 ];
 
+/**
+ * Handle filters change rarely (admin edits). Cache them for one minute per isolate so quest
+ * ingestion does not re-read the whole filter table on every submission.
+ */
+let handleFilterCache = { fetchedAt: 0, patterns: [] };
+
+async function handleFilterPatterns(db) {
+  const now = Date.now();
+  if (now - handleFilterCache.fetchedAt < 60_000) return handleFilterCache.patterns;
+  try {
+    const rows = await db.prepare("SELECT pattern FROM content_filters WHERE kind = 'handle'").all();
+    handleFilterCache = {
+      fetchedAt: now,
+      patterns: (rows.results || [])
+        .map((row) => String(row.pattern || "").toLowerCase().trim())
+        .filter(Boolean),
+    };
+  } catch {
+    // Keep the previous snapshot; a filter read failure must not block ingestion forever.
+  }
+  return handleFilterCache.patterns;
+}
+
 async function matchesHandleFilter(db, candidate) {
   const lowered = String(candidate || "").toLowerCase();
   if (!lowered) return false;
-  const rows = await db.prepare("SELECT pattern FROM content_filters WHERE kind = 'handle'").all();
-  return (rows.results || []).some((row) => {
-    const pattern = String(row.pattern || "").toLowerCase().trim();
-    return Boolean(pattern) && lowered.includes(pattern);
-  });
+  const patterns = await handleFilterPatterns(db);
+  return patterns.some((pattern) => lowered.includes(pattern));
 }
 
 const ADMIN_SESSION_COOKIE = "__Host-lq_admin_sess";
@@ -178,6 +198,17 @@ function getAllowedOrigin(origin) {
   return ALLOWED_ORIGINS.includes(origin) ? origin : null;
 }
 
+/**
+ * Bind a completion to the server-known campaign rather than the client-supplied game id.
+ * A client can vary `gameId` freely, which used to mint a fresh dedup key per request; known
+ * live campaigns now collapse to their campaign snowflake, so the daily dedup holds.
+ */
+function resolveCampaignKey(gameId) {
+  const clean = String(gameId || "").replace(/[^0-9]/g, "");
+  const entry = ACTIVE_QUESTS.find((quest) => quest.id === clean || quest.campaignId === clean);
+  return entry?.campaignId || clean || "0";
+}
+
 function isAdminHost(hostname, env) {
   const adminHost = env.ADMIN_HOST || "lunarquest-admin.pages.dev";
   return hostname === adminHost || hostname.endsWith(`.${adminHost}`);
@@ -319,13 +350,41 @@ function getClientIp(request) {
 }
 
 /**
+ * Collapse IPv6 to its /64 prefix for rate-limit identity. A single subscriber usually controls
+ * a whole /64, so per-address buckets let an attacker rotate the host bits and reset every limit.
+ * Persistent network bans keep using the exact address.
+ */
+function normalizeRateLimitAddress(ip) {
+  const value = String(ip || "");
+  const mapped = value.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);
+  if (mapped) return mapped[1];
+  if (!value.includes(":")) return value;
+  const [head, tail] = value.split("::");
+  const headGroups = head ? head.split(":") : [];
+  let groups = headGroups;
+  if (tail !== undefined) {
+    const tailGroups = tail ? tail.split(":") : [];
+    const fill = Math.max(0, 8 - headGroups.length - tailGroups.length);
+    groups = [...headGroups, ...Array(fill).fill("0"), ...tailGroups];
+  }
+  if (groups.length < 4 || groups.some((group) => !/^[0-9a-f]{1,4}$/i.test(group))) {
+    return value;
+  }
+  return `${groups
+    .slice(0, 4)
+    .map((group) => group.toLowerCase().replace(/^0+/, "") || "0")
+    .join(":")}::/64`;
+}
+
+/**
  * Rate limiting must never persist a plaintext IP (Charter §3).
  * The identifier is a salted SHA-256 hash that rotates every UTC day, so the
  * rate-limit keys cannot be linked back to a network address or across days.
  */
 async function hashClientIp(request, env) {
   const day = new Date().toISOString().slice(0, 10);
-  return sha256Hex(`${getClientIp(request)}:${day}:${env.HASH_PEPPER}`);
+  const address = normalizeRateLimitAddress(getClientIp(request));
+  return sha256Hex(`${address}:${day}:${env.HASH_PEPPER}`);
 }
 
 /**
@@ -1373,8 +1432,13 @@ export async function onRequest(context) {
           .prepare(
             `SELECT u.id, COALESCE(NULLIF(u.username, ''), u.display_name) AS display_name, u.username, u.platform, u.total_quests, u.total_minutes, u.total_orbs,
                     u.favorite_game, u.last_active_at,
-                    (SELECT COUNT(DISTINCT substr(completed_at, 1, 10)) FROM quest_events WHERE user_id = u.id) AS active_days
+                    COALESCE(d.active_days, 0) AS active_days
              FROM community_users u
+             LEFT JOIN (
+               SELECT user_id, COUNT(DISTINCT substr(completed_at, 1, 10)) AS active_days
+               FROM quest_events
+               GROUP BY user_id
+             ) d ON d.user_id = u.id
              WHERE NOT EXISTS (
                SELECT 1 FROM leaderboard_moderation m WHERE m.user_id = u.id AND m.status = 'banned'
              )
@@ -1391,9 +1455,7 @@ export async function onRequest(context) {
                     COALESCE(SUM(e.duration_minutes), 0) AS total_minutes,
                     COALESCE(SUM(e.orbs_earned), 0) AS total_orbs,
                     MAX(e.completed_at) AS last_active_at,
-                    (SELECT COUNT(DISTINCT substr(completed_at, 1, 10))
-                     FROM quest_events
-                     WHERE user_id = u.id AND completed_at >= ?) AS active_days
+                    COUNT(DISTINCT substr(e.completed_at, 1, 10)) AS active_days
              FROM community_users u
              JOIN quest_events e ON e.user_id = u.id
              WHERE e.completed_at >= ?
@@ -1404,7 +1466,7 @@ export async function onRequest(context) {
              ORDER BY total_orbs DESC, total_quests DESC, last_active_at DESC
              LIMIT ?`
           )
-          .bind(cutoff, cutoff, limit)
+          .bind(cutoff, limit)
           .all();
       }
 
@@ -1769,15 +1831,14 @@ export async function onRequest(context) {
         .prepare(
           `INSERT INTO member_telemetry
             (user_id, device_hash, network_hash, risk_score, flagged, last_event_at, last_event_ts, orbs_1h, orbs_window_start, updated_at)
-           VALUES (?, ?, ?, 0, 0, ?, ?, 0, ?, ?)
+           VALUES (?, ?, ?, 0, 0, ?, 0, 0, 0, ?)
            ON CONFLICT(user_id) DO UPDATE SET
              device_hash = excluded.device_hash,
              network_hash = excluded.network_hash,
              last_event_at = excluded.last_event_at,
-             last_event_ts = excluded.last_event_ts,
              updated_at = excluded.updated_at`
         )
-        .bind(userId, deviceHash, networkHash, now, ts, ts, now)
+        .bind(userId, deviceHash, networkHash, now, now)
         .run();
 
       syncToSupabase(env, "member_telemetry", {
@@ -1840,7 +1901,8 @@ export async function onRequest(context) {
       const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
       const erasureHash = await sha256Hex(`${erasureToken}:${env.HASH_PEPPER}`);
       const day = new Date().toISOString().slice(0, 10);
-      const dedupKey = await sha256Hex(`${deviceHash}:${gameId}:${day}`);
+      // Bind to the server-known campaign when possible, not the client-supplied id.
+      const dedupKey = await sha256Hex(`${deviceHash}:${resolveCampaignKey(gameId)}:${day}`);
       const userId = `usr_${deviceHash.slice(0, 24)}`;
       const now = new Date().toISOString();
       const networkHash = await hashClientNetwork(request, env); // persistent non-rotating ban hash; never plaintext IP
@@ -1857,10 +1919,13 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "Leaderboard ingestion is paused." }, 503, origin);
       }
       if (gate.action === "shadow") {
+        // Enforcement still has to leave a durable risk trace, otherwise probing is free.
+        await recordRiskAttempt(db, { userId, deviceHash, networkHash, risk: 100 });
         // Silent success so automated abusers cannot detect enforcement.
         return jsonResponse({ success: true, message: "Quest recorded." }, 200, origin);
       }
       if (gate.action === "reject") {
+        await recordRiskAttempt(db, { userId, deviceHash, networkHash, risk: gate.risk });
         return jsonResponse({ success: false, error: "Submission blocked by integrity policy." }, 403, origin);
       }
       const moderated = await db
@@ -1871,46 +1936,26 @@ export async function onRequest(context) {
         return jsonResponse({ success: false, error: "This runner is not eligible for submission." }, 403, origin);
       }
 
-      // Economy integrity: server-side rolling windows. A single device cannot accumulate more
-      // quest minutes than real elapsed wall-clock time, nor more orbs/events than plausible.
-      // The dedup key is already server-derived (deviceHash:gameId:day), but gameId is client
-      // controlled, so unlimited fresh keys are possible — these caps are the real bound.
-      const dayAgoIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-      const hourAgoIso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-      const windowAgg = await db
-        .prepare(
-          `SELECT
-             COUNT(*) FILTER (WHERE completed_at >= ?) AS events_24h,
-             COALESCE(SUM(CASE WHEN completed_at >= ? THEN duration_minutes ELSE 0 END), 0) AS minutes_24h,
-             COALESCE(SUM(CASE WHEN completed_at >= ? THEN orbs_earned ELSE 0 END), 0) AS orbs_24h,
-             COALESCE(SUM(CASE WHEN completed_at >= ? THEN duration_minutes ELSE 0 END), 0) AS minutes_1h
-           FROM quest_events
-           WHERE user_id = ?`
-        )
-        .bind(dayAgoIso, dayAgoIso, dayAgoIso, hourAgoIso, userId)
-        .first();
-
-      const events24h = Number(windowAgg?.events_24h) || 0;
-      const minutes24h = Number(windowAgg?.minutes_24h) || 0;
-      const orbs24h = Number(windowAgg?.orbs_24h) || 0;
-      const minutes1h = Number(windowAgg?.minutes_1h) || 0;
-
-      // 1440 min/day and 120 min/hour are hard physical ceilings for one device; 50000 orbs/day
-      // and 48 events/day are generous-but-finite bounds (~70 quests/day at ~700 orbs each).
-      if (
-        events24h >= 48 ||
-        minutes24h + durationMinutes > 1440 ||
-        minutes1h + durationMinutes > 120 ||
-        orbs24h + orbsEarned > 50000
-      ) {
+      // Economy integrity: atomic rolling counters keyed by the salted device hash. These replaced
+      // a read-then-insert check that two concurrent submissions could both pass, and the dedup
+      // key is now bound to the server-known campaign rather than the client-supplied game id.
+      // 1440 min/day, 120 min/hour, 48 events/day, and 50000 orbs/day are hard physical ceilings.
+      const deviceWithinBudget =
+        (await checkWeightedLimit(db, deviceHash, "dev_events_1h", 1, 10, 3600)) &&
+        (await checkWeightedLimit(db, deviceHash, "dev_events_24h", 1, 48, 86400)) &&
+        (await checkWeightedLimit(db, deviceHash, "dev_minutes_1h", durationMinutes, 120, 3600)) &&
+        (await checkWeightedLimit(db, deviceHash, "dev_minutes_24h", durationMinutes, 1440, 86400)) &&
+        (await checkWeightedLimit(db, deviceHash, "dev_orbs_24h", orbsEarned, 50000, 86400));
+      if (!deviceWithinBudget) {
         await addAbuseFlag(db, {
           userId,
           deviceHash,
           networkHash,
           kind: "economy-cap",
-          detail: `events=${events24h} min24h=${minutes24h}+${durationMinutes} min1h=${minutes1h}+${durationMinutes} orbs24h=${orbs24h}+${orbsEarned}`,
+          detail: `device ceiling reached (orbs=${orbsEarned} minutes=${durationMinutes})`,
           risk: 90,
         });
+        await recordRiskAttempt(db, { userId, deviceHash, networkHash, risk: 90 });
         return jsonResponse({ success: false, error: "Submission exceeds daily integrity limits." }, 429, origin);
       }
 
@@ -1931,6 +1976,7 @@ export async function onRequest(context) {
           detail: `network ceiling reached (orbs=${orbsEarned} minutes=${durationMinutes})`,
           risk: 90,
         });
+        await recordRiskAttempt(db, { userId, deviceHash, networkHash, risk: 90 });
         return jsonResponse({ success: false, error: "Submission exceeds network integrity limits." }, 429, origin);
       }
 
@@ -2085,14 +2131,27 @@ export async function onRequest(context) {
       );
     }
 
-    if (path === "user/logs" && request.method === "GET") {
+    if (path === "user/logs" && (request.method === "GET" || request.method === "POST")) {
       const ipHash = await hashClientIp(request, env);
       if (!(await checkRateLimit(db, ipHash, "user_logs", 20, 3600))) {
         return jsonResponse({ success: false, error: "Too many access requests. Try again later." }, 429, origin);
       }
 
-      const deviceId = cleanText(url.searchParams.get("deviceId"), 128);
-      const erasureToken = cleanText(url.searchParams.get("token"), 128);
+      // POST keeps the erasure token out of URLs (and therefore out of request logs and any
+      // Referer). GET remains for older clients but is deprecated.
+      let deviceId = "";
+      let erasureToken = "";
+      if (request.method === "POST") {
+        const shielded = await readShieldedJson(request, 2048);
+        if (shielded.error) {
+          return jsonResponse({ success: false, error: shielded.error }, shielded.status, origin);
+        }
+        deviceId = cleanText(shielded.payload?.deviceId, 128);
+        erasureToken = cleanText(shielded.payload?.token || shielded.payload?.erasureToken, 128);
+      } else {
+        deviceId = cleanText(url.searchParams.get("deviceId"), 128);
+        erasureToken = cleanText(url.searchParams.get("token"), 128);
+      }
       if (deviceId.length < 16 || erasureToken.length < 16) {
         return jsonResponse({ success: false, error: "Device identifier and erasure token required." }, 400, origin);
       }
@@ -2240,6 +2299,8 @@ export const __securityInternals = {
   jsonHasForbiddenKey,
   readShieldedJson,
   getClientIp,
+  normalizeRateLimitAddress,
+  resolveCampaignKey,
   hashClientIp,
   sha256Hex,
   cleanText,
@@ -2247,6 +2308,7 @@ export const __securityInternals = {
   toInteger,
   createAdminSession,
   verifyAdminSession,
+  recordRiskAttempt,
   publicLeaderboardRow,
   projectLeaderboard,
   timingSafeEqual,

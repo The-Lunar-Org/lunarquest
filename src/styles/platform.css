@@ -2179,6 +2179,61 @@ dialog.ui-dialog.is-closing::backdrop {
   animation: fade-in var(--motion-base) var(--motion-ease);
 }
 
+/* Row reveal for refreshed tables (leaderboard, audit, member lists). */
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.row-enter {
+  animation: row-in var(--motion-base) var(--motion-ease) backwards;
+}
+
+/* Auto-dismiss hairline for toasts. */
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.toast-progress {
+  transform-origin: left;
+  animation: toast-progress 4200ms linear forwards;
+}
+
+/* Monochrome skeleton shimmer for loading tables. */
+@keyframes skeleton-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-block {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-sunken);
+}
+
+.skeleton-block::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--hairline-highlight), transparent);
+  animation: skeleton-shimmer 1.35s var(--motion-ease) infinite;
+}
+
 /* ------------------------------------------------------------------ */
 /* Reduced motion                                                      */
 /* ------------------------------------------------------------------ */
@@ -2223,6 +2278,21 @@ dialog.ui-dialog.is-closing::backdrop {
 [data-reduced-motion="reduce"] .live-dot::after {
   animation: none;
   opacity: 0;
+}
+
+[data-reduced-motion="reduce"] .row-enter {
+  animation: fade-in 80ms linear;
+}
+
+[data-reduced-motion="reduce"] .toast-progress {
+  animation: none;
+  transform: scaleX(1);
+  opacity: 0.3;
+}
+
+[data-reduced-motion="reduce"] .skeleton-block::after {
+  animation: none;
+  display: none;
 }
 
 [data-reduced-motion="reduce"] .telemetry-flow,

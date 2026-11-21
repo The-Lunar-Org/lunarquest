@@ -437,6 +437,21 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   // Defer the expensive 10k-entry filter so keystrokes never block the main thread.
   const deferredQuery = useDeferredValue(searchQuery);
 
+  // Precompute one lowercase haystack per game. The filter used to lowercase the name, id,
+  // category, every alias, and every executable for all 10k entries on every keystroke.
+  const searchIndex = useMemo(() => {
+    const index = new Map<string, string>();
+    for (const game of games) {
+      const key = gameKey(game);
+      if (index.has(key)) continue;
+      const parts: string[] = [game.name, game.id, game.category || ""];
+      if (game.aliases) parts.push(...game.aliases);
+      if (game.executables) parts.push(...game.executables.map((executable) => executable.name));
+      index.set(key, parts.join("\n").toLowerCase());
+    }
+    return index;
+  }, [games]);
+
   const filteredGames = useMemo(() => {
     const query = deferredQuery.toLowerCase().trim();
     const seen = new Set<string>();
@@ -444,13 +459,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       const key = gameKey(game);
       if (seen.has(key)) return false;
 
-      const matchesSearch =
-        !query ||
-        game.name.toLowerCase().includes(query) ||
-        game.id.includes(query) ||
-        (game.category && game.category.toLowerCase().includes(query)) ||
-        (game.aliases && game.aliases.some((alias) => alias.toLowerCase().includes(query))) ||
-        (game.executables && game.executables.some((executable) => executable.name.toLowerCase().includes(query)));
+      const matchesSearch = !query || (searchIndex.get(key) || "").includes(query);
 
       if (!matchesSearch) return false;
 
