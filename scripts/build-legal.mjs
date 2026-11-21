@@ -111,9 +111,9 @@ function renderDocument(doc, index) {
   const sourcePath = path.join(root, doc.file);
   const markdown = fs
     .readFileSync(sourcePath, "utf8")
-    .replace(/✅/g, "Yes")
-    .replace(/❌/g, "No")
-    .replace(/⚠️?/g, "Caution")
+    .replace(/\u2705/g, "Yes")
+    .replace(/\u274C/g, "No")
+    .replace(/\u26A0\uFE0F?/g, "Caution")
     .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "");
 
   const rendered = sanitizeTrustedHtml(
@@ -245,9 +245,9 @@ function markdownToModalHtml(file) {
   const sourcePath = path.join(root, file);
   const markdown = fs
     .readFileSync(sourcePath, "utf8")
-    .replace(/✅/g, "Yes")
-    .replace(/❌/g, "No")
-    .replace(/⚠️?/g, "Caution")
+    .replace(/\u2705/g, "Yes")
+    .replace(/\u274C/g, "No")
+    .replace(/\u26A0\uFE0F?/g, "Caution")
     .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "");
 
   const rendered = rewriteMarkdownLinks(marked.parse(markdown))

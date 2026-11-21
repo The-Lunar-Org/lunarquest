@@ -528,11 +528,11 @@ impl DiscordIpcSession {
                     )
                 })?;
 
-            // Step 1: Opcode 0 handshake, then read Discord's readiness response.
+            // Opcode 0 handshake, then read Discord's readiness response.
             Self::write_packet(&mut stream, OPCODE_HANDSHAKE, &handshake).await?;
             let _response = Self::read_packet(&mut stream).await?;
 
-            // Step 2: Opcode 1 SET_ACTIVITY.
+            // Opcode 1 SET_ACTIVITY.
             Self::write_packet(&mut stream, OPCODE_FRAME, &frame).await?;
             self.stream = Some(stream);
             self.socket_path = Some(socket_path.to_string_lossy().to_string());
@@ -563,11 +563,11 @@ impl DiscordIpcSession {
                 }
             };
 
-            // Step 1: Opcode 0 handshake, then read Discord's readiness response.
+            // Opcode 0 handshake, then read Discord's readiness response.
             Self::write_packet(&mut pipe, OPCODE_HANDSHAKE, &handshake).await?;
             let _response = Self::read_packet(&mut pipe).await?;
 
-            // Step 2: Opcode 1 SET_ACTIVITY.
+            // Opcode 1 SET_ACTIVITY.
             Self::write_packet(&mut pipe, OPCODE_FRAME, &frame).await?;
             self.stream = Some(pipe);
             self.socket_path = Some(socket_path);

@@ -79,9 +79,7 @@ const ssh = (remoteCommand, opts = {}) =>
     opts
   );
 
-// ---------------------------------------------------------------------------
 // 1. Preflight — source tarball must come from a clean HEAD
-// ---------------------------------------------------------------------------
 log("Preflight: verifying repository state");
 const head = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
 const headSubject = execFileSync("git", ["log", "-1", "--pretty=%s"], { cwd: root, encoding: "utf8" }).trim();
@@ -103,9 +101,7 @@ const tarball = path.join(scratch, `lunarquest-${head}.tar.gz`);
 run("git", ["archive", "--format=tar.gz", `--prefix=lunarquest/`, "-o", tarball, "HEAD"]);
 log(`Source archive: ${tarball} (${(fs.statSync(tarball).size / 1024 / 1024).toFixed(1)} MB)`);
 
-// ---------------------------------------------------------------------------
 // 2. Reachability
-// ---------------------------------------------------------------------------
 log(`Probing ${HOST}`);
 const probe = ssh("echo LQ_SSH_OK", { capture: true, allowFailure: true });
 if (probe.status !== 0 || !probe.stdout.includes("LQ_SSH_OK")) {
@@ -129,17 +125,13 @@ const distro = WSL_DISTRO || distros[0];
 assertShellSafe(distro, "WSL distro");
 log(`WSL distro: ${distro}`);
 
-// ---------------------------------------------------------------------------
 // 3. Upload the release source to the Windows host
-// ---------------------------------------------------------------------------
 const remoteTarWin = `${WIN_HOME}/lq-src-${head}.tar.gz`;
 const remoteTarWsl = `${WIN_HOME_WSL}/lq-src-${head}.tar.gz`;
 log(`Uploading source archive to ${HOST}:${remoteTarWin}`);
 run("scp", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=12", tarball, `${HOST}:${remoteTarWin}`]);
 
-// ---------------------------------------------------------------------------
 // 4. Remote build scripts (base64 keeps quoting safe through cmd.exe)
-// ---------------------------------------------------------------------------
 const linuxBuildScript = `#!/usr/bin/env bash
 set -euo pipefail
 export PATH="$HOME/.cargo/bin:$HOME/.local/share/pnpm:$HOME/.npm-global/bin:$PATH"
@@ -204,9 +196,7 @@ const writeRemoteScript = (remotePathWin, remotePathWsl, content) => {
   ssh(`wsl -e bash -lc "printf %s ${b64} | base64 -d > '${remotePathWsl}'"`, { capture: true });
 };
 
-// ---------------------------------------------------------------------------
 // 5. Linux build
-// ---------------------------------------------------------------------------
 log("Running Linux build inside WSL (this compiles the full Tauri app; expect several minutes)");
 writeRemoteScript(`${WIN_HOME}/lq-build-linux.sh`, `${WIN_HOME_WSL}/lq-build-linux.sh`, linuxBuildScript);
 const linuxRun = ssh(
@@ -257,9 +247,7 @@ if (collected.length === 0) die("No Linux artifacts were produced by the remote 
 const bad = collected.filter((entry) => !entry.ok);
 if (bad.length > 0) die(`Artifact magic-byte verification failed: ${bad.map((b) => b.name).join(", ")}`);
 
-// ---------------------------------------------------------------------------
 // 6. Optional native Windows rebuild
-// ---------------------------------------------------------------------------
 let windowsCollected = [];
 if (buildWindows) {
   log("Running native Windows NSIS/MSI build");
@@ -290,9 +278,7 @@ if (buildWindows) {
   }
 }
 
-// ---------------------------------------------------------------------------
 // 7. Report
-// ---------------------------------------------------------------------------
 const all = [...collected, ...windowsCollected];
 console.log("\n[build-remote] Artifacts staged in dist-release/:");
 for (const entry of all) {

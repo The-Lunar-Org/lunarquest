@@ -17,9 +17,7 @@ import {
 } from "lucide-react";
 import type { UpdatePhase, UseUpdaterReturn } from "../hooks/useUpdater";
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -31,9 +29,7 @@ function formatSpeed(bytesPerSec: number): string {
   return formatBytes(bytesPerSec) + "/s";
 }
 
-// ---------------------------------------------------------------------------
 // Sub-components
-// ---------------------------------------------------------------------------
 
 interface ProgressBarProps {
   percent: number;
@@ -79,9 +75,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({ onClick, children, primary 
     </button>
   );
 
-// ---------------------------------------------------------------------------
 // Toast body for each state
-// ---------------------------------------------------------------------------
 
 interface ToastBodyProps extends UseUpdaterReturn {
   state: UpdatePhase;
@@ -232,17 +226,13 @@ const ToastBody: React.FC<ToastBodyProps> = ({
   }
 };
 
-// ---------------------------------------------------------------------------
 // Visibility predicate
-// ---------------------------------------------------------------------------
 
 function isVisible(state: UpdatePhase): boolean {
   return ["available", "downloading", "downloaded", "error"].includes(state.phase);
 }
 
-// ---------------------------------------------------------------------------
 // UpdateToast
-// ---------------------------------------------------------------------------
 
 export type UpdateToastProps = UseUpdaterReturn;
 

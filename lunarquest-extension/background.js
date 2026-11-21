@@ -153,9 +153,7 @@ try {
 // Also probe whenever the service worker itself wakes (throttled inside checkForUpdate).
 checkForUpdate({ allowAutoReload: true });
 
-// ---------------------------------------------------------------------------
 // Completion reporting.
-// ---------------------------------------------------------------------------
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (!message || message.type !== 'lq:completed') return false;
 

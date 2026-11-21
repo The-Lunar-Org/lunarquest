@@ -2,7 +2,7 @@
 
 <img src="public/logo.png" width="120" height="120" alt="LunarQuest Emblem" style="border-radius: 26px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);" />
 
-# 🌙 LunarQuest
+# LunarQuest
 
 **Cross-Platform Discord Quest Companion**  
 *Native Tauri 2 · Rust · React 19 · macOS · Windows · Linux*
@@ -18,19 +18,19 @@
 
 ---
 
-## 📥 Downloads (v1.9.11 Release)
+## Downloads (v1.9.11 Release)
 
 Download verified production binaries from the [LunarQuest downloads page](https://lunarquest.pages.dev/downloads/). The page always lists the latest published (SHA-256 verified) installers and shows an honest in-build state when a newer source version is still being packaged.
 
 | Platform | Download Link | Description |
 |:---|:---|:---|
-| 🍏 **macOS (Installer)** | [**Open downloads**](https://lunarquest.pages.dev/downloads/) | Full GUI Desktop App (`Apple Silicon arm64`) |
-| 🪟 **Windows (Installer)** | [**Open downloads**](https://lunarquest.pages.dev/downloads/) | Full desktop installer (`x64`, MSI also available) |
-| 🐧 **Linux (Package)** | [**Open downloads**](https://lunarquest.pages.dev/downloads/) | Full desktop package (`x64`, RPM also available) |
+| **macOS (Installer)** | [**Open downloads**](https://lunarquest.pages.dev/downloads/) | Full GUI Desktop App (`Apple Silicon arm64`) |
+| **Windows (Installer)** | [**Open downloads**](https://lunarquest.pages.dev/downloads/) | Full desktop installer (`x64`, MSI also available) |
+| **Linux (Package)** | [**Open downloads**](https://lunarquest.pages.dev/downloads/) | Full desktop package (`x64`, RPM also available) |
 
 ---
 
-## 📜 Version History & Non-Skipping SemVer Policy
+## Version History & Non-Skipping SemVer Policy
 
 LunarQuest strictly adheres to **Semantic Versioning (`MAJOR.MINOR.PATCH`) without skipping version increments**:
 
@@ -47,93 +47,93 @@ View the full timeline from origin to current release in [CHANGELOG.md](CHANGELO
 
 ---
 
-> **LunarQuest** is a premium closed-source desktop companion that lets you emulate game presence and complete Discord Quest campaigns on **any platform** — no gaming rig required. Built with a 100% original native Rust backend and a cyber-lunar glassmorphism UI.
+> **LunarQuest** is a closed-source desktop companion for emulating game presence and completing Discord Quest campaigns on any platform. The backend is native Rust; the UI is React.
 
 ---
 
-## ✨ Features
+## Features
 
-| | Feature | Description |
-|---|---|---|
-| 🎮 | **Dual-Engine Emulation** | OS process emulation *and* direct Discord IPC socket — two independent paths to Quest detection |
-| ⏱️ | **Quest Timer** | Live 15-minute progress bar with milestone celebration when the threshold is met |
-| 🗂️ | **25,000+ Game Library** | Powered by `markterence/discord-quest-completer` & Discord detectable library with instant search & disk caching |
-| 🔄 | **Multi-Executable Engine** | Inspect & select any platform binary or launcher target with cross-platform fallback |
-| ➕ | **Custom Game Support** | Add any Discord Application ID and executable with one click |
-| 🔒 | **Zero Credentials** | Never asks for tokens, passwords, or any Discord account access |
-| 📡 | **Zero Telemetry** | Fully local — no analytics, no crash reporting, no external calls except the Discord IPC socket |
-| 🌐 | **Cross-Platform** | Native `.app` bundle construction on macOS, Win32 GUI on Windows, static ELF on Linux |
+| Feature | Description |
+|---|---|
+| **Dual-Engine Emulation** | OS process emulation *and* direct Discord IPC socket — two independent paths to Quest detection |
+| **Quest Timer** | Live 15-minute progress bar with milestone celebration when the threshold is met |
+| **25,000+ Game Library** | Powered by `markterence/discord-quest-completer` & Discord detectable library with instant search & disk caching |
+| **Multi-Executable Engine** | Inspect & select any platform binary or launcher target with cross-platform fallback |
+| **Custom Game Support** | Add any Discord Application ID and executable with one click |
+| **Zero Credentials** | Never asks for tokens, passwords, or any Discord account access |
+| **Zero Telemetry** | Fully local — no analytics, no crash reporting, no external calls except the Discord IPC socket |
+| **Cross-Platform** | Native `.app` bundle construction on macOS, Win32 GUI on Windows, static ELF on Linux |
 
 ---
 
-## 🎯 Supported Quest Games
+## Supported Quest Games
 
 LunarQuest ships with 46+ verified Quest games out of the box, with instant search across all 25,296 detectable games from the `markterence/discord-quest-completer` mirror:
 
 | Game | Win32 Executable | macOS Bundle | Linux ELF |
 |---|---|---|---|
-| Warhammer 40,000: Space Marine 2 | `Warhammer 40000 Space Marine 2.exe` | ✅ | ✅ |
-| Genshin Impact | `genshinimpact.exe` | ✅ | ✅ |
-| Honkai: Star Rail | `StarRail.exe` | ✅ | ✅ |
-| Zenless Zone Zero | `ZenlessZoneZero.exe` | ✅ | ✅ |
-| THE FINALS | `Discovery.exe` | ✅ | ✅ |
-| Lethal Company | `Lethal Company.exe` | ✅ | ✅ |
-| Fortnite | `FortniteClient-Win64-Shipping.exe` | ✅ | ✅ |
-| VALORANT | `VALORANT-Win64-Shipping.exe` | ✅ | ✅ |
-| Apex Legends | `r5apex.exe` | ✅ | ✅ |
-| Overwatch 2 | `Overwatch.exe` | ✅ | ✅ |
-| League of Legends | `League of Legends.exe` | ✅ | ✅ |
-| Dead by Daylight | `DeadByDaylight-Win64-Shipping.exe` | ✅ | ✅ |
-| HELLDIVERS 2 | `helldivers2.exe` | ✅ | ✅ |
-| Minecraft | `Minecraft.exe` | ✅ | ✅ |
-| Grand Theft Auto V / GTA Online | `GTA5.exe` | ✅ | ✅ |
-| The Sims 4 | `TS4_x64.exe` | ✅ | ✅ |
-| Destiny 2 | `destiny2.exe` | ✅ | ✅ |
-| World of Warcraft | `_retail_/wow.exe` | ✅ | ✅ |
-| Marvel Rivals | `Marvel-Win64-Shipping.exe` | ✅ | ✅ |
-| Wuthering Waves | `Client-Win64-Shipping.exe` | ✅ | ✅ |
-| Once Human | `ONCE_HUMAN.exe` | ✅ | ✅ |
-| Monster Hunter: World | `MonsterHunterWorld.exe` | ✅ | ✅ |
-| Call of Duty: Warzone | `cod.exe` | ✅ | ✅ |
-| Counter-Strike 2 | `cs2.exe` | ✅ | ✅ |
-| Rainbow Six Siege | `RainbowSix.exe` | ✅ | ✅ |
-| Rocket League | `RocketLeague.exe` | ✅ | ✅ |
-| Cyberpunk 2077 | `Cyberpunk2077.exe` | ✅ | ✅ |
-| Baldur's Gate 3 | `bg3.exe` | ✅ | ✅ |
-| Diablo IV | `Diablo IV.exe` | ✅ | ✅ |
-| Path of Exile | `PathOfExile_x64.exe` | ✅ | ✅ |
-| Roblox | `RobloxPlayerBeta.exe` | ✅ | ✅ |
-| Palworld | `Palworld-Win64-Shipping.exe` | ✅ | ✅ |
-| Black Myth: Wukong | `b1-Win64-Shipping.exe` | ✅ | ✅ |
-| Warframe | `Warframe.x64.exe` | ✅ | ✅ |
-| THRONE AND LIBERTY | `TL.exe` | ✅ | ✅ |
-| PUBG: BATTLEGROUNDS | `TslGame.exe` | ✅ | ✅ |
-| Teamfight Tactics | `League of Legends.exe` | ✅ | ✅ |
-| Escape from Tarkov | `EscapeFromTarkov.exe` | ✅ | ✅ |
-| ELDEN RING | `eldenring.exe` | ✅ | ✅ |
-| EA SPORTS FC 24 / 25 | `FC24.exe` / `FC25.exe` | ✅ | ✅ |
-| *+ 25,250 more detectable games* | *Auto-configured* | ✅ | ✅ |
+| Warhammer 40,000: Space Marine 2 | `Warhammer 40000 Space Marine 2.exe` | Yes | Yes |
+| Genshin Impact | `genshinimpact.exe` | Yes | Yes |
+| Honkai: Star Rail | `StarRail.exe` | Yes | Yes |
+| Zenless Zone Zero | `ZenlessZoneZero.exe` | Yes | Yes |
+| THE FINALS | `Discovery.exe` | Yes | Yes |
+| Lethal Company | `Lethal Company.exe` | Yes | Yes |
+| Fortnite | `FortniteClient-Win64-Shipping.exe` | Yes | Yes |
+| VALORANT | `VALORANT-Win64-Shipping.exe` | Yes | Yes |
+| Apex Legends | `r5apex.exe` | Yes | Yes |
+| Overwatch 2 | `Overwatch.exe` | Yes | Yes |
+| League of Legends | `League of Legends.exe` | Yes | Yes |
+| Dead by Daylight | `DeadByDaylight-Win64-Shipping.exe` | Yes | Yes |
+| HELLDIVERS 2 | `helldivers2.exe` | Yes | Yes |
+| Minecraft | `Minecraft.exe` | Yes | Yes |
+| Grand Theft Auto V / GTA Online | `GTA5.exe` | Yes | Yes |
+| The Sims 4 | `TS4_x64.exe` | Yes | Yes |
+| Destiny 2 | `destiny2.exe` | Yes | Yes |
+| World of Warcraft | `_retail_/wow.exe` | Yes | Yes |
+| Marvel Rivals | `Marvel-Win64-Shipping.exe` | Yes | Yes |
+| Wuthering Waves | `Client-Win64-Shipping.exe` | Yes | Yes |
+| Once Human | `ONCE_HUMAN.exe` | Yes | Yes |
+| Monster Hunter: World | `MonsterHunterWorld.exe` | Yes | Yes |
+| Call of Duty: Warzone | `cod.exe` | Yes | Yes |
+| Counter-Strike 2 | `cs2.exe` | Yes | Yes |
+| Rainbow Six Siege | `RainbowSix.exe` | Yes | Yes |
+| Rocket League | `RocketLeague.exe` | Yes | Yes |
+| Cyberpunk 2077 | `Cyberpunk2077.exe` | Yes | Yes |
+| Baldur's Gate 3 | `bg3.exe` | Yes | Yes |
+| Diablo IV | `Diablo IV.exe` | Yes | Yes |
+| Path of Exile | `PathOfExile_x64.exe` | Yes | Yes |
+| Roblox | `RobloxPlayerBeta.exe` | Yes | Yes |
+| Palworld | `Palworld-Win64-Shipping.exe` | Yes | Yes |
+| Black Myth: Wukong | `b1-Win64-Shipping.exe` | Yes | Yes |
+| Warframe | `Warframe.x64.exe` | Yes | Yes |
+| THRONE AND LIBERTY | `TL.exe` | Yes | Yes |
+| PUBG: BATTLEGROUNDS | `TslGame.exe` | Yes | Yes |
+| Teamfight Tactics | `League of Legends.exe` | Yes | Yes |
+| Escape from Tarkov | `EscapeFromTarkov.exe` | Yes | Yes |
+| ELDEN RING | `eldenring.exe` | Yes | Yes |
+| EA SPORTS FC 24 / 25 | `FC24.exe` / `FC25.exe` | Yes | Yes |
+| *+ 25,250 more detectable games* | *Auto-configured* | Yes | Yes |
 
 ---
 
-## 📥 Download
+## Download
 
 > **Source code is not publicly available.** Pre-compiled binaries and SHA-256 checksums are distributed through the [verified downloads page](https://lunarquest.pages.dev/downloads/). Tagged builds also publish full platform installers through GitHub Releases.
 
 | Platform | File | Notes |
 |---|---|---|
-| **macOS** (Apple Silicon) | `LunarQuest_1.7.3_aarch64.dmg` | Drag-and-drop installer, macOS 11.0+ |
-| **Windows** (x64) | `LunarQuest_1.7.3_x64-setup.exe` | NSIS desktop installer |
-| **Windows** (x64 MSI) | `LunarQuest_1.7.3_x64_en-US.msi` | Managed deployment package |
-| **Linux** (x64 DEB) | `LunarQuest_1.7.3_amd64.deb` | Debian / Ubuntu desktop package |
-| **Linux** (x64 RPM) | `LunarQuest-1.7.3-1.x86_64.rpm` | Fedora / RPM desktop package |
+| **macOS** (Apple Silicon) | `LunarQuest_1.9.11_aarch64.dmg` | Drag-and-drop installer, macOS 11.0+ |
+| **Windows** (x64) | `LunarQuest_1.9.11_x64-setup.exe` | NSIS desktop installer |
+| **Windows** (x64 MSI) | `LunarQuest_1.9.11_x64_en-US.msi` | Managed deployment package |
+| **Linux** (x64 DEB) | `LunarQuest_1.9.11_amd64.deb` | Debian / Ubuntu desktop package |
+| **Linux** (x64 RPM) | `LunarQuest-1.9.11-1.x86_64.rpm` | Fedora / RPM desktop package |
 | **Runner (macOS)** | `lunarquest-runner-darwin` | Standalone CLI runner binary |
 | **Runner (Windows)** | `lunarquest-runner.exe` | Standalone CLI runner binary |
 | **Runner (Linux)** | `lunarquest-runner-linux` | Static Musl, no deps |
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 LunarQuest
@@ -156,21 +156,21 @@ LunarQuest
 
 ---
 
-## 🔒 Privacy
+## Privacy
 
 LunarQuest is built with a **zero-surveillance guarantee**:
 
-- ❌ No Discord tokens or credentials ever read, captured, or stored
-- ❌ No tracking cookies, analytics SDKs, or background telemetry by default
-- ❌ No background services or auto-updates phoning home
-- ✅ All IPC activity stays 100% on your local machine
-- ✅ Runs entirely offline by default (Community Leaderboard participation is strictly opt-in under GDPR Art. 6(1)(a))
+- No Discord tokens or credentials ever read, captured, or stored
+- No tracking cookies, analytics SDKs, or background telemetry by default
+- No background services or auto-updates phoning home
+- All IPC activity stays 100% on your local machine
+- Runs entirely offline by default (Community Leaderboard participation is strictly opt-in under GDPR Art. 6(1)(a))
 
 Full policy: [PRIVACY_POLICY.md](docs/legal/PRIVACY_POLICY.md) | [Data Collection Charter](docs/legal/LEGAL_DATA_COLLECTION_CHARTER.md)
 
 ---
 
-## ⚖️ Legal & Artwork Attribution
+## Legal & Artwork Attribution
 
 - [Terms of Service](docs/legal/TERMS_OF_SERVICE.md)
 - [Privacy Policy](docs/legal/PRIVACY_POLICY.md)
@@ -183,10 +183,10 @@ Full policy: [PRIVACY_POLICY.md](docs/legal/PRIVACY_POLICY.md) | [Data Collectio
 
 ---
 
-## 📬 Contact & Support
+## Contact & Support
 
 For licensing inquiries, bug reports, and support:  
-📧 **Email:** [contact.theraj01@gmail.com](mailto:contact.theraj01@gmail.com)
+ **Email:** [contact.theraj01@gmail.com](mailto:contact.theraj01@gmail.com)
 
 ---
 

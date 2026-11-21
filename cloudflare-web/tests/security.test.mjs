@@ -558,7 +558,8 @@ test("browser extension is least-privilege and never touches credentials", () =>
   const manifest = JSON.parse(fs.readFileSync(path.join(extensionDir, "manifest.json"), "utf8"));
 
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions, ["storage"]);
+  // `alarms` schedules the local version check; it grants no host or data access.
+  assert.deepEqual(manifest.permissions, ["storage", "alarms"]);
   // The video completer may reach only the local loopback bridge; no wildcard or public host.
   assert.deepEqual(manifest.host_permissions, ["http://127.0.0.1/*"]);
   assert.equal(manifest.web_accessible_resources, undefined);

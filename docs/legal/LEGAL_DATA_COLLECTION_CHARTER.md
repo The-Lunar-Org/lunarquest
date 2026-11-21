@@ -1,4 +1,4 @@
-# 🛡️ LUNARQUEST: SAFE DATA COLLECTION & LEGAL TRANSPARENCY CHARTER
+#  LUNARQUEST: SAFE DATA COLLECTION & LEGAL TRANSPARENCY CHARTER
 
 **Published by Project Lunar**  
 **Last Revised:** November 21, 2026  
@@ -25,26 +25,26 @@ This Charter establishes the strict legal, architectural, and data privacy bound
 
 | Data Category | Classification | Safe to Collect? | Explanation & Safeguard |
 |:---|:---|:---:|:---|
-| **Public Pseudonym** (e.g. `AstroRunner#4021`) | Voluntary Identifier | ✅ **SAFE** | User-chosen alias. No real names. Does not reveal real-world identity. |
-| **Operating System** (e.g. `macOS arm64`, `Windows x64`) | Aggregate Metadata | ✅ **SAFE** | Standard high-level OS identifier to verify cross-platform runner stability. |
-| **Quest Name & Game Title** (e.g. `Delta Force`) | Gameplay Activity | ✅ **SAFE** | Public Discord promotional campaign name. Contains zero private data. |
-| **Emulated Duration** (e.g. `15 min`) | Performance Metric | ✅ **SAFE** | Standard timer elapsed to prove quest milestone completion. |
-| **Estimated Rewards** (e.g. `700 Orbs`) | Public Game Metric | ✅ **SAFE** | Publicly known reward value set by Discord. |
-| **Client Version** (e.g. `1.8.4`) | Build Metadata | ✅ **SAFE** | Used only to verify runner compatibility; contains no personal data. |
-| **Device Identifier** (random UUID) | Erasure Key | ✅ **SAFE** | Stored only as a one-way salted hash so you can erase your own record without an account. |
-| **Erasure Token** (random UUID) | Erasure Proof | ✅ **SAFE** | Client-generated. Stored only as a one-way salted hash and never displayed publicly; proves ownership for erasure and access requests. |
-| **Salted Device Integrity Hash** (SHA-256) | Anti-Abuse Identifier | ✅ **SAFE** | Non-reversible salted hash of the random device identifier. Used only for erasure authentication, rate-limiting, and ban enforcement; it cannot be reversed to the raw device identifier. |
-| **Salted Rate-Limit Hash** (SHA-256, daily-rotating salt) | Ephemeral Anti-Abuse Identifier | ✅ **SAFE** | Non-reversible, daily-rotating hash of the network address derived at the Cloudflare edge. Used exclusively for rate-limiting and DDoS mitigation. Rotates every UTC day — cannot be linked across days or reversed to a plaintext IP. Never written to D1 or KV as plaintext. |
-| **Persistent Network Ban Hash** (SHA-256, `net:<ip>:<pepper>`) | Permanent Anti-Abuse Identifier | ✅ **SAFE** | Non-reversible, pepper-only hash using the prefix `net:` to namespace it from rate-limit keys. Used exclusively for persistent network-level ban enforcement so bans survive midnight UTC rotation. The pepper (`HASH_PEPPER` Cloudflare secret) is never exposed. Plaintext IP addresses are never written to D1 or KV. |
-| **Automated Risk Score** (0–100) | Moderation Metric | ✅ **SAFE** | Derived from plausibility checks (orb bounds, quest duration, timestamp velocity, duplicates). Used to detect synthetic score inflation; contains no content, handle, or identity. |
-| **Discord Auth Token / Session Cookies** | Account Credential | 🛑 **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Immediate violation of privacy laws. |
-| **Passwords, Emails, Phone Numbers** | Sensitive PII | 🛑 **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Zero personal identification requested. |
-| **Direct Messages & Chat Histories** | Private Communications | 🛑 **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Intra-device socket never reads messages. |
-| **Local File Paths & Disk Contents** | Private Filesystem | 🛑 **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** LunarQuest stays within sandboxed workspace. |
-| **Persistent Plaintext IP Addresses** | Network Identifier | 🛑 **STRICTLY FORBIDDEN** | Never written to D1. Rate-limit keys use a salted SHA-256 hash that rotates daily (`anonymizeIp`). |
-| **Discord Snowflake IDs** | Account Identifier | 🛑 **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Not accepted in any leaderboard payload and not stored. |
-| **LARP Studio Presets & Simulated Ranks** | Local Roleplay Data | 🛑 **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Custom status, match progression, and simulated rank badges stay 100% on your local machine. |
-| **Riot Client Lockfile / Local Match Data** | Local IPC Data | 🛑 **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Queried only via localhost (`127.0.0.1`) loopback; never sent to the leaderboard or any external server. |
+| **Public Pseudonym** (e.g. `AstroRunner#4021`) | Voluntary Identifier | **SAFE** | User-chosen alias. No real names. Does not reveal real-world identity. |
+| **Operating System** (e.g. `macOS arm64`, `Windows x64`) | Aggregate Metadata | **SAFE** | Standard high-level OS identifier to verify cross-platform runner stability. |
+| **Quest Name & Game Title** (e.g. `Delta Force`) | Gameplay Activity | **SAFE** | Public Discord promotional campaign name. Contains zero private data. |
+| **Emulated Duration** (e.g. `15 min`) | Performance Metric | **SAFE** | Standard timer elapsed to prove quest milestone completion. |
+| **Estimated Rewards** (e.g. `700 Orbs`) | Public Game Metric | **SAFE** | Publicly known reward value set by Discord. |
+| **Client Version** (e.g. `1.8.4`) | Build Metadata | **SAFE** | Used only to verify runner compatibility; contains no personal data. |
+| **Device Identifier** (random UUID) | Erasure Key | **SAFE** | Stored only as a one-way salted hash so you can erase your own record without an account. |
+| **Erasure Token** (random UUID) | Erasure Proof | **SAFE** | Client-generated. Stored only as a one-way salted hash and never displayed publicly; proves ownership for erasure and access requests. |
+| **Salted Device Integrity Hash** (SHA-256) | Anti-Abuse Identifier | **SAFE** | Non-reversible salted hash of the random device identifier. Used only for erasure authentication, rate-limiting, and ban enforcement; it cannot be reversed to the raw device identifier. |
+| **Salted Rate-Limit Hash** (SHA-256, daily-rotating salt) | Ephemeral Anti-Abuse Identifier | **SAFE** | Non-reversible, daily-rotating hash of the network address derived at the Cloudflare edge. Used exclusively for rate-limiting and DDoS mitigation. Rotates every UTC day — cannot be linked across days or reversed to a plaintext IP. Never written to D1 or KV as plaintext. |
+| **Persistent Network Ban Hash** (SHA-256, `net:<ip>:<pepper>`) | Permanent Anti-Abuse Identifier | **SAFE** | Non-reversible, pepper-only hash using the prefix `net:` to namespace it from rate-limit keys. Used exclusively for persistent network-level ban enforcement so bans survive midnight UTC rotation. The pepper (`HASH_PEPPER` Cloudflare secret) is never exposed. Plaintext IP addresses are never written to D1 or KV. |
+| **Automated Risk Score** (0–100) | Moderation Metric | **SAFE** | Derived from plausibility checks (orb bounds, quest duration, timestamp velocity, duplicates). Used to detect synthetic score inflation; contains no content, handle, or identity. |
+| **Discord Auth Token / Session Cookies** | Account Credential |  **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Immediate violation of privacy laws. |
+| **Passwords, Emails, Phone Numbers** | Sensitive PII |  **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Zero personal identification requested. |
+| **Direct Messages & Chat Histories** | Private Communications |  **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Intra-device socket never reads messages. |
+| **Local File Paths & Disk Contents** | Private Filesystem |  **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** LunarQuest stays within sandboxed workspace. |
+| **Persistent Plaintext IP Addresses** | Network Identifier |  **STRICTLY FORBIDDEN** | Never written to D1. Rate-limit keys use a salted SHA-256 hash that rotates daily (`anonymizeIp`). |
+| **Discord Snowflake IDs** | Account Identifier |  **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Not accepted in any leaderboard payload and not stored. |
+| **LARP Studio Presets & Simulated Ranks** | Local Roleplay Data |  **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Custom status, match progression, and simulated rank badges stay 100% on your local machine. |
+| **Riot Client Lockfile / Local Match Data** | Local IPC Data |  **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Queried only via localhost (`127.0.0.1`) loopback; never sent to the leaderboard or any external server. |
 
 ---
 

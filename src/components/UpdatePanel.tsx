@@ -20,9 +20,7 @@ import {
 import type { UseUpdaterReturn } from "../hooks/useUpdater";
 import { Button } from "./ui/Button";
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -35,9 +33,7 @@ function formatTimestamp(date: Date | null): string {
   return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }
 
-// ---------------------------------------------------------------------------
 // Progress bar (1px hairline, monochrome)
-// ---------------------------------------------------------------------------
 
 interface PanelProgressBarProps {
   percent: number;
@@ -59,9 +55,7 @@ const PanelProgressBar: React.FC<PanelProgressBarProps> = ({ percent }) => (
   </div>
 );
 
-// ---------------------------------------------------------------------------
 // UpdatePanel
-// ---------------------------------------------------------------------------
 
 export interface UpdatePanelProps extends UseUpdaterReturn {
   currentVersion: string;

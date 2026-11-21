@@ -19,9 +19,7 @@
 
   const TOAST_ID = 'lunarquest-pill';
 
-  // ---------------------------------------------------------------------------
   // Config relayed from the isolated-world bridge (chrome.storage → MessagePort).
-  // ---------------------------------------------------------------------------
   const config = {
     autoAdvance: true,
     autoClaim: false,
@@ -62,9 +60,7 @@
 
   const isTopFrame = window === window.top;
 
-  // ---------------------------------------------------------------------------
   // Layer 1 — spoof visibility/focus signals.
-  // ---------------------------------------------------------------------------
   // Preserve native-looking Function.prototype.toString for our wrappers so page scripts cannot
   // fingerprint the extension by inspecting `fn.toString()`.
   const nativeToString = Function.prototype.toString;
@@ -163,9 +159,7 @@
   window.addEventListener('blur', swallowWindowBlur, true);
   window.addEventListener('focusout', swallowWindowBlur, true);
 
-  // ---------------------------------------------------------------------------
   // Layer 2 — spoof IntersectionObserver.isIntersecting (proper subclass).
-  // ---------------------------------------------------------------------------
   try {
     const Orig = window.IntersectionObserver;
     if (typeof Orig === 'function') {
@@ -196,9 +190,7 @@
     }
   } catch (_) {}
 
-  // ---------------------------------------------------------------------------
   // Layer 3 — respect intentional user pauses.
-  // ---------------------------------------------------------------------------
   let lastUserPauseAt = 0;
   document.addEventListener(
     'click',
@@ -215,9 +207,7 @@
     true
   );
 
-  // ---------------------------------------------------------------------------
   // Sequencer state.
-  // ---------------------------------------------------------------------------
   let currentVideo = null;
   let currentComplete = false;
   let pendingAdvance = false;
@@ -278,9 +268,7 @@
     }
   }
 
-  // ---------------------------------------------------------------------------
   // hCaptcha / Congratulations guard — pause the sequencer when these appear.
-  // ---------------------------------------------------------------------------
   // Cheap DOM probes run every scan; the innerText scan forces a synchronous layout on Discord's
   // heavy DOM, so it runs at most once every ~3 scans.
   let textScanTick = 0;
@@ -403,10 +391,8 @@
     return 'Video quest ' + Math.round((video && video.duration) || 0);
   }
 
-  // ---------------------------------------------------------------------------
   // findNextWatchButton — matches Watch 30s+, Watch Video, Watch, Resume, etc.
   // Explicitly SKIPS cards that already show Claim Reward / View Reward / claimed.
-  // ---------------------------------------------------------------------------
   function findNextWatchButton() {
     return findClickable((node) => {
       const text = (node.textContent || '').trim();
@@ -494,9 +480,7 @@
     dispatchEscape(document.querySelector('[role="dialog"]') || document);
   }
 
-  // ---------------------------------------------------------------------------
   // Completion handling.
-  // ---------------------------------------------------------------------------
   function markFinished(video) {
     if (currentComplete) return;
     currentComplete = true;
@@ -568,9 +552,7 @@
     }, 500);
   }
 
-  // ---------------------------------------------------------------------------
   // Layer 4 — event-driven scan.
-  // ---------------------------------------------------------------------------
   function bindVideo(video) {
     if (!video || video.__lqBound) return;
     try {
@@ -692,9 +674,7 @@
   // Low-frequency safety net for currentTime completion and late-rendered buttons.
   setInterval(scan, 1500);
 
-  // ---------------------------------------------------------------------------
   // Layer 5 — minimal monochrome toast.
-  // ---------------------------------------------------------------------------
   function toast(title, subtitle) {
     if (window.self !== window.top || !document.body) return;
     const existing = document.getElementById(TOAST_ID);

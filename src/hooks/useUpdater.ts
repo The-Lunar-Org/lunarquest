@@ -15,9 +15,7 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { isTauriRuntime } from "../platform/detect";
 import { CURRENT_VERSION } from "../data/changelog";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export type UpdatePhase =
   | { phase: "idle" }
@@ -41,16 +39,12 @@ export interface UseUpdaterReturn {
   setDevState: (phase: UpdatePhase) => void;
 }
 
-// ---------------------------------------------------------------------------
 // Constants
-// ---------------------------------------------------------------------------
 
 const STARTUP_DELAY_MS = 5_000;
 const PERIODIC_INTERVAL_MS = 4 * 60 * 60 * 1_000; // 4 hours
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 /** Parse "vX.Y.Z(-prerelease)" into [major, minor, patch]. Returns null on garbage. */
 function parseSemver(version: string): [number, number, number] | null {
@@ -84,14 +78,12 @@ function isSemverAtLeast(a: string, b: string): boolean {
   return true;
 }
 
-// ---------------------------------------------------------------------------
 // Update-attempt persistence (anti-loop safeguard)
 //
 // When the updater finishes staging an install we record the target version.
 // If the app relaunches and the running binary is STILL older than that target,
 // the installer wrote to a different path or the payload was stale — prompting
 // again would loop forever, so we surface a diagnostic instead.
-// ---------------------------------------------------------------------------
 
 const ATTEMPT_STORAGE_KEY = "lunarquest:update-attempt";
 
@@ -164,9 +156,7 @@ function formatError(err: unknown): string {
   return "Unable to complete update check. Check network connectivity or download directly.";
 }
 
-// ---------------------------------------------------------------------------
 // Hook
-// ---------------------------------------------------------------------------
 
 export function useUpdater(): UseUpdaterReturn {
   const [state, setState] = useState<UpdatePhase>({ phase: "idle" });
@@ -175,9 +165,7 @@ export function useUpdater(): UseUpdaterReturn {
   const downloadingRef = useRef(false);
   const isDev = !isPackaged();
 
-  // -------------------------------------------------------------------------
   // checkForUpdates
-  // -------------------------------------------------------------------------
   const checkForUpdates = useCallback(async (): Promise<void> => {
     if (!isPackaged()) {
       setState({ phase: "checking" });
@@ -243,9 +231,7 @@ export function useUpdater(): UseUpdaterReturn {
     }
   }, []);
 
-  // -------------------------------------------------------------------------
   // downloadAndInstall
-  // -------------------------------------------------------------------------
   const downloadAndInstall = useCallback(async (): Promise<void> => {
     // In dev mode, simulate realistic download ticks if triggered
     if (!isPackaged() && !pendingUpdate.current) {
@@ -346,9 +332,7 @@ export function useUpdater(): UseUpdaterReturn {
     }
   }, []);
 
-  // -------------------------------------------------------------------------
   // relaunchApp
-  // -------------------------------------------------------------------------
   const relaunchApp = useCallback(async (): Promise<void> => {
     if (!isPackaged()) {
       setState({ phase: "idle" });
@@ -370,9 +354,7 @@ export function useUpdater(): UseUpdaterReturn {
     await checkForUpdates();
   }, [checkForUpdates]);
 
-  // -------------------------------------------------------------------------
   // dismissError / dismissUpdate
-  // -------------------------------------------------------------------------
   const dismissError = useCallback(() => {
     setState({ phase: "idle" });
   }, []);
@@ -381,16 +363,12 @@ export function useUpdater(): UseUpdaterReturn {
     setState({ phase: "idle" });
   }, []);
 
-  // -------------------------------------------------------------------------
   // Dev state override
-  // -------------------------------------------------------------------------
   const setDevState = useCallback((phase: UpdatePhase) => {
     setState(phase);
   }, []);
 
-  // -------------------------------------------------------------------------
   // Startup auto-check (5s delay) + periodic 4-hour check
-  // -------------------------------------------------------------------------
   useEffect(() => {
     if (!isPackaged()) return;
 
