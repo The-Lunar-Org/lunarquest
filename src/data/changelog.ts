@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.9.9";
+export const CURRENT_VERSION = "1.9.11";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.9.11",
+    title: "Leaderboard Identity Recovery & Clean Slate",
+    date: "November 22, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "The public board is reset to a clean slate and identity now survives reinstalls through a local recovery key that rebinds an existing handle and quest history to a new device.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Removed all test profiles, events, telemetry, moderation records, and bans from the production leaderboard.",
+      },
+      {
+        type: "feat",
+        description:
+          "Privacy panel now shows a copyable recovery key and a recover-existing-profile form for reinstalls or new devices.",
+      },
+      {
+        type: "security",
+        description:
+          "Recovery requires the original handle plus the old recovery key, rotates the erasure proof, preserves history, and refuses devices that already have quest events.",
+      },
+      {
+        type: "arch",
+        description:
+          "New v2 identity recovery endpoint rebinds device and erasure hashes, mirrors the legacy ledger, and records an audit entry.",
+      },
+    ],
+  },
   {
     version: "1.9.9",
     title: "Leaderboard v2 Admin and Telemetry Parity",
     date: "November 22, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Every leaderboard surface now uses the v2 ledger: desktop telemetry writes directly to v2, legacy clients mirror into v2, and Mission Control reads and mutates canonical profiles, events, stats, bans, and audit data.",
     highlights: [

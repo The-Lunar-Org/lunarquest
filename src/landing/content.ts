@@ -312,6 +312,18 @@ export interface ChangelogPreviewEntry {
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
   {
+    version: "1.9.11",
+    title: "Leaderboard Identity Recovery & Clean Slate",
+    date: "November 22, 2026",
+    summary:
+      "A clean public board plus a local recovery key that restores an existing handle and quest history after a reinstall.",
+    highlights: [
+      { type: "fix", description: "All test leaderboard profiles, events, telemetry, and bans removed." },
+      { type: "feat", description: "Copyable recovery key and recover-existing-profile form in Privacy." },
+      { type: "security", description: "Recovery requires the old handle and key, rotates the erasure proof, and preserves history." },
+    ],
+  },
+  {
     version: "1.9.9",
     title: "Leaderboard v2 Admin and Telemetry Parity",
     date: "November 22, 2026",

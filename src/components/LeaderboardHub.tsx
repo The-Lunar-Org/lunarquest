@@ -3,7 +3,11 @@ import { invoke } from "@tauri-apps/api/core";
 import {
   ChevronDown,
   ChevronUp,
+  Copy,
+  Eye,
+  EyeOff,
   Globe2,
+  KeyRound,
   HardDrive,
   Lock,
   RefreshCw,
@@ -18,6 +22,7 @@ import {
   getLeaderboardEvents,
   getLeaderboardPage,
   getLeaderboardStats,
+  recoverLeaderboardIdentity,
   sendLeaderboardConsent,
   updateLeaderboardHandle,
   type LeaderboardEvent,
@@ -28,6 +33,7 @@ import {
   type LeaderboardWindow,
 } from "../lib/leaderboardApi";
 import {
+  getErasureToken,
   getMachineUsername,
   isLeaderboardOptedIn,
   setLeaderboardOptIn,
@@ -89,6 +95,13 @@ export const LeaderboardHub: React.FC = () => {
   const [handleError, setHandleError] = useState<string | null>(null);
   const [handleStatus, setHandleStatus] = useState<"idle" | "checking" | "saving" | "saved">("idle");
   const [optInBusy, setOptInBusy] = useState(false);
+  const [recoveryHandle, setRecoveryHandle] = useState(handle);
+  const [recoveryKey, setRecoveryKey] = useState("");
+  const [showRecoveryKey, setShowRecoveryKey] = useState(false);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryMessage, setRecoveryMessage] = useState<string | null>(null);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const recoveryKeyValue = useMemo(() => getErasureToken(), []);
 
   const loadCommunity = useCallback(
     async (options: { reset?: boolean; cursor?: string | null } = {}) => {
@@ -202,6 +215,44 @@ export const LeaderboardHub: React.FC = () => {
       }
     } finally {
       setOptInBusy(false);
+    }
+  };
+
+  const recoverProfile = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setRecoveryBusy(true);
+    setRecoveryError(null);
+    setRecoveryMessage(null);
+    try {
+      const result = await recoverLeaderboardIdentity({
+        handle: recoveryHandle || handle,
+        recoveryToken: recoveryKey,
+      });
+      if (!result.success) {
+        setRecoveryError(result.error || "Profile recovery failed.");
+        return;
+      }
+      const recovered = result.username || recoveryHandle || handle;
+      setHandle(recovered);
+      setRecoveryHandle(recovered);
+      setMachineUsername(recovered);
+      setRecoveryMessage(`Recovered @${recovered}. Opt in to publish future sessions.`);
+      void loadCommunity({ reset: true });
+    } catch (error) {
+      setRecoveryError(error instanceof Error ? error.message : "Profile recovery failed.");
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
+
+  const recovHandleInvalid = (recoveryHandle || handle).trim().length < 3;
+
+  const copyRecoveryKey = async () => {
+    try {
+      await navigator.clipboard.writeText(recoveryKeyValue);
+      setRecoveryMessage("Recovery key copied. Store it somewhere safe.");
+    } catch {
+      setRecoveryError("Clipboard access was denied. Reveal the key and copy it manually.");
     }
   };
 
@@ -341,6 +392,71 @@ export const LeaderboardHub: React.FC = () => {
                 }}
               />
             </div>
+          </div>
+
+          <div className="mt-3 grid gap-3 border-t border-[var(--border-subtle)] pt-3 md:grid-cols-2">
+            <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+              <div className="flex items-center gap-1.5">
+                <KeyRound className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                <span className="text-[10.5px] font-medium text-[var(--text-primary)]">Recovery key</span>
+              </div>
+              <p className="mt-1 text-[9.5px] leading-4 text-[var(--text-tertiary)]">
+                Keep this key somewhere safe. It is the only way to move an existing handle and quest history to a
+                reinstalled device.
+              </p>
+              <div className="mt-2 flex gap-1.5">
+                <Input
+                  readOnly
+                  value={showRecoveryKey ? recoveryKeyValue : "••••••••-••••-••••-••••-••••••••••••"}
+                  className="font-mono text-[9px]"
+                  aria-label="Leaderboard recovery key"
+                />
+                <Button
+                  compact
+                  variant="ghost"
+                  icon={showRecoveryKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  onClick={() => setShowRecoveryKey((value) => !value)}
+                >
+                  {showRecoveryKey ? "Hide" : "Reveal"}
+                </Button>
+                <Button compact variant="secondary" icon={<Copy className="h-3.5 w-3.5" />} onClick={() => void copyRecoveryKey()}>
+                  Copy
+                </Button>
+              </div>
+            </div>
+
+            <form
+              onSubmit={recoverProfile}
+              className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3"
+            >
+              <div className="text-[10.5px] font-medium text-[var(--text-primary)]">Reinstalled or moved device?</div>
+              <p className="mt-1 text-[9.5px] leading-4 text-[var(--text-tertiary)]">
+                Rebind your existing handle and quest history with the recovery key from the old install.
+              </p>
+              <div className="mt-2 space-y-1.5">
+                <Input
+                  value={recoveryHandle}
+                  onChange={(event) => setRecoveryHandle(event.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))}
+                  maxLength={24}
+                  placeholder="old handle"
+                  className="font-mono text-[10px]"
+                />
+                <div className="flex gap-1.5">
+                  <Input
+                    value={recoveryKey}
+                    onChange={(event) => setRecoveryKey(event.target.value.trim())}
+                    placeholder="old recovery key"
+                    className="font-mono text-[10px]"
+                    type="password"
+                  />
+                  <Button type="submit" compact disabled={recoveryBusy || !recoveryKey.trim() || recovHandleInvalid}>
+                    {recoveryBusy ? "Recovering" : "Recover"}
+                  </Button>
+                </div>
+              </div>
+              {recoveryError && <p className="mt-1.5 font-mono text-[9px] text-[var(--danger)]">{recoveryError}</p>}
+              {recoveryMessage && <p className="mt-1.5 font-mono text-[9px] text-[var(--success)]">{recoveryMessage}</p>}
+            </form>
           </div>
         </div>
       )}

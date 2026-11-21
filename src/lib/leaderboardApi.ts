@@ -315,3 +315,19 @@ export async function eraseLeaderboardV2() {
 }
 
 export { LEADERBOARD_API_ORIGIN };
+
+export async function recoverLeaderboardIdentity(payload: {
+  handle: string;
+  recoveryToken: string;
+}): Promise<{ success: boolean; username?: string; userId?: string; error?: string }> {
+  return request(`/api/v2/identity/recover`, {
+    method: "POST",
+    body: {
+      deviceId: getDeviceId(),
+      erasureToken: getErasureToken(),
+      recoveryToken: payload.recoveryToken.trim(),
+      handle: payload.handle.trim().toLowerCase(),
+    },
+    timeoutMs: 8000,
+  });
+}

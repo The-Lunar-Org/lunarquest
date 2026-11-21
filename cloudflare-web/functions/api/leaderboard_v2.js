@@ -720,6 +720,92 @@ async function identity(db, request, env, origin, url) {
   return json({ success: true, username: candidate }, 200, origin);
 }
 
+async function recoverIdentity(db, request, env, origin) {
+  const ipHash = await hashClientIp(request, env);
+  if (!(await checkRateLimit(db, ipHash, "v2_recover", 1, 5, 3600))) {
+    return json({ success: false, error: "Too many recovery attempts. Try again later." }, 429, origin);
+  }
+  const payload = await readJson(request, 4096);
+  if (!payload) return json({ success: false, error: "Invalid request body." }, 400, origin);
+  const deviceId = cleanText(payload.deviceId, 128);
+  const erasureToken = cleanText(payload.erasureToken, 128);
+  const recoveryToken = cleanText(payload.recoveryToken, 128);
+  const candidate = cleanHandle(payload.handle);
+  if (deviceId.length < 16 || erasureToken.length < 16 || recoveryToken.length < 16 || candidate.length < 3) {
+    return json({ success: false, error: "Handle and recovery key are required." }, 400, origin);
+  }
+
+  const newDeviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
+  const newErasureHash = await sha256Hex(`${erasureToken}:${env.HASH_PEPPER}`);
+  const recoveryHash = await sha256Hex(`${recoveryToken}:${env.HASH_PEPPER}`);
+  const now = nowIso();
+
+  const existing = await db
+    .prepare(
+      `SELECT public_id FROM lb_profiles
+       WHERE handle = ? COLLATE NOCASE AND erasure_hash = ?`
+    )
+    .bind(candidate, recoveryHash)
+    .first();
+  if (!existing) {
+    return json({ success: false, error: "No profile matched that handle and recovery key." }, 404, origin);
+  }
+
+  const replacement = await db
+    .prepare("SELECT public_id FROM lb_profiles WHERE device_hash = ?")
+    .bind(newDeviceHash)
+    .first();
+  if (replacement && replacement.public_id !== existing.public_id) {
+    const count = await db
+      .prepare("SELECT COUNT(*) AS count FROM lb_events WHERE profile_id = ?")
+      .bind(replacement.public_id)
+      .first();
+    if (Number(count?.count || 0) > 0) {
+      return json(
+        { success: false, error: "This device already has quest history. Recover from a fresh install instead." },
+        409,
+        origin
+      );
+    }
+    await db.batch([
+      db.prepare("DELETE FROM lb_profile_stats WHERE profile_id = ?").bind(replacement.public_id),
+      db.prepare("DELETE FROM lb_profiles WHERE public_id = ?").bind(replacement.public_id),
+      db.prepare("DELETE FROM member_telemetry WHERE user_id = ?").bind(replacement.public_id),
+      db.prepare("DELETE FROM community_users WHERE id = ?").bind(replacement.public_id),
+    ]);
+  }
+
+  const ban = await activeBan(db, newDeviceHash, "");
+  if (ban && ban.mode !== "SHADOW") {
+    return json({ success: false, error: "Device is banned." }, 403, origin);
+  }
+
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE lb_profiles
+         SET device_hash = ?, erasure_hash = ?, last_active_at = ?, status = 'active'
+         WHERE public_id = ?`
+      )
+      .bind(newDeviceHash, newErasureHash, now, existing.public_id),
+    db
+      .prepare(
+        `UPDATE community_users
+         SET device_hash = ?, erasure_hash = ?, last_active_at = ?
+         WHERE id = ?`
+      )
+      .bind(newDeviceHash, newErasureHash, now, existing.public_id),
+    db
+      .prepare(
+        `INSERT INTO lb_audit_log (id, actor, action, target, detail, created_at)
+         VALUES (?, 'user', 'identity.recover', ?, 'device rebound by recovery key', ?)`
+      )
+      .bind(`aud_${crypto.randomUUID()}`, existing.public_id, now),
+  ]);
+
+  return json({ success: true, userId: existing.public_id, username: candidate }, 200, origin);
+}
+
 async function erase(db, request, env, origin) {
   const payload = await readJson(request, 4096);
   if (!payload) return json({ success: false, error: "Invalid request body." }, 400, origin);
@@ -875,6 +961,9 @@ export async function handleLeaderboardV2(ctx) {
   if (path === "v2/quest-events" && request.method === "POST") return ingestEvent(db, request, env, origin);
   if (path === "v2/identity" && (request.method === "GET" || request.method === "POST")) {
     return identity(db, request, env, origin, url);
+  }
+  if (path === "v2/identity/recover" && request.method === "POST") {
+    return recoverIdentity(db, request, env, origin);
   }
   if (path === "v2/erase" && request.method === "POST") return erase(db, request, env, origin);
   return null;
