@@ -13,7 +13,13 @@
 (function () {
   'use strict';
 
-  const DEFAULTS = { autoAdvance: true, autoClaim: false, completedCount: 0, lastCompleted: '' };
+  const DEFAULTS = {
+    autoAdvance: true,
+    autoClaim: false,
+    running: true,
+    completedCount: 0,
+    lastCompleted: '',
+  };
   const TRUSTED_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*discord\.com$/i;
   let replyPort = null;
 
@@ -22,6 +28,7 @@
     return {
       autoAdvance: source.autoAdvance !== false,
       autoClaim: source.autoClaim !== false,
+      running: source.running !== false,
     };
   }
 

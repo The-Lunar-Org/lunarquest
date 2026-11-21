@@ -1,4 +1,4 @@
-// LunarQuest Companion — Background Video Quest Sequencer  v1.9.8 (event-driven rebuild)
+// LunarQuest Companion — Background Video Quest Sequencer  v1.9.11 (event-driven rebuild + safety fixes)
 // Manifest V3, MAIN world. Non-invasive: we never override EventTarget or its prototype methods
 // globally (that broke Discord's own event system). Instead we spoof the visibility/focus signals,
 // swallow only the away-detection events in the capture phase, and drive a small sequencer that
@@ -98,24 +98,55 @@
     } catch (_) {}
   }
 
+  // Capture the native getters before overriding them so the shield can be fully switched off at
+  // runtime (the popup's master switch) instead of permanently patching the page.
+  const nativeDocDescriptors = new Map();
   if (typeof Document !== 'undefined') {
-    defineGetter(Document.prototype, 'hidden', () => false);
-    defineGetter(Document.prototype, 'visibilityState', () => 'visible');
-    defineGetter(Document.prototype, 'webkitHidden', () => false);
-    defineGetter(Document.prototype, 'webkitVisibilityState', () => 'visible');
+    ['hidden', 'visibilityState', 'webkitHidden', 'webkitVisibilityState'].forEach((prop) => {
+      try {
+        const descriptor = Object.getOwnPropertyDescriptor(Document.prototype, prop);
+        if (descriptor) nativeDocDescriptors.set(prop, descriptor);
+      } catch (_) {}
+    });
+  }
+  function nativeDocValue(prop, fallback) {
+    try {
+      const descriptor = nativeDocDescriptors.get(prop);
+      if (descriptor && descriptor.get) return descriptor.get.call(document);
+    } catch (_) {}
+    return fallback;
+  }
+
+  if (typeof Document !== 'undefined') {
+    defineGetter(Document.prototype, 'hidden', () =>
+      config.running ? false : nativeDocValue('hidden', false)
+    );
+    defineGetter(Document.prototype, 'visibilityState', () =>
+      config.running ? 'visible' : nativeDocValue('visibilityState', 'visible')
+    );
+    defineGetter(Document.prototype, 'webkitHidden', () =>
+      config.running ? false : nativeDocValue('webkitHidden', false)
+    );
+    defineGetter(Document.prototype, 'webkitVisibilityState', () =>
+      config.running ? 'visible' : nativeDocValue('webkitVisibilityState', 'visible')
+    );
     try {
       const originalHasFocus = Document.prototype.hasFocus;
-      Document.prototype.hasFocus = markNative(() => true, originalHasFocus);
+      Document.prototype.hasFocus = markNative(function hasFocus() {
+        return config.running ? true : originalHasFocus.apply(this, arguments);
+      }, originalHasFocus);
     } catch (_) {}
   }
 
   // Swallow only the events away-tracking relies on. Narrower than replacing addEventListener.
   function swallow(event) {
+    if (!config.running) return;
     try {
       event.stopImmediatePropagation();
     } catch (_) {}
   }
   function swallowWindowBlur(event) {
+    if (!config.running) return;
     try {
       // Only swallow window/document blur so input fields inside Discord keep normal blur behavior.
       if (event.target === window || event.target === document) {
@@ -145,8 +176,10 @@
               (entry) =>
                 new Proxy(entry, {
                   get(target, prop) {
-                    if (prop === 'isIntersecting') return true;
-                    if (prop === 'intersectionRatio') return 1;
+                    if (config.running) {
+                      if (prop === 'isIntersecting') return true;
+                      if (prop === 'intersectionRatio') return 1;
+                    }
                     return Reflect.get(target, prop);
                   },
                 })
@@ -264,10 +297,32 @@
     return false;
   }
 
+  /**
+   * A video only counts as a quest video when it is clearly a quest player. Full-page sponsored
+   * promos (e.g. a hero trailer such as the GTA VI takeover) also contain <video>, and treating
+   * those as quests caused false "VIDEO COMPLETE" reports with no next quest to advance to.
+   * Require Discord's quest dialog, or an explicit quest player with a watch/claim affordance and
+   * no promo call-to-action.
+   */
+  function isQuestVideo(video) {
+    try {
+      const container = video.closest('[role="dialog"]') || semanticContainer(video);
+      const text = container && container.textContent ? container.textContent.toLowerCase() : '';
+      // Never treat a sponsored takeover/trailer as a quest, even if it sits in a dialog.
+      if (/sponsored|buy now|shop now|find out more/.test(text)) return false;
+      if (video.closest('[role="dialog"]')) return true;
+      if (!text) return false;
+      return /claim reward|view reward|\bwatch video\b|watch 30s/.test(text);
+    } catch (_) {
+      return false;
+    }
+  }
+
   function findActiveVideo() {
     const videos = Array.from(document.querySelectorAll('video')).filter((video) => {
       const rect = video.getBoundingClientRect();
-      return rect.width > 40 && rect.height > 40;
+      if (rect.width <= 40 || rect.height <= 40) return false;
+      return isQuestVideo(video);
     });
     if (videos.length === 0) return null;
     // Prefer a playing, then longer video.
@@ -357,15 +412,9 @@
       const text = (node.textContent || '').trim();
       if (/view reward|claim reward|you claimed|claimed this reward/i.test(text)) return false;
 
-      const isWatch = /\bwatch\b/i.test(text) || /\bplay now\b/i.test(text);
-      if (!isWatch) return false;
-
-      // Don't click a plain "Play Now" that is NOT on a video quest card.
-      if (/\bplay now\b/i.test(text) && !/\bwatch\b/i.test(text)) {
-        const card = semanticContainer(node);
-        const cardText = card ? card.textContent || '' : '';
-        if (/\bwatch\b/i.test(cardText)) return false;
-      }
+      // Only ever start a video quest through a Watch control. A bare "Play Now"/"Launch Quest"
+      // belongs to a desktop quest (or a promo) and must never be auto-clicked.
+      if (!/\bwatch\b/i.test(text)) return false;
 
       const key = buttonKey(node);
       if (key && doneKeys.has(key)) return false;
@@ -451,8 +500,6 @@
   function markFinished(video) {
     if (currentComplete) return;
     currentComplete = true;
-    pendingAdvance = true;
-    advanceTicks = 0;
 
     const container = semanticContainer(video);
     const payload = {
@@ -460,7 +507,17 @@
       appId: extractAppId(container),
       key: questKey(video),
     };
-    rememberDoneKey(payload.key || payload.title);
+    const dedupeKey = payload.key || payload.title;
+
+    // Never report or auto-advance the same quest twice in one session. Discord re-renders the
+    // <video> element often, and without this the same completion fired over and over.
+    if (dedupeKey && doneKeys.has(dedupeKey)) {
+      return;
+    }
+
+    pendingAdvance = true;
+    advanceTicks = 0;
+    rememberDoneKey(dedupeKey);
 
     if (isTopFrame) {
       toast(
@@ -554,7 +611,12 @@
   }
 
   function scanInner() {
-    if (!config.running) return;
+    if (!config.running) {
+      // Master switch off: abandon any pending advance so nothing fires when re-enabled.
+      pendingAdvance = false;
+      advanceTicks = 0;
+      return;
+    }
     if (!isQuestSurface()) return;
 
     // hCaptcha / Congratulations guard: pause entirely until it closes.

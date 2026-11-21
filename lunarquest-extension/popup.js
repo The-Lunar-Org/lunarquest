@@ -1,18 +1,32 @@
 // LunarQuest Popup Actions — honest, local status only.
 document.addEventListener('DOMContentLoaded', () => {
-  const DEFAULTS = { autoAdvance: true, autoClaim: false, completedCount: 0, lastCompleted: '' };
+  const DEFAULTS = {
+    autoAdvance: true,
+    autoClaim: false,
+    running: true,
+    completedCount: 0,
+    lastCompleted: '',
+  };
 
   const openBtn = document.getElementById('open-quests-btn');
+  const enabledToggle = document.getElementById('enabled');
   const toggle = document.getElementById('auto-advance');
   const statusText = document.getElementById('status-text');
   const sequenceVal = document.getElementById('sequence-val');
   const completedCount = document.getElementById('completed-count');
   const lastCompleted = document.getElementById('last-completed');
 
-  function render(autoAdvance) {
-    if (toggle) toggle.setAttribute('aria-checked', autoAdvance ? 'true' : 'false');
-    if (statusText) statusText.textContent = autoAdvance ? 'ACTIVE' : 'PAUSED';
-    if (sequenceVal) sequenceVal.textContent = autoAdvance ? 'AUTO · STOP AT END' : 'MANUAL';
+  function render(running, autoAdvance) {
+    if (enabledToggle) enabledToggle.setAttribute('aria-checked', running ? 'true' : 'false');
+    if (toggle) {
+      toggle.setAttribute('aria-checked', autoAdvance ? 'true' : 'false');
+      toggle.setAttribute('aria-disabled', running ? 'false' : 'true');
+      toggle.style.opacity = running ? '1' : '0.4';
+    }
+    if (statusText) statusText.textContent = running ? (autoAdvance ? 'ACTIVE' : 'PAUSED') : 'OFF';
+    if (sequenceVal) {
+      sequenceVal.textContent = !running ? 'DISABLED' : autoAdvance ? 'AUTO · STOP AT END' : 'MANUAL';
+    }
   }
 
   function renderSession(state) {
@@ -26,42 +40,58 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  try {
-    chrome.storage.local.get(DEFAULTS, (state) => {
-      render(state.autoAdvance !== false);
-      renderSession(state);
-    });
-  } catch (_) {
-    render(true);
-    renderSession(DEFAULTS);
+  function read() {
+    try {
+      chrome.storage.local.get(DEFAULTS, (state) => {
+        render(state.running !== false, state.autoAdvance !== false);
+        renderSession(state);
+      });
+    } catch (_) {
+      render(true, true);
+      renderSession(DEFAULTS);
+    }
   }
 
-  // Reflect completions reported by the page in real time.
+  read();
+
+  // Reflect changes from the page (completions) and other popup actions in real time.
   try {
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'local') return;
-      if ('completedCount' in changes || 'lastCompleted' in changes) {
-        chrome.storage.local.get(DEFAULTS, (state) => renderSession(state));
-      }
+      if (area === 'local') read();
     });
   } catch (_) {}
 
-  if (toggle) {
+  function bindToggle(element, onChange) {
+    if (!element) return;
     const flip = () => {
-      const next = toggle.getAttribute('aria-checked') !== 'true';
-      render(next);
-      try {
-        chrome.storage.local.set({ autoAdvance: next });
-      } catch (_) {}
+      const next = element.getAttribute('aria-checked') !== 'true';
+      onChange(next);
     };
-    toggle.addEventListener('click', flip);
-    toggle.addEventListener('keydown', (event) => {
+    element.addEventListener('click', flip);
+    element.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         flip();
       }
     });
   }
+
+  // Master switch: stops the sequencer and restores Discord's native behaviour immediately.
+  bindToggle(enabledToggle, (running) => {
+    const autoAdvance = toggle ? toggle.getAttribute('aria-checked') === 'true' : true;
+    render(running, autoAdvance);
+    try {
+      chrome.storage.local.set({ running });
+    } catch (_) {}
+  });
+
+  bindToggle(toggle, (autoAdvance) => {
+    const running = enabledToggle ? enabledToggle.getAttribute('aria-checked') === 'true' : true;
+    render(running, autoAdvance);
+    try {
+      chrome.storage.local.set({ autoAdvance });
+    } catch (_) {}
+  });
 
   if (openBtn) {
     openBtn.addEventListener('click', () => {
