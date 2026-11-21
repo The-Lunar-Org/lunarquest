@@ -73,7 +73,7 @@ CREATE INDEX IF NOT EXISTS idx_support_status_created ON support_requests(status
 CREATE INDEX IF NOT EXISTS idx_support_created ON support_requests(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_moderation_status ON leaderboard_moderation(status);
 
-INSERT OR IGNORE INTO system_state (key, value) VALUES ('app_version', '1.9.2');
-INSERT OR IGNORE INTO system_state (key, value) VALUES ('installer_version', '1.9.2');
+INSERT OR IGNORE INTO system_state (key, value) VALUES ('app_version', '1.9.6');
+INSERT OR IGNORE INTO system_state (key, value) VALUES ('installer_version', '1.9.6');
 INSERT OR IGNORE INTO system_state (key, value) VALUES ('release_channel', 'stable');
 INSERT OR IGNORE INTO system_state (key, value) VALUES ('catalog_verified_at', '');

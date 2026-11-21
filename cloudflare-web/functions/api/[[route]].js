@@ -1299,8 +1299,8 @@ export async function onRequest(context) {
       return jsonResponse(
         {
           success: true,
-          appVersion: values.app_version || "1.9.2",
-          installerVersion: values.installer_version || "1.9.2",
+          appVersion: values.app_version || "1.9.6",
+          installerVersion: values.installer_version || "1.9.6",
           channel: values.release_channel || "stable",
         },
         200,
