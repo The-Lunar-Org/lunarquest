@@ -20,6 +20,8 @@ interface ActiveQuestBarProps {
   isStopping: boolean;
   questDurationSeconds?: number;
   orbsFor?: (appId: number) => number;
+  /** Notify the shell so the Live view can persist a completion record. */
+  onQuestCompleted?: (appId: string) => void;
 }
 
 const SingleActiveGameRow: React.FC<{
@@ -29,7 +31,8 @@ const SingleActiveGameRow: React.FC<{
   isStopping: boolean;
   questDurationSeconds: number;
   orbs: number;
-}> = ({ game, onStop, onExtend, isStopping, questDurationSeconds, orbs }) => {
+  onQuestCompleted?: (appId: string) => void;
+}> = ({ game, onStop, onExtend, isStopping, questDurationSeconds, orbs, onQuestCompleted }) => {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [hasCelebrated, setHasCelebrated] = useState(false);
   const targetSeconds = game.duration_seconds ?? questDurationSeconds;
@@ -58,6 +61,7 @@ const SingleActiveGameRow: React.FC<{
           durationMinutes: targetSeconds / 60,
           orbs,
         });
+        onQuestCompleted?.(String(game.app_id));
 
         if (isLeaderboardOptedIn()) {
           reportQuestCompletionSafely({
@@ -82,7 +86,7 @@ const SingleActiveGameRow: React.FC<{
       updateElapsed();
     }, 1000);
     return () => window.clearInterval(interval);
-  }, [continuous, game, hasCelebrated, orbs, targetSeconds]);
+  }, [continuous, game, hasCelebrated, onQuestCompleted, orbs, targetSeconds]);
 
   const progress = continuous
     ? 0
@@ -180,6 +184,7 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
   isStopping,
   questDurationSeconds = 15 * 60,
   orbsFor,
+  onQuestCompleted,
 }) => {
   const [adsEnabled, setAdsEnabled] = useState(false);
 
@@ -226,6 +231,7 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
           isStopping={isStopping}
           questDurationSeconds={questDurationSeconds}
           orbs={orbsFor ? orbsFor(game.app_id) : 0}
+          onQuestCompleted={onQuestCompleted}
         />
       ))}
       {adsEnabled && <MutedQuestAdSlot />}

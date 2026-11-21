@@ -24,7 +24,7 @@ const env = {
   PATH: `${rustupBin}:${defaultCargoBin}:${process.env.PATH || ""}`,
 };
 
-console.log("🔨 [LunarQuest] 1/3: Building macOS Game Runner (ARM64)...");
+console.log("[LunarQuest] 1/3: Building macOS Game Runner (ARM64)...");
 const runnerMacosDir = path.join(rootDir, "runners", "macos");
 execSync("cargo build --release", {
   cwd: runnerMacosDir,
@@ -52,9 +52,9 @@ fs.copyFileSync(macosSrcBin, macosDstBin);
 fs.copyFileSync(macosSrcBin, macosDistStandalone);
 fs.chmodSync(macosDstBin, 0o755);
 fs.chmodSync(macosDistStandalone, 0o755);
-console.log(`✅ macOS Runner packaged: ${macosDstBin}`);
+console.log(`macOS Runner packaged: ${macosDstBin}`);
 
-console.log("🔨 [LunarQuest] 2/3: Cross-compiling Windows Game Runner (x86_64 .exe)...");
+console.log("[LunarQuest] 2/3: Cross-compiling Windows Game Runner (x86_64 .exe)...");
 const runnerWinDir = path.join(rootDir, "runners", "windows");
 execSync("cargo build --release --target x86_64-pc-windows-gnu", {
   cwd: runnerWinDir,
@@ -72,9 +72,9 @@ const winDstBin = path.join(tauriResourcesDir, "lunarquest-runner-windows.exe");
 const winDistStandalone = path.join(distRunnersDir, "lunarquest-runner.exe");
 fs.copyFileSync(winSrcBin, winDstBin);
 fs.copyFileSync(winSrcBin, winDistStandalone);
-console.log(`✅ Windows Runner packaged: ${winDstBin}`);
+console.log(`Windows Runner packaged: ${winDstBin}`);
 
-console.log("🔨 [LunarQuest] 3/3: Cross-compiling Linux Game Runner (x86_64 ELF static-pie)...");
+console.log("[LunarQuest] 3/3: Cross-compiling Linux Game Runner (x86_64 ELF static-pie)...");
 const runnerLinuxDir = path.join(rootDir, "runners", "linux");
 execSync("cargo rustc --release --target x86_64-unknown-linux-musl -- -C linker=rust-lld", {
   cwd: runnerLinuxDir,
@@ -94,6 +94,6 @@ fs.copyFileSync(linuxSrcBin, linuxDstBin);
 fs.copyFileSync(linuxSrcBin, linuxDistStandalone);
 fs.chmodSync(linuxDstBin, 0o755);
 fs.chmodSync(linuxDistStandalone, 0o755);
-console.log(`✅ Linux Runner packaged: ${linuxDstBin}`);
+console.log(`Linux Runner packaged: ${linuxDstBin}`);
 
-console.log("🎉 [LunarQuest] All 3 cross-platform runner binaries built & staged successfully.");
+console.log("[LunarQuest] All 3 cross-platform runner binaries built & staged successfully.");

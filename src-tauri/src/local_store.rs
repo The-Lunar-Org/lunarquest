@@ -12,6 +12,13 @@ use crate::detectable_games::{write_cache_atomic, DetectableExecutable};
 pub const SETTINGS_FILE: &str = "settings.json";
 pub const USER_STATE_FILE: &str = "user_state.json";
 
+/// Static legal-policy version for the onboarding / ToS acceptance record.
+///
+/// This is intentionally decoupled from `CARGO_PKG_VERSION`: shipping a new app release must never
+/// re-open the onboarding wizard. Bump this only for an explicit, material legal-policy change that
+/// requires renewed consent.
+pub const ONBOARDING_POLICY_VERSION: &str = "1";
+
 /// Hard ceilings so a hostile or corrupted file can never exhaust memory.
 const MAX_STATE_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_PINNED_GAMES: usize = 500;
@@ -57,6 +64,11 @@ pub struct AppSettings {
     pub device_id: Option<String>,
     pub erasure_token: Option<String>,
     pub onboarding_accepted: bool,
+    /// Static onboarding/legal-policy version, never the application version. Older builds wrote
+    /// `onboardingVersion` / `onboarding_version` here (for example `1.9.2`), which is migrated on
+    /// load instead of prompting the user again after every update.
+    #[serde(default, alias = "onboardingVersion", alias = "onboarding_version")]
+    pub onboarding_policy_version: String,
 }
 
 impl Default for AppSettings {
@@ -74,6 +86,7 @@ impl Default for AppSettings {
             device_id: None,
             erasure_token: None,
             onboarding_accepted: false,
+            onboarding_policy_version: String::new(),
         }
     }
 }
@@ -114,6 +127,30 @@ impl AppSettings {
                 }
             }
         };
+
+        // Onboarding policy migration.
+        //
+        // Legacy files either have no policy field, or they stored the *application* version
+        // (`1.8.7`, `1.9.0`, `v1.9.2`, ...). Both cases mean the user already completed onboarding:
+        // rebind them to the static policy version and preserve acceptance. A genuine policy bump
+        // (for example `1` -> `2`) clears acceptance so renewed consent can be collected.
+        let stored = self.onboarding_policy_version.trim().to_string();
+        if stored.is_empty() {
+            if self.onboarding_accepted {
+                self.onboarding_policy_version = ONBOARDING_POLICY_VERSION.to_string();
+            }
+        } else if stored != ONBOARDING_POLICY_VERSION {
+            let legacy_app_version = stored
+                .strip_prefix('v')
+                .unwrap_or(&stored)
+                .contains('.');
+            if legacy_app_version {
+                self.onboarding_accepted = true;
+                self.onboarding_policy_version = ONBOARDING_POLICY_VERSION.to_string();
+            } else {
+                self.onboarding_accepted = false;
+            }
+        }
 
         Ok(self)
     }
@@ -409,6 +446,57 @@ mod tests {
         );
         assert!(rejected.is_err());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn onboarding_migrates_legacy_app_versions_without_re_prompting() {
+        let legacy: AppSettings = serde_json::from_str(
+            r#"{
+                "onboardingAccepted": false,
+                "onboardingVersion": "v1.9.2",
+                "machineUsername": "lunar-keep",
+                "leaderboardOptIn": true
+            }"#,
+        )
+        .expect("legacy settings parse");
+        let migrated = legacy.normalize().expect("migrates");
+        assert!(migrated.onboarding_accepted);
+        assert_eq!(migrated.onboarding_policy_version, ONBOARDING_POLICY_VERSION);
+        assert_eq!(migrated.machine_username.as_deref(), Some("lunar-keep"));
+        assert!(migrated.leaderboard_opt_in);
+
+        let legacy_bare: AppSettings = serde_json::from_str(
+            r#"{ "onboardingAccepted": true, "onboarding_version": "1.8.5" }"#,
+        )
+        .expect("legacy settings parse");
+        let migrated_bare = legacy_bare.normalize().expect("migrates");
+        assert!(migrated_bare.onboarding_accepted);
+        assert_eq!(
+            migrated_bare.onboarding_policy_version,
+            ONBOARDING_POLICY_VERSION
+        );
+
+        let unversioned: AppSettings =
+            serde_json::from_str(r#"{ "onboardingAccepted": true }"#).expect("settings parse");
+        let migrated_unversioned = unversioned.normalize().expect("migrates");
+        assert!(migrated_unversioned.onboarding_accepted);
+        assert_eq!(
+            migrated_unversioned.onboarding_policy_version,
+            ONBOARDING_POLICY_VERSION
+        );
+
+        let fresh: AppSettings =
+            serde_json::from_str(r#"{ "onboardingAccepted": false }"#).expect("settings parse");
+        let fresh_normalized = fresh.normalize().expect("normalizes");
+        assert!(!fresh_normalized.onboarding_accepted);
+        assert!(fresh_normalized.onboarding_policy_version.is_empty());
+
+        let bumped: AppSettings = serde_json::from_str(
+            r#"{ "onboardingAccepted": true, "onboardingPolicyVersion": "0" }"#,
+        )
+        .expect("settings parse");
+        let bumped_normalized = bumped.normalize().expect("normalizes");
+        assert!(!bumped_normalized.onboarding_accepted);
     }
 
     #[test]

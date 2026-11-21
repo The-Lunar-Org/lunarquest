@@ -6,6 +6,7 @@ import {
   Bookmark,
   BookmarkCheck,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Database,
@@ -27,7 +28,8 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { ActiveGameRecord, GameConflict, GameEntry, InstalledGameCandidate, IpcFallbackRecord } from "../types";
 import {
   displayExecName,
-  nativeExecutables,
+  isAntiCheatProtected,
+  launchExecutables,
   normalizePlatform,
   osSupport,
   resolveLaunch,
@@ -35,13 +37,17 @@ import {
 } from "../lib/executables";
 import { durationFor, formatDuration, gameKey } from "../lib/games";
 import {
+  formatQuestCountdown,
   formatQuestEnd,
+  isQuestEndingSoon,
   isQuestExpired,
   isVideoQuest,
+  normalizedTitle,
   normalizeQuestTitle,
-  questSourceLabel,
-  questTaskTypeLabel,
+  parseQuestEnd,
+  questCompletionKey,
 } from "../lib/activeQuests";
+import { resolveGameIcon } from "../lib/icons";
 import { toErrorMessage } from "../lib/errors";
 import { GameBadge } from "./GameBadge";
 import { Button } from "./ui/Button";
@@ -93,6 +99,11 @@ interface QuestCatalogProps {
   pinnedGameIds?: Set<string>;
   onTogglePin?: (game: GameEntry) => void;
   questDurationSeconds?: number;
+  /** Unix ms timestamp of the last successful live-feed sync. */
+  lastSyncedAt?: number | null;
+  /** Completion keys derived from manual records, timers, and the local ledger. */
+  completedQuestKeys?: Set<string>;
+  onToggleQuestComplete?: (game: GameEntry) => void;
   /** Wrapper-client guidance shown after a native quest starts on an arRPC-only setup. */
   compatibilityNotice?: {
     tone: "info" | "warning";
@@ -103,9 +114,11 @@ interface QuestCatalogProps {
 }
 
 type CatalogFilter = "live" | "active" | "all" | "popular" | "darwin" | "win32" | "linux";
+type LifecycleFilter = "all" | "active" | "ending" | "completed";
 
 const AUTO_PLAYABLE_STORAGE_KEY = "lunarquest_autoplayable_only_v1";
 const VIDEO_ONLY_STORAGE_KEY = "lunarquest_video_only_v1";
+const EMPTY_KEY_SET: ReadonlySet<string> = new Set<string>();
 
 /** In-app Discord Activities (mini-games) are never surfaced by the desktop play engine. */
 function isInAppActivity(game: GameEntry): boolean {
@@ -260,6 +273,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   pinnedGameIds,
   onTogglePin,
   questDurationSeconds = 15 * 60,
+  lastSyncedAt = null,
+  completedQuestKeys,
+  onToggleQuestComplete,
   compatibilityNotice = null,
   onDismissCompatibility,
 }) => {
@@ -272,6 +288,16 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>(() =>
     (pinnedGameIds?.size ?? 0) > 0 ? "active" : "live"
   );
+  const [lifecycleFilter, setLifecycleFilter] = useState<LifecycleFilter>("all");
+  // Re-evaluate 72-hour badges and prune expired campaigns even when the feed is unchanged.
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      setClock(Date.now());
+    }, 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 24;
   const [selectedExecs, setSelectedExecs] = useState<Record<string, string>>({});
@@ -327,14 +353,38 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     return result;
   }, [games, pinnedGameIds]);
 
+  const completionKeys = completedQuestKeys ?? EMPTY_KEY_SET;
   const liveQuests = useMemo(
     () => activeQuests.filter((game) => !isQuestExpired(game.endsAt)),
-    [activeQuests]
+    // `clock` intentionally invalidates the memo every minute so expired quests are pruned.
+    [activeQuests, clock]
+  );
+  const completedLive = useMemo(
+    () => liveQuests.filter((game) => completionKeys.has(questCompletionKey(game))),
+    [liveQuests, completionKeys]
+  );
+  const endingSoonLive = useMemo(
+    () =>
+      liveQuests.filter(
+        (game) => !completionKeys.has(questCompletionKey(game)) && isQuestEndingSoon(game.endsAt)
+      ),
+    [liveQuests, completionKeys]
+  );
+  const activeLive = useMemo(
+    () => liveQuests.filter((game) => !completionKeys.has(questCompletionKey(game))),
+    [liveQuests, completionKeys]
   );
   const liveKeySet = useMemo(() => new Set(liveQuests.map(gameKey)), [liveQuests]);
-  const queueableLive = useMemo(() => liveQuests.filter((game) => !isVideoQuest(game)), [liveQuests]);
+  const completedKeySet = useMemo(() => new Set(completedLive.map(gameKey)), [completedLive]);
+  const endingSoonKeySet = useMemo(() => new Set(endingSoonLive.map(gameKey)), [endingSoonLive]);
+  const activeKeySet = useMemo(() => new Set(activeLive.map(gameKey)), [activeLive]);
+  const queueableLive = useMemo(
+    () => liveQuests.filter((game) => !completionKeys.has(questCompletionKey(game)) && !isVideoQuest(game)),
+    [liveQuests, completionKeys]
+  );
   const isLiveView = selectedFilter === "live";
   const queueTargets = isLiveView ? queueableLive : pinnedGames;
+  const showLifecycleFilters = isLiveView;
 
   const gamesById = useMemo(() => {
     const map = new Map<string, GameEntry>();
@@ -361,15 +411,18 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   }, [pinnedGames, gamesById]);
 
   // Any card with a live runner session is pinned to the top and survives every filter, so an
-  // active quest can never vanish into "No matching games".
+  // active quest can never vanish into "No matching games". Matching is anchored on the canonical
+  // Discord application id first, then exact/display executable names, then the normalized title.
   const runningKeySet = useMemo(() => {
     const keys = new Set<string>();
     for (const game of games) {
-      const ipcRunning = Boolean(activeIpcFallback && activeIpcFallback.app_id === game.id);
+      const ipcRunning = Boolean(activeIpcFallback && String(activeIpcFallback.app_id) === game.id);
+      const gameTitle = normalizedTitle(game.name);
       const recordRunning = activeRecords.some(
         (record) =>
           String(record.app_id) === game.id ||
           record.game_name === game.name ||
+          (gameTitle.length > 1 && normalizedTitle(record.game_name) === gameTitle) ||
           game.executables.some(
             (executable) =>
               executable.name === record.exec_name ||
@@ -412,6 +465,13 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       if (!isRunning) {
         if (selectedFilter === "live") {
           matchesFilter = liveKeySet.has(key) && !isQuestExpired(game.endsAt);
+          if (matchesFilter && lifecycleFilter === "completed") {
+            matchesFilter = completedKeySet.has(key);
+          } else if (matchesFilter && lifecycleFilter === "ending") {
+            matchesFilter = endingSoonKeySet.has(key);
+          } else if (matchesFilter && lifecycleFilter === "active") {
+            matchesFilter = activeKeySet.has(key);
+          }
         } else if (selectedFilter === "active") {
           matchesFilter = Boolean(pinnedGameIds?.has(key));
         } else if (selectedFilter === "popular") {
@@ -437,6 +497,16 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       const bRunning = runningKeySet.has(gameKey(b));
       if (aRunning !== bRunning) return aRunning ? -1 : 1;
 
+      // Live view: uncompleted campaigns expire-soonest-first; completed cards settle last.
+      if (isLiveView) {
+        const aDone = completedKeySet.has(gameKey(a));
+        const bDone = completedKeySet.has(gameKey(b));
+        if (aDone !== bDone) return aDone ? 1 : -1;
+        const aEnd = parseQuestEnd(a.endsAt) ?? Number.MAX_SAFE_INTEGER;
+        const bEnd = parseQuestEnd(b.endsAt) ?? Number.MAX_SAFE_INTEGER;
+        if (aEnd !== bEnd) return aEnd - bEnd;
+      }
+
       if (query) {
         const aQuest = Boolean(pinnedGameIds?.has(gameKey(a)));
         const bQuest = Boolean(pinnedGameIds?.has(gameKey(b)));
@@ -453,7 +523,22 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     });
 
     return result;
-  }, [games, deferredQuery, selectedFilter, pinnedGameIds, liveKeySet, runningKeySet, autoPlayableOnly, videoOnly]);
+  }, [
+    games,
+    deferredQuery,
+    selectedFilter,
+    lifecycleFilter,
+    pinnedGameIds,
+    liveKeySet,
+    completedKeySet,
+    endingSoonKeySet,
+    activeKeySet,
+    runningKeySet,
+    completedKeySet,
+    isLiveView,
+    autoPlayableOnly,
+    videoOnly,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredGames.length / pageSize));
   const validPage = Math.min(currentPage, totalPages);
@@ -583,9 +668,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                       ? "Popular Quests"
                       : "Game Catalog"}
               </h1>
-              <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono text-[9px] text-[var(--text-secondary)]">
+              <span className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono text-[9px] tabular-nums text-[var(--text-secondary)]">
                 {isLiveView
-                  ? `${liveQuests.length} live`
+                  ? `${liveQuests.length} live · ${completedLive.length} completed`
                   : selectedFilter === "active"
                     ? `${pinnedGames.length} queued`
                     : `${filteredGames.length.toLocaleString()} titles`}
@@ -612,7 +697,13 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               <Button
                 variant="primary"
                 icon={<Play className="h-3.5 w-3.5 fill-current" />}
+                className="whitespace-nowrap"
                 disabled={queueTargets.length === 0}
+                title={
+                  queueTargets.length === 0
+                    ? "No uncompleted live quests to queue"
+                    : `Queue ${queueTargets.length} quest${queueTargets.length === 1 ? "" : "s"}`
+                }
                 onClick={handleStartAllActive}
               >
                 {isLiveView
@@ -824,6 +915,45 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               { value: "all", label: `All (${catalogTotal ? catalogTotal.toLocaleString() : "…"})` },
             ]}
           />
+          {showLifecycleFilters && (
+            <div
+              role="group"
+              aria-label="Quest lifecycle"
+              className="flex flex-wrap items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-0.5"
+            >
+              {(
+                [
+                  ["all", "All", liveQuests.length],
+                  ["active", "Active", activeLive.length],
+                  ["ending", "Ending Soon", endingSoonLive.length],
+                  ["completed", "Completed", completedLive.length],
+                ] as const
+              ).map(([value, label, count]) => {
+                const selected = lifecycleFilter === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setLifecycleFilter(value);
+                      setCurrentPage(1);
+                    }}
+                    className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] tabular-nums transition-colors ${
+                      selected
+                        ? "bg-[var(--text-primary)] text-[var(--text-inverted)]"
+                        : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <span>{label}</span>
+                    <span className={selected ? "text-current opacity-80" : "text-[var(--text-tertiary)]"}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div className="h-4 w-px bg-[var(--border-subtle)] mx-0.5 hidden sm:block" />
           <button
             type="button"
@@ -858,12 +988,17 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           </button>
         </div>
         <div className="flex shrink-0 items-center gap-2 font-mono text-[10px] text-[var(--text-tertiary)]">
-          <span>
+          {isLiveView && lastSyncedAt && (
+            <span className="hidden whitespace-nowrap tabular-nums text-[var(--text-tertiary)] lg:inline">
+              Last synced {new Date(lastSyncedAt).toLocaleTimeString()}
+            </span>
+          )}
+          <span className="whitespace-nowrap tabular-nums">
             {filteredGames.length > 0 ? startIndex + 1 : 0}–{Math.min(startIndex + pageSize, filteredGames.length)} of{" "}
             {filteredGames.length.toLocaleString()}
           </span>
           <span className="text-[var(--border-strong)]">/</span>
-          <span className="uppercase">
+          <span className="whitespace-nowrap uppercase">
             {userPlatform === "darwin" ? "macOS" : userPlatform === "win32" ? "Windows" : "Linux"}
           </span>
         </div>
@@ -875,7 +1010,6 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         <div className="quest-catalog-grid grid grid-cols-1 gap-3.5 md:grid-cols-2 min-[1500px]:grid-cols-3">
           {pageGames.map((game, index) => {
             const selectedExec = selectedExecs[game.id];
-            const nativeOptions = nativeExecutables(game, userPlatform);
             const nativeStrategy = resolveLaunch(game, userPlatform, selectedExec);
             const manualIpc = manualModes[game.id] === "ipc" && nativeStrategy.kind === "native";
             const strategy = manualIpc
@@ -893,17 +1027,37 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             const isIpcFallback = strategy.kind === "ipc-fallback";
             const targetExec = strategy.kind === "native" ? strategy.execName : "";
             const displayExec = strategy.kind === "native" ? displayExecName(strategy.execName) : "Direct Discord IPC";
-            const isIpcActive = Boolean(activeIpcFallback && activeIpcFallback.app_id === game.id);
+            const isIpcActive = Boolean(
+              activeIpcFallback && String(activeIpcFallback.app_id) === game.id
+            );
+            // Canonical app id is the single source of truth for a running session. Executable
+            // names and the normalized title are only fallbacks for legacy/custom records, so a
+            // card can never remain stuck on "Start via IPC" while the banner shows progress.
+            const gameTitle = normalizedTitle(game.name);
+            const appRecord = activeRecords.find((record) => String(record.app_id) === game.id);
             const isCurrentlyActive = isIpcFallback
               ? isIpcActive
-              : activeExecNames.has(targetExec) || activeExecNames.has(displayExec);
+              : Boolean(appRecord) ||
+                activeExecNames.has(targetExec) ||
+                activeExecNames.has(displayExec) ||
+                activeRecords.some(
+                  (record) =>
+                    (gameTitle.length > 1 && normalizedTitle(record.game_name) === gameTitle) ||
+                    game.executables.some(
+                      (executable) =>
+                        displayExecName(executable.name) === displayExecName(record.exec_name)
+                    )
+                );
             const isPinned = Boolean(pinnedGameIds?.has(gameKey(game)));
-            const activeRecord = activeRecords.find(
-              (record) =>
-                record.exec_name === targetExec ||
-                displayExecName(record.exec_name) === displayExec ||
-                record.game_name === game.name
-            );
+            const activeRecord =
+              appRecord ??
+              activeRecords.find(
+                (record) =>
+                  record.exec_name === targetExec ||
+                  displayExecName(record.exec_name) === displayExec ||
+                  record.game_name === game.name ||
+                  (gameTitle.length > 1 && normalizedTitle(record.game_name) === gameTitle)
+              );
             const sessionStartedAt = isIpcFallback
               ? isIpcActive
                 ? activeIpcFallback?.started_at
@@ -915,7 +1069,13 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             const pickerOpen = pickerGameId === game.id;
             const isVideo = isVideoQuest(game);
             const normalized = normalizeQuestTitle(game, gamesById);
-            const taskPill = questTaskTypeLabel(game);
+            const isCompleted = completionKeys.has(questCompletionKey(game));
+            const endingSoon = !isCompleted && isQuestEndingSoon(game.endsAt);
+            const lifecycleBadge = isCompleted
+              ? "Completed"
+              : endingSoon
+                ? formatQuestCountdown(game.endsAt)
+                : formatQuestEnd(game.endsAt);
 
             return (
               <article
@@ -932,7 +1092,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                   <div className="flex min-w-0 items-start gap-3">
                     <GameBadge
                       name={normalized.title}
-                      iconUrl={game.iconUrl}
+                      iconUrl={resolveGameIcon(game)}
                       appId={game.id}
                       size={42}
                       className="relative shrink-0 rounded-lg shadow-sm"
@@ -957,9 +1117,17 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                         <span className="truncate">
                           {normalized.subtitle || game.category || "Discord campaign"}
                         </span>
-                        {formatQuestEnd(game.endsAt) && (
-                          <span className="shrink-0 font-mono text-[8.5px] uppercase text-[var(--text-tertiary)]">
-                            {formatQuestEnd(game.endsAt)}
+                        {lifecycleBadge && (
+                          <span
+                            className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.06em] tabular-nums ${
+                              isCompleted
+                                ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--text-inverted)]"
+                                : endingSoon
+                                  ? "border-[var(--border-strong)] text-[var(--text-primary)]"
+                                  : "border-transparent text-[var(--text-tertiary)]"
+                            }`}
+                          >
+                            {lifecycleBadge}
                           </span>
                         )}
                       </div>
@@ -1077,6 +1245,16 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     >
                       {isPinned ? "Queued" : "Queue"}
                     </Button>
+                    {onToggleQuestComplete && game.isLiveQuest && !isQuestExpired(game.endsAt) && (
+                      <IconButton
+                        label={isCompleted ? `Re-open ${normalized.title}` : `Mark ${normalized.title} complete`}
+                        tooltip={isCompleted ? "Mark incomplete" : "Mark complete"}
+                        onClick={() => onToggleQuestComplete(game)}
+                        className={isCompleted ? "text-[var(--text-primary)]" : undefined}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      </IconButton>
+                    )}
                     <IconButton
                       label={`Inspect executables`}
                       tooltip={`${totalCount} executable${totalCount === 1 ? "" : "s"}`}
@@ -1205,12 +1383,12 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               </span>
               {!pickerExplicitExec && !pickerExplicitIpc && <Check className="h-3 w-3 shrink-0" />}
             </button>
-            {nativeExecutables(pickerGame, userPlatform).length > 0 && (
+            {launchExecutables(pickerGame, userPlatform).length > 0 && (
               <div className="px-1.5 pb-1 pt-1 font-mono text-[7.5px] uppercase tracking-[0.09em] text-[var(--text-tertiary)]">
                 Discord manifest · process + IPC
               </div>
             )}
-            {nativeExecutables(pickerGame, userPlatform).map((executable) => {
+            {launchExecutables(pickerGame, userPlatform).map((executable) => {
               const active = manualModes[pickerGame.id] !== "ipc" && pickerExplicitExec === executable.name;
               return (
                 <button
@@ -1302,13 +1480,25 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 
             <div className="space-y-1.5">
               {(selectedGameForExecModal.executables || []).map((executable, index) => {
-                const isNative = executable.os === userPlatform;
-                const canIpcFallback =
-                  !isNative && executable.os === "win32" && userPlatform !== "win32";
+                const isHostNative = executable.os === userPlatform;
+                const isEmulatedWin32 =
+                  executable.os === "win32" &&
+                  userPlatform !== "win32" &&
+                  Boolean(selectedGameForExecModal) &&
+                  !isAntiCheatProtected(executable.name) &&
+                  !isAntiCheatProtected(selectedGameForExecModal.name);
+                const canSpawn = isHostNative || isEmulatedWin32;
+                const canIpcFallback = !canSpawn && executable.os === "win32" && userPlatform !== "win32";
                 const ipcActive =
                   canIpcFallback && activeIpcFallback?.app_id === selectedGameForExecModal.id;
-                const execRunning = isNative
-                  ? activeExecNames.has(executable.name) ||
+                const execRunning = canSpawn
+                  ? activeRecords.some(
+                      (record) =>
+                        String(record.app_id) === selectedGameForExecModal.id ||
+                        record.exec_name === executable.name ||
+                        displayExecName(record.exec_name) === displayExecName(executable.name)
+                    ) ||
+                    activeExecNames.has(executable.name) ||
                     activeExecNames.has(displayExecName(executable.name))
                   : Boolean(ipcActive);
                 return (
@@ -1321,11 +1511,15 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                         <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[var(--text-tertiary)]">
                           {executable.os}
                         </span>
-                        {isNative ? (
+                        {isHostNative ? (
                           <span className="font-mono text-[8.5px] uppercase text-[var(--text-primary)]">Native</span>
+                        ) : isEmulatedWin32 ? (
+                          <span className="font-mono text-[8.5px] uppercase text-[var(--text-primary)]">
+                            Win32 path emulation
+                          </span>
                         ) : canIpcFallback ? (
                           <span className="font-mono text-[8.5px] uppercase text-[var(--text-tertiary)]">
-                            IPC fallback
+                            IPC only · protected
                           </span>
                         ) : null}
                         {executable.is_launcher && (
@@ -1338,10 +1532,10 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     </div>
                     <Button
                       compact
-                      variant={execRunning ? "ghost" : isNative ? "primary" : "secondary"}
+                      variant={execRunning ? "ghost" : canSpawn ? "primary" : "secondary"}
                       disabled={execRunning}
                       onClick={() => {
-                        if (isNative) {
+                        if (canSpawn) {
                           void onLaunchGame(selectedGameForExecModal, executable.name);
                         } else {
                           void onStartIpcFallback(selectedGameForExecModal);
@@ -1349,7 +1543,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                         setSelectedGameForExecModal(null);
                       }}
                     >
-                      {execRunning ? "Running" : isNative ? "Launch" : "Launch via IPC"}
+                      {execRunning ? "Running" : canSpawn ? "Launch" : "Launch via IPC"}
                     </Button>
                   </div>
                 );

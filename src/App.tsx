@@ -92,7 +92,16 @@ import {
 } from "./types";
 import { questAudio } from "./utils/audioChime";
 import { durationFor, gameKey, orbsFromReward } from "./lib/games";
-import { isQuestExpired } from "./lib/activeQuests";
+import {
+  isQuestCompleted,
+  isQuestExpired,
+  loadQuestCompletionStore,
+  markQuestCompleted,
+  questCompletionKey,
+  toggleQuestCompleted,
+  type QuestCompletionStore,
+} from "./lib/activeQuests";
+import { resolveGameIcon } from "./lib/icons";
 import { recordLocalCompletion } from "./lib/ledger";
 
 // 15-minute quest + 2m30s buffer for Discord's batched heartbeat (the first tick can take ~90s).
@@ -208,6 +217,10 @@ export const App: React.FC = () => {
     POPULAR_QUEST_GAMES.filter((game) => game.isLiveQuest)
   );
   const [isRefreshingActive, setIsRefreshingActive] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [completionStore, setCompletionStore] = useState<QuestCompletionStore>(() =>
+    loadQuestCompletionStore()
+  );
   const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [catalogTotal, setCatalogTotal] = useState<number | null>(null);
   const catalogLoadingRef = useRef(false);
@@ -261,6 +274,51 @@ export const App: React.FC = () => {
   );
 
   const { toasts, push: showToast, dismiss: dismissToast } = useToasts();
+
+  const ledgerAppIds = useMemo(
+    () => new Set(userState.ledger.map((entry) => String(entry.appId))),
+    [userState.ledger]
+  );
+
+  // Single completion projection consumed by the Live quests view. Manual/timer records win,
+  // explicit re-opens override ledger entries, and the ledger still marks finished IPC sessions.
+  const completedQuestKeys = useMemo(() => {
+    const completed = new Set<string>();
+    const seen = new Set<string>();
+    for (const game of [...activeQuests, ...games]) {
+      const key = gameKey(game);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (isQuestCompleted(game, completionStore, ledgerAppIds)) {
+        completed.add(questCompletionKey(game));
+      }
+    }
+    return completed;
+  }, [activeQuests, games, completionStore, ledgerAppIds]);
+
+  const handleToggleQuestComplete = useCallback(
+    (game: GameEntry) => {
+      const next = toggleQuestCompleted(game);
+      setCompletionStore(next);
+      const completed = isQuestCompleted(game, next, ledgerAppIds);
+      showToast(
+        completed ? `Marked "${game.name}" as completed.` : `Re-opened "${game.name}" quest.`,
+        completed ? "success" : "info"
+      );
+    },
+    [ledgerAppIds, showToast]
+  );
+
+  const handleQuestCompleted = useCallback(
+    (appId: string) => {
+      const game =
+        activeQuests.find((quest) => String(quest.id) === String(appId)) ??
+        games.find((entry) => String(entry.id) === String(appId));
+      if (!game) return;
+      setCompletionStore(markQuestCompleted(game));
+    },
+    [activeQuests, games]
+  );
 
   const navigate = useCallback((view: ViewId) => {
     setActiveView(view);
@@ -455,7 +513,10 @@ export const App: React.FC = () => {
       .map((item) => {
         const appId = item.id;
         const iconHash = item.icon_hash || undefined;
-        const iconUrl = iconHash ? `https://cdn.discordapp.com/app-icons/${appId}/${iconHash}.png` : undefined;
+        const iconUrl = resolveGameIcon({
+          id: appId,
+          icon_hash: iconHash,
+        });
         const themes = Array.isArray(item.themes) ? item.themes : [];
         const category = themes.length > 0 ? themes.join(" / ") : "Discord Detectable";
 
@@ -548,6 +609,7 @@ export const App: React.FC = () => {
     try {
       const liveQuests = await invoke<GameEntry[]>("fetch_active_quests", { forceRefresh });
       if (!Array.isArray(liveQuests)) return;
+      setLastSyncedAt(Date.now());
       const usable = liveQuests.filter((quest) => !isQuestExpired(quest.endsAt));
       if (usable.length === 0) {
         // The command answered with no current campaigns (all seeds expired, feeds down).
@@ -561,6 +623,11 @@ export const App: React.FC = () => {
         isLiveQuest: true,
         isPopular: true,
         icon_hash: quest.icon_hash ?? quest.iconHash ?? undefined,
+        iconUrl: resolveGameIcon({
+          id: quest.id,
+          iconUrl: quest.iconUrl,
+          icon_hash: quest.icon_hash ?? quest.iconHash,
+        }),
       }));
       setActiveQuests(normalized);
       setGames((previous) => {
@@ -648,9 +715,9 @@ export const App: React.FC = () => {
         if (loaded.soundEnabled !== undefined) {
           questAudio.setEnabled(loaded.soundEnabled);
         }
-        if (loaded.onboardingAccepted === false) {
-          setIsOnboardingModalOpen(true);
-        }
+        // Onboarding visibility is owned exclusively by `check_onboarding_accepted`, which keys
+        // acceptance to the static legal-policy version rather than CARGO_PKG_VERSION. A newly
+        // installed app version must never force this modal open again.
       })
       .catch(() => undefined);
     void invoke<UserState>("get_user_state")
@@ -678,18 +745,14 @@ export const App: React.FC = () => {
 
     invoke<boolean>("check_onboarding_accepted")
       .then((accepted) => {
-        const localEula = localStorage.getItem("lunarquest_eula_accepted_v1") === "true";
-        const localTosRisk = localStorage.getItem("lunarquest_tos_risk_accepted_v1") === "true";
-        if (accepted && localTosRisk) {
+        if (accepted) {
+          // Backend acceptance is authoritative and keyed to the static onboarding policy
+          // version, so an app update can never reopen the wizard.
           localStorage.setItem("lunarquest_eula_accepted_v1", "true");
+          localStorage.setItem("lunarquest_tos_risk_accepted_v1", "true");
           setIsOnboardingModalOpen(false);
         } else {
-          if (localEula && localTosRisk) {
-            invoke("save_onboarding_accepted", { accepted: true }).catch(() => undefined);
-            setIsOnboardingModalOpen(false);
-          } else {
-            setIsOnboardingModalOpen(true);
-          }
+          setIsOnboardingModalOpen(true);
         }
       })
       .catch(() => {
@@ -759,9 +822,12 @@ export const App: React.FC = () => {
     if (!session || !session.duration_seconds) return;
     const durationSeconds = session.duration_seconds;
     const orbs = orbsFromReward(games.find((game) => game.id === session.app_id)?.questReward);
+    let reported = false;
     const tick = () => {
       const elapsed = Math.floor(Date.now() / 1000) - session.started_at;
       if (elapsed < durationSeconds) return;
+      if (reported) return;
+      reported = true;
       void recordLocalCompletion({
         key: `ipc:${session.app_id}:${session.started_at}`,
         appId: session.app_id,
@@ -769,11 +835,12 @@ export const App: React.FC = () => {
         durationMinutes: durationSeconds / 60,
         orbs,
       });
+      handleQuestCompleted(String(session.app_id));
     };
     tick();
     const interval = window.setInterval(tick, 5_000);
     return () => window.clearInterval(interval);
-  }, [games, ipcFallback]);
+  }, [games, ipcFallback, handleQuestCompleted]);
 
   const handleLaunchGame = async (game: GameEntry, execName: string) => {
     // Safe Pace Mode permits a single active session; warn before the backend rejects it.
@@ -1533,6 +1600,9 @@ export const App: React.FC = () => {
             onFetchRemoteList={handleFetchRemoteList}
             isFetchingRemote={isFetchingRemote}
             onAddCustomGame={handleAddCustomGame}
+            lastSyncedAt={lastSyncedAt}
+            completedQuestKeys={completedQuestKeys}
+            onToggleQuestComplete={handleToggleQuestComplete}
             openDiscordModal={() => setIsDiscordModalOpen(true)}
             currentOs={currentOs}
             addGameOpen={addGameOpen}
@@ -1648,6 +1718,7 @@ export const App: React.FC = () => {
                     onStopAll={handleStopAll}
                     isStopping={isStopping}
                     questDurationSeconds={settings.questDurationSeconds}
+                    onQuestCompleted={handleQuestCompleted}
                     orbsFor={(appId) =>
                       orbsFromReward(games.find((game) => String(game.id) === String(appId))?.questReward)
                     }

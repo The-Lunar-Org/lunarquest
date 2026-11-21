@@ -234,17 +234,17 @@ for (const [target, patterns] of Object.entries(TARGET_ASSET_PATTERNS)) {
 }
 
 if (strict && errors.length > 0) {
-  console.error("❌ Manifest generation failed due to strict signature validation errors:");
+  console.error("Manifest generation failed due to strict signature validation errors:");
   for (const err of errors) {
-    console.error(`  - ${err}`);
+    console.error(`- ${err}`);
   }
   process.exit(1);
 }
 
 if (errors.length > 0) {
-  console.warn("⚠️ Warning: Some targets were skipped or missing valid minisign signatures:");
+  console.warn("Warning: Some targets were skipped or missing valid minisign signatures:");
   for (const err of errors) {
-    console.warn(`  - ${err}`);
+    console.warn(`- ${err}`);
   }
 }
 
@@ -259,6 +259,6 @@ const jsonContent = JSON.stringify(manifest, null, 2) + "\n";
 fs.writeFileSync(path.join(targetDir, "latest.json"), jsonContent);
 fs.writeFileSync(path.join(targetDir, "manifest.json"), jsonContent);
 
-console.log(`✅ Generated valid updater manifests in ${targetDir}:`);
+console.log(`Generated valid updater manifests in ${targetDir}:`);
 console.log(`- Version: ${version}`);
 console.log(`- Valid Signed Platforms: ${Object.keys(platforms).join(", ") || "None"}`);

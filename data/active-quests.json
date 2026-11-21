@@ -12,7 +12,7 @@
     "source": "builtin",
     "endsAt": "2026-11-19T01:00:00Z",
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1553234742529364018/2545836bb433906f74f1fa5785a1342e.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1553234742529364018/2545836bb433906f74f1fa5785a1342e.webp?size=128",
     "icon_hash": "2545836bb433906f74f1fa5785a1342e",
     "executables": [
       { "name": "_forever_/world of warcraft.app", "os": "darwin", "is_launcher": false },
@@ -32,7 +32,7 @@
     "source": "builtin",
     "endsAt": "2026-11-20T01:00:00Z",
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.webp?size=128",
     "icon_hash": "4bdf24b519467ca45422f7337d093ea1",
     "executables": [
       { "name": "deltaforceclient.exe", "os": "win32", "is_launcher": false },
@@ -54,7 +54,7 @@
     "source": "builtin",
     "endsAt": "2026-11-19T07:59:00Z",
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1124351901702570034/5ef6801f10b038424d2541b89463df2f.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1124351901702570034/5ef6801f10b038424d2541b89463df2f.webp?size=128",
     "icon_hash": "5ef6801f10b038424d2541b89463df2f",
     "executables": [
       { "name": "asphalt 9 legends/asphalt9_steam_x64_rtl.exe", "os": "win32", "is_launcher": false }
@@ -73,7 +73,7 @@
     "source": "builtin",
     "endsAt": "2026-11-26T01:00:00Z",
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/363445589247131668/f2b60e350a2097289b3b0b877495e55f.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/363445589247131668/f2b60e350a2097289b3b0b877495e55f.webp?size=128",
     "icon_hash": "f2b60e350a2097289b3b0b877495e55f",
     "executables": [
       { "name": "roblox.app", "os": "darwin", "is_launcher": false },
@@ -93,7 +93,7 @@
     "source": "builtin",
     "endsAt": "2026-11-25T04:00:00Z",
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1461154307171811401/a1c43f46f274856e6fb9edc8afda149d.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1461154307171811401/a1c43f46f274856e6fb9edc8afda149d.webp?size=128",
     "icon_hash": "a1c43f46f274856e6fb9edc8afda149d",
     "executables": [
       { "name": "endfield.exe", "os": "win32", "is_launcher": false }
@@ -111,7 +111,7 @@
     "source": "builtin",
     "endsAt": "2026-11-19T07:59:00Z",
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1565580212664795249/fe17ff11b4cb337c3d03185ac8cdd997.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1565580212664795249/fe17ff11b4cb337c3d03185ac8cdd997.webp?size=128",
     "icon_hash": "fe17ff11b4cb337c3d03185ac8cdd997",
     "executables": [
       { "name": "maplestory classic world.app", "os": "darwin", "is_launcher": false },
@@ -131,7 +131,7 @@
     "source": "builtin",
     "endsAt": "2026-11-23T07:59:00Z",
     "questReward": "700 Orbs",
-    "iconUrl": "https://cdn.discordapp.com/app-icons/1437509662303059998/54b48542501564ce5e9837f7fa3171a5.png",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1437509662303059998/54b48542501564ce5e9837f7fa3171a5.webp?size=128",
     "icon_hash": "54b48542501564ce5e9837f7fa3171a5",
     "executables": [
       { "name": "wwm.exe", "os": "win32", "is_launcher": false },

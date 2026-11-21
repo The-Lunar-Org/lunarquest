@@ -65,23 +65,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
     refs.current[next]?.focus();
   };
 
-  const isMac = os === "macos";
-
   return (
     <aside className="sidebar" aria-label="Application navigation">
       <div
         data-tauri-drag-region
-        className={`window-drag-region flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] ${
-          isMac ? "h-[64px] pt-4 pl-[70px] pr-3" : "h-[46px] px-3.5"
-        }`}
+        className="window-drag-region flex h-[52px] shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-3"
       >
-        <div className="pointer-events-none flex min-w-0 items-center gap-2.5">
-          <LunarMark size={20} className="shrink-0 text-[var(--text-primary)] rounded-[5px]" />
+        <div className="pointer-events-none flex min-w-0 items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] border border-[var(--border-subtle)] bg-[var(--surface-sunken)]">
+            <LunarMark size={20} className="block text-[var(--text-primary)]" />
+          </span>
           <span className="whitespace-nowrap text-[13px] font-semibold tracking-tight text-[var(--text-primary)]">
             LunarQuest
           </span>
         </div>
-        <span className="no-drag shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-tertiary)]">
+        <span className="no-drag shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[9px] tabular-nums text-[var(--text-tertiary)]">
           v{appVersion}
         </span>
       </div>

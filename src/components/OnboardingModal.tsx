@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -38,30 +38,33 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   onOpenLegal,
 }) => {
   const [currentStep, setCurrentStep] = useState(0);
-  const [hasPreviouslyAccepted, setHasPreviouslyAccepted] = useState(
-    () =>
-      localStorage.getItem("lunarquest_eula_accepted_v1") === "true" &&
-      localStorage.getItem("lunarquest_tos_risk_accepted_v1") === "true"
-  );
+  // Resolved from the backend on open; never inferred from a previous app version.
+  const [hasPreviouslyAccepted, setHasPreviouslyAccepted] = useState(false);
   const [agreeTosRisk, setAgreeTosRisk] = useState(false);
   const [agreeEula, setAgreeEula] = useState(false);
   const [agreeDisclaimer, setAgreeDisclaimer] = useState(false);
   const [handle, setHandle] = useState(() => getMachineUsername());
   const [optInLeaderboard, setOptInLeaderboard] = useState(() => isLeaderboardOptedIn());
+  // Snapshot the values the wizard opened with. On acceptance we only write a value the user
+  // actually changed, so a policy re-consent can never clobber an existing handle or opt-in.
+  const initialHandle = useRef(handle);
+  const initialOptIn = useRef(optInLeaderboard);
 
   useEffect(() => {
     if (!isOpen) return;
     setCurrentStep(0);
-    setHandle(getMachineUsername());
-    setOptInLeaderboard(isLeaderboardOptedIn());
+    const currentHandle = getMachineUsername();
+    const currentOptIn = isLeaderboardOptedIn();
+    initialHandle.current = currentHandle;
+    initialOptIn.current = currentOptIn;
+    setHandle(currentHandle);
+    setOptInLeaderboard(currentOptIn);
     invoke<boolean>("check_onboarding_accepted")
       .then((accepted) => {
-        const localAccepted =
-          localStorage.getItem("lunarquest_eula_accepted_v1") === "true" &&
-          localStorage.getItem("lunarquest_tos_risk_accepted_v1") === "true";
-        const nextAccepted = accepted && localAccepted;
-        setHasPreviouslyAccepted(nextAccepted);
-        if (nextAccepted) {
+        // Backend acceptance is keyed to the static policy version and is authoritative. Local
+        // flags are only a fallback when the command itself is unavailable.
+        setHasPreviouslyAccepted(accepted);
+        if (accepted) {
           setAgreeTosRisk(true);
           setAgreeEula(true);
           setAgreeDisclaimer(true);
@@ -95,14 +98,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
   const steps = [
     {
-      title: "⚠️ Discord ToS & Account Risk Notice",
+      title: "Discord ToS & Account Risk Notice",
       subtitle: "Required disclosure — read carefully before continuing",
       icon: AlertTriangle,
       content: (
         <div className="space-y-3">
-          <div className="rounded-[var(--control-radius)] border border-[var(--warning,#f59e0b)] bg-[var(--warning-subtle,rgba(245,158,11,0.08))] p-3">
+          <div className="rounded-[var(--control-radius)] border border-[var(--border-strong)] bg-[var(--surface-sunken)] p-3">
             <div className="flex gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--warning,#f59e0b)] mt-0.5" />
+              <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--text-primary)] mt-0.5" />
               <div className="space-y-2 text-[10px] leading-relaxed text-[var(--text-secondary)]">
                 <p>
                   <strong className="text-[var(--text-primary)]">Violation of Discord Terms of Service</strong>
@@ -302,7 +305,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     : !isLastStep || (agreeEula && agreeDisclaimer);
   const StepIcon = steps[currentStep].icon;
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (isFirstStep && !agreeTosRisk) return;
     if (!isLastStep) {
       setCurrentStep(currentStep + 1);
@@ -310,9 +313,23 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     }
     if (!agreeEula || !agreeDisclaimer || !agreeTosRisk) return;
 
-    const clean = handle.trim().toLowerCase() || getMachineUsername();
-    setMachineUsername(clean);
-    setLeaderboardOptIn(optInLeaderboard, clean);
+    const typedHandle = handle.trim().toLowerCase() || initialHandle.current || getMachineUsername();
+    const handleChanged = typedHandle !== initialHandle.current;
+    const optInChanged = optInLeaderboard !== initialOptIn.current;
+
+    // Read the persisted record first so a policy re-consent never clobbers an existing machine
+    // handle or leaderboard preference the user did not touch in this visit.
+    const current = await invoke<any>("get_app_settings").catch(() => null);
+    const existingHandle =
+      typeof current?.machineUsername === "string" ? current.machineUsername.trim() : "";
+    const finalHandle = handleChanged ? typedHandle : existingHandle || typedHandle;
+    const finalOptIn =
+      optInChanged || typeof current?.leaderboardOptIn !== "boolean"
+        ? optInLeaderboard
+        : current.leaderboardOptIn;
+
+    setMachineUsername(finalHandle);
+    setLeaderboardOptIn(finalOptIn, finalHandle);
 
     localStorage.setItem("lunarquest_eula_accepted_v1", "true");
     localStorage.setItem("lunarquest_eula_accepted_timestamp", new Date().toISOString());
@@ -320,18 +337,16 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     localStorage.setItem("lunarquest_tos_risk_accepted_timestamp", new Date().toISOString());
     localStorage.setItem("lunarquest_onboarding_completed", "true");
     invoke("save_onboarding_accepted", { accepted: true }).catch(() => undefined);
-    invoke<any>("get_app_settings").then((current) => {
-      if (current) {
-        invoke("save_app_settings", {
-          settings: {
-            ...current,
-            onboardingAccepted: true,
-            machineUsername: clean,
-            leaderboardOptIn: optInLeaderboard,
-          },
-        }).catch(() => undefined);
-      }
-    }).catch(() => undefined);
+    if (current) {
+      invoke("save_app_settings", {
+        settings: {
+          ...current,
+          onboardingAccepted: true,
+          machineUsername: finalHandle,
+          leaderboardOptIn: finalOptIn,
+        },
+      }).catch(() => undefined);
+    }
     setHasPreviouslyAccepted(true);
     onClose();
   };

@@ -388,6 +388,7 @@ fn safe_write_binary(root: &Path, source_bytes: &[u8], target: &Path) -> Result<
 
 /// Write a small generated file (for example `Info.plist`) inside the jail. `fs::write` follows
 /// symlinks, so a pre-created link would redirect the write outside the sandbox; reject that.
+#[cfg(target_os = "macos")]
 fn safe_write_file(root: &Path, contents: &str, target: &Path) -> Result<(), String> {
     ensure_no_symlink_between(root, target)?;
     if let Ok(metadata) = fs::symlink_metadata(target) {
@@ -632,11 +633,56 @@ pub fn spawn_game_emulation(
 
     #[cfg(target_os = "macos")]
     {
-        // On macOS, ALWAYS construct a proper macOS Application Bundle (.app)
-        // Discord's macOS game detection engine (discord_game_utils.node) exclusively
-        // recognizes macOS GUI applications with an Info.plist containing CFBundleDisplayName
-        // and registered in NSWorkspace. Running a bare POSIX binary directly (especially .exe)
-        // is ignored by Discord Quests.
+        // Cross-OS Win32-path emulation.
+        //
+        // Discord ships different detectable registries per host OS. When a campaign has no
+        // `darwin` executable (Where Winds Meet, Illegal Soccer on Roblox, etc.) the registry
+        // still publishes the canonical Win32 path. The macOS detector credits the quest when a
+        // live process matching that exact path is present, so we materialise the SHA-256-verified
+        // native Mach-O runner at the sanitized `.exe` path (including any safe relative folders)
+        // and execute it directly. The anti-cheat denylist and the live-anti-cheat probe above
+        // already rejected protected titles; explicit IPC-only sessions never reach this branch.
+        let win32_path = clean_exec.to_ascii_lowercase().ends_with(".exe");
+        if win32_path {
+            let target_bin = target_dir.join(&clean_exec);
+            safe_write_binary(&games_dir, &runner_bytes, &target_bin)?;
+
+            use std::os::unix::fs::PermissionsExt;
+            let mut perms = fs::metadata(&target_bin)
+                .map_err(|e| format!("Failed to read metadata: {}", e))?
+                .permissions();
+            perms.set_mode(0o755);
+            fs::set_permissions(&target_bin, perms)
+                .map_err(|e| format!("Failed to set permissions: {}", e))?;
+
+            let mut cmd = std::process::Command::new(&target_bin);
+            cmd.current_dir(&target_dir);
+            apply_runner_metadata(&mut cmd, &safe_game_name, &clean_exec, config.duration_seconds);
+            let child = cmd.spawn().map_err(|e| {
+                format!(
+                    "Failed to spawn Win32-path runner {:?} on macOS: {}",
+                    target_bin, e
+                )
+            })?;
+            let runner_pid = child.id();
+
+            let record = ActiveGameRecord {
+                app_id: config.app_id,
+                game_name: safe_game_name,
+                exec_name: config.exec_name,
+                bundle_path: target_bin.to_string_lossy().to_string(),
+                launched_at: chrono_timestamp_now(),
+                runner_pid,
+                duration_seconds: config.duration_seconds,
+                sandbox_dir: app_folder.clone(),
+            };
+
+            replace_session(record.clone());
+            return Ok(record);
+        }
+
+        // Native macOS entries keep the Application Bundle path: Discord's macOS detector
+        // recognises GUI bundles with an Info.plist plus a matching Contents/MacOS executable.
         let bundle_name = if clean_exec.ends_with(".app") {
             clean_exec.clone()
         } else {
@@ -1200,6 +1246,18 @@ mod tests {
             assert!(!filename.starts_with('/') && !filename.starts_with('\\'));
             assert!(!filename.contains('\0'));
         }
+    }
+
+    #[test]
+    fn win32_exe_paths_preserve_safe_subfolders_and_extension() {
+        let (subpath, filename) = parse_executable_path("win64/Where Winds Meet.exe");
+        assert_eq!(subpath, std::path::PathBuf::from("win64"));
+        assert_eq!(filename, "Where Winds Meet.exe");
+        assert!(filename.ends_with(".exe"));
+
+        let (subpath, filename) = parse_executable_path("mscw/MapleStory.exe");
+        assert_eq!(subpath, std::path::PathBuf::from("mscw"));
+        assert_eq!(filename, "MapleStory.exe");
     }
 
     #[test]

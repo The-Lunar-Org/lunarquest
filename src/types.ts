@@ -70,6 +70,8 @@ export interface GameEntry {
   isLiveQuest?: boolean;
   questReward?: string;
   questTitle?: string;
+  /** Discord campaign/quest snowflake when the feed publishes one. */
+  campaignId?: string | null;
   taskType?: "desktop" | "video" | "activity" | "in-app" | string;
   endsAt?: string | number | null;
   startsAt?: string | number | null;
@@ -165,6 +167,8 @@ export interface AppSettings {
   deviceId?: string | null;
   erasureToken?: string | null;
   onboardingAccepted?: boolean;
+  /** Static legal-policy version, independent of the application version. */
+  onboardingPolicyVersion?: string | null;
 }
 
 export interface CustomGameRecord {

@@ -131,7 +131,7 @@ const stagedManifestPath = path.join(root, "cloudflare-web/sites/main/releases/S
 const hasStagedReleases = fs.existsSync(stagedManifestPath);
 if (!sourceOnly && !hasStagedReleases) {
   console.warn(
-    "note: release artifacts are not staged under sites/main/releases; skipping hosted-artifact " +
+   "note: release artifacts are not staged under sites/main/releases; skipping hosted-artifact " +
       "checks (these run inside the tag release job, which stages and verifies the installers)."
   );
 }
@@ -189,7 +189,7 @@ if (!sourceOnly && hasStagedReleases) {
     }
     if (latestHosted !== version) {
       console.warn(
-        `note: hosted installers are v${latestHosted}; source is v${version}. ` +
+       `note: hosted installers are v${latestHosted}; source is v${version}. ` +
           "The downloads page shows the in-build state until CI publishes the new packages."
       );
     }

@@ -12,6 +12,7 @@ import {
   verifyMinisignPayload,
   trustedCommentBindsVersion,
 } from "./minisign-verify.mjs";
+import { verifyReleaseSums } from "./release-sums.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -157,11 +158,18 @@ for (const warning of signatureWarnings) {
   console.warn(`WARN historical artifact: ${warning}`);
 }
 
+// The checksum manifest must describe the exact staged directory in both directions: no stale
+// hash entries and no newly copied installer that never made it into SHA256SUMS.txt.
+for (const failure of verifyReleaseSums(directory)) failures.push(failure);
+
 if (requirePrimary) {
   const required = [
     `LunarQuest_${version}_aarch64.dmg`,
-    `LunarQuest_${version}_x64-setup.exe`,
+    `LunarQuest_${version}_x64.dmg`,
     `LunarQuest_${version}_aarch64.app.tar.gz`,
+    `LunarQuest_${version}_x64.app.tar.gz`,
+    `LunarQuest_${version}_x64-setup.exe`,
+    `LunarQuest_${version}_amd64.deb`,
   ];
   for (const name of required) {
     if (!artifacts.some((file) => path.basename(file) === name)) {
@@ -181,7 +189,7 @@ if (requirePrimary) {
 
 for (const row of rows) {
   console.log(
-    `${row.sizeOk && row.magicOk ? "OK  " : "FAIL"} ${row.name.padEnd(44)} ${String(row.size).padStart(10)} bytes  ${row.magic}`
+   `${row.sizeOk && row.magicOk ? "OK  " : "FAIL"} ${row.name.padEnd(44)} ${String(row.size).padStart(10)} bytes  ${row.magic}`
   );
 }
 

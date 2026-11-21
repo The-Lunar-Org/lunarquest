@@ -19,6 +19,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeReleaseSums } from "./release-sums.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HOST = process.env.LQ_BUILD_HOST || "raj@100.99.21.38";
@@ -87,7 +88,7 @@ const headSubject = execFileSync("git", ["log", "-1", "--pretty=%s"], { cwd: roo
 const dirty = execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" }).trim();
 if (dirty) {
   console.warn(
-    `[build-remote] WARNING: working tree is dirty; artifacts will be built from HEAD ${head} only.\n` +
+   `[build-remote] WARNING: working tree is dirty; artifacts will be built from HEAD ${head} only.\n` +
       dirty
         .split("\n")
         .slice(0, 10)
@@ -296,17 +297,14 @@ const all = [...collected, ...windowsCollected];
 console.log("\n[build-remote] Artifacts staged in dist-release/:");
 for (const entry of all) {
   console.log(
-    `  ${entry.ok ? "OK " : "BAD"}  ${entry.name}  ${(entry.bytes / 1024 / 1024).toFixed(2)} MB  sha256:${entry.sha256}`
+   `  ${entry.ok ? "OK " : "BAD"}  ${entry.name}  ${(entry.bytes / 1024 / 1024).toFixed(2)} MB  sha256:${entry.sha256}`
   );
 }
 
+const checksumLines = writeReleaseSums(distRelease);
 const sumsPath = path.join(distRelease, `SHA256SUMS-${version}.txt`);
-fs.writeFileSync(
-  sumsPath,
-  all.map((entry) => `${entry.sha256}  ${entry.name}`).join("\n") + "\n",
-  "utf8"
-);
-console.log(`\n[build-remote] Checksums written to ${sumsPath}`);
+fs.copyFileSync(path.join(distRelease, "SHA256SUMS.txt"), sumsPath);
+console.log(`\n[build-remote] Checksums written to ${path.join(distRelease, "SHA256SUMS.txt")} (${checksumLines.length} artifacts)`);
 
 if (!keepRemote) {
   log("Cleaning remote staging files");

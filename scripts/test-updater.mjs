@@ -23,7 +23,7 @@ const tauriConf = JSON.parse(fs.readFileSync(path.join(root, "src-tauri/tauri.co
 const expectedPubkeyBase64 = tauriConf.plugins?.updater?.pubkey;
 
 if (!expectedPubkeyBase64) {
-  console.error("❌ No updater public key found in src-tauri/tauri.conf.json!");
+  console.error("No updater public key found in src-tauri/tauri.conf.json!");
   process.exit(1);
 }
 
@@ -32,17 +32,17 @@ const isUrl = arg.startsWith("http://") || arg.startsWith("https://");
 
 let manifestText = "";
 if (isUrl) {
-  console.log(`📡 Fetching remote updater manifest from ${arg}...`);
+  console.log(`Fetching remote updater manifest from ${arg}...`);
   const res = await fetch(arg, { cache: "no-store" });
   if (!res.ok) {
-    console.error(`❌ HTTP ${res.status} fetching ${arg}`);
+    console.error(`HTTP ${res.status} fetching ${arg}`);
     process.exit(1);
   }
   manifestText = await res.text();
 } else {
-  console.log(`📄 Reading local updater manifest from ${arg}...`);
+  console.log(`Reading local updater manifest from ${arg}...`);
   if (!fs.existsSync(arg)) {
-    console.error(`❌ Manifest file not found: ${arg}`);
+    console.error(`Manifest file not found: ${arg}`);
     process.exit(1);
   }
   manifestText = fs.readFileSync(arg, "utf8");
@@ -52,20 +52,20 @@ let manifest;
 try {
   manifest = JSON.parse(manifestText);
 } catch (err) {
-  console.error(`❌ Invalid JSON manifest: ${err.message}`);
+  console.error(`Invalid JSON manifest: ${err.message}`);
   process.exit(1);
 }
 
 const failures = [];
 function fail(msg) {
   failures.push(msg);
-  console.error(`  ❌ ${msg}`);
+  console.error(`${msg}`);
 }
 function pass(msg) {
-  console.log(`  ✅ ${msg}`);
+  console.log(`${msg}`);
 }
 
-console.log("\n🔍 [1/4] Validating Manifest Top-Level Structure...");
+console.log("\n [1/4] Validating Manifest Top-Level Structure...");
 if (!manifest.version || !/^\d+\.\d+\.\d+$/.test(manifest.version.replace(/^v/, ""))) {
   fail(`Invalid SemVer version string: "${manifest.version}"`);
 } else {
@@ -84,7 +84,7 @@ if (!manifest.platforms || typeof manifest.platforms !== "object" || Object.keys
   pass(`Defined platforms: ${Object.keys(manifest.platforms).join(", ")}`);
 }
 
-console.log("\n🔍 [2/4] Validating Platform Asset Enforcements...");
+console.log("\n [2/4] Validating Platform Asset Enforcements...");
 const cleanManifestVer = manifest.version.replace(/^v/, "");
 
 for (const [target, data] of Object.entries(manifest.platforms || {})) {
@@ -144,7 +144,7 @@ for (const [target, data] of Object.entries(manifest.platforms || {})) {
   }
 }
 
-console.log("\n🔍 [3/4] Validating Local/Remote File Accessibility...");
+console.log("\n [3/4] Validating Local/Remote File Accessibility...");
 const releasesDir = path.join(root, "cloudflare-web/sites/main/releases");
 const updaterPublicKey = loadUpdaterPublicKey();
 
@@ -171,13 +171,13 @@ for (const [target, data] of Object.entries(manifest.platforms || {})) {
   }
 }
 
-console.log("\n🔍 [4/4] Verifying Public Key Alignment...");
+console.log("\n [4/4] Verifying Public Key Alignment...");
 pass(`Updater public key decoded (key id ${updaterPublicKey.keyId.toString("hex")})`);
 
 if (failures.length > 0) {
-  console.error(`\n❌ Auto-Updater Test Failed with ${failures.length} error(s):`);
-  for (const f of failures) console.error(`  - ${f}`);
+  console.error(`\nAuto-Updater Test Failed with ${failures.length} error(s):`);
+  for (const f of failures) console.error(`- ${f}`);
   process.exit(1);
 } else {
-  console.log("\n✨ All Auto-Updater Verification Tests Passed 100%!");
+  console.log("\n All Auto-Updater Verification Tests Passed 100%!");
 }

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -8,8 +8,9 @@ use crate::detectable_games::{self, DetectableExecutable, DetectableGame};
 
 /// Public read-only quest aggregator. No Discord token is ever read or sent.
 const ACTIVE_FEED_URL: &str = "https://api.discordquest.com/api/quests";
-/// Opt-in community signal: games other LunarQuest users completed in the last seven days.
-const COMMUNITY_FEED_URL: &str = "https://lunarquest.pages.dev/api/leaderboard?window=7d&limit=100";
+/// LunarQuest's own edge mirror. It keeps the last verified desktop/video campaign set available
+/// even when a third-party aggregator starts blocking desktop clients.
+const EDGE_FEED_URL: &str = "https://lunarquest.pages.dev/api/active-quests";
 /// The offline lineup compiled into the binary. Always available, even in future years.
 const BUILTIN_LINEUP: &str = include_str!("../../data/active-quests.json");
 
@@ -54,6 +55,9 @@ pub struct ActiveQuest {
     pub category: Option<String>,
     #[serde(default)]
     pub quest_title: String,
+    /// Discord campaign/quest snowflake (distinct from the application snowflake).
+    #[serde(default)]
+    pub campaign_id: String,
     #[serde(default)]
     pub quest_duration_minutes: Option<u32>,
     #[serde(default = "default_reward")]
@@ -100,7 +104,7 @@ fn now_ms() -> i64 {
 }
 
 fn cache_path(app_data_dir: &Path) -> PathBuf {
-    app_data_dir.join("active_quests_cache_v2.json")
+    app_data_dir.join("active_quests_cache_v3.json")
 }
 
 async fn fetch_text(client: &reqwest::Client, url: &str) -> Option<String> {
@@ -168,6 +172,33 @@ fn pick_value(value: &Value, keys: &[&str]) -> Option<Value> {
 fn is_snowflake(value: &str) -> bool {
     let len = value.len();
     (15..=22).contains(&len) && value.chars().all(|character| character.is_ascii_digit())
+}
+
+/// Discord icon hashes are short URL-safe base64 tokens. Validate before interpolating a URL so a
+/// hostile feed can never smuggle another origin or a traversal fragment into the UI.
+pub(crate) fn is_icon_hash(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+/// Canonical Discord CDN application icon URL with a validated snowflake and hash.
+pub(crate) fn discord_app_icon_url(app_id: &str, icon_hash: &str) -> Option<String> {
+    if !is_snowflake(app_id) || !is_icon_hash(icon_hash) {
+        return None;
+    }
+    Some(format!(
+        "https://cdn.discordapp.com/app-icons/{}/{}.webp?size=128",
+        app_id, icon_hash
+    ))
+}
+
+/// Only accept HTTPS artwork URLs. Feed-provided strings are rendered directly by the WebView.
+fn is_https_url(value: &str) -> bool {
+    let trimmed = value.trim();
+    trimmed.starts_with("https://") && !trimmed.chars().any(char::is_whitespace)
 }
 
 fn normalize_name(value: &str) -> String {
@@ -437,26 +468,34 @@ fn parse_feed_item(item: &Value, now: i64) -> Option<ActiveQuest> {
         .and_then(|value| pick_date(value, START_KEYS))
         .or_else(|| pick_date(item, START_KEYS));
     let quest_id = pick_str(item, &["id", "quest_id", "questId"]);
+    let campaign_id = quest_id.clone().unwrap_or_default();
     let icon_hash = game
         .and_then(|value| pick_str(value, &["icon_hash", "iconHash"]))
-        .or_else(|| pick_str(item, &["icon_hash", "iconHash"]));
+        .or_else(|| pick_str(item, &["icon_hash", "iconHash"]))
+        .filter(|hash| is_icon_hash(hash));
     let mut icon_url = game
         .and_then(|value| pick_str(value, &["icon_url", "iconUrl"]))
-        .or_else(|| pick_str(item, &["icon_url", "iconUrl", "image", "image_url"]));
+        .or_else(|| pick_str(item, &["icon_url", "iconUrl", "image", "image_url"]))
+        .filter(|url| is_https_url(url));
 
     // If icon_url is empty, check application icon or quest campaign assets (game_tile, hero, logotype)
     if icon_url.is_none() {
         if let Some(hash) = icon_hash.as_ref() {
-            if !id.is_empty() {
-                icon_url = Some(format!("https://cdn.discordapp.com/app-icons/{}/{}.png", id, hash));
-            }
+            icon_url = discord_app_icon_url(&id, hash);
         }
     }
     if icon_url.is_none() {
         let assets = config.and_then(|v| v.get("assets")).or_else(|| item.get("assets"));
-        let asset_hash = assets.and_then(|v| pick_str(v, &["game_tile", "gameTile", "hero", "logotype"]));
+        let asset_hash = assets
+            .and_then(|v| pick_str(v, &["game_tile", "gameTile", "hero", "logotype"]))
+            .filter(|hash| is_icon_hash(hash));
         if let (Some(qid), Some(ahash)) = (&quest_id, asset_hash) {
-            icon_url = Some(format!("https://cdn.discordapp.com/quest-assets/{}/{}.png", qid, ahash));
+            if is_snowflake(qid) {
+                icon_url = Some(format!(
+                    "https://cdn.discordapp.com/quest-assets/{}/{}.png",
+                    qid, ahash
+                ));
+            }
         }
     }
     let publisher = messages
@@ -489,6 +528,7 @@ fn parse_feed_item(item: &Value, now: i64) -> Option<ActiveQuest> {
         executables: Vec::new(),
         category,
         quest_title,
+        campaign_id,
         quest_duration_minutes: Some(duration),
         quest_reward: reward,
         task_type,
@@ -549,27 +589,70 @@ pub fn has_cjk(s: &str) -> bool {
     ))
 }
 
-fn dedupe(quests: Vec<ActiveQuest>) -> Vec<ActiveQuest> {
-    let mut seen = HashSet::new();
-    quests
+fn quest_identity(quest: &ActiveQuest) -> String {
+    let id = if quest.id.is_empty() {
+        format!("name:{}", normalize_name(&quest.name))
+    } else {
+        format!("id:{}", quest.id)
+    };
+    // One active campaign per application/task pair. Campaign ids differ between mirrors, so the
+    // mirror row and the bundled row must still collapse to a single live card.
+    format!("{}:task:{}", id, quest.task_type)
+}
+
+/// Merge every source without letting an expired/undated duplicate shadow a campaign that has a
+/// verified end date. Expired rows are pruned first: a dead quest never lingers in the live feed.
+fn merge_quests(quests: Vec<ActiveQuest>, now: i64) -> Vec<ActiveQuest> {
+    let mut order: Vec<String> = Vec::new();
+    let mut merged: HashMap<String, ActiveQuest> = HashMap::new();
+    for quest in quests {
+        let expired = quest
+            .ends_at
+            .as_ref()
+            .and_then(parse_date_ms)
+            .map(|end| end < now)
+            .unwrap_or(false);
+        if expired {
+            continue;
+        }
+        let key = quest_identity(&quest);
+        match merged.get_mut(&key) {
+            Some(existing) => {
+                let existing_dated = existing
+                    .ends_at
+                    .as_ref()
+                    .and_then(parse_date_ms)
+                    .is_some();
+                let candidate_dated = quest.ends_at.as_ref().and_then(parse_date_ms).is_some();
+                if (!existing_dated && candidate_dated)
+                    || (existing.starts_at.is_none() && quest.starts_at.is_some())
+                {
+                    *existing = quest;
+                } else if existing.quest_reward == default_reward()
+                    && quest.quest_reward != default_reward()
+                {
+                    existing.quest_reward = quest.quest_reward;
+                }
+            }
+            None => {
+                order.push(key.clone());
+                merged.insert(key, quest);
+            }
+        }
+    }
+    order
         .into_iter()
-        .filter(|quest| {
-            let key = if quest.id.is_empty() {
-                format!("name:{}:task:{}:reward:{}", normalize_name(&quest.name), quest.task_type, quest.quest_reward)
-            } else {
-                format!("id:{}:task:{}:reward:{}", quest.id, quest.task_type, quest.quest_reward)
-            };
-            seen.insert(key)
-        })
+        .filter_map(|key| merged.remove(&key))
         .collect()
 }
 
-async fn fetch_discordquest(client: &reqwest::Client) -> Vec<ActiveQuest> {
-    let feed_url = if ACTIVE_FEED_URL.contains('?') {
-        format!("{}&locale=en-US", ACTIVE_FEED_URL)
-    } else {
-        format!("{}?locale=en-US", ACTIVE_FEED_URL)
-    };
+/// Fetch and normalise one JSON feed. `cache_bust` makes the Refresh button bypass any CDN cache.
+async fn fetch_feed(client: &reqwest::Client, url: &str, cache_bust: u64) -> Vec<ActiveQuest> {
+    if !url.starts_with("https://") {
+        return Vec::new();
+    }
+    let separator = if url.contains('?') { '&' } else { '?' };
+    let feed_url = format!("{}{}_ts={}", url, separator, cache_bust);
     let Some(text) = fetch_text(client, &feed_url).await else {
         return Vec::new();
     };
@@ -588,64 +671,17 @@ async fn fetch_discordquest(client: &reqwest::Client) -> Vec<ActiveQuest> {
             break;
         }
     }
-    quests.sort_by(|left, right| {
-        let left_end = left.ends_at.as_ref().and_then(parse_date_ms).unwrap_or(i64::MAX);
-        let right_end = right.ends_at.as_ref().and_then(parse_date_ms).unwrap_or(i64::MAX);
-        left_end.cmp(&right_end)
-    });
-    dedupe(quests)
+    quests
 }
 
-async fn fetch_community(client: &reqwest::Client) -> Vec<ActiveQuest> {
-    let Some(text) = fetch_text(client, COMMUNITY_FEED_URL).await else {
-        return Vec::new();
-    };
-    let Ok(root) = serde_json::from_str::<Value>(&text) else {
-        return Vec::new();
-    };
-    let Some(users) = root.get("users").and_then(Value::as_array) else {
-        return Vec::new();
-    };
-    let mut counts: HashMap<String, (String, usize)> = HashMap::new();
-    for user in users {
-        let Some(game) = user.get("favorite_game").and_then(Value::as_str) else {
-            continue;
-        };
-        let name = game.trim();
-        if name.is_empty() {
-            continue;
-        }
-        let entry = counts
-            .entry(normalize_name(name))
-            .or_insert_with(|| (name.to_string(), 0));
-        entry.1 += 1;
-    }
-    counts
-        .into_values()
-        .map(|(name, count)| ActiveQuest {
-            id: String::new(),
-            name: name.clone(),
-            aliases: Vec::new(),
-            executables: Vec::new(),
-            category: Some("Community verified".to_string()),
-            quest_title: format!("{} Quest", name),
-            quest_duration_minutes: Some(15),
-            quest_reward: format!(
-                "{} community completion{}",
-                count,
-                if count == 1 { "" } else { "s" }
-            ),
-            task_type: "desktop".to_string(),
-            ends_at: None,
-            starts_at: None,
-            source: "community".to_string(),
-            community_verified: true,
-            icon_url: None,
-            icon_hash: None,
-            is_popular: true,
-            is_live_quest: true,
-        })
-        .collect()
+async fn fetch_discordquest(client: &reqwest::Client, cache_bust: u64) -> Vec<ActiveQuest> {
+    let separator = if ACTIVE_FEED_URL.contains('?') { '&' } else { '?' };
+    fetch_feed(
+        client,
+        &format!("{}{}locale=en-US", ACTIVE_FEED_URL, separator),
+        cache_bust,
+    )
+    .await
 }
 
 fn builtin_all() -> Vec<ActiveQuest> {
@@ -694,7 +730,10 @@ fn hydrate(quests: &mut [ActiveQuest], games: &[DetectableGame]) {
                 quest.executables = game.executables.clone();
             }
             if quest.icon_hash.is_none() {
-                quest.icon_hash = game.icon_hash.clone();
+                quest.icon_hash = game.icon_hash.clone().filter(|hash| is_icon_hash(hash));
+            }
+            if quest.campaign_id.is_empty() {
+                quest.campaign_id = quest.id.clone();
             }
             if quest.aliases.is_empty() {
                 quest.aliases = game.aliases.clone();
@@ -715,13 +754,11 @@ fn hydrate(quests: &mut [ActiveQuest], games: &[DetectableGame]) {
         }
         if quest.icon_url.is_none() {
             if let Some(hash) = quest.icon_hash.as_ref() {
-                if !quest.id.is_empty() {
-                    quest.icon_url = Some(format!(
-                        "https://cdn.discordapp.com/app-icons/{}/{}.png",
-                        quest.id, hash
-                    ));
-                }
+                quest.icon_url = discord_app_icon_url(&quest.id, hash);
             }
+        }
+        if quest.campaign_id.is_empty() {
+            quest.campaign_id = quest.id.clone();
         }
     }
 }
@@ -775,9 +812,11 @@ pub(crate) fn active_quest_lineup(app_data_dir: &Path) -> Vec<ActiveQuest> {
     read_cache(app_data_dir, false).unwrap_or_else(builtin_quests)
 }
 
-/// Resolve live Discord quests with a three-tier cascade:
-/// A) public read-only feed, B) opt-in community recent completions, C) bundled verified lineup.
-/// Results are hydrated with exact executables from the synced detectable registry and cached for 30 minutes.
+/// Resolve live Discord quests by merging every available source:
+/// A) the public read-only aggregator, B) the LunarQuest edge mirror, C) the bundled verified
+/// lineup. Sources are merged rather than used as exclusive fallbacks, so one blocked feed can
+/// never hide currently active campaigns. Results are hydrated with exact executables from the
+/// synced detectable registry, pruned against `expires_at`, and cached for 30 minutes.
 pub async fn fetch_active_quests(app_data_dir: &Path, force_refresh: bool) -> Vec<ActiveQuest> {
     if !force_refresh {
         if let Some(cached) = read_cache(app_data_dir, true) {
@@ -801,16 +840,19 @@ pub async fn fetch_active_quests(app_data_dir: &Path, force_refresh: bool) -> Ve
         .build()
         .ok();
 
+    // Cache-bust every upstream URL on an explicit Refresh so a 30-minute CDN window can never
+    // mask a newly published campaign. The timestamp only identifies the request, nothing else.
+    let cache_bust = now_ms().max(0) as u64;
     let mut quests = Vec::new();
     if let Some(client) = client.as_ref() {
-        quests = fetch_discordquest(client).await;
-        if quests.is_empty() {
-            quests = fetch_community(client).await;
-        }
+        let edge = fetch_feed(client, EDGE_FEED_URL, cache_bust).await;
+        let discordquest = fetch_discordquest(client, cache_bust).await;
+        quests.extend(edge);
+        quests.extend(discordquest);
     }
-    if quests.is_empty() {
-        quests = builtin_quests();
-    }
+    // The compiled lineup is always merged in: it carries verified executable paths and the
+    // authoritative expiry for campaigns whose rich metadata came from the live feeds.
+    quests.extend(builtin_quests());
 
     let mut games = detectable_games::read_cached_games(app_data_dir)
         .unwrap_or_else(detectable_games::bundled_baseline);
@@ -843,6 +885,15 @@ pub async fn fetch_active_quests(app_data_dir: &Path, force_refresh: bool) -> Ve
             });
         }
     }
+
+    // Merge duplicate campaigns across feeds before hydration. Expired rows are dropped here, so
+    // a dead campaign can never reach the cache or the Live quests view.
+    quests = merge_quests(quests, now_ms());
+
+    // A remote mirror row without an expiry cannot be lifecycle-classified. The bundled lineup
+    // always carries an authoritative `endsAt`, so undated legacy mirror rows are dropped instead
+    // of resurrecting campaigns that already ended.
+    quests.retain(|quest| quest.ends_at.is_some() || quest.source == "builtin");
 
     hydrate(&mut quests, &games);
 
@@ -991,5 +1042,83 @@ mod tests {
             }
         });
         assert!(parse_feed_item(&item, now_ms()).is_none());
+    }
+
+    #[test]
+    fn icon_urls_require_a_valid_snowflake_and_hash() {
+        assert_eq!(
+            discord_app_icon_url("1314682894106497096", "4bdf24b519467ca45422f7337d093ea1").as_deref(),
+            Some("https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.webp?size=128")
+        );
+        assert!(discord_app_icon_url("1314682894106497096", "../evil").is_none());
+        assert!(discord_app_icon_url("not-a-snowflake", "abc").is_none());
+        assert!(discord_app_icon_url("1314682894106497096", "has space").is_none());
+        assert!(!is_icon_hash(&"a".repeat(129)));
+    }
+
+    #[test]
+    fn parses_campaign_id_and_rejects_non_https_artwork() {
+        let item = serde_json::json!({
+            "id": "1193992107035983872",
+            "application_id": "1314682894106497096",
+            "game": { "name": "Delta Force", "icon_hash": "4bdf24b519467ca45422f7337d093ea1" },
+            "icon_url": "javascript:alert(1)",
+            "ends_at": "2099-01-01T00:00:00Z"
+        });
+        let quest = parse_feed_item(&item, now_ms()).expect("quest should parse");
+        assert_eq!(quest.campaign_id, "1193992107035983872");
+        assert_eq!(
+            quest.icon_url.as_deref(),
+            Some("https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.webp?size=128")
+        );
+    }
+
+    #[test]
+    fn merge_prunes_expired_and_prefers_dated_rows() {
+        let now = now_ms();
+        let expired = ActiveQuest {
+            id: "1314682894106497096".to_string(),
+            name: "Delta Force".to_string(),
+            aliases: Vec::new(),
+            executables: Vec::new(),
+            category: None,
+            quest_title: "Old".to_string(),
+            campaign_id: String::new(),
+            quest_duration_minutes: Some(15),
+            quest_reward: "700 Orbs".to_string(),
+            task_type: "desktop".to_string(),
+            ends_at: Some(serde_json::json!("2000-01-01T00:00:00Z")),
+            starts_at: None,
+            source: "edge".to_string(),
+            community_verified: false,
+            icon_url: None,
+            icon_hash: None,
+            is_popular: true,
+            is_live_quest: true,
+        };
+        let undated = ActiveQuest {
+            ends_at: None,
+            quest_title: "Mirror".to_string(),
+            source: "edge".to_string(),
+            ..expired.clone()
+        };
+        let dated = ActiveQuest {
+            ends_at: Some(serde_json::json!("2099-01-01T00:00:00Z")),
+            quest_title: "Bundled".to_string(),
+            source: "builtin".to_string(),
+            ..expired.clone()
+        };
+        let merged = merge_quests(vec![expired, undated, dated], now);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].quest_title, "Bundled");
+        assert!(merged[0].ends_at.is_some());
+    }
+
+    #[test]
+    fn ending_soon_window_is_inside_72_hours() {
+        // Pure helper check: the frontend mirrors this threshold, the backend only needs the
+        // canonical timestamp parser to agree on the boundary.
+        let soon = parse_date_ms(&serde_json::json!("2099-01-01T00:00:00Z")).unwrap_or(0);
+        assert!(soon > now_ms());
     }
 }

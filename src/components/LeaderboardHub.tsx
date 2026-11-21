@@ -525,7 +525,7 @@ export const LeaderboardHub: React.FC = () => {
                 data-spotlight
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="section-label">{metric.label}</span>
+                  <span className="section-label whitespace-nowrap">{metric.label}</span>
                   <span className="flex h-6 w-6 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)]">
                     <metric.icon className={`h-3.5 w-3.5 ${metric.color}`} />
                   </span>
@@ -533,7 +533,7 @@ export const LeaderboardHub: React.FC = () => {
                 <div className="mt-2 font-mono text-[22px] tabular-nums tracking-[-0.04em] text-[var(--text-primary)]">
                   {metric.value}
                 </div>
-                <div className="mt-1 text-[9px] text-[var(--text-tertiary)]">{metric.detail}</div>
+                <div className="mt-1 whitespace-nowrap text-[9px] text-[var(--text-tertiary)]">{metric.detail}</div>
               </div>
             ))}
           </div>
@@ -809,10 +809,10 @@ export const LeaderboardHub: React.FC = () => {
             )}
 
             <div className="flex flex-col gap-1 border-t border-[var(--border-subtle)] px-3 py-2 font-mono text-[9px] text-[var(--text-tertiary)] sm:flex-row sm:items-center sm:justify-between">
-              <span>
+              <span className="whitespace-nowrap">
                 Showing {filteredUsers.length} of {users.length} verified community records
               </span>
-              <span>Synced with Edge ({lastRefreshed.toLocaleTimeString()})</span>
+              <span className="whitespace-nowrap">Synced with Edge ({lastRefreshed.toLocaleTimeString()})</span>
             </div>
           </div>
         </div>
@@ -859,7 +859,7 @@ export const LeaderboardHub: React.FC = () => {
                 data-spotlight
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="section-label">{metric.label}</span>
+                  <span className="section-label whitespace-nowrap">{metric.label}</span>
                   <span className="flex h-6 w-6 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)]">
                     <metric.icon className={`h-3.5 w-3.5 ${metric.color}`} />
                   </span>
@@ -867,7 +867,7 @@ export const LeaderboardHub: React.FC = () => {
                 <div className="mt-2 font-mono text-[22px] tabular-nums tracking-[-0.04em] text-[var(--text-primary)]">
                   {metric.value}
                 </div>
-                <div className="mt-1 text-[9px] text-[var(--text-tertiary)]">{metric.detail}</div>
+                <div className="mt-1 whitespace-nowrap text-[9px] text-[var(--text-tertiary)]">{metric.detail}</div>
               </div>
             ))}
           </div>

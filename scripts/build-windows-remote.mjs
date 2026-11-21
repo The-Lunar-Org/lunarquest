@@ -9,6 +9,7 @@ import { execFileSync, execSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { writeReleaseSums } from "./release-sums.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -37,13 +38,13 @@ function findActiveHost() {
 
 const activeHost = findActiveHost();
 if (!activeHost) {
-  console.error("❌ No reachable Windows SSH host found among:", TARGET_HOSTS);
+  console.error("No reachable Windows SSH host found among:", TARGET_HOSTS);
   console.error("Please verify that OpenSSH Server ('sshd') is running on the Windows machine.");
   process.exit(1);
 }
 
-console.log(`🚀 Connected to Windows builder at ${USER}@${activeHost}!`);
-console.log(`📦 Updating repository and building LunarQuest v${version}...`);
+console.log(`Connected to Windows builder at ${USER}@${activeHost}!`);
+console.log(`Updating repository and building LunarQuest v${version}...`);
 
 const remoteCmd = `powershell -NoProfile -Command "cd '${REMOTE_PATH}'; git fetch origin; git checkout main; git reset --hard origin/main; pnpm tauri build --no-sign"`;
 execFileSync("ssh", ["-o", "BatchMode=yes", `${USER}@${activeHost}`, remoteCmd], { stdio: "inherit" });
@@ -52,8 +53,13 @@ const nsisRemote = `C:/Users/thera/Projects/lunarquest/src-tauri/target/release/
 const msiRemote = `C:/Users/thera/Projects/lunarquest/src-tauri/target/release/bundle/msi/LunarQuest_${version}_x64_en-US.msi`;
 const targetDir = path.join(root, "cloudflare-web", "sites", "main", "releases");
 
-console.log("📥 Copying Windows installer artifacts back to local release staging...");
+console.log("Copying Windows installer artifacts back to local release staging...");
 execSync(`scp ${USER}@${activeHost}:"${nsisRemote}" "${targetDir}/"`, { stdio: "inherit" });
 execSync(`scp ${USER}@${activeHost}:"${msiRemote}" "${targetDir}/"`, { stdio: "inherit" });
 
-console.log("✅ Successfully transferred Windows release installers for v" + version);
+// Rebuild the staged checksum manifest immediately, including the freshly copied Windows
+// artifacts, so a later unrelated staging run can never publish stale macOS-only sums.
+const checksumLines = writeReleaseSums(targetDir);
+console.log(`Updated SHA256SUMS.txt (${checksumLines.length} staged artifacts).`);
+
+console.log(`Successfully transferred Windows release installers for v${version}`);

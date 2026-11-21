@@ -120,6 +120,8 @@ export const GameBadge: React.FC<GameBadgeProps> = ({
           alt={name}
           className="h-full w-full object-cover"
           loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
           onError={handleImageError}
         />
       ) : (

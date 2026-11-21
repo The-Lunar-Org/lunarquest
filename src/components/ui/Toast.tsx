@@ -9,25 +9,46 @@ export interface ToastMessage {
   tone: ToastTone;
 }
 
+/** Identical notifications inside this window are collapsed into the existing toast. */
+const TOAST_DEDUPE_WINDOW_MS = 5_000;
+
 export function useToasts() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const timers = useRef(new Map<string, number>());
   const sequence = useRef(0);
+  const recent = useRef(new Map<string, { id: string; at: number }>());
 
   const dismiss = useCallback((id: string) => {
     const timer = timers.current.get(id);
     if (timer) window.clearTimeout(timer);
     timers.current.delete(id);
     setToasts((current) => current.filter((toast) => toast.id !== id));
+    for (const [key, value] of recent.current) {
+      if (value.id === id) recent.current.delete(key);
+    }
   }, []);
 
   const push = useCallback(
     (message: string, tone: ToastTone = "success") => {
+      const dedupeKey = `${tone}:${message}`;
+      const now = Date.now();
+      const previous = recent.current.get(dedupeKey);
+      if (previous && now - previous.at < TOAST_DEDUPE_WINDOW_MS) {
+        return previous.id;
+      }
+
       sequence.current += 1;
-      const id = `toast-${Date.now()}-${sequence.current}`;
+      const id = `toast-${now}-${sequence.current}`;
+      recent.current.set(dedupeKey, { id, at: now });
+      // Keep the dedupe table bounded even in a long-running session.
+      for (const [key, value] of recent.current) {
+        if (now - value.at >= TOAST_DEDUPE_WINDOW_MS) recent.current.delete(key);
+      }
       setToasts((current) => [...current.slice(-3), { id, message, tone }]);
       const timer = window.setTimeout(() => {
         timers.current.delete(id);
+        const entry = recent.current.get(dedupeKey);
+        if (entry?.id === id) recent.current.delete(dedupeKey);
         setToasts((current) => current.filter((toast) => toast.id !== id));
       }, 4200);
       timers.current.set(id, timer);

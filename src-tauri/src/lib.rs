@@ -1390,17 +1390,8 @@ async fn fetch_active_quests(
     Ok(active_quests::fetch_active_quests(&app_data_dir, force_refresh.unwrap_or(false)).await)
 }
 
-/// Discord app icon hashes are short alphanumeric tokens. Validating before interpolation keeps a
-/// hostile/malformed API response from smuggling a `javascript:` or traversal fragment into a URL
-/// that the UI later loads.
-fn is_icon_hash(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= 128
-        && value
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
-}
-
+/// Discord app icon hashes are short alphanumeric tokens. Validation lives in
+/// `active_quests::is_icon_hash` so every icon URL is built through one hardened path.
 #[tauri::command]
 async fn fetch_game_icon_from_discord(app_id: String) -> Result<String, String> {
     let clean_id = app_id.trim();
@@ -1422,13 +1413,13 @@ async fn fetch_game_icon_from_discord(app_id: String) -> Result<String, String> 
         if res.status().is_success() {
             if let Ok(val) = res.json::<serde_json::Value>().await {
                 if let Some(icon) = val.get("icon").and_then(|v| v.as_str()) {
-                    if is_icon_hash(icon) {
-                        return Ok(format!("https://cdn.discordapp.com/app-icons/{}/{}.png", clean_id, icon));
+                    if let Some(url) = active_quests::discord_app_icon_url(clean_id, icon) {
+                        return Ok(url);
                     }
                 }
                 if let Some(bot_avatar) = val.get("bot").and_then(|b| b.get("avatar")).and_then(|a| a.as_str()) {
-                    if is_icon_hash(bot_avatar) {
-                        return Ok(format!("https://cdn.discordapp.com/app-icons/{}/{}.png", clean_id, bot_avatar));
+                    if let Some(url) = active_quests::discord_app_icon_url(clean_id, bot_avatar) {
+                        return Ok(url);
                     }
                 }
             }
@@ -1447,8 +1438,8 @@ async fn fetch_game_icon_from_discord(app_id: String) -> Result<String, String> 
                         });
                         if id_str.as_deref() == Some(clean_id) {
                             if let Some(hash) = item.get("icon_hash").and_then(|v| v.as_str()) {
-                                if is_icon_hash(hash) {
-                                    return Ok(format!("https://cdn.discordapp.com/app-icons/{}/{}.png", clean_id, hash));
+                                if let Some(url) = active_quests::discord_app_icon_url(clean_id, hash) {
+                                    return Ok(url);
                                 }
                             }
                         }
@@ -1795,47 +1786,95 @@ fn get_user_onboarding_path() -> Option<std::path::PathBuf> {
     Some(dir.join("onboarding_completed.json"))
 }
 
+/// A stored onboarding record is accepted when it is marked accepted and its policy version is
+/// either absent (legacy), an old application version such as `v1.9.2` (migrated), or the current
+/// static policy version. A genuine policy bump returns `Some(false)` so renewed consent is asked.
+fn onboarding_record_accepted(content: &str) -> Option<bool> {
+    let json: serde_json::Value = serde_json::from_str(content).ok()?;
+    if !json.get("accepted").and_then(|value| value.as_bool()).unwrap_or(false) {
+        return Some(false);
+    }
+    let stored = json
+        .get("policyVersion")
+        .or_else(|| json.get("policy_version"))
+        .or_else(|| json.get("version"))
+        .and_then(|value| value.as_str())
+        .unwrap_or("")
+        .trim()
+        .trim_start_matches('v')
+        .to_string();
+    if stored.is_empty() || stored.contains('.') {
+        return Some(true);
+    }
+    Some(stored == local_store::ONBOARDING_POLICY_VERSION)
+}
+
+fn write_onboarding_record(path: &std::path::Path, accepted: bool) {
+    let payload = serde_json::json!({
+        "accepted": accepted,
+        "policyVersion": local_store::ONBOARDING_POLICY_VERSION,
+        "timestamp": std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs()
+    });
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(path, payload.to_string());
+}
+
+fn onboarding_file_status(path: &std::path::Path) -> Option<bool> {
+    let content = std::fs::read_to_string(path).ok()?;
+    onboarding_record_accepted(&content)
+}
+
 #[tauri::command]
 fn check_onboarding_accepted(handle: AppHandle) -> Result<bool, String> {
-    // 1. Check persistent disk file in user's home ~/.lunarquest/
+    // 1. Persistent user-home record. Legacy records are rewritten in place with the static
+    // policy version, so an application update can never re-open the wizard.
     if let Some(path) = get_user_onboarding_path() {
-        if path.exists() {
-            if let Ok(content) = std::fs::read_to_string(&path) {
-                if let Ok(json) = serde_json::from_str::<serde_json::Value>(&content) {
-                    if json.get("accepted").and_then(|v| v.as_bool()).unwrap_or(false) {
-                        return Ok(true);
-                    }
-                }
-            }
-        }
-    }
-    // 2. Fallback check in app data directory
-    if let Ok(app_dir) = handle.path().app_data_dir() {
-        let alt = app_dir.join("onboarding_completed.json");
-        if alt.exists() {
+        if let Some(true) = onboarding_file_status(&path) {
+            write_onboarding_record(&path, true);
             return Ok(true);
         }
     }
+
+    // 2. App-data copy from older installs.
+    if let Ok(app_dir) = handle.path().app_data_dir() {
+        let alt = app_dir.join("onboarding_completed.json");
+        if let Some(true) = onboarding_file_status(&alt) {
+            write_onboarding_record(&alt, true);
+            if let Some(path) = get_user_onboarding_path() {
+                write_onboarding_record(&path, true);
+            }
+            return Ok(true);
+        }
+    }
+
+    // 3. Settings fallback: a migrated `onboardingAccepted` record is enough even if the legacy
+    // marker file was lost.
+    if let Ok(app_dir) = resolve_app_data_dir(&handle) {
+        let settings = local_store::load_settings(&app_dir);
+        if settings.onboarding_accepted
+            && settings.onboarding_policy_version == local_store::ONBOARDING_POLICY_VERSION
+        {
+            return Ok(true);
+        }
+    }
+
     Ok(false)
 }
 
 #[tauri::command]
 fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), String> {
-    let payload = serde_json::json!({
-        "accepted": accepted,
-        "timestamp": std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs(),
-        "version": format!("v{}", env!("CARGO_PKG_VERSION"))
-    });
+    // The static policy version is deliberately independent of the application version.
     if let Some(path) = get_user_onboarding_path() {
-        let _ = std::fs::write(&path, payload.to_string());
+        write_onboarding_record(&path, accepted);
     }
     if let Ok(app_dir) = handle.path().app_data_dir() {
         let _ = std::fs::create_dir_all(&app_dir);
-        let alt = app_dir.join("onboarding_completed.json");
-        let _ = std::fs::write(&alt, payload.to_string());
+        write_onboarding_record(&app_dir.join("onboarding_completed.json"), accepted);
     }
     Ok(())
 }
@@ -1851,7 +1890,18 @@ fn resolve_app_data_dir(handle: &AppHandle) -> Result<std::path::PathBuf, String
 
 #[tauri::command]
 fn get_app_settings(handle: AppHandle) -> Result<local_store::AppSettings, String> {
-    Ok(local_store::load_settings(&resolve_app_data_dir(&handle)?))
+    let app_dir = resolve_app_data_dir(&handle)?;
+    let settings = local_store::load_settings(&app_dir);
+    // Persist an onboarding migration immediately so future releases read the static policy
+    // version instead of re-interpreting a legacy application version.
+    if settings.onboarding_accepted
+        && settings.onboarding_policy_version == local_store::ONBOARDING_POLICY_VERSION
+    {
+        if let Ok(saved) = local_store::save_settings(&app_dir, settings.clone()) {
+            return Ok(saved);
+        }
+    }
+    Ok(settings)
 }
 
 #[tauri::command]
