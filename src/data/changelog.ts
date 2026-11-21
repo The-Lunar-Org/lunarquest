@@ -14,15 +14,76 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "1.9.1";
+export const CURRENT_VERSION = "1.9.2";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "1.9.2",
+    title: "Security Audit Hardening & Release Integrity",
+    date: "November 21, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Security audit hardening across the edge, desktop runner, browser extension, and release pipeline, with cryptographic payload verification enforced before publication.",
+    highlights: [
+      {
+        type: "security",
+        description:
+          "Edge client identity now derives exclusively from CF-Connecting-IP; spoofable forwarding headers are ignored.",
+      },
+      {
+        type: "security",
+        description:
+          "Exact-origin CORS replaces suffix and substring matching, and the origin gate can no longer be bypassed.",
+      },
+      {
+        type: "security",
+        description:
+          "Public leaderboard rows carry an opaque identifier; device, network, hardware, and erasure material is no longer published.",
+      },
+      {
+        type: "security",
+        description:
+          "Per-device and per-network rolling ceilings bound quest, orb, and minute ingestion, closing synthetic-identity farming.",
+      },
+      {
+        type: "security",
+        description:
+          "Admin hardware-ban challenges are upserted before issuance, and ban targets are validated as SHA-256 hex.",
+      },
+      {
+        type: "security",
+        description:
+          "Runner binary integrity verification fails closed when no build-time digest is embedded.",
+      },
+      {
+        type: "arch",
+        description:
+          "Windows job-object failures terminate and reap the spawned runner; symlinked sandbox, cache, wipe, and extension-export targets are refused.",
+      },
+      {
+        type: "security",
+        description:
+          "Tauri asset protocol is disabled, the CSP is tightened, and Discord presence assets must be HTTPS URLs or plain asset keys.",
+      },
+      {
+        type: "ext",
+        description:
+          "Browser extension configuration travels over a private MessagePort instead of a spoofable window message channel.",
+      },
+      {
+        type: "security",
+        description:
+          "Release gates now verify Minisign signatures cryptographically against the published payload and block on any mismatch.",
+      },
+    ],
+  },
   {
     version: "1.9.1",
     title: "Anti-Cheat Compatibility Hardening & Clean Uninstaller Suite",
     date: "November 20, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Full kernel-level anti-cheat compatibility hardening for Vanguard, Easy Anti-Cheat, BattlEye, Ricochet, and FACEIT, unprivileged standard-user manifest, active session detection with automatic Direct IPC routing, and 100% clean installation and uninstallation hooks across Windows, macOS, and Linux.",
     highlights: [

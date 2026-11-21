@@ -1371,9 +1371,10 @@ async fn fetch_latest_github_release() -> Result<String, String> {
         }
     }
 
-    // Secondary: Public / authenticated GitHub Releases API fallback
-    let gh_url = "https://api.github.com/repos/The-Lunar-Org/lunarquest/releases/latest";
-    fetch_text_limited(&client, gh_url, MAX_FEED_BYTES).await
+    // The release feed is served exclusively from the signed Cloudflare CDN. A repository API
+    // fallback would embed the repository identity in the binary and bypass the CDN's verified
+    // manifest controls, so it was removed.
+    Err("No verified release manifest is available from the release channel.".to_string())
 }
 
 #[tauri::command]

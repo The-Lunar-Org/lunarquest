@@ -38,10 +38,36 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.8.9` (Universal Cross-Platform Auto-Updater & Machine Identity Hardening)
 * `1.9.0` (Universal Cross-Platform Auto-Updater & Full Ecosystem Hardening)
 * `1.9.1` (Anti-Cheat Compatibility Hardening & Clean Uninstaller Suite)
+* `1.9.2` (Security audit hardening, opaque ledger identity, and Minisign payload verification)
 
 ---
 
-## [1.9.0] - 2026-11-20 (Current Release)
+## [1.9.2] - 2026-11-21 (Current Release)
+### Security Audit Hardening & Release Integrity
+- **Edge Identity Binding**: Client identity for rate limits, login lockout, and network bans derives exclusively from `CF-Connecting-IP`; `X-Forwarded-For` and `X-Real-IP` are no longer trusted. [SEC]
+- **Exact-Origin CORS**: Origin matching is now an exact allowlist; wildcard `.pages.dev` and substring `localhost` acceptance is removed, and the origin rejection branch is enforced. [SEC]
+- **Public Ledger Privacy**: `/api/leaderboard` publishes a pepper-bound opaque identifier instead of the `usr_` device-hash prefix. Device, network, hardware, and erasure material is excluded from public payloads. [SEC]
+- **Economy Boundaries**: Rolling per-device and per-network caps bound events, minutes, and orbs; synthetic identity farming from a single host is capped. Internal risk scores are no longer returned to clients. [SEC]
+- **Admin Integrity**: Hardware-ban challenges are upserted before issuance, ban targets are validated as SHA-256 hex, and malformed admin session cookies return 401 instead of raising a server error. [SEC]
+- **Runner Integrity**: Runner binary verification fails closed when no build-time SHA-256 digest is embedded; Windows job-object failures terminate and reap the spawned process. [SEC]
+- **Filesystem Safety**: Symlinked sandbox, cache, wipe, and extension-export targets are refused; the Debian purge script no longer deletes files from every home directory. [SEC]
+- **Desktop Surface Reduction**: The Tauri asset protocol is disabled, the CSP is tightened to same-origin defaults with `form-action 'none'`, and Discord presence assets must be HTTPS URLs or plain asset keys. [SEC]
+- **Extension Channel**: Configuration is delivered over a private `MessagePort`; page script can no longer spoof sequencer configuration or completion signals. [SEC]
+- **Release Verification**: Every release gate cryptographically verifies Minisign signatures against the exact published payload and fails closed on mismatch. [SEC]
+
+---
+
+## [1.9.1] - 2026-11-20
+### Anti-Cheat Compatibility Hardening & Clean Uninstaller Suite
+- **Anti-Cheat Denylist**: Runner binary spawning is hard-blocked for protected executables (Vanguard, Easy Anti-Cheat, BattlEye, FACEIT, Ricochet, EA Javelin), and a live anti-cheat process routes the title through Direct Discord IPC instead. [SEC]
+- **Unprivileged Execution**: The Windows application manifest requests `asInvoker` with `uiAccess="false"`, so the app never requests UAC elevation. [SEC]
+- **Uninstaller Hooks**: NSIS pre-install and pre-uninstall hooks terminate LunarQuest and runner processes before file replacement. [ARCH]
+- **Post-Uninstall Cleanup**: AppData, LocalAppData, WebView2 cache, sandbox folders, auto-start registry value, and shortcuts are removed after uninstall. [ARCH]
+- **Local Data Wipe**: Settings expose a two-step "Uninstall & Wipe Local Data" action that terminates runners and removes local settings, cache, logs, and sandbox state. [UI]
+
+---
+
+## [1.9.0] - 2026-11-20
 ### Universal Auto-Updater & Ecosystem Hardening
 - **Universal Multi-OS Auto-Updater**: Delivers `.app.tar.gz` for macOS Apple Silicon and Intel, currentUser NSIS `.exe` installers for Windows, and signed packages for Linux. [FIX]
 - **Anti-Looping Resilient Retry Flow**: Guards against install-mismatch loops with a 3-attempt ceiling and dedicated in-app retry action that purges old attempt metadata. [FIX]
@@ -92,7 +118,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ## [1.8.4] - 2026-11-19
 ### Features & Architecture
-- **Official Valorant Red Emblem & Presence Alignment**: Added dedicated 1-click **Official Emblem (Red)** squircle icon option matching genuine Riot client Discord RPC, alongside scenic map splashes. Formatted stage details to authentic Riot strings (`Competitive (Haven) 0 - 1` with squad size `👥 2 of 5`). [FEAT]
+- **Official Valorant Red Emblem & Presence Alignment**: Added dedicated 1-click **Official Emblem (Red)** squircle icon option matching genuine Riot client Discord RPC, alongside scenic map splashes. Formatted stage details to authentic Riot strings (`Competitive (Haven) 0 - 1` with squad size `2 of 5`). [FEAT]
 - **Suppressed Storefront Download Button**: Configured presence parameters (`statusDisplayType: 2`) to eliminate Discord's auto-injected storefront "Download" button on user profile cards for pure, authentic gameplay presence. [FEAT]
 - **Crisp Razor-Sharp Architectural Brand Mark**: Restored the razor-sharp hairline architectural geometric lunar crescent (`32x32` vector hex-frame, waxing crescent, and guiding star) across the desktop sidebar, titlebar, and web components, eliminating pixelated solid black squares at small scales. [UI]
 - **Background System Tray Integration**: Enabled Tauri v2 `tray-icon`. When a LARP broadcast or native runner game is active, closing the window automatically minimizes LunarQuest to the system tray so game presence continues running uninterrupted in the background. Includes a tray context menu ("Open LunarQuest", "Stop Active Broadcast", "Quit"). [FEAT]

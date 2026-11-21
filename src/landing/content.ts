@@ -312,6 +312,24 @@ export interface ChangelogPreviewEntry {
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
   {
+    version: "1.9.2",
+    title: "Security Audit Hardening & Release Integrity",
+    date: "November 21, 2026",
+    summary:
+      "Security audit hardening across the edge, desktop runner, browser extension, and release pipeline, with cryptographic payload verification enforced before publication.",
+    highlights: [
+      { type: "security", description: "Client identity derives exclusively from CF-Connecting-IP; spoofable forwarding headers are ignored." },
+      { type: "security", description: "Exact-origin CORS replaces suffix and substring matching, and the origin rejection branch is enforced." },
+      { type: "security", description: "Public leaderboard rows carry an opaque identifier; device, network, hardware, and erasure material is excluded." },
+      { type: "security", description: "Per-device and per-network rolling caps bound quest, orb, and minute ingestion." },
+      { type: "security", description: "Runner integrity verification fails closed when no build-time digest is embedded." },
+      { type: "security", description: "Windows job-object failures terminate and reap the spawned runner; symlinked filesystem targets are refused." },
+      { type: "security", description: "Tauri asset protocol disabled, CSP tightened, and Discord presence assets restricted to HTTPS." },
+      { type: "security", description: "Browser extension configuration travels over a private MessagePort." },
+      { type: "security", description: "Release gates cryptographically verify Minisign signatures against the published payload." },
+    ],
+  },
+  {
     version: "1.9.1",
     title: "Anti-Cheat Compatibility Hardening & Clean Uninstaller Suite",
     date: "November 20, 2026",
