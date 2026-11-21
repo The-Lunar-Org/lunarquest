@@ -40,6 +40,7 @@ node_modules/
 !src-tauri/Cargo.toml
 !runners/*/Cargo.toml
 !cloudflare-web/wrangler.toml
+!src-tauri/tauri.*.conf.json
 *.json
 !package.json
 !cloudflare-web/package.json

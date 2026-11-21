@@ -1,0 +1,20 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "enableGTKAppId": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "LunarQuest - Game Bridge & Activity Simulator",
+        "width": 1180,
+        "height": 780,
+        "minWidth": 860,
+        "minHeight": 580,
+        "center": true,
+        "resizable": true,
+        "transparent": false,
+        "decorations": true
+      }
+    ]
+  }
+}
