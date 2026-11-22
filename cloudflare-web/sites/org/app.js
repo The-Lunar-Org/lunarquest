@@ -11,41 +11,28 @@
   const exploreBtn = document.getElementById("hero-explore-btn");
   const cueBtn = document.getElementById("cue-deep-dive-btn");
   const navBtn = document.getElementById("nav-deep-dive-btn");
-  const dragRail = document.getElementById("sheet-drag-rail");
+  const TARGET_URL = "https://lunarquest.pages.dev/#how-it-works";
 
-  let isOpen = false;
-  let startY = 0;
-  let currentTranslateY = 0;
-  let isDragging = false;
-
-  function openDeepDive() {
-    if (isOpen) return;
-    isOpen = true;
-    body.classList.add("deep-active");
-    sheet.setAttribute("aria-hidden", "false");
-    sheet.style.transform = "";
-  }
-
-  function closeDeepDive() {
-    if (!isOpen) return;
-    isOpen = false;
-    body.classList.remove("deep-active");
-    sheet.setAttribute("aria-hidden", "true");
-    sheet.style.transform = "";
-  }
-
-  function toggleDeepDive() {
-    if (isOpen) {
-      closeDeepDive();
-    } else {
-      openDeepDive();
+  function navigateWithTransition(e) {
+    if (e) {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+        return; // Allow native middle click / new tab opening
+      }
+      e.preventDefault();
     }
+
+    if (body.classList.contains("page-transitioning-out")) return;
+    body.classList.add("page-transitioning-out");
+
+    setTimeout(function () {
+      window.location.href = TARGET_URL;
+    }, 420);
   }
 
   // Click triggers
-  if (exploreBtn) exploreBtn.addEventListener("click", openDeepDive);
-  if (cueBtn) cueBtn.addEventListener("click", openDeepDive);
-  if (navBtn) navBtn.addEventListener("click", toggleDeepDive);
+  if (cueBtn) cueBtn.addEventListener("click", navigateWithTransition);
+  if (navBtn) navBtn.addEventListener("click", navigateWithTransition);
+  if (exploreBtn) exploreBtn.addEventListener("click", navigateWithTransition);
   const navDownloadPill = document.getElementById("nav-download-pill");
   if (navDownloadPill) navDownloadPill.addEventListener("click", openDeepDive);
   if (closeBtn) closeBtn.addEventListener("click", closeDeepDive);
@@ -79,17 +66,17 @@
   });
 
   // Mouse Wheel / Trackpad Scroll on Hero:
-  // If user scrolls down while on the default hero, fluidly open Deep Dive
+  // If user scrolls down while on the default hero, fluidly navigate to production with transition
   let scrollDeltaAccumulator = 0;
   window.addEventListener(
     "wheel",
     (e) => {
-      if (isOpen) return;
+      if (body.classList.contains("page-transitioning-out")) return;
       if (e.deltaY > 25) {
         scrollDeltaAccumulator += e.deltaY;
-        if (scrollDeltaAccumulator > 50) {
+        if (scrollDeltaAccumulator > 60) {
           scrollDeltaAccumulator = 0;
-          openDeepDive();
+          navigateWithTransition();
         }
       } else {
         scrollDeltaAccumulator = 0;

@@ -49,7 +49,7 @@ export async function parseRegistrationAuthData(authDataBytes, clientSpki = null
     return {
       rpIdHash: authDataBytes.slice(0, 32),
       flags: authDataBytes[32],
-      signCount: (authDataBytes[33] << 24) | (authDataBytes[34] << 16) | (authDataBytes[35] << 8) | authDataBytes[36],
+      signCount: (((authDataBytes[33] << 24) | (authDataBytes[34] << 16) | (authDataBytes[35] << 8) | authDataBytes[36]) >>> 0),
       spkiBase64Url: bytesToBase64Url(spkiBytes),
     };
   }
@@ -64,7 +64,7 @@ export async function parseRegistrationAuthData(authDataBytes, clientSpki = null
   // 55+L..: COSE public key
   const rpIdHash = authDataBytes.slice(0, 32);
   const flags = authDataBytes[32];
-  const signCount = (authDataBytes[33] << 24) | (authDataBytes[34] << 16) | (authDataBytes[35] << 8) | authDataBytes[36];
+  const signCount = (((authDataBytes[33] << 24) | (authDataBytes[34] << 16) | (authDataBytes[35] << 8) | authDataBytes[36]) >>> 0);
 
   let credentialId = null;
   let spkiBase64Url = null;
@@ -91,18 +91,31 @@ export async function parseRegistrationAuthData(authDataBytes, clientSpki = null
  */
 export async function coseToSpki(coseBytes) {
   try {
-    // Quick scan for EC2 P-256 coordinate markers (x and y 32 bytes)
-    // In COSE EC2: Key -2 is x (32 bytes), Key -3 is y (32 bytes)
-    // Search for 32-byte byte strings (0x58, 0x20)
-    const indices = [];
-    for (let i = 0; i < coseBytes.length - 34; i++) {
-      if (coseBytes[i] === 0x58 && coseBytes[i + 1] === 0x20) {
-        indices.push(i + 2);
+    // 1. Try EC2 P-256 (ES256)
+    let xBytes = null;
+    let yBytes = null;
+    for (let i = 0; i < coseBytes.length - 35; i++) {
+      if (coseBytes[i] === 0x21 && coseBytes[i + 1] === 0x58 && coseBytes[i + 2] === 0x20) {
+        xBytes = coseBytes.slice(i + 3, i + 35);
+      } else if (coseBytes[i] === 0x22 && coseBytes[i + 1] === 0x58 && coseBytes[i + 2] === 0x20) {
+        yBytes = coseBytes.slice(i + 3, i + 35);
       }
     }
-    if (indices.length >= 2) {
-      const xBytes = coseBytes.slice(indices[0], indices[0] + 32);
-      const yBytes = coseBytes.slice(indices[1], indices[1] + 32);
+    // Fallback: search for any two 32-byte strings (0x58, 0x20)
+    if (!xBytes || !yBytes) {
+      const indices = [];
+      for (let i = 0; i < coseBytes.length - 34; i++) {
+        if (coseBytes[i] === 0x58 && coseBytes[i + 1] === 0x20) {
+          indices.push(i + 2);
+        }
+      }
+      if (indices.length >= 2) {
+        xBytes = coseBytes.slice(indices[0], indices[0] + 32);
+        yBytes = coseBytes.slice(indices[1], indices[1] + 32);
+      }
+    }
+
+    if (xBytes && yBytes && xBytes.length === 32 && yBytes.length === 32) {
       const jwk = {
         kty: "EC",
         crv: "P-256",
@@ -114,6 +127,50 @@ export async function coseToSpki(coseBytes) {
         "jwk",
         jwk,
         { name: "ECDSA", namedCurve: "P-256" },
+        true,
+        ["verify"]
+      );
+      const spki = await crypto.subtle.exportKey("spki", key);
+      return bytesToBase64Url(new Uint8Array(spki));
+    }
+
+    // 2. Try RSA (RS256) - RFC 8230
+    // Key -1 (0x20) is modulus n, Key -2 (0x21) is exponent e
+    let nBytes = null;
+    let eBytes = null;
+    let idx = 0;
+    while (idx < coseBytes.length - 4) {
+      if (coseBytes[idx] === 0x20 && (coseBytes[idx + 1] === 0x59 || coseBytes[idx + 1] === 0x58)) {
+        const nLen = coseBytes[idx + 1] === 0x58 ? coseBytes[idx + 2] : ((coseBytes[idx + 2] << 8) | coseBytes[idx + 3]);
+        const start = coseBytes[idx + 1] === 0x58 ? idx + 3 : idx + 4;
+        if (start + nLen <= coseBytes.length) {
+          nBytes = coseBytes.slice(start, start + nLen);
+          idx = start + nLen;
+          continue;
+        }
+      } else if (coseBytes[idx] === 0x21 && (coseBytes[idx + 1] === 0x43 || coseBytes[idx + 1] === 0x58)) {
+        const eLen = coseBytes[idx + 1] === 0x43 ? 3 : coseBytes[idx + 2];
+        const start = coseBytes[idx + 1] === 0x43 ? idx + 2 : idx + 3;
+        if (start + eLen <= coseBytes.length) {
+          eBytes = coseBytes.slice(start, start + eLen);
+          idx = start + eLen;
+          continue;
+        }
+      }
+      idx++;
+    }
+    if (nBytes && eBytes) {
+      const jwk = {
+        kty: "RSA",
+        n: bytesToBase64Url(nBytes),
+        e: bytesToBase64Url(eBytes),
+        alg: "RS256",
+        ext: true,
+      };
+      const key = await crypto.subtle.importKey(
+        "jwk",
+        jwk,
+        { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
         true,
         ["verify"]
       );
@@ -170,28 +227,33 @@ export async function verifyAssertionSignature(spkiBase64Url, signatureBytes, si
 }
 
 function derToRawSignature(der) {
-  let offset = 2; // skip 0x30, len
-  if (der[1] & 0x80) offset += (der[1] & 0x7f);
+  try {
+    if (!der || der.length < 8 || der[0] !== 0x30) return der;
+    let offset = 2; // skip 0x30, len
+    if (der[1] & 0x80) offset += (der[1] & 0x7f);
 
-  // Read r
-  offset++; // skip 0x02
-  let rLen = der[offset++];
-  let r = der.slice(offset, offset + rLen);
-  offset += rLen;
+    // Read r
+    if (der[offset++] !== 0x02) return der;
+    let rLen = der[offset++];
+    let r = der.slice(offset, offset + rLen);
+    offset += rLen;
 
-  // Read s
-  offset++; // skip 0x02
-  let sLen = der[offset++];
-  let s = der.slice(offset, offset + sLen);
+    // Read s
+    if (der[offset++] !== 0x02) return der;
+    let sLen = der[offset++];
+    let s = der.slice(offset, offset + sLen);
 
-  // Strip leading zero bytes if padded
-  while (r.length > 32 && r[0] === 0) r = r.slice(1);
-  while (s.length > 32 && s[0] === 0) s = s.slice(1);
+    // Strip leading zero bytes if padded
+    while (r.length > 32 && r[0] === 0) r = r.slice(1);
+    while (s.length > 32 && s[0] === 0) s = s.slice(1);
 
-  const raw = new Uint8Array(64);
-  raw.set(r, 32 - r.length);
-  raw.set(s, 64 - s.length);
-  return raw;
+    const raw = new Uint8Array(64);
+    raw.set(r, 32 - Math.min(32, r.length));
+    raw.set(s, 64 - Math.min(32, s.length));
+    return raw;
+  } catch {
+    return der;
+  }
 }
 
 export async function handlePasskeyAuth({ path, request, url, db, env, origin, ipHash, body, rawBody }) {
@@ -309,9 +371,20 @@ export async function handlePasskeyAuth({ path, request, url, db, env, origin, i
         }
         if (match) { found = i + needle.length; break; }
       }
-      if (found !== -1 && attestationBytes[found] === 0x58) {
-        const len = attestationBytes[found + 1];
-        authDataBytes = attestationBytes.slice(found + 2, found + 2 + len);
+      if (found !== -1) {
+        const tag = attestationBytes[found];
+        if (tag === 0x58) {
+          const len = attestationBytes[found + 1];
+          authDataBytes = attestationBytes.slice(found + 2, found + 2 + len);
+        } else if (tag === 0x59) {
+          const len = (attestationBytes[found + 1] << 8) | attestationBytes[found + 2];
+          authDataBytes = attestationBytes.slice(found + 3, found + 3 + len);
+        } else if (tag === 0x5a) {
+          const len = ((attestationBytes[found + 1] << 24) | (attestationBytes[found + 2] << 16) | (attestationBytes[found + 3] << 8) | attestationBytes[found + 4]) >>> 0;
+          authDataBytes = attestationBytes.slice(found + 5, found + 5 + len);
+        } else {
+          authDataBytes = attestationBytes;
+        }
       } else {
         authDataBytes = attestationBytes;
       }
@@ -442,7 +515,7 @@ export async function handlePasskeyAuth({ path, request, url, db, env, origin, i
     }
 
     // Monotonic sign count check (clone detection)
-    const signCount = (authDataBytes[33] << 24) | (authDataBytes[34] << 16) | (authDataBytes[35] << 8) | authDataBytes[36];
+    const signCount = (((authDataBytes[33] << 24) | (authDataBytes[34] << 16) | (authDataBytes[35] << 8) | authDataBytes[36]) >>> 0);
     const storedCount = Number(link.sign_count || 0);
     if ((storedCount > 0 || signCount > 0) && signCount <= storedCount) {
       return jsonResponse({ success: false, error: "Authenticator clone detected: sign count failed to advance." }, 401, allowed);

@@ -10,6 +10,7 @@ import {
   nowIso,
   checkRateLimit,
   getAllowedOrigin,
+  evaluateSignatureHeaders,
 } from "../../lib/core.js";
 import { generateHandoffCode } from "./passkey.js";
 
@@ -25,7 +26,7 @@ export async function hmacSha256Hex(secret, message) {
   return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function handleSteamAuth({ path, request, url, db, env, origin, ipHash }) {
+export async function handleSteamAuth({ path, request, url, db, env, origin, ipHash, body, rawBody }) {
   const allowed = getAllowedOrigin(origin) || url.origin;
   const config = await readReleaseConfig(db);
   if (!config.steamAuthEnabled) {
@@ -41,12 +42,24 @@ export async function handleSteamAuth({ path, request, url, db, env, origin, ipH
   const pepper = env.STEAM_PEPPER || env.HASH_PEPPER || "steam-default-pepper";
 
   /* ---------------- 1. Start OpenID flow ---------------- */
-  if (path === "auth/steam/start" && request.method === "GET") {
-    const mode = url.searchParams.get("mode") === "link" ? "link" : "recover";
-    const deviceHash = url.searchParams.get("deviceHash") || "";
+  if (path === "auth/steam/start" && (request.method === "GET" || request.method === "POST")) {
+    const mode = url.searchParams.get("mode") === "link" || body?.mode === "link" ? "link" : "recover";
+    let deviceHash = url.searchParams.get("deviceHash") || body?.deviceId || "";
 
-    if (mode === "link" && !deviceHash) {
-      return jsonResponse({ success: false, error: "deviceHash required for linking." }, 400, allowed);
+    if (mode === "link") {
+      const bodySha = await sha256Hex(typeof rawBody === "string" && rawBody.length > 0 ? rawBody : "");
+      const proof = await evaluateSignatureHeaders(request, bodySha);
+      if (proof.present && proof.ok) {
+        deviceHash = deviceHash
+          ? await sha256Hex(`${deviceHash}:${env.HASH_PEPPER}`)
+          : await sha256Hex(`key:${proof.publicKey}:${env.HASH_PEPPER}`);
+      } else if (deviceHash) {
+        if (!/^[0-9a-f]{64}$/i.test(deviceHash)) {
+          deviceHash = await sha256Hex(`${deviceHash}:${env.HASH_PEPPER}`);
+        }
+      } else {
+        return jsonResponse({ success: false, error: "deviceHash or desktop signature required for linking." }, 400, allowed);
+      }
     }
 
     const stateBytes = crypto.getRandomValues(new Uint8Array(24));
@@ -74,7 +87,17 @@ export async function handleSteamAuth({ path, request, url, db, env, origin, ipH
       "openid.claimed_id": "http://specs.openid.net/auth/2.0/identifier_select",
     });
 
-    return Response.redirect(`https://steamcommunity.com/openid/login?${steamParams.toString()}`, 302);
+    const redirectUrl = `https://steamcommunity.com/openid/login?${steamParams.toString()}`;
+
+    if (
+      request.method === "POST" ||
+      url.searchParams.get("format") === "json" ||
+      (request.headers.get("accept") || "").includes("application/json")
+    ) {
+      return jsonResponse({ success: true, redirectUrl }, 200, allowed);
+    }
+
+    return Response.redirect(redirectUrl, 302);
   }
 
   /* ---------------- 2. OpenID Callback ---------------- */
@@ -110,10 +133,11 @@ export async function handleSteamAuth({ path, request, url, db, env, origin, ipH
       return jsonResponse({ success: false, error: "Mismatched openid.return_to parameter." }, 400, allowed);
     }
 
-    // Verify claimed_id format: strictly ^https://steamcommunity\.com/openid/id/(\d{17})$
+    // Verify claimed_id and identity format: strictly ^https://steamcommunity\.com/openid/id/(\d{17})$
     const claimedId = url.searchParams.get("openid.claimed_id") || "";
+    const identity = url.searchParams.get("openid.identity") || "";
     const match = claimedId.match(/^https:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/);
-    if (!match) {
+    if (!match || (identity && identity !== claimedId)) {
       return jsonResponse({ success: false, error: "Invalid or spoofed Steam claimed_id." }, 400, allowed);
     }
 
@@ -139,7 +163,9 @@ export async function handleSteamAuth({ path, request, url, db, env, origin, ipH
         signal: AbortSignal.timeout(5000),
       });
       const responseText = await steamResponse.text();
-      isValid = /is_valid\s*:\s*true/i.test(responseText);
+      isValid =
+        /(?:^|\n)is_valid\s*:\s*true(?:\r?\n|$)/i.test(responseText) &&
+        !/(?:^|\n)is_valid\s*:\s*false(?:\r?\n|$)/i.test(responseText);
     } catch {
       isValid = false;
     }

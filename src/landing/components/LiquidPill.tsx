@@ -7,7 +7,7 @@ import type { PlatformKey } from "../content";
 interface LiquidPillProps {
   platform: PlatformKey;
   label: string;
-  format: string;
+  format?: string;
   href: string;
   fileName: string;
   isDetected?: boolean;
@@ -46,32 +46,27 @@ export const LiquidPill: React.FC<LiquidPillProps> = ({
     <div
       role="button"
       tabIndex={0}
-      aria-label={`Download LunarQuest for ${label} (${format})`}
+      aria-label={`Download LunarQuest for ${label}`}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       className={`lq-liquid-pill-anchor ${isDetected ? "lq-liquid-pill--detected" : ""}`}
     >
       <LiquidGlass
         cornerRadius={9999}
-        displacementScale={38}
-        blurAmount={0.08}
-        elasticity={0.3}
+        displacementScale={28}
+        blurAmount={0.06}
+        elasticity={0.25}
         saturation={1.1}
-        aberrationIntensity={1.4}
+        aberrationIntensity={1.2}
         mode="standard"
         mouseContainer={mouseContainer}
         className="lq-liquid-pill-glass"
-        padding="14px 28px"
+        padding="0"
       >
         <div className="lq-liquid-pill-inner">
           <Icon className="h-4 w-4 lq-liquid-pill-icon" aria-hidden="true" />
-          <span className="lq-liquid-pill-label">{label}</span>
-          <span className="lq-liquid-pill-format">{format}</span>
-          {isDetected && (
-            <span className="lq-liquid-pill-badge" title="Detected for your device">
-              Detected
-            </span>
-          )}
+          <span className="lq-liquid-pill-label">{label === "macOS" ? "Mac" : label}</span>
+          {format && <span className="lq-liquid-pill-format">{format}</span>}
         </div>
       </LiquidGlass>
     </div>

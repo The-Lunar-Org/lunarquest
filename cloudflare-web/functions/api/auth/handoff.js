@@ -49,7 +49,16 @@ export async function reclaimInactiveHandles(db) {
     let reclaimedCount = 0;
     for (const row of candidates.results || []) {
       const shortHash = (await sha256Hex(`${row.id}:${row.handle}`)).slice(0, 8);
-      const reclaimedHandle = `reclaimed_${shortHash}`;
+      let reclaimedHandle = `reclaimed_${shortHash}`;
+      // Prevent unique constraint collision on members.handle
+      let collision = await db.prepare("SELECT 1 FROM members WHERE handle = ? COLLATE NOCASE AND id <> ?").bind(reclaimedHandle, row.id).first();
+      let attempt = 0;
+      while (collision && attempt < 5) {
+        attempt++;
+        const altHash = (await sha256Hex(`${row.id}:${row.handle}:${attempt}`)).slice(0, 8);
+        reclaimedHandle = `reclaimed_${altHash}`;
+        collision = await db.prepare("SELECT 1 FROM members WHERE handle = ? COLLATE NOCASE AND id <> ?").bind(reclaimedHandle, row.id).first();
+      }
       await db.prepare("UPDATE members SET handle = ?, display_name = ? WHERE id = ?")
         .bind(reclaimedHandle, reclaimedHandle, row.id)
         .run();
@@ -64,31 +73,33 @@ export async function reclaimInactiveHandles(db) {
 export async function handleHandoffAuth({ path, request, url, db, env, origin, ipHash, body, rawBody }) {
   const allowed = getAllowedOrigin(origin) || origin;
 
-  // Rate limit: strictly 10 auth attempts per 10 minutes per IP
-  const rateLimitOk = await checkRateLimit(db, ipHash, "auth", 10, 600);
-  if (!rateLimitOk) {
-    return jsonResponse({ success: false, error: "Rate limit exceeded. Please wait 10 minutes." }, 429, allowed);
-  }
-
   // Prune expired challenges opportunistically
   await pruneExpiredChallenges(db);
 
   /* ---------------- 1. Status of Linked Providers ---------------- */
   if (path === "auth/status" && request.method === "GET") {
+    const rateLimitOk = await checkRateLimit(db, ipHash, "auth_status", 60, 600);
+    if (!rateLimitOk) {
+      return jsonResponse({ success: false, error: "Rate limit exceeded. Please wait 10 minutes." }, 429, allowed);
+    }
     let deviceHash = url.searchParams.get("deviceHash") || "";
     const pubkey = url.searchParams.get("pubkey") || "";
     if (deviceHash && !/^[0-9a-f]{64}$/i.test(deviceHash)) {
       deviceHash = await sha256Hex(`${deviceHash}:${env.HASH_PEPPER}`);
     }
-    if (!deviceHash && pubkey) {
-      deviceHash = await sha256Hex(`key:${pubkey}:${env.HASH_PEPPER}`);
+    let keyHash = "";
+    if (pubkey) {
+      keyHash = await sha256Hex(`key:${pubkey}:${env.HASH_PEPPER}`);
+    }
+    if (!deviceHash && keyHash) {
+      deviceHash = keyHash;
     }
     if (!deviceHash) {
       return jsonResponse({ success: false, error: "deviceHash required." }, 400, allowed);
     }
     const links = await db.prepare(
-      "SELECT provider FROM identity_links WHERE device_hash = ?"
-    ).bind(deviceHash).all();
+      "SELECT provider FROM identity_links WHERE device_hash = ? OR (device_hash = ? AND ? <> '')"
+    ).bind(deviceHash, keyHash, keyHash).all();
     const providers = (links.results || []).map((r) => r.provider);
     return jsonResponse({
       success: true,
@@ -101,6 +112,10 @@ export async function handleHandoffAuth({ path, request, url, db, env, origin, i
 
   /* ---------------- 2. Unlink a Provider ---------------- */
   if (path === "auth/unlink" && request.method === "POST") {
+    const rateLimitOk = await checkRateLimit(db, ipHash, "auth", 10, 600);
+    if (!rateLimitOk) {
+      return jsonResponse({ success: false, error: "Rate limit exceeded. Please wait 10 minutes." }, 429, allowed);
+    }
     const bodySha = await sha256Hex(typeof rawBody === "string" && rawBody.length > 0 ? rawBody : JSON.stringify(body || {}));
     const proof = await evaluateSignatureHeaders(request, bodySha);
     if (!proof.present || !proof.ok) {
@@ -111,6 +126,7 @@ export async function handleHandoffAuth({ path, request, url, db, env, origin, i
     const deviceHash = deviceId
       ? await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`)
       : await sha256Hex(`key:${proof.publicKey}:${env.HASH_PEPPER}`);
+    const keyHash = proof.publicKey ? await sha256Hex(`key:${proof.publicKey}:${env.HASH_PEPPER}`) : "";
 
     const provider = body?.provider || "";
     if (!["passkey", "steam", "google"].includes(provider)) {
@@ -118,14 +134,18 @@ export async function handleHandoffAuth({ path, request, url, db, env, origin, i
     }
 
     await db.prepare(
-      "DELETE FROM identity_links WHERE device_hash = ? AND provider = ?"
-    ).bind(deviceHash, provider).run();
+      "DELETE FROM identity_links WHERE (device_hash = ? OR (device_hash = ? AND ? <> '')) AND provider = ?"
+    ).bind(deviceHash, keyHash, keyHash, provider).run();
 
     return jsonResponse({ success: true, unlinked: provider }, 200, allowed);
   }
 
   /* ---------------- 3. Claim Handoff Code & Rebind Account ---------------- */
   if (path === "auth/handoff/claim" && request.method === "POST") {
+    const rateLimitOk = await checkRateLimit(db, ipHash, "auth", 10, 600);
+    if (!rateLimitOk) {
+      return jsonResponse({ success: false, error: "Rate limit exceeded. Please wait 10 minutes." }, 429, allowed);
+    }
     // Extract handoff code STRICTLY from X-LQ-Handoff header (protect core credential shield)
     const handoffCode = (request.headers.get("x-lq-handoff") || "").trim().toUpperCase();
     if (!handoffCode || handoffCode.length < 6 || handoffCode.length > 32) {
@@ -223,17 +243,15 @@ export async function handleHandoffAuth({ path, request, url, db, env, origin, i
     // Re-bind recovered user's profile, stats, and identity_links to newDeviceHash + new public key
     const now = nowIso();
 
-    // If a fresh empty placeholder row was created for newDeviceHash, delete it first to avoid collision
+    // If a fresh empty placeholder row was created for newDeviceHash, cleanly migrate events and remove collision
     if (newDeviceHash !== targetDeviceHash) {
       const temporaryNew = await db.prepare("SELECT id FROM members WHERE device_hash = ?").bind(newDeviceHash).first();
       if (temporaryNew && temporaryNew.id !== originalMember.id) {
-        // Only delete placeholder if it has zero events
-        const eventCount = await db.prepare("SELECT COUNT(*) as c FROM events WHERE member_id = ?").bind(temporaryNew.id).first();
-        if (Number(eventCount?.c || 0) === 0) {
-          await db.prepare("DELETE FROM member_stats WHERE member_id = ?").bind(temporaryNew.id).run();
-          await db.prepare("DELETE FROM telemetry WHERE member_id = ?").bind(temporaryNew.id).run();
-          await db.prepare("DELETE FROM members WHERE id = ?").bind(temporaryNew.id).run();
-        }
+        await db.prepare("UPDATE events SET member_id = ? WHERE member_id = ?").bind(originalMember.id, temporaryNew.id).run();
+        await db.prepare("DELETE FROM member_stats WHERE member_id = ?").bind(temporaryNew.id).run();
+        await db.prepare("DELETE FROM telemetry WHERE member_id = ?").bind(temporaryNew.id).run();
+        await db.prepare("DELETE FROM quest_completions WHERE member_id = ?").bind(temporaryNew.id).run();
+        await db.prepare("DELETE FROM members WHERE id = ?").bind(temporaryNew.id).run();
       }
     }
 
@@ -248,13 +266,13 @@ export async function handleHandoffAuth({ path, request, url, db, env, origin, i
     ).bind(newDeviceHash, now, originalMember.id).run();
 
     await db.prepare(
-      "UPDATE quest_completions SET device_hash = ? WHERE member_id = ?"
+      "UPDATE OR IGNORE quest_completions SET device_hash = ? WHERE member_id = ?"
     ).bind(newDeviceHash, originalMember.id).run();
 
     // Re-bind all identity_links for this user
     await db.prepare(
-      "UPDATE identity_links SET device_hash = ?, last_used_at = ? WHERE device_hash = ?"
-    ).bind(newDeviceHash, now, targetDeviceHash).run();
+      "UPDATE identity_links SET device_hash = ?, last_used_at = ? WHERE device_hash = ? OR device_hash = ?"
+    ).bind(newDeviceHash, now, targetDeviceHash, originalMember.device_hash).run();
 
     // Register / update new device key
     await db.prepare(

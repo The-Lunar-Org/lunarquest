@@ -46,6 +46,9 @@ import {
   fetchIdentityStatus,
   unlinkIdentityProvider,
   claimRecoveryHandoff,
+  startPasskeyRegistration,
+  getSteamLinkUrl,
+  getGoogleLinkUrl,
   type LinkedProvidersStatus,
 } from "../../lib/recoveryApi";
 import { toErrorMessage } from "../../lib/errors";
@@ -390,6 +393,58 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       }
     } catch (err: unknown) {
       setIdentityError(err instanceof Error ? err.message : "Unlink failed.");
+    } finally {
+      setIdentityLoading(false);
+    }
+  };
+
+  const handleLinkPasskey = async () => {
+    setIdentityLoading(true);
+    setIdentityError(null);
+    try {
+      const res = await startPasskeyRegistration();
+      if (!res.success || !res.challenge) {
+        setIdentityError(res.error || "Failed to start passkey registration.");
+        return;
+      }
+      const url = `${LEADERBOARD_API_ORIGIN}/recover.html?mode=register&challenge=${encodeURIComponent(res.challenge)}`;
+      openUrl(url).catch(() => {});
+    } catch (err: unknown) {
+      setIdentityError(err instanceof Error ? err.message : "Failed to start passkey registration.");
+    } finally {
+      setIdentityLoading(false);
+    }
+  };
+
+  const handleLinkSteam = async () => {
+    setIdentityLoading(true);
+    setIdentityError(null);
+    try {
+      const res = await getSteamLinkUrl();
+      if (!res.success || !res.url) {
+        setIdentityError(res.error || "Failed to start Steam linking.");
+        return;
+      }
+      openUrl(res.url).catch(() => {});
+    } catch (err: unknown) {
+      setIdentityError(err instanceof Error ? err.message : "Failed to start Steam linking.");
+    } finally {
+      setIdentityLoading(false);
+    }
+  };
+
+  const handleLinkGoogle = async () => {
+    setIdentityLoading(true);
+    setIdentityError(null);
+    try {
+      const res = await getGoogleLinkUrl();
+      if (!res.success || !res.url) {
+        setIdentityError(res.error || "Failed to start Google linking.");
+        return;
+      }
+      openUrl(res.url).catch(() => {});
+    } catch (err: unknown) {
+      setIdentityError(err instanceof Error ? err.message : "Failed to start Google linking.");
     } finally {
       setIdentityLoading(false);
     }
@@ -1237,20 +1292,17 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     {identityStatus.passkey ? (
                       <Button
                         compact
-                        variant="ghost"
+                        variant={confirmUnlink === "passkey" ? "danger" : "ghost"}
                         disabled={identityLoading}
                         onClick={() => handleUnlink("passkey")}
                       >
-                        Unlink
+                        {confirmUnlink === "passkey" ? "Confirm?" : "Unlink"}
                       </Button>
                     ) : (
                       <Button
                         compact
                         disabled={identityLoading}
-                        onClick={() => {
-                          const url = `${LEADERBOARD_API_ORIGIN}/recover.html?mode=link&deviceId=${encodeURIComponent(getDeviceId())}`;
-                          openUrl(url).catch(() => {});
-                        }}
+                        onClick={handleLinkPasskey}
                       >
                         Link
                       </Button>
@@ -1284,20 +1336,17 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     {identityStatus.steam ? (
                       <Button
                         compact
-                        variant="ghost"
+                        variant={confirmUnlink === "steam" ? "danger" : "ghost"}
                         disabled={identityLoading}
                         onClick={() => handleUnlink("steam")}
                       >
-                        Unlink
+                        {confirmUnlink === "steam" ? "Confirm?" : "Unlink"}
                       </Button>
                     ) : (
                       <Button
                         compact
                         disabled={identityLoading}
-                        onClick={() => {
-                          const url = `${LEADERBOARD_API_ORIGIN}/api/auth/steam/start?mode=link&deviceHash=${encodeURIComponent(getDeviceId())}`;
-                          openUrl(url).catch(() => {});
-                        }}
+                        onClick={handleLinkSteam}
                       >
                         Link
                       </Button>
@@ -1331,20 +1380,17 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     {identityStatus.google ? (
                       <Button
                         compact
-                        variant="ghost"
+                        variant={confirmUnlink === "google" ? "danger" : "ghost"}
                         disabled={identityLoading}
                         onClick={() => handleUnlink("google")}
                       >
-                        Unlink
+                        {confirmUnlink === "google" ? "Confirm?" : "Unlink"}
                       </Button>
                     ) : (
                       <Button
                         compact
                         disabled={identityLoading}
-                        onClick={() => {
-                          const url = `${LEADERBOARD_API_ORIGIN}/api/auth/google/start?mode=link&deviceHash=${encodeURIComponent(getDeviceId())}`;
-                          openUrl(url).catch(() => {});
-                        }}
+                        onClick={handleLinkGoogle}
                       >
                         Link
                       </Button>

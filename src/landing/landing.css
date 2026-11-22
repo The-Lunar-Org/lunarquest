@@ -116,7 +116,7 @@ img {
 .lq-page {
   min-height: 100vh;
   overflow-x: clip;
-  padding-top: var(--lq-header-offset);
+  padding-top: 0;
   background: var(--lq-void);
 }
 
@@ -490,10 +490,50 @@ img {
   margin: 0;
   z-index: 100;
   isolation: isolate;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lq-header.is-scrolled {
   border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-  background: #050507;
+  background: rgba(5, 5, 7, 0.88);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+}
+
+.lq-header.is-top .lq-nav,
+.lq-header.is-top .lq-header-actions {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.lq-header.is-scrolled .lq-nav,
+.lq-header.is-scrolled .lq-header-actions {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.lq-header.is-top .lq-brand {
+  padding: 7px 16px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 4px 16px rgba(10, 25, 60, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.5);
+  margin-top: 14px;
+}
+
+.lq-header.is-scrolled .lq-brand {
+  margin-top: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
 }
 
 .lq-header-inner {
@@ -6394,15 +6434,18 @@ html[data-lq-text-scale="xlarge"] {
 
 .lq-needle-hero {
   position: relative;
-  min-height: calc(100vh - var(--lq-header-offset));
-  min-height: 92vh;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   overflow: hidden;
-  background: var(--lq-void);
-  padding: clamp(60px, 10vh, 120px) 24px clamp(40px, 8vh, 80px);
+  background-color: #060810;
+  background-image: url("/lunar-sky.jpg");
+  background-size: cover;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  padding: clamp(80px, 12vh, 140px) 24px clamp(40px, 8vh, 80px);
   text-align: center;
 }
 
@@ -6416,14 +6459,9 @@ html[data-lq-text-scale="xlarge"] {
   z-index: 2;
 }
 
+.lq-hero-glow,
 .lq-hero-starlight {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.07) 0%, transparent 65%),
-    radial-gradient(circle at 80% 20%, rgba(120, 140, 255, 0.05) 0%, transparent 40%),
-    radial-gradient(circle at 20% 80%, rgba(200, 220, 255, 0.03) 0%, transparent 50%);
+  display: none;
 }
 
 .lq-needle-eyebrow {
@@ -6481,11 +6519,12 @@ html[data-lq-text-scale="xlarge"] {
 }
 
 .lq-needle-subhead {
-  max-width: 600px;
-  margin: 0 auto 36px;
-  font-size: clamp(14.5px, 1.8vw, 16.5px);
-  line-height: 1.65;
-  color: rgba(255, 255, 255, 0.72);
+  max-width: 500px;
+  margin: 0 auto 32px;
+  font-size: clamp(15px, 1.8vw, 17.5px);
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 3px rgba(10, 25, 60, 0.25);
   text-wrap: balance;
 }
 
@@ -6574,9 +6613,11 @@ html[data-lq-text-scale="xlarge"] {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.45);
-  font-family: var(--lq-mono);
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.8);
+  font-weight: 450;
+  text-shadow: 0 1px 3px rgba(10, 25, 60, 0.25);
+  font-family: var(--lq-sans);
   margin-bottom: 40px;
 }
 
@@ -6590,24 +6631,27 @@ html[data-lq-text-scale="xlarge"] {
 }
 
 .lq-needle-trigger-btn {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 9999px;
-  padding: 9px 20px;
+  padding: 9px 22px;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.7);
+  color: #ffffff;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   cursor: pointer;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 4px 16px rgba(10, 25, 60, 0.12);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   font-family: var(--lq-sans);
 }
 
 .lq-needle-trigger-btn:hover {
-  border-color: rgba(255, 255, 255, 0.3);
+  border-color: rgba(255, 255, 255, 0.5);
   color: #ffffff;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.28);
   transform: translateY(-1px);
 }
 
@@ -6711,12 +6755,14 @@ html[data-lq-text-scale="xlarge"] {
 
 /* Fix LiquidGlass layout within pill buttons */
 .lq-liquid-pill-anchor {
-  display: inline-block;
+  position: relative !important;
+  display: inline-block !important;
+  width: 154px !important;
+  height: 48px !important;
   cursor: pointer;
   text-decoration: none;
   outline: none;
   border-radius: 9999px;
-  position: relative;
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -6728,33 +6774,66 @@ html[data-lq-text-scale="xlarge"] {
   transform: translateY(1px) scale(0.98);
 }
 
-.lq-liquid-pill-anchor span[style*="position"],
-.lq-liquid-pill-anchor div[style*="top: 50%"] {
+/* All decorative overlay siblings (shadows, rim spans, click gradients) absolute-center over the button */
+.lq-liquid-pill-anchor > * {
   position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  width: 100% !important;
+  height: 100% !important;
+  box-sizing: border-box !important;
+  border-radius: 9999px !important;
+  pointer-events: none !important;
+}
+
+/* Only the glass container defines the document flow and natural layout bounds */
+.lq-liquid-pill-anchor > .lq-liquid-pill-glass {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  transform: none !important;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: auto !important;
 }
 
 .lq-liquid-pill-anchor .glass {
   position: relative !important;
   display: inline-flex !important;
   align-items: center !important;
-  background: rgba(255, 255, 255, 0.08) !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  box-sizing: border-box !important;
+  background: rgba(255, 255, 255, 0.09) !important;
   border: 1px solid rgba(255, 255, 255, 0.2) !important;
   border-radius: 9999px !important;
-  backdrop-filter: blur(16px) saturate(1.3) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(1.3) !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.3) !important;
-  padding: 13px 26px !important;
-  gap: 12px !important;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  backdrop-filter: blur(24px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
+  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.4), inset 0 -1px 1px rgba(255, 255, 255, 0.1) !important;
+  padding: 0 18px !important;
+  gap: 10px !important;
+  transition: all 0.26s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.lq-liquid-pill-anchor svg {
+  width: 100% !important;
+  height: 100% !important;
 }
 
 .lq-liquid-pill-anchor:hover .glass {
-  background: rgba(255, 255, 255, 0.16) !important;
-  border-color: rgba(255, 255, 255, 0.38) !important;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1.5px rgba(255, 255, 255, 0.45) !important;
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  box-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.65), inset 0 1px 1px #ffffff !important;
+}
+
+.lq-liquid-pill-anchor:hover .lq-liquid-pill-inner,
+.lq-liquid-pill-anchor:hover .lq-liquid-pill-label,
+.lq-liquid-pill-anchor:hover .lq-liquid-pill-icon {
+  color: #060810 !important;
 }
 
 .lq-liquid-pill--detected .glass {
-  border-color: rgba(255, 255, 255, 0.45) !important;
-  box-shadow: 0 0 32px -4px rgba(255, 255, 255, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.45) !important;
+  border-color: rgba(255, 255, 255, 0.5) !important;
+  box-shadow: 0 0 32px -4px rgba(255, 255, 255, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.75) !important;
 }

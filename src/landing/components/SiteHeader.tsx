@@ -39,8 +39,18 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenChangelog }) => {
   const activePlatformInfo = PLATFORMS[activePlatform];
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<NavId>("how-it-works");
+  const [isScrolled, setIsScrolled] = useState(false);
   const downloadRef = useRef<HTMLDivElement | null>(null);
   const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 40);
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    handleScroll();
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   useEffect(() => {
     const sections = NAV_ITEMS.map((item) => document.getElementById(item.id)).filter(
@@ -83,7 +93,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenChangelog }) => {
   }, [downloadOpen]);
 
   return (
-    <header className="lq-header">
+    <header className={`lq-header ${isScrolled ? "is-scrolled" : "is-top"}`}>
       <div className="lq-container lq-header-inner">
         <a href="#top" className="lq-brand" aria-label="LunarQuest home">
           <LunarMark size={25} />

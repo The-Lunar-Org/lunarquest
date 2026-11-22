@@ -19,12 +19,7 @@
     <!-- Deep Space Atmospheric Canvas -->
     <div class="space-canvas" id="space-canvas" aria-hidden="true">
       <div class="celestial-glow"></div>
-      <div class="space-gridlines"></div>
-      <div class="moon-silhouette">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
-          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-        </svg>
-      </div>
+      <div class="space-gradient-horizon"></div>
     </div>
     
     <!-- Film Grain Texture -->
@@ -43,22 +38,13 @@
         </a>
 
         <div class="nav-links">
-          <button type="button" class="nav-link-btn" id="nav-deep-dive-btn">Architecture</button>
-          <a href="https://lunarquest-leaderboard.pages.dev" target="_blank" rel="noreferrer" class="nav-link-btn">Leaderboard</a>
+          <a href="https://lunarquest.pages.dev/#how-it-works" class="nav-link-btn" id="nav-deep-dive-btn">Architecture</a>
           <a href="https://github.com/The-Lunar-Org/lunarquest" target="_blank" rel="noreferrer" class="nav-link-btn">GitHub</a>
-          <button type="button" class="nav-link-pill" id="nav-download-pill">Get App</button>
         </div>
       </header>
 
       <!-- Centerpiece Content -->
       <main class="hero-centerpiece" id="hero-main">
-        <div class="hero-eyebrow">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span>Local Desktop Companion</span>
-          <span class="eyebrow-divider">&middot;</span>
-          <span>Zero-Token IPC</span>
-        </div>
-
         <div class="hero-heading-group">
           <h1 class="hero-title">
             <span class="hero-title-main">Finish Discord Quests.</span>
@@ -66,7 +52,7 @@
           </h1>
 
           <p class="hero-subtitle">
-            LunarQuest runs lightweight native game runners and writes local Discord IPC presence directly on your Mac, Windows, or Linux machine. Done in 15 minutes.
+            Runs on your Mac or PC. Zero game installs, zero tokens.
           </p>
         </div>
 
@@ -77,14 +63,12 @@
             class="glass-pill glass-pill--mac"
             id="pill-mac"
             download
+            aria-label="Download for Mac"
           >
             <svg class="pill-icon" viewBox="0 0 24 24" fill="currentColor">
               <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.38c.62-.75 1.04-1.8 0.92-2.85-.9.04-1.99.6-2.63 1.35-.58.67-1.09 1.74-.95 2.77.99.08 2.03-.52 2.66-1.27z"/>
             </svg>
-            <div class="pill-text">
-              <span class="pill-title">Download for Mac</span>
-              <span class="pill-meta">Apple Silicon &amp; Intel</span>
-            </div>
+            <span class="pill-title">Mac</span>
           </a>
 
           <a
@@ -92,14 +76,12 @@
             class="glass-pill glass-pill--win"
             id="pill-win"
             download
+            aria-label="Download for Windows"
           >
             <svg class="pill-icon" viewBox="0 0 24 24" fill="currentColor">
               <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.902-1.799"/>
             </svg>
-            <div class="pill-text">
-              <span class="pill-title">Download for Windows</span>
-              <span class="pill-meta">Windows 10 / 11 (64-bit)</span>
-            </div>
+            <span class="pill-title">Windows</span>
           </a>
 
           <a
@@ -107,40 +89,35 @@
             class="glass-pill glass-pill--linux"
             id="pill-linux"
             download
+            aria-label="Download for Linux"
           >
             <svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect width="20" height="14" x="2" y="3" rx="2"></rect>
               <line x1="8" x2="16" y1="21" y2="21"></line>
               <line x1="12" x2="12" y1="17" y2="21"></line>
             </svg>
-            <div class="pill-text">
-              <span class="pill-title">Linux</span>
-              <span class="pill-meta">DEB &amp; RPM</span>
-            </div>
+            <span class="pill-title">Linux</span>
           </a>
         </div>
 
         <div class="hero-reassurance">
-          <span>Zero account tokens</span>
-          <span class="reassurance-dot">&middot;</span>
-          <span>No game downloads</span>
-          <span class="reassurance-dot">&middot;</span>
-          <span>Minisign verified</span>
-          <span class="reassurance-dot">&middot;</span>
-          <span>100% local IPC</span>
+          <span>Free, open source, 100% local.</span>
         </div>
       </main>
 
       <!-- Bottom Interactive Cue -->
       <footer class="hero-footer">
-        <button type="button" class="deep-dive-cue" id="cue-deep-dive-btn" aria-label="Deep dive into how LunarQuest works">
-          <span class="cue-label">How it works &middot; Deep dive</span>
+        <a href="https://lunarquest.pages.dev/#how-it-works" class="deep-dive-cue" id="cue-deep-dive-btn" aria-label="Learn how LunarQuest works on lunarquest.pages.dev">
+          <span class="cue-label">How it works</span>
           <svg class="cue-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6 9l6 6 6-6"></path>
           </svg>
-        </button>
+        </a>
       </footer>
     </div>
+
+    <!-- Smooth Exit / Outro Transition Curtain -->
+    <div class="page-transition-curtain" id="transition-curtain" aria-hidden="true"></div>
 
     <!-- Scrim / Dimmer for Deep Dive -->
     <div class="deep-scrim" id="deep-scrim" aria-hidden="true"></div>

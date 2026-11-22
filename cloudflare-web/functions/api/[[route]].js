@@ -145,6 +145,7 @@ export async function onRequest(context) {
   /* ---------------- auth & identity surface ---------------- */
 
   if (path.startsWith("auth/")) {
+    await pruneExpiredChallenges(db);
     const shield = await shieldBody(request, 16384);
     if (shield.error) {
       return jsonResponse({ success: false, error: shield.error }, shield.status, origin);
@@ -247,9 +248,9 @@ async function shieldBody(request, maxLength) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     const shielded = await readShieldedJson(request, maxLength);
     if (shielded.error) return shielded;
-    return { payload: shielded.payload };
+    return { payload: shielded.payload, text: shielded.text || "" };
   }
-  return { payload: null };
+  return { payload: null, text: "" };
 }
 
 function isAdminHost(hostname, env) {

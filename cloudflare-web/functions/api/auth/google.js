@@ -13,6 +13,7 @@ import {
   nowIso,
   checkRateLimit,
   getAllowedOrigin,
+  evaluateSignatureHeaders,
 } from "../../lib/core.js";
 import { generateHandoffCode } from "./passkey.js";
 import { hmacSha256Hex } from "./steam.js";
@@ -77,6 +78,10 @@ export async function verifyGoogleIdToken(idToken, clientId, expectedNonce, jwks
   const payload = JSON.parse(base64UrlDecode(parts[1]));
   const signatureBytes = base64UrlToUint8(parts[2]);
 
+  if (header.alg !== "RS256") {
+    throw new Error("Invalid token algorithm: must be RS256");
+  }
+
   // Claims check
   const now = Math.floor(Date.now() / 1000);
   if (payload.iss !== "https://accounts.google.com" && payload.iss !== "accounts.google.com") {
@@ -85,7 +90,7 @@ export async function verifyGoogleIdToken(idToken, clientId, expectedNonce, jwks
   if (payload.aud !== clientId) {
     throw new Error("Invalid audience");
   }
-  if (payload.exp && payload.exp < now) {
+  if (!payload.exp || payload.exp < now) {
     throw new Error("Token expired");
   }
   if (expectedNonce && payload.nonce !== expectedNonce) {
@@ -100,6 +105,9 @@ export async function verifyGoogleIdToken(idToken, clientId, expectedNonce, jwks
   const jwk = jwks.keys.find((k) => k.kid === header.kid);
   if (!jwk) {
     throw new Error("Public key not found in JWKS");
+  }
+  if (jwk.kty !== "RSA") {
+    throw new Error("Invalid JWK key type: expected RSA");
   }
 
   const cryptoKey = await crypto.subtle.importKey(
@@ -125,7 +133,7 @@ export async function verifyGoogleIdToken(idToken, clientId, expectedNonce, jwks
   return payload;
 }
 
-export async function handleGoogleAuth({ path, request, url, db, env, origin, ipHash, jwksOverride = null }) {
+export async function handleGoogleAuth({ path, request, url, db, env, origin, ipHash, body, rawBody, jwksOverride = null }) {
   const allowed = getAllowedOrigin(origin) || url.origin;
   const config = await readReleaseConfig(db);
   if (!config.googleAuthEnabled) {
@@ -143,12 +151,24 @@ export async function handleGoogleAuth({ path, request, url, db, env, origin, ip
   const pepper = env.GOOGLE_PEPPER || env.HASH_PEPPER || "google-default-pepper";
 
   /* ---------------- 1. Start Google OAuth2 Flow ---------------- */
-  if (path === "auth/google/start" && request.method === "GET") {
-    const mode = url.searchParams.get("mode") === "link" ? "link" : "recover";
-    const deviceHash = url.searchParams.get("deviceHash") || "";
+  if (path === "auth/google/start" && (request.method === "GET" || request.method === "POST")) {
+    const mode = url.searchParams.get("mode") === "link" || body?.mode === "link" ? "link" : "recover";
+    let deviceHash = url.searchParams.get("deviceHash") || body?.deviceId || "";
 
-    if (mode === "link" && !deviceHash) {
-      return jsonResponse({ success: false, error: "deviceHash required for linking." }, 400, allowed);
+    if (mode === "link") {
+      const bodySha = await sha256Hex(typeof rawBody === "string" && rawBody.length > 0 ? rawBody : "");
+      const proof = await evaluateSignatureHeaders(request, bodySha);
+      if (proof.present && proof.ok) {
+        deviceHash = deviceHash
+          ? await sha256Hex(`${deviceHash}:${env.HASH_PEPPER}`)
+          : await sha256Hex(`key:${proof.publicKey}:${env.HASH_PEPPER}`);
+      } else if (deviceHash) {
+        if (!/^[0-9a-f]{64}$/i.test(deviceHash)) {
+          deviceHash = await sha256Hex(`${deviceHash}:${env.HASH_PEPPER}`);
+        }
+      } else {
+        return jsonResponse({ success: false, error: "deviceHash or desktop signature required for linking." }, 400, allowed);
+      }
     }
 
     // Generate PKCE code_verifier and code_challenge
@@ -184,7 +204,17 @@ export async function handleGoogleAuth({ path, request, url, db, env, origin, ip
       prompt: "select_account",
     });
 
-    return Response.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${googleParams.toString()}`, 302);
+    const redirectUrl = `https://accounts.google.com/o/oauth2/v2/auth?${googleParams.toString()}`;
+
+    if (
+      request.method === "POST" ||
+      url.searchParams.get("format") === "json" ||
+      (request.headers.get("accept") || "").includes("application/json")
+    ) {
+      return jsonResponse({ success: true, redirectUrl }, 200, allowed);
+    }
+
+    return Response.redirect(redirectUrl, 302);
   }
 
   /* ---------------- 2. Google OAuth2 Callback ---------------- */

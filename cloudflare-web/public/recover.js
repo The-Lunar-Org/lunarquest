@@ -81,6 +81,63 @@ function renderHandoff(code) {
   }
 }
 
+async function handlePasskeyRegistration(challenge) {
+  const btn = document.getElementById("btn-passkey");
+  if (btn) btn.disabled = true;
+
+  try {
+    const challengeBuffer = base64UrlDecode(challenge);
+    const credential = await navigator.credentials.create({
+      publicKey: {
+        challenge: challengeBuffer,
+        rp: { name: "LunarQuest", id: window.location.hostname },
+        user: {
+          id: new Uint8Array(16),
+          name: "LunarQuest Runner",
+          displayName: "LunarQuest Runner",
+        },
+        pubKeyCredParams: [
+          { alg: -7, type: "public-key" },
+          { alg: -257, type: "public-key" },
+        ],
+        timeout: 300000,
+        attestation: "none",
+      },
+    });
+
+    if (!credential) {
+      throw new Error("Passkey registration ceremony cancelled.");
+    }
+
+    const response = credential.response;
+    const authData = response.getAuthenticatorData ? base64UrlEncode(response.getAuthenticatorData()) : null;
+    const finishRes = await fetch("/api/auth/passkey/register/finish", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        challenge,
+        credentialId: credential.id,
+        clientDataJSON: base64UrlEncode(response.clientDataJSON),
+        attestationObject: response.attestationObject ? base64UrlEncode(response.attestationObject) : null,
+        authenticatorData: authData,
+      }),
+    });
+
+    const finishData = await finishRes.json();
+    if (!finishData.success) {
+      throw new Error(finishData.error || "Passkey registration failed.");
+    }
+
+    showView("view-linked");
+  } catch (err) {
+    const errEl = document.getElementById("error-message");
+    if (errEl) errEl.textContent = err.message || "Passkey registration failed.";
+    showView("view-error");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function handlePasskeyRecovery() {
   const btn = document.getElementById("btn-passkey");
   if (btn) btn.disabled = true;
@@ -144,6 +201,9 @@ window.addEventListener("DOMContentLoaded", () => {
   const handoffParam = url.searchParams.get("handoff");
   const linkedParam = url.searchParams.get("linked");
   const errorParam = url.searchParams.get("error");
+  const modeParam = url.searchParams.get("mode");
+  const challengeParam = url.searchParams.get("challenge");
+  const deviceHashParam = url.searchParams.get("deviceId") || url.searchParams.get("deviceHash") || "";
 
   if (handoffParam) {
     renderHandoff(handoffParam);
@@ -168,7 +228,32 @@ window.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  // Wire buttons
+  if (modeParam === "register" && challengeParam) {
+    handlePasskeyRegistration(challengeParam);
+    return;
+  }
+
+  if (modeParam === "link") {
+    const titleEl = document.querySelector("#view-select h1");
+    const descEl = document.querySelector("#view-select .desc");
+    if (titleEl) titleEl.textContent = "Link Identity Provider";
+    if (descEl) descEl.textContent = "Select a provider to bind to this LunarQuest installation.";
+
+    document.getElementById("btn-passkey")?.addEventListener("click", () => {
+      const errEl = document.getElementById("error-message");
+      if (errEl) errEl.textContent = "To link a Passkey, click Link next to Passkey inside the LunarQuest desktop Settings.";
+      showView("view-error");
+    });
+    document.getElementById("btn-steam")?.addEventListener("click", () => {
+      window.location.href = `/api/auth/steam/start?mode=link&deviceHash=${encodeURIComponent(deviceHashParam)}`;
+    });
+    document.getElementById("btn-google")?.addEventListener("click", () => {
+      window.location.href = `/api/auth/google/start?mode=link&deviceHash=${encodeURIComponent(deviceHashParam)}`;
+    });
+    return;
+  }
+
+  // Wire buttons for recovery mode
   document.getElementById("btn-passkey")?.addEventListener("click", handlePasskeyRecovery);
   document.getElementById("btn-steam")?.addEventListener("click", () => {
     window.location.href = "/api/auth/steam/start?mode=recover";

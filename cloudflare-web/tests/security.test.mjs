@@ -1965,3 +1965,224 @@ test("60-day reclamation strictly protects accounts with any identity link or ac
   assert.ok(members.get("m4").handle.startsWith("reclaimed_"), "abandoned account must be reclaimed");
 });
 
+test("Passkey attestationObject parses CBOR 0x59 length and RS256 COSE keys", async () => {
+  const origin = "https://lunarquest.pages.dev";
+  const url = new URL("https://lunarquest.pages.dev/api/auth/passkey/register/finish");
+  const rpId = "lunarquest.pages.dev";
+  const rpIdHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rpId)));
+
+  // Generate an RSA 2048 key pair
+  const rsaKeys = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    publicExponent: 65537,
+  });
+  const rsaJwk = rsaKeys.publicKey.export({ format: "jwk" });
+  const nBytes = Buffer.from(rsaJwk.n, "base64url");
+  const eBytes = Buffer.from(rsaJwk.e, "base64url");
+
+  // Construct synthetic RS256 COSE key
+  // Map containing -1: n (256 bytes), -2: e (3 bytes)
+  const coseHeader = [0xa3, 0x01, 0x03, 0x03, 0x38, 0xff]; // kty: 3 (RSA), alg: -257
+  const coseKeyParts = [
+    Buffer.from([0x20, 0x59, (nBytes.length >> 8) & 0xff, nBytes.length & 0xff]), // key -1, 2-byte len
+    nBytes,
+    Buffer.from([0x21, 0x43]), // key -2, 3-byte len
+    eBytes,
+  ];
+  const coseBuffer = Buffer.concat([Buffer.from(coseHeader), ...coseKeyParts]);
+
+  const convertedSpki = await passkeyAuth.coseToSpki(new Uint8Array(coseBuffer));
+  assert.ok(convertedSpki, "coseToSpki must convert RS256 COSE key to SPKI");
+
+  // Construct authData > 255 bytes (32 rpIdHash + 1 flag + 4 signCount + 16 aaguid + 2 credIdLen + 64 credId + COSE key)
+  const credIdBytes = crypto.getRandomValues(new Uint8Array(64));
+  const credIdBase64 = core.bytesToBase64Url(credIdBytes);
+  const authDataHeader = new Uint8Array(37);
+  authDataHeader.set(rpIdHash, 0);
+  authDataHeader[32] = 0x41; // UP + AT flags
+  authDataHeader[36] = 0x01; // sign count = 1
+
+  const aaguid = new Uint8Array(16).fill(0x01);
+  const credIdLenBytes = new Uint8Array([0x00, 64]);
+  const fullAuthData = Buffer.concat([
+    Buffer.from(authDataHeader),
+    Buffer.from(aaguid),
+    Buffer.from(credIdLenBytes),
+    Buffer.from(credIdBytes),
+    coseBuffer,
+  ]);
+  assert.ok(fullAuthData.length > 255, "authData must exceed 255 bytes to test CBOR 0x59 length prefix");
+
+  // Wrap inside CBOR attestationObject: { "authData": <byte string 0x59 len> }
+  const needle = Buffer.from([0x68, 0x61, 0x75, 0x74, 0x68, 0x44, 0x61, 0x74, 0x61]); // "authData"
+  const tag59 = Buffer.from([0x59, (fullAuthData.length >> 8) & 0xff, fullAuthData.length & 0xff]);
+  const attestationObject = Buffer.concat([needle, tag59, fullAuthData]);
+
+  // Verify that parseRegistrationAuthData and finish handler successfully process >255 byte attestation
+  const challenges = new Map();
+  const identityLinks = new Map();
+  const challenge = "test-challenge-rsa-255";
+  challenges.set(challenge, {
+    id: challenge,
+    device_hash: "dev-hash-test",
+    payload_json: JSON.stringify({ challenge, deviceHash: "dev-hash-test", rpId }),
+    expires_at: Math.floor(Date.now() / 1000) + 300,
+    consumed: 0,
+  });
+
+  const db = fakeDb((sql, binds) => {
+    if (sql.includes("FROM release_config")) return [{ key: "passkey_auth_enabled", value: "1" }];
+    if (sql.includes("FROM rate_limits")) return { count: 1 };
+    if (sql.includes("INSERT INTO rate_limits")) return { count: 1 };
+    if (sql.includes("SELECT * FROM auth_challenges WHERE id = ?")) {
+      const row = challenges.get(binds[0]);
+      if (row && row.consumed === 0 && row.expires_at >= (binds[1] || 0)) return row;
+      return null;
+    }
+    if (sql.includes("UPDATE auth_challenges SET consumed = 1 WHERE id = ?")) {
+      const row = challenges.get(binds[0]);
+      if (row) row.consumed = 1;
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("INSERT INTO identity_links")) {
+      identityLinks.set(binds[0], {
+        id: binds[0],
+        device_hash: binds[1],
+        provider: "passkey",
+        subject_hash: binds[2],
+        credential_id: binds[3],
+        public_key_spki: binds[4],
+        sign_count: binds[5],
+      });
+      return { meta: { changes: 1 } };
+    }
+    return null;
+  });
+
+  const clientData = JSON.stringify({ type: "webauthn.create", challenge, origin });
+  const finishRes = await passkeyAuth.handlePasskeyAuth({
+    path: "auth/passkey/register/finish",
+    request: new Request(url.toString(), { method: "POST" }),
+    url,
+    db,
+    env: { ...ENV, PASSKEY_RP_ID: rpId },
+    origin,
+    ipHash: "ip-1",
+    body: {
+      challenge,
+      credentialId: credIdBase64,
+      clientDataJSON: core.bytesToBase64Url(new TextEncoder().encode(clientData)),
+      attestationObject: core.bytesToBase64Url(new Uint8Array(attestationObject)),
+    },
+  });
+
+  assert.equal(finishRes.status, 200, "finish with 0x59 length attestation must succeed");
+  assert.equal(identityLinks.size, 1);
+});
+
+test("Steam and Google linking persists salted device_hash and status check does not drain auth write rate limit", async () => {
+  const origin = "https://lunarquest.pages.dev";
+  const rawDeviceId = "lq_desktop_install_uuid_12345";
+  const expectedDeviceHash = await core.sha256Hex(`${rawDeviceId}:${PEPPER}`);
+
+  const challenges = new Map();
+  const identityLinks = new Map();
+  const rateLimitCounters = new Map();
+
+  const db = fakeDb((sql, binds) => {
+    if (sql.includes("FROM release_config")) {
+      return [
+        { key: "passkey_auth_enabled", value: "1" },
+        { key: "steam_auth_enabled", value: "1" },
+        { key: "google_auth_enabled", value: "1" },
+      ];
+    }
+    if (sql.includes("FROM rate_limits") || sql.includes("INSERT INTO rate_limits")) {
+      const key = binds[0];
+      const count = (rateLimitCounters.get(key) || 0) + 1;
+      rateLimitCounters.set(key, count);
+      return { count };
+    }
+    if (sql.includes("INSERT INTO auth_challenges")) {
+      challenges.set(binds[0], {
+        id: binds[0],
+        device_hash: binds[1],
+        payload_json: binds[2],
+        expires_at: binds[3],
+        consumed: 0,
+      });
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("SELECT * FROM auth_challenges WHERE id = ?")) {
+      const row = challenges.get(binds[0]);
+      if (row && row.consumed === 0 && row.expires_at >= (binds[1] || 0)) return row;
+      return null;
+    }
+    if (sql.includes("UPDATE auth_challenges SET consumed = 1 WHERE id = ?")) {
+      const row = challenges.get(binds[0]);
+      if (row) row.consumed = 1;
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("INSERT INTO identity_links")) {
+      identityLinks.set(binds[0], {
+        id: binds[0],
+        device_hash: binds[1],
+        provider: binds[2] || "steam",
+        subject_hash: binds[3],
+      });
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("SELECT provider FROM identity_links")) {
+      const results = [];
+      for (const l of identityLinks.values()) {
+        if (l.device_hash === binds[0] || (binds[1] && l.device_hash === binds[1])) {
+          results.push({ provider: l.provider });
+        }
+      }
+      return results;
+    }
+    return null;
+  });
+
+  // 1. Start Steam link with plaintext deviceId -> must store salted device_hash
+  const steamStartUrl = new URL(`https://lunarquest.pages.dev/api/auth/steam/start?mode=link&deviceHash=${encodeURIComponent(rawDeviceId)}&format=json`);
+  const steamStartRes = await steamAuth.handleSteamAuth({
+    path: "auth/steam/start",
+    request: new Request(steamStartUrl.toString()),
+    url: steamStartUrl,
+    db,
+    env: ENV,
+    origin,
+    ipHash: "ip-steam-link",
+  });
+  assert.equal(steamStartRes.status, 200);
+  const steamData = await steamStartRes.json();
+  assert.ok(steamData.redirectUrl);
+
+  // Verify challenge in DB has salted device_hash
+  let steamChallenge = null;
+  for (const c of challenges.values()) {
+    if (c.payload_json.includes('"mode":"link"')) {
+      steamChallenge = c;
+      break;
+    }
+  }
+  assert.ok(steamChallenge);
+  assert.equal(steamChallenge.device_hash, expectedDeviceHash, "steam_state must store salted device_hash");
+
+  // 2. Querying auth/status 15 times must NOT hit 429
+  for (let i = 0; i < 15; i++) {
+    const statusUrl = new URL(`https://lunarquest.pages.dev/api/auth/status?deviceHash=${encodeURIComponent(rawDeviceId)}`);
+    const statusRes = await handoffAuth.handleHandoffAuth({
+      path: "auth/status",
+      request: new Request(statusUrl.toString()),
+      url: statusUrl,
+      db,
+      env: ENV,
+      origin,
+      ipHash: "ip-status-check",
+    });
+    assert.equal(statusRes.status, 200, "status checks must not be choked by auth 10-attempt limit");
+  }
+});
+

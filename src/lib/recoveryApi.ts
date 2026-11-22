@@ -81,6 +81,101 @@ export async function unlinkIdentityProvider(
   }
 }
 
+export async function startPasskeyRegistration(): Promise<{
+  success: boolean;
+  challenge?: string;
+  error?: string;
+}> {
+  try {
+    const deviceId = getDeviceId();
+    const bodyObj = { deviceId };
+    const bodyStr = JSON.stringify(bodyObj);
+    const proofHeaders = await signRequestHeaders(bodyStr);
+
+    const res = await fetch(`${LEADERBOARD_API_ORIGIN}/api/auth/passkey/register/start`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...proofHeaders,
+      },
+      body: bodyStr,
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success || !data.challenge) {
+      return { success: false, error: data.error || `HTTP ${res.status}` };
+    }
+    return { success: true, challenge: data.challenge };
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Failed to initiate passkey registration." };
+  }
+}
+
+export async function getSteamLinkUrl(): Promise<{ success: boolean; url?: string; error?: string }> {
+  try {
+    const deviceId = getDeviceId();
+    const bodyObj = { deviceId, mode: "link" };
+    const bodyStr = JSON.stringify(bodyObj);
+    const proofHeaders = await signRequestHeaders(bodyStr);
+
+    const res = await fetch(`${LEADERBOARD_API_ORIGIN}/api/auth/steam/start?mode=link&format=json`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...proofHeaders,
+      },
+      body: bodyStr,
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success || !data.redirectUrl) {
+      return {
+        success: true,
+        url: `${LEADERBOARD_API_ORIGIN}/api/auth/steam/start?mode=link&deviceHash=${encodeURIComponent(deviceId)}`,
+      };
+    }
+    return { success: true, url: data.redirectUrl };
+  } catch {
+    const deviceId = getDeviceId();
+    return {
+      success: true,
+      url: `${LEADERBOARD_API_ORIGIN}/api/auth/steam/start?mode=link&deviceHash=${encodeURIComponent(deviceId)}`,
+    };
+  }
+}
+
+export async function getGoogleLinkUrl(): Promise<{ success: boolean; url?: string; error?: string }> {
+  try {
+    const deviceId = getDeviceId();
+    const bodyObj = { deviceId, mode: "link" };
+    const bodyStr = JSON.stringify(bodyObj);
+    const proofHeaders = await signRequestHeaders(bodyStr);
+
+    const res = await fetch(`${LEADERBOARD_API_ORIGIN}/api/auth/google/start?mode=link&format=json`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...proofHeaders,
+      },
+      body: bodyStr,
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success || !data.redirectUrl) {
+      return {
+        success: true,
+        url: `${LEADERBOARD_API_ORIGIN}/api/auth/google/start?mode=link&deviceHash=${encodeURIComponent(deviceId)}`,
+      };
+    }
+    return { success: true, url: data.redirectUrl };
+  } catch {
+    const deviceId = getDeviceId();
+    return {
+      success: true,
+      url: `${LEADERBOARD_API_ORIGIN}/api/auth/google/start?mode=link&deviceHash=${encodeURIComponent(deviceId)}`,
+    };
+  }
+}
+
 export async function claimRecoveryHandoff(
   handoffCode: string
 ): Promise<{ success: boolean; handle?: string; displayName?: string; error?: string }> {

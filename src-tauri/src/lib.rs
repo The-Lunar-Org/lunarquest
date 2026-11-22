@@ -1942,6 +1942,10 @@ pub fn parse_and_validate_auth_claim(raw_url: &str) -> Option<String> {
     let mut claim_code: Option<String> = None;
     for (k, v) in parsed.query_pairs() {
         if k == "code" {
+            if claim_code.is_some() {
+                // Reject duplicate parameter pollution
+                return None;
+            }
             if v.len() >= 6 && v.len() <= 32 && v.chars().all(|c| c.is_ascii_alphanumeric()) {
                 claim_code = Some(v.to_string());
             } else {
@@ -2843,6 +2847,14 @@ pub fn run() {
                         }
                     }
                 }
+                // Check command line arguments on cold-boot (e.g. Windows/Linux protocol handler)
+                for arg in std::env::args().skip(1) {
+                    if let Some(code) = parse_and_validate_auth_claim(&arg) {
+                        if let Ok(mut lock) = PENDING_CLAIM_CODE.lock() {
+                            *lock = Some(code);
+                        }
+                    }
+                }
             }
             #[cfg(target_os = "macos")]
             {
@@ -3099,6 +3111,11 @@ mod deep_link_tests {
         // Scheme must be lunarquest
         assert_eq!(
             parse_and_validate_auth_claim("https://auth/claim?code=K9X2M7P4"),
+            None
+        );
+        // Duplicate parameters rejected
+        assert_eq!(
+            parse_and_validate_auth_claim("lunarquest://auth/claim?code=K9X2M7P4&code=ANOTHER1"),
             None
         );
         // Fragments rejected
