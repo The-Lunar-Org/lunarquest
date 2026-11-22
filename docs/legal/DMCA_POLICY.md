@@ -1,7 +1,7 @@
 # LUNARQUEST DMCA & INTELLECTUAL-PROPERTY TAKEDOWN POLICY
 
-**Last Revised: November 21, 2026**
-**Effective Date: November 21, 2026**
+**Last Revised: November 23, 2026**
+**Effective Date: November 23, 2026**
 
 ---
 

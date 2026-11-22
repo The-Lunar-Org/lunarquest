@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.0";
+export const CURRENT_VERSION = "2.0.1";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.1",
+    title: "Zero-PII Account Recovery & Identity Suite",
+    date: "November 23, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Added unified, zero-PII account recovery and identity linking supporting native OS Keychain auto-restore, WebAuthn Passkeys, blind-hashed Steam OpenID, and Google Sign-In.",
+    highlights: [
+      {
+        type: "security",
+        description:
+          "Zero-PII identity recovery: added support for native OS Keychain auto-restore, WebAuthn passkeys, blind-hashed Steam OpenID 2.0, and Google Sign-In.",
+      },
+      {
+        type: "feat",
+        description:
+          "Desktop deep-link handoff: added lunarquest://auth/claim handler with parameter-pollution protection and CLI cold-boot integration.",
+      },
+      {
+        type: "ui",
+        description:
+          "Settings Identity & Recovery panel: added live provider status, linking actions, and last-provider unlinking confirmation modal.",
+      },
+      {
+        type: "arch",
+        description:
+          "Atomic desktop handoff, automatic 60-day inactive reclamation, and inherited ban synchronization on restored devices.",
+      },
+    ],
+  },
   {
     version: "2.0.0",
     title: "Mission Control 2.0 & Universal Operations Suite",
     date: "November 22, 2026",
     releaseType: "major",
-    isLatest: true,
+    isLatest: false,
     summary:
       "LunarQuest 2.0: Complete Swiss monochrome zero-trust Mission Control rebuild, edge telemetry resilience, stealth infrastructure sanitization, and unified cross-platform release suite.",
     highlights: [

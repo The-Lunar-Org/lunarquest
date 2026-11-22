@@ -127,7 +127,7 @@ export default function Support() {
             className="min-w-64 flex-1 rounded-lg border border-line-2 bg-void/50 px-3 py-2 text-[13px] outline-none placeholder:text-faint focus:border-ion/50"
           />
           <Button small variant="primary" disabled={selected.size === 0} onClick={() => setStatusMutation.mutate({ ids: [...selected], next: "resolved" })}>
-            ✓ Resolve Selected
+            Resolve Selected
           </Button>
           <Button
             small
@@ -143,7 +143,7 @@ export default function Support() {
               })
             }
           >
-            🗑 Delete Selected
+            Delete Selected
           </Button>
         </div>
       </Panel>
@@ -206,8 +206,8 @@ export default function Support() {
               <Pill tone={detail.data.ticket.type === "game_request" ? "info" : "danger"}>{detail.data.ticket.type === "game_request" ? "Missing game request" : "Bug report"}</Pill>
               <Pill tone={statusTone(detail.data.ticket.status)}>{detail.data.ticket.status}</Pill>
               <span className="flex-1" />
-              <Button small variant="ghost" onClick={() => setStatusMutation.mutate({ ids: [detail.data!.ticket.id], next: "triaged" })}>→ Triaged</Button>
-              <Button small variant="primary" onClick={() => setStatusMutation.mutate({ ids: [detail.data!.ticket.id], next: "resolved" })}>✓ Resolve</Button>
+              <Button small variant="ghost" onClick={() => setStatusMutation.mutate({ ids: [detail.data!.ticket.id], next: "triaged" })}>Mark Triaged</Button>
+              <Button small variant="primary" onClick={() => setStatusMutation.mutate({ ids: [detail.data!.ticket.id], next: "resolved" })}>Resolve</Button>
               <Button small variant="danger-ghost" onClick={() => confirm({ title: "Delete ticket", body: `Permanently delete ${detail.data.ticket.ticket_id}?`, actionLabel: "Delete", danger: true, run: () => remove.mutate([detail.data!.ticket.id]) })}>Delete</Button>
             </div>
 

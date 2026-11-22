@@ -1,9 +1,9 @@
 #  LUNARQUEST: SAFE DATA COLLECTION & LEGAL TRANSPARENCY CHARTER
 
 **Published and Owned by The Lunar Org (https://github.com/The-Lunar-Org)**  
-**Last Revised:** November 21, 2026  
-**Effective Date:** November 21, 2026  
-**Applicable Version: LunarQuest v1.8.5 and later**  
+**Last Revised:** November 23, 2026  
+**Effective Date:** November 23, 2026  
+**Applicable Version: LunarQuest v2.0.0 and later**  
 **Infrastructure Host:** Cloudflare Global Edge Network  
 
 ---
@@ -30,15 +30,21 @@ This Charter establishes the strict legal, architectural, and data privacy bound
 | **Quest Name & Game Title** (e.g. `Delta Force`) | Gameplay Activity | **SAFE** | Public Discord promotional campaign name. Contains zero private data. |
 | **Emulated Duration** (e.g. `15 min`) | Performance Metric | **SAFE** | Standard timer elapsed to prove quest milestone completion. |
 | **Estimated Rewards** (e.g. `700 Orbs`) | Public Game Metric | **SAFE** | Publicly known reward value set by Discord. |
-| **Client Version** (e.g. `1.8.4`) | Build Metadata | **SAFE** | Used only to verify runner compatibility; contains no personal data. |
+| **Client Version** (e.g. `2.0.0`) | Build Metadata | **SAFE** | Used only to verify runner compatibility; contains no personal data. |
 | **Device Identifier** (random UUID) | Erasure Key | **SAFE** | Stored only as a one-way salted hash so you can erase your own record without an account. |
 | **Erasure Token** (random UUID) | Erasure Proof | **SAFE** | Client-generated. Stored only as a one-way salted hash and never displayed publicly; proves ownership for erasure and access requests. |
 | **Salted Device Integrity Hash** (SHA-256) | Anti-Abuse Identifier | **SAFE** | Non-reversible salted hash of the random device identifier. Used only for erasure authentication, rate-limiting, and ban enforcement; it cannot be reversed to the raw device identifier. |
 | **Salted Rate-Limit Hash** (SHA-256, daily-rotating salt) | Ephemeral Anti-Abuse Identifier | **SAFE** | Non-reversible, daily-rotating hash of the network address derived at the Cloudflare edge. Used exclusively for rate-limiting and DDoS mitigation. Rotates every UTC day — cannot be linked across days or reversed to a plaintext IP. Never written to the database or cache as plaintext. |
 | **Persistent Network Ban Hash** (SHA-256, `net:<ip>:<pepper>`) | Permanent Anti-Abuse Identifier | **SAFE** | Non-reversible, pepper-only hash using the prefix `net:` to namespace it from rate-limit keys. Used exclusively for persistent network-level ban enforcement so bans survive midnight UTC rotation. The pepper (`HASH_PEPPER` Cloudflare secret) is never exposed. Plaintext IP addresses are never written to the database or cache. |
 | **Automated Risk Score** (0–100) | Moderation Metric | **SAFE** | Derived from plausibility checks (orb bounds, quest duration, timestamp velocity, duplicates). Used to detect synthetic score inflation; contains no content, handle, or identity. |
+| **WebAuthn / Passkey Public Key & Credential ID** | Asymmetric Recovery Credential | **SAFE** | Voluntary passwordless recovery credential. Only raw public key and credential ID are stored at edge; zero biometric data ever leaves local device. |
+| **Hashed Steam Identity** (`steam:<pepper-hash>`) | Salted Recovery Identifier | **SAFE** | Voluntary cross-device account recovery. Stored only as non-reversible HMAC hash; zero Steam passwords, session tokens, or profiles stored. |
+| **Hashed Google Identity** (`google:<pepper-hash>`) | Salted Recovery Identifier | **SAFE** | Voluntary cross-device account recovery. Stored only as non-reversible HMAC hash of subject identifier; zero Google passwords, tokens, or emails stored. |
+| **Ephemeral Handoff Pairing Code** | Single-Use Pairing Key | **SAFE** | Temporary 6-digit code for device-to-device claim handoff. Expiration: 5 minutes TTL; burned immediately upon claim. |
+| **Device Ed25519 Private Key** | Local Signing Secret | **SAFE (LOCAL ONLY)** | Stored in operating system secure credential vault (macOS Keychain, Windows Credential Manager). Never leaves device hardware. |
 | **Discord Auth Token / Session Cookies** | Account Credential |  **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Immediate violation of privacy laws. |
 | **Passwords, Emails, Phone Numbers** | Sensitive PII |  **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Zero personal identification requested. |
+| **Biometric Scans (Touch ID / Face ID / Windows Hello)** | Biometric Data |  **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Handled entirely by local hardware enclave; never transmitted. |
 | **Direct Messages & Chat Histories** | Private Communications |  **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** Intra-device socket never reads messages. |
 | **Local File Paths & Disk Contents** | Private Filesystem |  **STRICTLY FORBIDDEN** | **NEVER COLLECTED.** LunarQuest stays within sandboxed workspace. |
 | **Persistent Plaintext IP Addresses** | Network Identifier |  **STRICTLY FORBIDDEN** | Never written to the database. Rate-limit keys use a salted SHA-256 hash that rotates daily (`anonymizeIp`). |
@@ -64,7 +70,7 @@ Any user who has submitted data to the leaderboard can permanently erase their p
 - **Desktop App:** Settings → Privacy → **Erase my leaderboard data** (withdraws consent and deletes locally and at the edge).
 - **Web Interface:** Open **Erase my handle** on the leaderboard website (header, privacy section, or footer) and submit your device identifier together with the erasure token shown in the app's Privacy section.
 - **Automated API:** Dispatch a `POST` request to `https://lunarquest.pages.dev/api/user/delete` with `{"deviceId": "<your-device-identifier>", "erasureToken": "<your-erasure-token>"}`. Only the salted hash of each value is stored, so possessing the token is what authorises deletion — third parties cannot grief-erase your record.
-- All records in the edge database (profile, quest events, moderation state) are permanently removed within sixty (60) seconds. No email or support ticket is required.
+- All records in the edge database across all five tables (profile, quest statistics, telemetry records, linked authentication identities, and active WebAuthn challenges) are permanently removed within sixty (60) seconds. No email or support ticket is required.
 - **Erasure timing and sealed ban-hash carve-out:** Your public handle, profile, cumulative counters, and quest history are permanently purged within sixty (60) seconds. If a device or network hash was previously sanctioned for platform abuse, only the non-reversible, anonymous salted ban hash — containing zero PII, no handle, and no raw identifier — may be retained strictly to prevent ban-evasion re-registration, as expressly permitted by GDPR Article 6(1)(f) (legitimate security interest) and Article 17(3)(b)/(e).
 
 ### 5.2 Right to Access & Transparency (GDPR Article 15 / DPDP §11)
@@ -75,6 +81,14 @@ The request is authenticated by the erasure token and returns only your own prof
 
 ### 5.3 CCPA/CPRA "Do Not Sell or Share My Data"
 Project Lunar does not sell, broker, or monetize user data. All telemetry is used exclusively for community leaderboard gamification.
+
+### 5.4 Optional Identity Linking, Account Recovery & Handle Protection
+Users wishing to preserve their public pseudonym and stats across workstation re-installations may voluntarily bind an identity via `/recover.html`:
+- **Passkeys (FIDO2/WebAuthn):** Stores only asymmetric public key and credential ID. Biometric scans never leave user hardware.
+- **Steam OpenID 2.0:** Verified assertion converted to non-reversible peppered HMAC hash (`steam:<hash>`). Zero Steam credentials stored.
+- **Google OAuth (PKCE):** Minimal `openid` scope. Subject ID hashed with cryptographic pepper (`google:<hash>`). Zero Google tokens or profile emails stored.
+- **Device Handoff Code:** 5-minute single-use pairing code for secure workstation-to-workstation handoff via `lunarquest://claim` deep links.
+- **60-Day Handle Protection:** Handles with any linked recovery identity or activity within 60 days are permanently immune to release. Inactive unlinked handles older than 60 days may be recycled for community availability.
 
 ---
 

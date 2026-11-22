@@ -53,7 +53,7 @@ export default function Catalog() {
         title="Edge Mirror Verification"
         description="Verify the public campaign catalog mirror against local desktop library schemas."
       >
-        <Button small variant="primary" disabled={verify.isPending} onClick={() => verify.mutate()}>✓ Verify Mirror</Button>
+        <Button small variant="primary" disabled={verify.isPending} onClick={() => verify.mutate()}>Verify Mirror</Button>
       </SectionHeader>
 
       <div className="grid gap-3 xl:grid-cols-[1fr_1.4fr]">

@@ -30,11 +30,11 @@
     <div class="legal-kicker">Legal / 06</div>
     <h1>Data Collection Charter</h1>
     <p>The exact public fields used by the optional leaderboard and the data that is never collected.</p>
-    <div class="legal-meta"><span>Source updated</span><span>November 21, 2026</span></div>
+    <div class="legal-meta"><span>Source updated</span><span>November 23, 2026</span></div>
     <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/dmca/"><span>05</span>DMCA</a><a href="/legal/data/" aria-current="page"><span>06</span>Data</a><a href="/legal/license/"><span>07</span>License</a><a href="/legal/accessibility/"><span>08</span>A11Y</a><a href="/legal/notices/"><span>09</span>Notices</a></nav>
   </aside>
   <article class="legal-content">
-<p><strong>Published and Owned by The Lunar Org (<a href="https://github.com/The-Lunar-Org">https://github.com/The-Lunar-Org</a>)</strong><br><strong>Last Revised:</strong> November 21, 2026<br><strong>Effective Date:</strong> November 21, 2026<br><strong>Applicable Version: LunarQuest v1.8.5 and later</strong><br><strong>Infrastructure Host:</strong> Cloudflare Global Edge Network  </p>
+<p><strong>Published and Owned by The Lunar Org (<a href="https://github.com/The-Lunar-Org">https://github.com/The-Lunar-Org</a>)</strong><br><strong>Last Revised:</strong> November 23, 2026<br><strong>Effective Date:</strong> November 23, 2026<br><strong>Applicable Version: LunarQuest v2.0.0 and later</strong><br><strong>Infrastructure Host:</strong> Cloudflare Global Edge Network  </p>
 <hr>
 <h2>1. PURPOSE OF THIS CHARTER</h2>
 <p>This Charter establishes the strict legal, architectural, and data privacy boundaries governing the <strong>LunarQuest Public Community Leaderboard &amp; Quest Analytics Platform</strong>. It serves as an unambiguous guarantee to our users regarding what data is safe to collect, why it is safe, and how user privacy is safeguarded against surveillance and credential theft.</p>
@@ -86,7 +86,7 @@
 <td align="left">Publicly known reward value set by Discord.</td>
 </tr>
 <tr>
-<td align="left"><strong>Client Version</strong> (e.g. <code>1.8.4</code>)</td>
+<td align="left"><strong>Client Version</strong> (e.g. <code>2.0.0</code>)</td>
 <td align="left">Build Metadata</td>
 <td align="center"><strong>SAFE</strong></td>
 <td align="left">Used only to verify runner compatibility; contains no personal data.</td>
@@ -128,6 +128,36 @@
 <td align="left">Derived from plausibility checks (orb bounds, quest duration, timestamp velocity, duplicates). Used to detect synthetic score inflation; contains no content, handle, or identity.</td>
 </tr>
 <tr>
+<td align="left"><strong>WebAuthn / Passkey Public Key &amp; Credential ID</strong></td>
+<td align="left">Asymmetric Recovery Credential</td>
+<td align="center"><strong>SAFE</strong></td>
+<td align="left">Voluntary passwordless recovery credential. Only raw public key and credential ID are stored at edge; zero biometric data ever leaves local device.</td>
+</tr>
+<tr>
+<td align="left"><strong>Hashed Steam Identity</strong> (<code>steam:&lt;pepper-hash&gt;</code>)</td>
+<td align="left">Salted Recovery Identifier</td>
+<td align="center"><strong>SAFE</strong></td>
+<td align="left">Voluntary cross-device account recovery. Stored only as non-reversible HMAC hash; zero Steam passwords, session tokens, or profiles stored.</td>
+</tr>
+<tr>
+<td align="left"><strong>Hashed Google Identity</strong> (<code>google:&lt;pepper-hash&gt;</code>)</td>
+<td align="left">Salted Recovery Identifier</td>
+<td align="center"><strong>SAFE</strong></td>
+<td align="left">Voluntary cross-device account recovery. Stored only as non-reversible HMAC hash of subject identifier; zero Google passwords, tokens, or emails stored.</td>
+</tr>
+<tr>
+<td align="left"><strong>Ephemeral Handoff Pairing Code</strong></td>
+<td align="left">Single-Use Pairing Key</td>
+<td align="center"><strong>SAFE</strong></td>
+<td align="left">Temporary 6-digit code for device-to-device claim handoff. Expiration: 5 minutes TTL; burned immediately upon claim.</td>
+</tr>
+<tr>
+<td align="left"><strong>Device Ed25519 Private Key</strong></td>
+<td align="left">Local Signing Secret</td>
+<td align="center"><strong>SAFE (LOCAL ONLY)</strong></td>
+<td align="left">Stored in operating system secure credential vault (macOS Keychain, Windows Credential Manager). Never leaves device hardware.</td>
+</tr>
+<tr>
 <td align="left"><strong>Discord Auth Token / Session Cookies</strong></td>
 <td align="left">Account Credential</td>
 <td align="center"><strong>STRICTLY FORBIDDEN</strong></td>
@@ -138,6 +168,12 @@
 <td align="left">Sensitive PII</td>
 <td align="center"><strong>STRICTLY FORBIDDEN</strong></td>
 <td align="left"><strong>NEVER COLLECTED.</strong> Zero personal identification requested.</td>
+</tr>
+<tr>
+<td align="left"><strong>Biometric Scans (Touch ID / Face ID / Windows Hello)</strong></td>
+<td align="left">Biometric Data</td>
+<td align="center"><strong>STRICTLY FORBIDDEN</strong></td>
+<td align="left"><strong>NEVER COLLECTED.</strong> Handled entirely by local hardware enclave; never transmitted.</td>
 </tr>
 <tr>
 <td align="left"><strong>Direct Messages &amp; Chat Histories</strong></td>
@@ -192,7 +228,7 @@
 <li><strong>Desktop App:</strong> Settings → Privacy → <strong>Erase my leaderboard data</strong> (withdraws consent and deletes locally and at the edge).</li>
 <li><strong>Web Interface:</strong> Open <strong>Erase my handle</strong> on the leaderboard website (header, privacy section, or footer) and submit your device identifier together with the erasure token shown in the app&#39;s Privacy section.</li>
 <li><strong>Automated API:</strong> Dispatch a <code>POST</code> request to <code>https://lunarquest.pages.dev/api/user/delete</code> with <code>{&quot;deviceId&quot;: &quot;&lt;your-device-identifier&gt;&quot;, &quot;erasureToken&quot;: &quot;&lt;your-erasure-token&gt;&quot;}</code>. Only the salted hash of each value is stored, so possessing the token is what authorises deletion — third parties cannot grief-erase your record.</li>
-<li>All records in the edge database (profile, quest events, moderation state) are permanently removed within sixty (60) seconds. No email or support ticket is required.</li>
+<li>All records in the edge database across all five tables (profile, quest statistics, telemetry records, linked authentication identities, and active WebAuthn challenges) are permanently removed within sixty (60) seconds. No email or support ticket is required.</li>
 <li><strong>Erasure timing and sealed ban-hash carve-out:</strong> Your public handle, profile, cumulative counters, and quest history are permanently purged within sixty (60) seconds. If a device or network hash was previously sanctioned for platform abuse, only the non-reversible, anonymous salted ban hash — containing zero PII, no handle, and no raw identifier — may be retained strictly to prevent ban-evasion re-registration, as expressly permitted by GDPR Article 6(1)(f) (legitimate security interest) and Article 17(3)(b)/(e).</li>
 </ul>
 <h3>5.2 Right to Access &amp; Transparency (GDPR Article 15 / DPDP §11)</h3>
@@ -201,6 +237,15 @@
 <p>The request is authenticated by the erasure token and returns only your own profile and quest events. Public pseudonym lookups are intentionally not offered, because they would let third parties enumerate another person&#39;s activity history.</p>
 <h3>5.3 CCPA/CPRA &quot;Do Not Sell or Share My Data&quot;</h3>
 <p>Project Lunar does not sell, broker, or monetize user data. All telemetry is used exclusively for community leaderboard gamification.</p>
+<h3>5.4 Optional Identity Linking, Account Recovery &amp; Handle Protection</h3>
+<p>Users wishing to preserve their public pseudonym and stats across workstation re-installations may voluntarily bind an identity via <code>/recover.html</code>:</p>
+<ul>
+<li><strong>Passkeys (FIDO2/WebAuthn):</strong> Stores only asymmetric public key and credential ID. Biometric scans never leave user hardware.</li>
+<li><strong>Steam OpenID 2.0:</strong> Verified assertion converted to non-reversible peppered HMAC hash (<code>steam:&lt;hash&gt;</code>). Zero Steam credentials stored.</li>
+<li><strong>Google OAuth (PKCE):</strong> Minimal <code>openid</code> scope. Subject ID hashed with cryptographic pepper (<code>google:&lt;hash&gt;</code>). Zero Google tokens or profile emails stored.</li>
+<li><strong>Device Handoff Code:</strong> 5-minute single-use pairing code for secure workstation-to-workstation handoff via <code>lunarquest://claim</code> deep links.</li>
+<li><strong>60-Day Handle Protection:</strong> Handles with any linked recovery identity or activity within 60 days are permanently immune to release. Inactive unlinked handles older than 60 days may be recycled for community availability.</li>
+</ul>
 <hr>
 <h2>6. CLOUDFLARE EDGE SECURITY ARCHITECTURE</h2>
 <p>Our web platform is hosted on the Cloudflare global network, providing:</p>

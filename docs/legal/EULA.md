@@ -1,8 +1,8 @@
 # LUNARQUEST END-USER LICENSE AGREEMENT ("EULA")
 
-**Last Revised: November 21, 2026**  
-**Effective Date: November 21, 2026**  
-**Applicable Version: LunarQuest v1.8.5 and later**
+**Last Revised: November 23, 2026**  
+**Effective Date: November 23, 2026**  
+**Applicable Version: LunarQuest v2.0.0 and later**
 
 ---
 

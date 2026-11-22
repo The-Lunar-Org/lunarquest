@@ -80,7 +80,7 @@ export default function Release() {
             </div>
             <div className="flex items-center gap-3 border-t border-line pt-4">
               <Button variant="primary" disabled={!valid || save.isPending} onClick={() => save.mutate()}>
-                ✓ Save Configuration
+                Save Configuration
               </Button>
               {!valid && <span className="text-[11px] text-warn">Versions must match <code className="font-mono">X.Y.Z</code>.</span>}
             </div>

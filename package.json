@@ -1,8 +1,8 @@
 {
   "name": "lunarquest",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "LunarQuest Companion - Game Bridge & Activity Simulator",
-  "author": "The Lunar Org <lunarquest.dep8t0@bumpmail.io> (https://github.com/The-Lunar-Org)",
+  "author": "The Lunar Org <contact.theraj01@gmail.com> (https://github.com/The-Lunar-Org)",
   "homepage": "https://github.com/The-Lunar-Org/lunarquest",
   "repository": {
     "type": "git",

@@ -1,8 +1,8 @@
 # LUNARQUEST TERMS OF SERVICE & USER AGREEMENT
 
-**Last Revised: November 21, 2026**  
-**Effective Date: November 21, 2026**  
-**Applicable Version: LunarQuest v1.8.5 and later**
+**Last Revised: November 23, 2026**  
+**Effective Date: November 23, 2026**  
+**Applicable Version: LunarQuest v2.0.0 and later**
 
 ---
 
@@ -95,6 +95,12 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 
 **5.5 In-App Sponsorships, Notices & Feature Modification:**
 Project Lunar reserves the right to introduce, configure, modify, or remove features, operational parameters, and non-intrusive, strictly muted in-app sponsorships or informational containers during active quest emulation. Any such containers are strictly feature-flagged, contain zero unmuted audio, spawn zero background WebViews or high-resource decoders, and unmount immediately upon quest completion or cancellation.
+
+**5.6 Optional Account Recovery, Identity Linking & 60-Day Handle Policy:**
+- (a) **Voluntary Security Binding:** Users may voluntarily link asymmetric FIDO2/WebAuthn Passkeys, Steam OpenID, or Google OAuth (PKCE) via `/recover.html` to recover their public handle and achievements across workstation re-installs. No passwords or biometrics are ever processed or stored by Project Lunar.
+- (b) **Device Handoff:** Ephemeral 6-digit claim codes are strictly time-limited to five (5) minutes and allow secure workstation-to-workstation account delegation via deep links (`lunarquest://claim`).
+- (c) **60-Day Dormant Handle Reclamation:** Handles linked to a verified recovery identity or demonstrating active quest completions within sixty (60) days are permanently protected. Unlinked handles with zero activity for over sixty (60) consecutive days are subject to release and reclamation for community availability.
+- (d) **Comprehensive Right to Erasure:** Initiating data deletion from Settings or the API permanently purges all five edge database tables (`users`, `user_stats`, `user_telemetry`, `user_identities`, and `webauthn_challenges`) within sixty (60) seconds.
 
 ---
 

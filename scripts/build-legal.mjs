@@ -6,7 +6,7 @@ import { marked } from "marked";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Single source of truth for the published revision date on every legal surface. */
-const LEGAL_REVISION_DATE = "November 21, 2026";
+const LEGAL_REVISION_DATE = "November 23, 2026";
 
 /** Configurable legal contact. Set LEGAL_CONTACT_EMAIL in the build environment to override. */
 const CONTACT_EMAIL = process.env.LEGAL_CONTACT_EMAIL || "contact.theraj01@gmail.com";

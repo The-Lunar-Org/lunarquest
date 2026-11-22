@@ -1,8 +1,8 @@
 [package]
 name = "lunarquest"
-version = "2.0.0"
+version = "2.0.1"
 description = "LunarQuest - Game Bridge & Activity Simulator"
-authors = ["The Lunar Org <lunarquest.dep8t0@bumpmail.io>"]
+authors = ["The Lunar Org <contact.theraj01@gmail.com>"]
 homepage = "https://github.com/The-Lunar-Org/lunarquest"
 repository = "https://github.com/The-Lunar-Org/lunarquest"
 edition = "2021"

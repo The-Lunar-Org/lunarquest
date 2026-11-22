@@ -30,11 +30,11 @@
     <div class="legal-kicker">Legal / 02</div>
     <h1>Privacy Policy</h1>
     <p>What stays local, what the opt-in leaderboard receives, and how erasure works.</p>
-    <div class="legal-meta"><span>Source updated</span><span>November 21, 2026</span></div>
+    <div class="legal-meta"><span>Source updated</span><span>November 23, 2026</span></div>
     <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/" aria-current="page"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/dmca/"><span>05</span>DMCA</a><a href="/legal/data/"><span>06</span>Data</a><a href="/legal/license/"><span>07</span>License</a><a href="/legal/accessibility/"><span>08</span>A11Y</a><a href="/legal/notices/"><span>09</span>Notices</a></nav>
   </aside>
   <article class="legal-content">
-<p><strong>Last Revised: November 21, 2026</strong><br><strong>Effective Date: November 21, 2026</strong><br><strong>Applicable Version: LunarQuest v1.8.5 and later</strong></p>
+<p><strong>Last Revised: November 23, 2026</strong><br><strong>Effective Date: November 23, 2026</strong><br><strong>Applicable Version: LunarQuest v2.0.0 and later</strong></p>
 <hr>
 <h3>PREAMBLE: ZERO-SURVEILLANCE ARCHITECTURAL COMMITMENT</h3>
 <p>The Lunar Org and its contributors (&quot;The Lunar Org&quot;, &quot;Project Lunar&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;, <a href="https://github.com/The-Lunar-Org">https://github.com/The-Lunar-Org</a>) hold the fundamental privacy rights and digital autonomy of software users in the highest regard. LunarQuest (&quot;LunarQuest&quot;, the &quot;Application&quot;, or the &quot;Software&quot;) is fundamentally conceived, engineered, and maintained pursuant to an uncompromising <strong>Privacy-by-Design</strong> and <strong>Local-Execution-First</strong> paradigm.</p>
@@ -106,7 +106,25 @@
 <li><strong>Purpose &amp; Scope:</strong> When minimized to the system tray, the application sustains local IPC presence without keeping an active foreground window open.</li>
 <li><strong>Storage &amp; Transmission:</strong> Governed entirely by local operating system APIs. Zero network telemetry is generated.</li>
 </ul>
-<h4>2.10 Data Inventory, Lawful Basis, and Retention</h4>
+<h4>2.10 Local Operating System Credential Vault (Secure Enclave / Keyring)</h4>
+<ul>
+<li><strong>Nature of Variable:</strong> A high-entropy Ed25519 cryptographic keypair generated locally on your workstation.</li>
+<li><strong>Purpose &amp; Scope:</strong> Used exclusively to cryptographically sign telemetry assertions, authenticate self-service erasure operations, and establish client authenticity without static passwords.</li>
+<li><strong>Storage &amp; Transmission:</strong> The private key is persisted securely in your operating system&#39;s native hardware-backed credential vault (macOS Keychain, Windows Credential Manager, Linux Secret Service). <strong>The private key NEVER leaves your physical workstation and is NEVER transmitted over any network.</strong> Only the corresponding public key is registered with the edge database if, and only if, you opt into leaderboard participation or account recovery.</li>
+</ul>
+<h4>2.11 Optional Account Recovery &amp; Identity Linking Credentials</h4>
+<ul>
+<li><strong>Nature of Variable:</strong> Optional cryptographic assertions and non-reversible hashed identifiers used exclusively to recover a user handle across reinstalls or link multiple personal devices:<ol>
+<li><em>FIDO2 / WebAuthn Passkeys:</em> Public credential ID, raw public key bytes, and signature counter.</li>
+<li><em>Steam OpenID 2.0:</em> Non-reversible HMAC-SHA256 hash of the authenticated SteamID64 (<code>steam:&lt;pepper-hash&gt;</code>).</li>
+<li><em>Google Identity OAuth (PKCE):</em> Non-reversible HMAC-SHA256 hash of the OpenID subject identifier (<code>google:&lt;pepper-hash&gt;</code>).</li>
+<li><em>Device Handoff Codes:</em> Ephemeral 6-digit numeric pairing code with a 5-minute time-to-live.</li>
+</ol>
+</li>
+<li><strong>Purpose &amp; Scope:</strong> Provided solely at the user&#39;s voluntary option to protect user handles, Orbs, and rank achievements against machine loss without requiring traditional passwords or email tracking.</li>
+<li><strong>Storage &amp; Transmission:</strong> Transmitted strictly over encrypted TLS 1.3 to the Cloudflare edge. Stored in encrypted D1 tables. <strong>Zero biometric information (Touch ID, Face ID, Windows Hello) ever leaves your device hardware. Zero Steam passwords or sessions are accessed. Zero Google tokens, profiles, or emails are retained.</strong></li>
+</ul>
+<h4>2.12 Data Inventory, Lawful Basis, and Retention</h4>
 <div class="legal-table"><table>
 <thead>
 <tr>
@@ -132,6 +150,13 @@
 <td>Until you delete it or wipe local data</td>
 </tr>
 <tr>
+<td>Device Ed25519 private key</td>
+<td>Local OS Keyring (Keychain / Credential Manager)</td>
+<td>Cryptographic request signing</td>
+<td>Not applicable (local processing)</td>
+<td>Until you wipe local data or reset keys</td>
+</tr>
+<tr>
 <td>Machine handle, <code>deviceId</code>, erasure token</td>
 <td>Local device; salted hash at the edge only if opted in</td>
 <td>Pseudonymous leaderboard identity and self-serve erasure</td>
@@ -144,6 +169,27 @@
 <td>Public leaderboard and aggregate totals</td>
 <td>Consent</td>
 <td>Until you erase the record; aggregate counters contain no identifier</td>
+</tr>
+<tr>
+<td>WebAuthn / Passkey public key &amp; credential ID</td>
+<td>Encrypted Edge Database (opt-in only)</td>
+<td>Passwordless account recovery</td>
+<td>Consent</td>
+<td>Until you unlink the passkey or erase your record; zero biometrics stored</td>
+</tr>
+<tr>
+<td>Hashed Steam/Google identifier (<code>steam:</code>, <code>google:</code>)</td>
+<td>Encrypted Edge Database (opt-in only)</td>
+<td>Cross-device account recovery</td>
+<td>Consent</td>
+<td>Until you unlink the provider or erase your record; zero passwords or profiles stored</td>
+</tr>
+<tr>
+<td>Ephemeral device handoff pairing code</td>
+<td>Encrypted Edge Database (opt-in only)</td>
+<td>Secure cross-device account transfer</td>
+<td>Consent</td>
+<td>Maximum 5 minutes; expunged immediately upon claim</td>
 </tr>
 <tr>
 <td>Daily-rotating rate-limit IP hash</td>
@@ -274,8 +320,23 @@ To safeguard the community network against DDoS attacks, automated scraping, bot
 Any user may exercise their <strong>Right to Erasure</strong> at any time:</p>
 <ul>
 <li>Users may submit a self-service purge request via <strong>Settings → Privacy &amp; Data → Delete All Cloud &amp; Local Data</strong> or the automated endpoint <code>POST /api/user/delete</code>.</li>
-<li>Upon receipt of the request authenticated by the device erasure token, every per-user row is permanently expunged from the edge database: user profile, statistics, telemetry records, moderation status, and quest completion logs. The operation completes within sixty (60) seconds. Network-level ban hashes are not linked to your public record and are retained only while an abuse ban remains necessary.</li>
+<li>Upon receipt of the request authenticated by the device erasure token, every per-user row across all five database tables is permanently expunged from the edge database: user profile (<code>users</code>), statistics (<code>user_stats</code>), telemetry records (<code>user_telemetry</code>), linked authentication identities (<code>user_identities</code>), and active WebAuthn challenges (<code>webauthn_challenges</code>). The operation completes within sixty (60) seconds. Network-level ban hashes are not linked to your public record and are retained only while an abuse ban remains necessary.</li>
 <li><strong>Export before erasure:</strong> use <strong>Export My Data (JSON)</strong> to download your local settings, ledger, and any opted-in cloud record. The export is generated locally and is not uploaded to Project Lunar.</li>
+</ul>
+<p><strong>7.9 Optional Account Recovery &amp; Cross-Device Identity Linking:</strong>
+To allow users to preserve their pseudonym, Orbs, and achievements across desktop re-installations or multiple devices without adopting invasive email databases or passwords, LunarQuest provides an optional self-service Account Recovery portal (<code>/recover.html</code>):</p>
+<ol>
+<li><strong>FIDO2 / WebAuthn Passkeys:</strong> Modern asymmetric public-key authentication. The user&#39;s device generates a dedicated keypair inside the hardware security module (Touch ID, Face ID, Windows Hello, or physical security key). Only the public credential ID, raw public key bytes, and signature counter are registered on the edge database. <strong>Zero biometric information ever leaves the device.</strong></li>
+<li><strong>Steam OpenID 2.0:</strong> Secure cryptographic assertion proving ownership of a Steam community account. The authenticated 64-bit Steam ID is salted and hashed with a secret cryptographic pepper into a non-reversible HMAC string (<code>steam:&lt;hash&gt;</code>). <strong>Zero Steam passwords, session tokens, or profile data are accessed or stored.</strong></li>
+<li><strong>Google Identity OAuth (PKCE):</strong> Standardized OpenID Connect with Proof Key for Code Exchange (PKCE) requesting strictly minimal identity scope (<code>openid</code>). The Google subject identifier (<code>sub</code>) is hashed with a secret cryptographic pepper (<code>google:&lt;hash&gt;</code>). <strong>Zero Google passwords, OAuth access tokens, refresh tokens, profiles, or emails are stored.</strong></li>
+<li><strong>Device Handoff Codes:</strong> An ephemeral 6-digit numeric pairing code with a strict five-minute time-to-live. Users on an existing authenticated machine can generate a handoff code to bind a secondary installation via deep link (<code>lunarquest://claim?code=...</code>) without typing credentials. The pairing code is consumed and immediately expunged upon claim.</li>
+</ol>
+<p><strong>7.10 60-Day Dormant Account Reclamation Policy:</strong>
+To prevent malicious handle squatting and preserve available pseudonyms for active community members:</p>
+<ul>
+<li>Any account that has bound at least one recovery identity (Passkey, Steam, or Google) is <strong>permanently protected</strong> against handle reclamation.</li>
+<li>Any unlinked account that has recorded active quest activity within the preceding sixty (60) days is <strong>fully protected</strong> against handle reclamation.</li>
+<li>Unlinked accounts with zero quest activity for more than sixty (60) consecutive days may have their public handle released back to the community pool. No personal data or private records are disclosed during handle reclamation.</li>
 </ul>
 <hr>
 <h3>8. SECURITY ARCHITECTURE &amp; LOCAL INTEGRITY</h3>

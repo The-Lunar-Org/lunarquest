@@ -49,10 +49,18 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.9.8` (Leaderboard v2 rebuild: event-first D1 schema, modular edge API, typed client, live feed, and rebuilt rankings UI)
 * `1.9.7` (Clean GTA VI presence and minimal card)
 * `2.0.0` (Mission Control 2.0 & Universal Operations Suite)
+* `2.0.1` (Zero-PII Account Recovery & Identity Suite)
 
 ---
 
-## [2.0.0] - 2026-11-22 (Current Release)
+## [2.0.1] - 2026-11-23 (Current Release)
+### Zero-PII Account Recovery & Identity Suite
+- **Zero-PII Identity Linking**: Added unified identity recovery supporting native OS Keychain auto-restore, WebAuthn Passkeys, blind-hashed Steam OpenID 2.0, and Google Sign-In (`openid` scope only). [SEC]
+- **Desktop Deep-Link Handoff**: Registered safe `lunarquest://auth/claim?code=...` protocol handler with strict alphanumeric code verification, parameter pollution rejection, and CLI argument parsing on cold-boot. [FEAT]
+- **Identity & Recovery Settings**: Added clean Swiss monochrome recovery panel with OS Vault status indicator, live provider states, and confirmable unlinking modal. [UI]
+- **Atomic Handoff & Sanction Cascade**: Enforced 5-minute single-use handoff codes, automatic inactive handle reclamation for unlinked accounts, and immutable ban inheritance on newly bound devices. [ARCH]
+
+## [2.0.0] - 2026-11-22
 ### Mission Control 2.0 & Universal Operations Suite
 - **Mission Control Rebuild**: Rebuilt the LunarQuest admin suite into a zero-trust Swiss monochrome dashboard with zero ads and crisp SVG vector icons. [UI]
 - **Stealth Infrastructure Sanitization**: Sanitized all references to internal database engines, specific table names, and server architecture across public leaderboards, legal privacy documents, and in-app diagnostics. [SEC]
