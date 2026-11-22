@@ -1,6 +1,6 @@
 #  LUNARQUEST: SAFE DATA COLLECTION & LEGAL TRANSPARENCY CHARTER
 
-**Published by Project Lunar**  
+**Published and Owned by The Lunar Org (https://github.com/The-Lunar-Org)**  
 **Last Revised:** November 21, 2026  
 **Effective Date:** November 21, 2026  
 **Applicable Version: LunarQuest v1.8.5 and later**  

@@ -41,11 +41,11 @@ BEGIN
   BEGIN
     BLOCK "040904b0"
     BEGIN
-      VALUE "CompanyName", "Project Lunar\0"
+      VALUE "CompanyName", "The Lunar Org\0"
       VALUE "FileDescription", "LunarQuest Game Runner\0"
       VALUE "FileVersion", "{version}\0"
       VALUE "InternalName", "lunarquest-runner\0"
-      VALUE "LegalCopyright", "Copyright (C) 2026 Project Lunar Contributors\0"
+      VALUE "LegalCopyright", "Copyright (C) 2026 The Lunar Org (https://github.com/The-Lunar-Org)\0"
       VALUE "OriginalFilename", "lunarquest-runner.exe\0"
       VALUE "ProductName", "LunarQuest\0"
       VALUE "ProductVersion", "{version}\0"

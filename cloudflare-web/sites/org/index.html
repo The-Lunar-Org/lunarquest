@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>LunarQuest — Finish Discord Quests Without the Game</title>
+    <meta
+      name="description"
+      content="Finish Discord quests without installing 80 GB games. LunarQuest runs lightweight native runners and writes local Discord IPC on macOS, Windows, and Linux."
+    />
+    
+    <link rel="icon" type="image/svg+xml" href="./assets/lunar-mark.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="./assets/instrument-serif-italic.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="./assets/inter-latin.woff2" crossorigin />
+
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <!-- Deep Space Atmospheric Canvas -->
+    <div class="space-canvas" id="space-canvas" aria-hidden="true">
+      <div class="celestial-glow"></div>
+      <div class="space-gridlines"></div>
+      <div class="moon-silhouette">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+      </div>
+    </div>
+    
+    <!-- Film Grain Texture -->
+    <div class="lq-noise" aria-hidden="true"></div>
+
+    <!-- Main Viewport / Minimal Hero -->
+    <div class="hero-stage" id="hero-stage">
+      <!-- Minimal Navigation Bar -->
+      <header class="top-nav">
+        <a href="#hero-stage" class="brand-link" aria-label="LunarQuest Home">
+          <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+          <span class="brand-name">LUNARQUEST</span>
+          <span class="brand-version">v2.0.0</span>
+        </a>
+
+        <div class="nav-links">
+          <button type="button" class="nav-link-btn" id="nav-deep-dive-btn">Architecture</button>
+          <a href="https://lunarquest-leaderboard.pages.dev" target="_blank" rel="noreferrer" class="nav-link-btn">Leaderboard</a>
+          <a href="https://github.com/The-Lunar-Org/lunarquest" target="_blank" rel="noreferrer" class="nav-link-btn">GitHub</a>
+          <button type="button" class="nav-link-pill" id="nav-download-pill">Get App</button>
+        </div>
+      </header>
+
+      <!-- Centerpiece Content -->
+      <main class="hero-centerpiece" id="hero-main">
+        <div class="hero-eyebrow">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>Local Desktop Companion</span>
+          <span class="eyebrow-divider">&middot;</span>
+          <span>Zero-Token IPC</span>
+        </div>
+
+        <div class="hero-heading-group">
+          <h1 class="hero-title">
+            <span class="hero-title-main">Finish Discord Quests.</span>
+            <span class="hero-title-accent">without the 80 GB download.</span>
+          </h1>
+
+          <p class="hero-subtitle">
+            LunarQuest runs lightweight native game runners and writes local Discord IPC presence directly on your Mac, Windows, or Linux machine. Done in 15 minutes.
+          </p>
+        </div>
+
+        <!-- Frosted Glass Platform Pills -->
+        <div class="hero-actions" role="group" aria-label="Download LunarQuest by platform">
+          <a
+            href="https://lunarquest.pages.dev/releases/LunarQuest_2.0.0_aarch64.dmg"
+            class="glass-pill glass-pill--mac"
+            id="pill-mac"
+            download
+          >
+            <svg class="pill-icon" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.38c.62-.75 1.04-1.8 0.92-2.85-.9.04-1.99.6-2.63 1.35-.58.67-1.09 1.74-.95 2.77.99.08 2.03-.52 2.66-1.27z"/>
+            </svg>
+            <div class="pill-text">
+              <span class="pill-title">Download for Mac</span>
+              <span class="pill-meta">Apple Silicon &amp; Intel</span>
+            </div>
+          </a>
+
+          <a
+            href="https://lunarquest.pages.dev/releases/LunarQuest_2.0.0_x64-setup.exe"
+            class="glass-pill glass-pill--win"
+            id="pill-win"
+            download
+          >
+            <svg class="pill-icon" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.902-1.799"/>
+            </svg>
+            <div class="pill-text">
+              <span class="pill-title">Download for Windows</span>
+              <span class="pill-meta">Windows 10 / 11 (64-bit)</span>
+            </div>
+          </a>
+
+          <a
+            href="https://lunarquest.pages.dev/releases/LunarQuest_2.0.0_amd64.deb"
+            class="glass-pill glass-pill--linux"
+            id="pill-linux"
+            download
+          >
+            <svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="20" height="14" x="2" y="3" rx="2"></rect>
+              <line x1="8" x2="16" y1="21" y2="21"></line>
+              <line x1="12" x2="12" y1="17" y2="21"></line>
+            </svg>
+            <div class="pill-text">
+              <span class="pill-title">Linux</span>
+              <span class="pill-meta">DEB &amp; RPM</span>
+            </div>
+          </a>
+        </div>
+
+        <div class="hero-reassurance">
+          <span>Zero account tokens</span>
+          <span class="reassurance-dot">&middot;</span>
+          <span>No game downloads</span>
+          <span class="reassurance-dot">&middot;</span>
+          <span>Minisign verified</span>
+          <span class="reassurance-dot">&middot;</span>
+          <span>100% local IPC</span>
+        </div>
+      </main>
+
+      <!-- Bottom Interactive Cue -->
+      <footer class="hero-footer">
+        <button type="button" class="deep-dive-cue" id="cue-deep-dive-btn" aria-label="Deep dive into how LunarQuest works">
+          <span class="cue-label">How it works &middot; Deep dive</span>
+          <svg class="cue-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9l6 6 6-6"></path>
+          </svg>
+        </button>
+      </footer>
+    </div>
+
+    <!-- Scrim / Dimmer for Deep Dive -->
+    <div class="deep-scrim" id="deep-scrim" aria-hidden="true"></div>
+
+    <!-- Deep Dive Slide-Up Sheet -->
+    <aside class="deep-sheet" id="deep-sheet" role="dialog" aria-modal="true" aria-label="Architecture and technical details" aria-hidden="true">
+      <div class="sheet-drag-rail" id="sheet-drag-rail">
+        <div class="sheet-drag-handle"></div>
+      </div>
+
+      <button type="button" class="sheet-close-btn" id="sheet-close-btn" aria-label="Close details">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+
+      <div class="sheet-scroller">
+        <div class="sheet-content-wrap">
+          <!-- Sheet Header -->
+          <header class="sheet-header">
+            <div class="sheet-eyebrow">HOW LUNARQUEST WORKS</div>
+            <h2 class="sheet-title">
+              Local-first companion.
+              <span class="sheet-title-italic">Zero cloud mediation.</span>
+            </h2>
+            <p class="sheet-subtitle">
+              Traditional questing forces you to download 80 GB of game assets or entrust your Discord login token to third-party web services. LunarQuest eliminates both with lightweight local system IPC.
+            </p>
+          </header>
+
+          <!-- Architecture Cards Grid -->
+          <div class="showcase-grid">
+            <!-- Card 1: Local IPC -->
+            <article class="showcase-card">
+              <div class="card-top">
+                <span class="card-badge">Security Perimeter</span>
+                <span class="card-mono">0 Plaintext Tokens</span>
+              </div>
+
+              <div class="card-body">
+                <h3 class="card-title">Local IPC Socket Bridge</h3>
+                <p class="card-text">
+                  LunarQuest communicates directly with your locally installed Discord desktop client via native OS domain sockets (<code>/tmp/discord-ipc-0</code> on macOS/Linux and <code>\\.\pipe\discord-ipc-0</code> on Windows).
+                </p>
+              </div>
+
+              <div class="card-highlights">
+                <div class="highlight-item">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span>Never asks for your Discord email, password, or token</span>
+                </div>
+                <div class="highlight-item">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span>Bypasses external proxy servers and scraping bots</span>
+                </div>
+                <div class="highlight-item">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span>Full user auditability in live diagnostics</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Card 2: Micro-Runners -->
+            <article class="showcase-card">
+              <div class="card-top">
+                <span class="card-badge card-badge--engine">Execution</span>
+                <span class="card-mono">20 MB Footprint</span>
+              </div>
+
+              <div class="card-body">
+                <h3 class="card-title">Native Micro-Runners</h3>
+                <p class="card-text">
+                  Instead of downloading multi-gigabyte Unreal or Unity binaries, LunarQuest runs lightweight native processes that Discord recognizes as legitimate running titles.
+                </p>
+              </div>
+
+              <div class="card-highlights">
+                <div class="highlight-item">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span>Runs silently in background with &lt;1% CPU usage</span>
+                </div>
+                <div class="highlight-item">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span>Supports Fortnite, Genshin Impact, Where Winds Meet &amp; more</span>
+                </div>
+                <div class="highlight-item">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span>Auto-completes and shuts down cleanly after 15 minutes</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Card 3: Cryptographic Integrity -->
+            <article class="showcase-card showcase-card--highlight">
+              <div class="card-top">
+                <span class="card-badge card-badge--crypto">Integrity</span>
+                <span class="card-mono">Minisign Signed</span>
+              </div>
+
+              <div class="card-body">
+                <h3 class="card-title">Cryptographic Releases</h3>
+                <p class="card-text">
+                  Every desktop installer is signed with an offline Minisign private key. The built-in updater cryptographically verifies signatures and SHA-256 hashes before running an update.
+                </p>
+              </div>
+
+              <div class="card-highlights">
+                <div class="highlight-item">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span>Tamper-proof passive update delivery</span>
+                </div>
+                <div class="highlight-item">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span>Strict anti-downgrade and checksum verification</span>
+                </div>
+                <div class="highlight-item">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span>Public audit trails and verifiable source code</span>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <!-- All Release Packages Downloads Table -->
+          <section class="sheet-downloads">
+            <div class="downloads-head">
+              <h3 class="downloads-title">All Release Installers (v2.0.0)</h3>
+              <a href="https://lunarquest.pages.dev/downloads/" target="_blank" rel="noreferrer" class="downloads-all-link">
+                <span>View Full Downloads Directory &rarr;</span>
+              </a>
+            </div>
+
+            <div class="downloads-grid">
+              <a href="https://lunarquest.pages.dev/releases/LunarQuest_2.0.0_aarch64.dmg" class="download-row" download>
+                <div class="row-left">
+                  <span class="row-os">macOS</span>
+                  <span class="row-name">Apple Silicon (M1/M2/M3/M4)</span>
+                </div>
+                <span class="row-tag">.dmg</span>
+              </a>
+
+              <a href="https://lunarquest.pages.dev/releases/LunarQuest_2.0.0_x64.dmg" class="download-row" download>
+                <div class="row-left">
+                  <span class="row-os">macOS</span>
+                  <span class="row-name">Intel (x64)</span>
+                </div>
+                <span class="row-tag">.dmg</span>
+              </a>
+
+              <a href="https://lunarquest.pages.dev/releases/LunarQuest_2.0.0_x64-setup.exe" class="download-row" download>
+                <div class="row-left">
+                  <span class="row-os">Windows</span>
+                  <span class="row-name">Windows 10 / 11 NSIS Setup</span>
+                </div>
+                <span class="row-tag">.exe</span>
+              </a>
+
+              <a href="https://lunarquest.pages.dev/releases/LunarQuest_2.0.0_x64_en-US.msi" class="download-row" download>
+                <div class="row-left">
+                  <span class="row-os">Windows</span>
+                  <span class="row-name">Windows Enterprise MSI Package</span>
+                </div>
+                <span class="row-tag">.msi</span>
+              </a>
+
+              <a href="https://lunarquest.pages.dev/releases/LunarQuest_2.0.0_amd64.deb" class="download-row" download>
+                <div class="row-left">
+                  <span class="row-os">Linux</span>
+                  <span class="row-name">Debian / Ubuntu / Pop!_OS</span>
+                </div>
+                <span class="row-tag">.deb</span>
+              </a>
+
+              <a href="https://lunarquest.pages.dev/releases/LunarQuest-2.0.0-1.x86_64.rpm" class="download-row" download>
+                <div class="row-left">
+                  <span class="row-os">Linux</span>
+                  <span class="row-name">Fedora / RHEL / openSUSE</span>
+                </div>
+                <span class="row-tag">.rpm</span>
+              </a>
+            </div>
+          </section>
+
+          <!-- Sheet Footer -->
+          <footer class="sheet-foot">
+            <div class="sheet-foot-brand">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+              </svg>
+              <span>LunarQuest Companion &middot; The Lunar Org</span>
+            </div>
+            <div class="sheet-foot-contact">
+              <a href="mailto:contact.theraj01@gmail.com">contact.theraj01@gmail.com</a>
+              <span>&middot;</span>
+              <a href="https://lunarquest.pages.dev/legal/privacy/" target="_blank" rel="noreferrer">Privacy</a>
+              <span>&middot;</span>
+              <a href="https://lunarquest.pages.dev/legal/terms/" target="_blank" rel="noreferrer">Terms</a>
+            </div>
+          </footer>
+        </div>
+      </div>
+    </aside>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

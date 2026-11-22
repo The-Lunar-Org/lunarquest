@@ -15,6 +15,47 @@ use tauri::{AppHandle, Manager};
 
 const KEY_FILE: &str = "device_ed25519.key";
 
+pub const KEYRING_SERVICE: &str = "lunarquest";
+pub const VAULT_KEY_ED25519: &str = "device_ed25519";
+pub const VAULT_KEY_ERASURE: &str = "erasure_token";
+pub const VAULT_KEY_DEVICE_ID: &str = "device_id";
+pub const VAULT_KEY_USERNAME: &str = "machine_username";
+
+pub fn read_vault_secret(key: &str) -> Option<String> {
+    let entry = keyring::Entry::new(KEYRING_SERVICE, key).ok()?;
+    entry.get_password().ok()
+}
+
+pub fn write_vault_secret(key: &str, secret: &str) -> Result<(), String> {
+    let entry = keyring::Entry::new(KEYRING_SERVICE, key).map_err(|e| e.to_string())?;
+    entry.set_password(secret).map_err(|e| e.to_string())
+}
+
+#[allow(dead_code)]
+pub fn delete_vault_secret(key: &str) -> Result<(), String> {
+    if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, key) {
+        let _ = entry.delete_credential();
+    }
+    Ok(())
+}
+
+pub fn is_os_vault_available() -> bool {
+    match keyring::Entry::new(KEYRING_SERVICE, "vault_probe") {
+        Ok(entry) => match entry.get_password() {
+            Ok(_) => true,
+            Err(keyring::Error::NoEntry) => true,
+            Err(_) => match entry.set_password("1") {
+                Ok(_) => {
+                    let _ = entry.delete_credential();
+                    true
+                }
+                Err(_) => false,
+            },
+        },
+        Err(_) => false,
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SignedRequest {
@@ -88,19 +129,38 @@ fn tighten_key_permissions(path: &Path) {
     }
 }
 
-/// Load the existing key or create a fresh one. A corrupt file is replaced, which simply
-/// rotates the identity for an install that never completed a signed handshake.
+/// Load the existing key or create a fresh one. Automatically checks the native OS vault
+/// (macOS Keychain, Windows Credential Manager, Linux Secret Service) before generating a new
+/// identity, so deleting and reinstalling LunarQuest restores the user's handle and Ed25519 identity.
+/// Gracefully falls back to the local `0o600` key file if a headless Linux keyring is unavailable.
 fn load_or_create_signing_key(app_data_dir: &Path) -> Result<SigningKey, String> {
     fs::create_dir_all(app_data_dir).map_err(|error| format!("Failed to create app data dir: {error}"))?;
     let path = key_path(app_data_dir);
-    if let Ok(contents) = fs::read_to_string(&path) {
-        if let Some(secret) = hex_decode_32(&contents) {
-            tighten_key_permissions(&path);
+
+    // 1. Check OS vault first
+    if let Some(vault_val) = read_vault_secret(VAULT_KEY_ED25519) {
+        if let Some(secret) = hex_decode_32(&vault_val) {
+            // Ensure local key file is kept in sync
+            let _ = write_private_key(&path, &secret);
             return Ok(SigningKey::from_bytes(&secret));
         }
     }
+
+    // 2. Check local 0o600 key file
+    if let Ok(contents) = fs::read_to_string(&path) {
+        if let Some(secret) = hex_decode_32(&contents) {
+            tighten_key_permissions(&path);
+            // Save to OS vault for future reinstall recovery
+            let _ = write_vault_secret(VAULT_KEY_ED25519, &hex_encode(&secret));
+            return Ok(SigningKey::from_bytes(&secret));
+        }
+    }
+
+    // 3. Generate fresh identity (never completed a signed handshake)
     let signing_key = SigningKey::generate(&mut OsRng);
-    write_private_key(&path, &signing_key.to_bytes())?;
+    let secret = signing_key.to_bytes();
+    write_private_key(&path, &secret)?;
+    let _ = write_vault_secret(VAULT_KEY_ED25519, &hex_encode(&secret));
     Ok(signing_key)
 }
 

@@ -39,6 +39,10 @@ const { __securityInternals: edge } = await import(
 const { __securityInternals: updater } = await import(
   new URL("../functions/api/update.js", import.meta.url).href
 );
+const passkeyAuth = await import(new URL("../functions/api/auth/passkey.js", import.meta.url).href);
+const steamAuth = await import(new URL("../functions/api/auth/steam.js", import.meta.url).href);
+const googleAuth = await import(new URL("../functions/api/auth/google.js", import.meta.url).href);
+const handoffAuth = await import(new URL("../functions/api/auth/handoff.js", import.meta.url).href);
 
 const PEPPER = "test-pepper";
 const ENV = { HASH_PEPPER: PEPPER };
@@ -1078,3 +1082,886 @@ test("worker never reads spoofable forwarding headers", () => {
   assert.ok(!routeSource.includes("x-forwarded-for"));
   assert.ok(!routeSource.includes("x-real-ip"));
 });
+
+test("Passkey registration and assertion verifies exact origin/rpIdHash, rejects replayed challenges, and rejects non-increasing sign_count", async () => {
+  const origin = "https://lunarquest.pages.dev";
+  const url = new URL("https://lunarquest.pages.dev/api/auth/passkey/register/start");
+  const rpId = "lunarquest.pages.dev";
+  const rpIdHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rpId)));
+
+  const ecKeys = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const spkiDer = ecKeys.publicKey.export({ format: "der", type: "spki" });
+  const spkiBase64Url = core.bytesToBase64Url(new Uint8Array(spkiDer));
+  const credentialId = "cred-1234567890abcdef";
+
+  const { publicKey: edPub, privateKey: edPriv } = generateKeyPairSync("ed25519");
+  const edPubHex = edPub.export({ format: "der", type: "spki" }).subarray(-32).toString("hex");
+
+  const challenges = new Map();
+  const identityLinks = new Map();
+
+  const db = fakeDb((sql, binds) => {
+    if (sql.includes("FROM release_config")) return [{ key: "passkey_auth_enabled", value: "1" }];
+    if (sql.includes("FROM rate_limits")) return { count: 1 };
+    if (sql.includes("INSERT INTO rate_limits")) return { count: 1 };
+    if (sql.includes("INSERT INTO auth_challenges")) {
+      const expiresAt = binds[3] ?? binds[4] ?? Math.floor(Date.now() / 1000) + 300;
+      challenges.set(binds[0], {
+        id: binds[0],
+        device_hash: binds[1],
+        payload_json: typeof binds[2] === "string" ? binds[2] : (binds[3] || "{}"),
+        expires_at: expiresAt,
+        consumed: 0,
+      });
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("SELECT * FROM auth_challenges WHERE id = ?")) {
+      const row = challenges.get(binds[0]);
+      if (row && row.consumed === 0 && row.expires_at >= (binds[1] || 0)) {
+        return row;
+      }
+      return null;
+    }
+    if (sql.includes("UPDATE auth_challenges SET consumed = 1 WHERE id = ?")) {
+      const row = challenges.get(binds[0]);
+      if (row) row.consumed = 1;
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("INSERT INTO identity_links")) {
+      identityLinks.set(binds[0], {
+        id: binds[0],
+        device_hash: binds[1],
+        provider: "passkey",
+        subject_hash: binds[2],
+        credential_id: binds[3],
+        public_key_spki: binds[4],
+        sign_count: binds[5],
+      });
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("SELECT * FROM identity_links WHERE provider = 'passkey'")) {
+      for (const row of identityLinks.values()) {
+        if (row.credential_id === binds[0] || row.subject_hash === binds[1]) return row;
+      }
+      return null;
+    }
+    if (sql.includes("UPDATE identity_links SET sign_count = ?")) {
+      const row = identityLinks.get(binds[2]);
+      if (row) row.sign_count = binds[0];
+      return { meta: { changes: 1 } };
+    }
+    return null;
+  });
+
+  // 1. Registration Start requires Ed25519 proof
+  const startBody = { deviceId: DEVICE_ID };
+  const startBodyStr = JSON.stringify(startBody);
+  const startSha = await core.sha256Hex(startBodyStr);
+  const ts = Date.now();
+  const nonce = "test-reg-nonce-123";
+  const startSigMsg = core.canonicalSignatureMessage(ts, nonce, startSha);
+  const startSig = sign(null, Buffer.from(startSigMsg), edPriv).toString("hex");
+
+  const startReq = new Request("https://lunarquest.pages.dev/api/auth/passkey/register/start", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-lq-pubkey": edPubHex,
+      "x-lq-timestamp": String(ts),
+      "x-lq-nonce": nonce,
+      "x-lq-signature": startSig,
+    },
+    body: startBodyStr,
+  });
+
+  async function getNewRegChallenge() {
+    const res = await passkeyAuth.handlePasskeyAuth({
+      path: "auth/passkey/register/start",
+      request: startReq.clone(),
+      url,
+      db,
+      env: { ...ENV, PASSKEY_RP_ID: rpId },
+      origin,
+      ipHash: "ip-1",
+      body: startBody,
+      rawBody: startBodyStr,
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.ok(data.success);
+    return data.challenge;
+  }
+
+  // 1. Initial registration start
+  const challenge1 = await getNewRegChallenge();
+
+  // 2. Reject registration finish with mismatched origin
+  const badClientData = JSON.stringify({ type: "webauthn.create", challenge: challenge1, origin: "https://evil.com" });
+  const authDataBytes = new Uint8Array(37);
+  authDataBytes.set(rpIdHash, 0);
+  authDataBytes[32] = 0x01; // UP flag
+
+  const finishReq = new Request("https://lunarquest.pages.dev/api/auth/passkey/register/finish", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+  });
+  const badOriginRes = await passkeyAuth.handlePasskeyAuth({
+    path: "auth/passkey/register/finish",
+    request: finishReq,
+    url,
+    db,
+    env: { ...ENV, PASSKEY_RP_ID: rpId },
+    origin,
+    ipHash: "ip-1",
+    body: {
+      challenge: challenge1,
+      credentialId,
+      publicKeySpki: spkiBase64Url,
+      clientDataJSON: core.bytesToBase64Url(new TextEncoder().encode(badClientData)),
+      authenticatorData: core.bytesToBase64Url(authDataBytes),
+    },
+  });
+  assert.equal(badOriginRes.status, 400);
+
+  // 3. Reject registration finish with mismatched rpIdHash
+  const challenge2 = await getNewRegChallenge();
+  const goodClientData2 = JSON.stringify({ type: "webauthn.create", challenge: challenge2, origin });
+  const badRpIdBytes = new Uint8Array(37);
+  badRpIdBytes.set(new Uint8Array(32).fill(0xee), 0); // wrong rpIdHash
+  badRpIdBytes[32] = 0x01;
+
+  const badRpIdRes = await passkeyAuth.handlePasskeyAuth({
+    path: "auth/passkey/register/finish",
+    request: finishReq,
+    url,
+    db,
+    env: { ...ENV, PASSKEY_RP_ID: rpId },
+    origin,
+    ipHash: "ip-1",
+    body: {
+      challenge: challenge2,
+      credentialId,
+      publicKeySpki: spkiBase64Url,
+      clientDataJSON: core.bytesToBase64Url(new TextEncoder().encode(goodClientData2)),
+      authenticatorData: core.bytesToBase64Url(badRpIdBytes),
+    },
+  });
+  assert.equal(badRpIdRes.status, 400);
+
+  // 4. Valid registration finish
+  const challenge3 = await getNewRegChallenge();
+  const goodClientData3 = JSON.stringify({ type: "webauthn.create", challenge: challenge3, origin });
+  const validFinishRes = await passkeyAuth.handlePasskeyAuth({
+    path: "auth/passkey/register/finish",
+    request: finishReq,
+    url,
+    db,
+    env: { ...ENV, PASSKEY_RP_ID: rpId },
+    origin,
+    ipHash: "ip-1",
+    body: {
+      challenge: challenge3,
+      credentialId,
+      publicKeySpki: spkiBase64Url,
+      clientDataJSON: core.bytesToBase64Url(new TextEncoder().encode(goodClientData3)),
+      authenticatorData: core.bytesToBase64Url(authDataBytes),
+    },
+  });
+  assert.equal(validFinishRes.status, 200);
+  assert.equal(identityLinks.size, 1);
+
+  // 5. Replay of same challenge must be refused (challenge consumed)
+  const replayRes = await passkeyAuth.handlePasskeyAuth({
+    path: "auth/passkey/register/finish",
+    request: finishReq,
+    url,
+    db,
+    env: { ...ENV, PASSKEY_RP_ID: rpId },
+    origin,
+    ipHash: "ip-1",
+    body: {
+      challenge: challenge3,
+      credentialId,
+      publicKeySpki: spkiBase64Url,
+      clientDataJSON: core.bytesToBase64Url(new TextEncoder().encode(goodClientData3)),
+      authenticatorData: core.bytesToBase64Url(authDataBytes),
+    },
+  });
+  assert.equal(replayRes.status, 400);
+
+  // 6. Recovery start -> issues challenge
+  const recStartRes = await passkeyAuth.handlePasskeyAuth({
+    path: "auth/passkey/recover/start",
+    request: new Request("https://lunarquest.pages.dev/api/auth/passkey/recover/start", { method: "POST" }),
+    url,
+    db,
+    env: { ...ENV, PASSKEY_RP_ID: rpId },
+    origin,
+    ipHash: "ip-1",
+    body: {},
+  });
+  assert.equal(recStartRes.status, 200);
+  const recStartData = await recStartRes.json();
+  const recChallenge = recStartData.challenge;
+
+  // 7. Recovery finish with valid increasing sign_count
+  const recClientData = JSON.stringify({ type: "webauthn.get", challenge: recChallenge, origin });
+  const recClientDataBytes = new TextEncoder().encode(recClientData);
+  const recAuthDataBytes = new Uint8Array(37);
+  recAuthDataBytes.set(rpIdHash, 0);
+  recAuthDataBytes[32] = 0x01; // UP
+  recAuthDataBytes[36] = 0x05; // signCount = 5 (> 0)
+
+  const recClientDataHash = new Uint8Array(await crypto.subtle.digest("SHA-256", recClientDataBytes));
+  const signedAssertionData = new Uint8Array(recAuthDataBytes.length + recClientDataHash.length);
+  signedAssertionData.set(recAuthDataBytes, 0);
+  signedAssertionData.set(recClientDataHash, recAuthDataBytes.length);
+
+  // Sign assertion with ec private key (ECDSA SHA-256)
+  const assertionSig = sign("sha256", Buffer.from(signedAssertionData), ecKeys.privateKey);
+
+  const recFinishRes = await passkeyAuth.handlePasskeyAuth({
+    path: "auth/passkey/recover/finish",
+    request: new Request("https://lunarquest.pages.dev/api/auth/passkey/recover/finish", { method: "POST" }),
+    url,
+    db,
+    env: { ...ENV, PASSKEY_RP_ID: rpId },
+    origin,
+    ipHash: "ip-1",
+    body: {
+      challenge: recChallenge,
+      credentialId,
+      clientDataJSON: core.bytesToBase64Url(recClientDataBytes),
+      authenticatorData: core.bytesToBase64Url(recAuthDataBytes),
+      signature: core.bytesToBase64Url(new Uint8Array(assertionSig)),
+    },
+  });
+  assert.equal(recFinishRes.status, 200);
+  const recFinishData = await recFinishRes.json();
+  assert.ok(recFinishData.success);
+  assert.ok(recFinishData.handoffCode);
+  assert.equal(recFinishData.handoffCode.length, 8);
+
+  // 8. Recovery finish with non-increasing sign_count must fail (clone detection)
+  const recStart2 = await passkeyAuth.handlePasskeyAuth({
+    path: "auth/passkey/recover/start",
+    request: new Request("https://lunarquest.pages.dev/api/auth/passkey/recover/start", { method: "POST" }),
+    url,
+    db,
+    env: { ...ENV, PASSKEY_RP_ID: rpId },
+    origin,
+    ipHash: "ip-1",
+    body: {},
+  });
+  const recChallenge2 = (await recStart2.json()).challenge;
+  const recClientData2 = JSON.stringify({ type: "webauthn.get", challenge: recChallenge2, origin });
+  const recClientDataBytes2 = new TextEncoder().encode(recClientData2);
+  const recAuthDataClone = new Uint8Array(37);
+  recAuthDataClone.set(rpIdHash, 0);
+  recAuthDataClone[32] = 0x01;
+  recAuthDataClone[36] = 0x05; // signCount = 5 <= stored 5! Non-increasing!
+
+  const recClientDataHash2 = new Uint8Array(await crypto.subtle.digest("SHA-256", recClientDataBytes2));
+  const signedCloneData = new Uint8Array(recAuthDataClone.length + recClientDataHash2.length);
+  signedCloneData.set(recAuthDataClone, 0);
+  signedCloneData.set(recClientDataHash2, recAuthDataClone.length);
+  const cloneSig = sign("sha256", Buffer.from(signedCloneData), ecKeys.privateKey);
+
+  const cloneRes = await passkeyAuth.handlePasskeyAuth({
+    path: "auth/passkey/recover/finish",
+    request: new Request("https://lunarquest.pages.dev/api/auth/passkey/recover/finish", { method: "POST" }),
+    url,
+    db,
+    env: { ...ENV, PASSKEY_RP_ID: rpId },
+    origin,
+    ipHash: "ip-1",
+    body: {
+      challenge: recChallenge2,
+      credentialId,
+      clientDataJSON: core.bytesToBase64Url(recClientDataBytes2),
+      authenticatorData: core.bytesToBase64Url(recAuthDataClone),
+      signature: core.bytesToBase64Url(new Uint8Array(cloneSig)),
+    },
+  });
+  assert.equal(cloneRes.status, 401);
+  const cloneJson = await cloneRes.json();
+  assert.ok(cloneJson.error.includes("Authenticator clone"));
+});
+
+test("Steam OpenID rejects spoofed claimed_id, mismatched return_to, replayed state, and failed check_authentication, never persisting raw SteamID64", async () => {
+  const origin = "https://lunarquest.pages.dev";
+  const url = new URL("https://lunarquest.pages.dev/api/auth/steam/start");
+  const challenges = new Map();
+  const identityLinks = new Map();
+
+  const db = fakeDb((sql, binds) => {
+    if (sql.includes("FROM release_config")) return [{ key: "steam_auth_enabled", value: "1" }];
+    if (sql.includes("FROM rate_limits")) return { count: 1 };
+    if (sql.includes("INSERT INTO rate_limits")) return { count: 1 };
+    if (sql.includes("INSERT INTO auth_challenges")) {
+      const expiresAt = binds[3] ?? binds[4] ?? Math.floor(Date.now() / 1000) + 300;
+      challenges.set(binds[0], {
+        id: binds[0],
+        device_hash: binds[1],
+        payload_json: typeof binds[2] === "string" ? binds[2] : (binds[3] || "{}"),
+        expires_at: expiresAt,
+        consumed: 0,
+      });
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("SELECT * FROM auth_challenges WHERE id = ?")) {
+      const row = challenges.get(binds[0]);
+      if (row && row.consumed === 0 && row.expires_at >= (binds[1] || 0)) {
+        return row;
+      }
+      return null;
+    }
+    if (sql.includes("UPDATE auth_challenges SET consumed = 1 WHERE id = ?")) {
+      const row = challenges.get(binds[0]);
+      if (row) row.consumed = 1;
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("INSERT INTO identity_links")) {
+      identityLinks.set(binds[0], {
+        id: binds[0],
+        device_hash: binds[1],
+        provider: "steam",
+        subject_hash: binds[2],
+      });
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("SELECT * FROM identity_links WHERE provider = 'steam'")) {
+      for (const row of identityLinks.values()) {
+        if (row.subject_hash === binds[0]) return row;
+      }
+      return null;
+    }
+    return null;
+  });
+
+  // 1. Start flow: redirect to steam
+  const startUrl = new URL("https://lunarquest.pages.dev/api/auth/steam/start?mode=recover");
+  const startRes = await steamAuth.handleSteamAuth({
+    path: "auth/steam/start",
+    request: new Request(startUrl.toString()),
+    url: startUrl,
+    db,
+    env: ENV,
+    origin,
+    ipHash: "ip-1",
+  });
+  assert.equal(startRes.status, 302);
+  const redirectLoc = startRes.headers.get("Location");
+  assert.ok(redirectLoc.startsWith("https://steamcommunity.com/openid/login?"));
+  const locParams = new URL(redirectLoc).searchParams;
+  const stateNonce = locParams.get("openid.return_to").split("state=")[1];
+  assert.ok(challenges.has(stateNonce));
+
+  // 2. Callback rejects mismatched return_to
+  const badReturnToUrl = new URL(`https://lunarquest.pages.dev/api/auth/steam/callback?state=${stateNonce}&openid.return_to=https://evil.com/callback&openid.claimed_id=https://steamcommunity.com/openid/id/76561198012345678`);
+  const badReturnToRes = await steamAuth.handleSteamAuth({
+    path: "auth/steam/callback",
+    request: new Request(badReturnToUrl.toString()),
+    url: badReturnToUrl,
+    db,
+    env: ENV,
+    origin,
+    ipHash: "ip-1",
+  });
+  assert.equal(badReturnToRes.status, 400);
+
+  // 3. Callback rejects spoofed claimed_id
+  const spoofedIdUrl = new URL(`https://lunarquest.pages.dev/api/auth/steam/callback?state=${stateNonce}&openid.return_to=${encodeURIComponent(`https://lunarquest.pages.dev/api/auth/steam/callback?state=${stateNonce}`)}&openid.claimed_id=https://evil.com/openid/id/76561198012345678`);
+  // State was burned in previous attempt! Re-create state:
+  challenges.set("state-spoof", { id: "state-spoof", kind: "steam_state", payload_json: JSON.stringify({ mode: "recover" }), expires_at: Math.floor(Date.now() / 1000) + 300, consumed: 0 });
+  const spoofUrl = new URL(`https://lunarquest.pages.dev/api/auth/steam/callback?state=state-spoof&openid.return_to=${encodeURIComponent(`https://lunarquest.pages.dev/api/auth/steam/callback?state=state-spoof`)}&openid.claimed_id=https://evil.com/openid/id/not-steam`);
+  const spoofRes = await steamAuth.handleSteamAuth({
+    path: "auth/steam/callback",
+    request: new Request(spoofUrl.toString()),
+    url: spoofUrl,
+    db,
+    env: ENV,
+    origin,
+    ipHash: "ip-1",
+  });
+  assert.equal(spoofRes.status, 400);
+
+  // 4. Callback rejects failed check_authentication
+  challenges.set("state-check-fail", { id: "state-check-fail", kind: "steam_state", payload_json: JSON.stringify({ mode: "recover" }), expires_at: Math.floor(Date.now() / 1000) + 300, consumed: 0 });
+  const failCheckUrl = new URL(`https://lunarquest.pages.dev/api/auth/steam/callback?state=state-check-fail&openid.return_to=${encodeURIComponent(`https://lunarquest.pages.dev/api/auth/steam/callback?state=state-check-fail`)}&openid.claimed_id=https://steamcommunity.com/openid/id/76561198012345678`);
+
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response("is_valid:false\n");
+    const failRes = await steamAuth.handleSteamAuth({
+      path: "auth/steam/callback",
+      request: new Request(failCheckUrl.toString()),
+      url: failCheckUrl,
+      db,
+      env: ENV,
+      origin,
+      ipHash: "ip-1",
+    });
+    assert.equal(failRes.status, 401);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  // 5. Valid check_authentication never persists raw SteamID64
+  const RAW_STEAM_ID = "76561198012345678";
+  const expectedSubjectHash = await steamAuth.hmacSha256Hex(PEPPER, RAW_STEAM_ID);
+  identityLinks.set("link-steam-1", { id: "link-steam-1", device_hash: DEVICE_HASH, provider: "steam", subject_hash: expectedSubjectHash });
+
+  challenges.set("state-valid", { id: "state-valid", kind: "steam_state", payload_json: JSON.stringify({ mode: "recover", deviceHash: DEVICE_HASH }), expires_at: Math.floor(Date.now() / 1000) + 300, consumed: 0 });
+  const validUrl = new URL(`https://lunarquest.pages.dev/api/auth/steam/callback?state=state-valid&openid.return_to=${encodeURIComponent(`https://lunarquest.pages.dev/api/auth/steam/callback?state=state-valid`)}&openid.claimed_id=https://steamcommunity.com/openid/id/${RAW_STEAM_ID}`);
+
+  try {
+    globalThis.fetch = async () => new Response("is_valid:true\nns:http://specs.openid.net/auth/2.0\n");
+    const validRes = await steamAuth.handleSteamAuth({
+      path: "auth/steam/callback",
+      request: new Request(validUrl.toString()),
+      url: validUrl,
+      db,
+      env: ENV,
+      origin,
+      ipHash: "ip-1",
+    });
+    assert.equal(validRes.status, 302);
+    const loc = validRes.headers.get("Location");
+    assert.ok(loc.includes("handoff="));
+
+    // INVARIANT CHECK: Prove that RAW_STEAM_ID NEVER appears in db.calls
+    const callsJson = JSON.stringify(db.calls);
+    assert.ok(!callsJson.includes(RAW_STEAM_ID), "raw SteamID64 must never reach D1 queries or binds!");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Google OAuth enforces PKCE + state + nonce + aud checks, requests only openid, and hashes sub with pepper without retaining tokens", async () => {
+  const origin = "https://lunarquest.pages.dev";
+  const clientId = "lunarquest-google-client-id";
+  const rsaKeys = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const jwk = rsaKeys.publicKey.export({ format: "jwk" });
+  jwk.kid = "test-google-kid-1";
+  jwk.alg = "RS256";
+  const jwks = { keys: [jwk] };
+
+  const challenges = new Map();
+  const identityLinks = new Map();
+
+  const db = fakeDb((sql, binds) => {
+    if (sql.includes("FROM release_config")) return [{ key: "google_auth_enabled", value: "1" }];
+    if (sql.includes("FROM rate_limits")) return { count: 1 };
+    if (sql.includes("INSERT INTO rate_limits")) return { count: 1 };
+    if (sql.includes("INSERT INTO auth_challenges")) {
+      const expiresAt = binds[3] ?? binds[4] ?? Math.floor(Date.now() / 1000) + 300;
+      challenges.set(binds[0], {
+        id: binds[0],
+        device_hash: binds[1],
+        payload_json: typeof binds[2] === "string" ? binds[2] : (binds[3] || "{}"),
+        expires_at: expiresAt,
+        consumed: 0,
+      });
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("SELECT * FROM auth_challenges WHERE id = ?")) {
+      const row = challenges.get(binds[0]);
+      if (row && row.consumed === 0 && row.expires_at >= (binds[1] || 0)) {
+        return row;
+      }
+      return null;
+    }
+    if (sql.includes("UPDATE auth_challenges SET consumed = 1 WHERE id = ?")) {
+      const row = challenges.get(binds[0]);
+      if (row) row.consumed = 1;
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("SELECT * FROM identity_links WHERE provider = 'google'")) {
+      for (const row of identityLinks.values()) {
+        if (row.subject_hash === binds[0]) return row;
+      }
+      return null;
+    }
+    return null;
+  });
+
+  // 1. Google start: verify scope=openid ONLY (no email/profile) and PKCE parameters
+  const startUrl = new URL("https://lunarquest.pages.dev/api/auth/google/start?mode=recover");
+  const startRes = await googleAuth.handleGoogleAuth({
+    path: "auth/google/start",
+    request: new Request(startUrl.toString()),
+    url: startUrl,
+    db,
+    env: { ...ENV, GOOGLE_CLIENT_ID: clientId },
+    origin,
+    ipHash: "ip-1",
+  });
+  assert.equal(startRes.status, 302);
+  const loc = new URL(startRes.headers.get("Location"));
+  assert.equal(loc.searchParams.get("scope"), "openid");
+  assert.equal(loc.searchParams.get("code_challenge_method"), "S256");
+  assert.ok(loc.searchParams.get("code_challenge"));
+  assert.ok(loc.searchParams.get("state"));
+  assert.ok(loc.searchParams.get("nonce"));
+
+  // 2. Helper to sign a test Google ID Token
+  function makeIdToken(payload) {
+    const header = { alg: "RS256", kid: "test-google-kid-1", typ: "JWT" };
+    const h64 = core.bytesToBase64Url(new TextEncoder().encode(JSON.stringify(header)));
+    const p64 = core.bytesToBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+    const sig = sign("sha256", Buffer.from(`${h64}.${p64}`), rsaKeys.privateKey);
+    const s64 = core.bytesToBase64Url(new Uint8Array(sig));
+    return `${h64}.${p64}.${s64}`;
+  }
+
+  // 3. Token claim verification checks
+  const nonce = loc.searchParams.get("nonce");
+  const now = Math.floor(Date.now() / 1000);
+
+  // Mismatched aud rejected
+  await assert.rejects(async () => {
+    const badAud = makeIdToken({ iss: "https://accounts.google.com", aud: "wrong-client-id", sub: "123", nonce, exp: now + 300 });
+    await googleAuth.verifyGoogleIdToken(badAud, clientId, nonce, jwks);
+  }, /Invalid audience/);
+
+  // Mismatched nonce rejected
+  await assert.rejects(async () => {
+    const badNonce = makeIdToken({ iss: "https://accounts.google.com", aud: clientId, sub: "123", nonce: "wrong-nonce", exp: now + 300 });
+    await googleAuth.verifyGoogleIdToken(badNonce, clientId, nonce, jwks);
+  }, /Nonce mismatch/);
+
+  // Mismatched issuer rejected
+  await assert.rejects(async () => {
+    const badIss = makeIdToken({ iss: "https://evil.com", aud: clientId, sub: "123", nonce, exp: now + 300 });
+    await googleAuth.verifyGoogleIdToken(badIss, clientId, nonce, jwks);
+  }, /Invalid issuer/);
+
+  // 4. Valid token verification: hashes sub and retains zero tokens
+  const RAW_SUB = "google-user-sub-8899001122";
+  const validToken = makeIdToken({ iss: "https://accounts.google.com", aud: clientId, sub: RAW_SUB, nonce, exp: now + 300 });
+  const verifiedPayload = await googleAuth.verifyGoogleIdToken(validToken, clientId, nonce, jwks);
+  assert.equal(verifiedPayload.sub, RAW_SUB);
+
+  const expectedSubHash = await steamAuth.hmacSha256Hex(PEPPER, RAW_SUB);
+  identityLinks.set("link-google-1", { id: "link-google-1", device_hash: DEVICE_HASH, provider: "google", subject_hash: expectedSubHash });
+
+  // 5. Test callback with token exchange
+  const callbackState = loc.searchParams.get("state");
+  const callbackUrl = new URL(`https://lunarquest.pages.dev/api/auth/google/callback?state=${callbackState}&code=valid-code-123`);
+
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (reqUrl) => {
+      if (reqUrl.includes("/token")) {
+        return new Response(JSON.stringify({ id_token: validToken, access_token: "secret-access-token-999" }), {
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("ok");
+    };
+
+    const cbRes = await googleAuth.handleGoogleAuth({
+      path: "auth/google/callback",
+      request: new Request(callbackUrl.toString()),
+      url: callbackUrl,
+      db,
+      env: { ...ENV, GOOGLE_CLIENT_ID: clientId },
+      origin,
+      ipHash: "ip-1",
+      jwksOverride: jwks,
+    });
+    assert.equal(cbRes.status, 302);
+    const cbLoc = cbRes.headers.get("Location");
+    assert.ok(cbLoc.includes("handoff="));
+
+    // Verify raw sub and access tokens are never persisted to D1
+    const callsJson = JSON.stringify(db.calls);
+    assert.ok(!callsJson.includes(RAW_SUB), "raw Google sub must never reach D1 queries or binds!");
+    assert.ok(!callsJson.includes("secret-access-token-999"), "Google access tokens must never reach D1!");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Handoff claim re-binds device correctly, cascades bans, and refuses expired or consumed codes", async () => {
+  const origin = "https://lunarquest.pages.dev";
+  const url = new URL("https://lunarquest.pages.dev/api/auth/handoff/claim");
+  const OLD_DEVICE = "old-device-hash-1111";
+  const NEW_DEVICE = "new-device-id-2222";
+  const newDeviceHash = await core.sha256Hex(`${NEW_DEVICE}:${PEPPER}`);
+
+  const { publicKey: edPub, privateKey: edPriv } = generateKeyPairSync("ed25519");
+  const edPubHex = edPub.export({ format: "der", type: "spki" }).subarray(-32).toString("hex");
+
+  const challenges = new Map();
+  const members = new Map([
+    [OLD_DEVICE, { id: "usr_old", device_hash: OLD_DEVICE, handle: "star_runner", display_name: "Star Runner" }],
+  ]);
+  const bans = new Map();
+  const identityLinks = new Map([
+    ["link_1", { id: "link_1", device_hash: OLD_DEVICE, provider: "steam", subject_hash: "sub_hash_1" }],
+  ]);
+  const auditLogs = [];
+
+  const db = fakeDb((sql, binds) => {
+    if (sql.includes("FROM release_config")) return [];
+    if (sql.includes("FROM rate_limits")) return { count: 1 };
+    if (sql.includes("INSERT INTO rate_limits")) return { count: 1 };
+    if (sql.includes("SELECT * FROM auth_challenges WHERE id = ?")) {
+      const row = challenges.get(binds[0]);
+      if (row && row.consumed === 0 && row.expires_at >= (binds[1] || 0)) {
+        return row;
+      }
+      return null;
+    }
+    if (sql.includes("UPDATE auth_challenges SET consumed = 1 WHERE id = ?")) {
+      const row = challenges.get(binds[0]);
+      if (row) row.consumed = 1;
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("SELECT * FROM members WHERE device_hash = ?")) {
+      return members.get(binds[0]) || null;
+    }
+    if (sql.includes("SELECT * FROM bans WHERE (member_id = ? OR device_hash = ?) AND active = 1")) {
+      for (const ban of bans.values()) {
+        if ((ban.member_id === binds[0] || ban.device_hash === binds[1]) && ban.active === 1) return ban;
+      }
+      return null;
+    }
+    if (sql.includes("INSERT INTO bans")) {
+      bans.set(binds[0], {
+        id: binds[0],
+        member_id: binds[1],
+        device_hash: binds[2],
+        network_hash: binds[3],
+        hwid_hash: binds[4],
+        mode: binds[5],
+        reason: binds[6],
+        expires_at: binds[7],
+        active: 1,
+      });
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("INSERT INTO admin_audit_logs")) {
+      auditLogs.push({ id: binds[0], actor: "system", action: "auth.ban_inherited", target: binds[1], detail: binds[2] });
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("UPDATE members SET device_hash = ?")) {
+      const member = members.get(OLD_DEVICE);
+      if (member && member.id === binds[2]) {
+        members.delete(OLD_DEVICE);
+        member.device_hash = binds[0];
+        members.set(binds[0], member);
+      }
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("UPDATE identity_links SET device_hash = ?")) {
+      for (const link of identityLinks.values()) {
+        if (link.device_hash === binds[2]) link.device_hash = binds[0];
+      }
+      return { meta: { changes: 1 } };
+    }
+    return { meta: { changes: 1 } };
+  });
+
+  const validCode = "X7K9P2M4";
+  const validCodeHash = await core.sha256Hex(validCode);
+  const now = Math.floor(Date.now() / 1000);
+  challenges.set(validCodeHash, {
+    id: validCodeHash,
+    kind: "desktop_handoff",
+    device_hash: OLD_DEVICE,
+    payload_json: JSON.stringify({ mode: "recover", targetDeviceHash: OLD_DEVICE, provider: "steam" }),
+    expires_at: now + 300,
+    consumed: 0,
+  });
+
+  // Helper to make signed handoff claim request
+  async function makeClaimRequest(handoffHeader) {
+    const bodyObj = { deviceId: NEW_DEVICE };
+    const bodyStr = JSON.stringify(bodyObj);
+    const bodySha = await core.sha256Hex(bodyStr);
+    const timestamp = Date.now();
+    const nonce = "nonce_handoff_" + Math.random().toString(36).slice(2) + "1234";
+    const sigMsg = core.canonicalSignatureMessage(timestamp, nonce, bodySha);
+    const sig = sign(null, Buffer.from(sigMsg), edPriv).toString("hex");
+
+    const headers = {
+      "content-type": "application/json",
+      "x-lq-pubkey": edPubHex,
+      "x-lq-timestamp": String(timestamp),
+      "x-lq-nonce": nonce,
+      "x-lq-signature": sig,
+    };
+    if (handoffHeader) headers["x-lq-handoff"] = handoffHeader;
+    return {
+      request: new Request("https://lunarquest.pages.dev/api/auth/handoff/claim", { method: "POST", headers, body: bodyStr }),
+      body: bodyObj,
+      rawBody: bodyStr,
+    };
+  }
+
+  // 1. Missing X-LQ-Handoff header rejected
+  const reqNoHeader = await makeClaimRequest(null);
+  const resNoHeader = await handoffAuth.handleHandoffAuth({
+    path: "auth/handoff/claim",
+    request: reqNoHeader.request,
+    url,
+    db,
+    env: ENV,
+    origin,
+    ipHash: "ip-1",
+    body: reqNoHeader.body,
+    rawBody: reqNoHeader.rawBody,
+  });
+  assert.equal(resNoHeader.status, 400);
+
+  // 2. Non-existent handoff code rejected
+  const reqWrongCode = await makeClaimRequest("NONEXIST");
+  const resWrongCode = await handoffAuth.handleHandoffAuth({
+    path: "auth/handoff/claim",
+    request: reqWrongCode.request,
+    url,
+    db,
+    env: ENV,
+    origin,
+    ipHash: "ip-1",
+    body: reqWrongCode.body,
+    rawBody: reqWrongCode.rawBody,
+  });
+  assert.equal(resWrongCode.status, 401);
+
+  // 3. Sanctioned account cascades ban and refuses claim
+  bans.set("ban-old-1", { id: "ban-old-1", member_id: "usr_old", device_hash: OLD_DEVICE, mode: "PERM", reason: "Botting", active: 1 });
+  const reqSanctioned = await makeClaimRequest(validCode);
+  const resSanctioned = await handoffAuth.handleHandoffAuth({
+    path: "auth/handoff/claim",
+    request: reqSanctioned.request,
+    url,
+    db,
+    env: ENV,
+    origin,
+    ipHash: "ip-1",
+    body: reqSanctioned.body,
+    rawBody: reqSanctioned.rawBody,
+  });
+  assert.equal(resSanctioned.status, 403);
+  // Verify ban was cascaded to new device_hash
+  const cascadedBan = Array.from(bans.values()).find((b) => b.device_hash === newDeviceHash);
+  assert.ok(cascadedBan, "active ban must cascade onto new device_hash");
+  assert.equal(cascadedBan.mode, "PERM");
+  // Verify audit log entry
+  assert.ok(auditLogs.some((a) => a.action === "auth.ban_inherited"));
+
+  // 4. Clean account successfully re-binds device and burns code
+  bans.clear();
+  // Reset challenge for clean attempt
+  challenges.set(validCodeHash, {
+    id: validCodeHash,
+    kind: "desktop_handoff",
+    device_hash: OLD_DEVICE,
+    payload_json: JSON.stringify({ mode: "recover", targetDeviceHash: OLD_DEVICE, provider: "steam" }),
+    expires_at: now + 300,
+    consumed: 0,
+  });
+
+  const reqClean = await makeClaimRequest(validCode);
+  const resClean = await handoffAuth.handleHandoffAuth({
+    path: "auth/handoff/claim",
+    request: reqClean.request,
+    url,
+    db,
+    env: ENV,
+    origin,
+    ipHash: "ip-1",
+    body: reqClean.body,
+    rawBody: reqClean.rawBody,
+  });
+  assert.equal(resClean.status, 200);
+  const cleanData = await resClean.json();
+  assert.ok(cleanData.success);
+  assert.equal(cleanData.handle, "star_runner");
+
+  // Verify challenge was burned (consumed = 1)
+  assert.equal(challenges.get(validCodeHash).consumed, 1);
+  // Verify member row was migrated to newDeviceHash
+  assert.ok(members.has(newDeviceHash));
+  assert.equal(members.get(newDeviceHash).handle, "star_runner");
+  // Verify identity_links migrated to newDeviceHash
+  assert.equal(identityLinks.get("link_1").device_hash, newDeviceHash);
+
+  // 5. Replay of burned code is refused
+  const reqReplay = await makeClaimRequest(validCode);
+  const resReplay = await handoffAuth.handleHandoffAuth({
+    path: "auth/handoff/claim",
+    request: reqReplay.request,
+    url,
+    db,
+    env: ENV,
+    origin,
+    ipHash: "ip-1",
+    body: reqReplay.body,
+    rawBody: reqReplay.rawBody,
+  });
+  assert.equal(resReplay.status, 401);
+});
+
+test("60-day reclamation strictly protects accounts with any identity link or active activity", async () => {
+  const sixtyFiveDaysAgo = new Date(Date.now() - 65 * 86400 * 1000).toISOString();
+  const tenDaysAgo = new Date(Date.now() - 10 * 86400 * 1000).toISOString();
+
+  // Test accounts:
+  // 1: 65 days inactive, has linked passkey -> PROTECTED
+  // 2: 65 days inactive, has event 10 days ago -> PROTECTED
+  // 3: 65 days inactive, has active ban -> PROTECTED
+  // 4: 65 days inactive, zero links, zero events, zero bans -> RECLAIMED
+  const members = new Map([
+    ["m1", { id: "m1", handle: "linked_user", device_hash: "dev1", last_active_at: sixtyFiveDaysAgo, status: "active" }],
+    ["m2", { id: "m2", handle: "active_quester", device_hash: "dev2", last_active_at: sixtyFiveDaysAgo, status: "active" }],
+    ["m3", { id: "m3", handle: "banned_user", device_hash: "dev3", last_active_at: sixtyFiveDaysAgo, status: "active" }],
+    ["m4", { id: "m4", handle: "abandoned_runner", device_hash: "dev4", last_active_at: sixtyFiveDaysAgo, status: "active" }],
+  ]);
+
+  const identityLinks = [{ device_hash: "dev1", provider: "passkey" }];
+  const events = [{ member_id: "m2", completed_at: tenDaysAgo }];
+  const bans = [{ member_id: "m3", device_hash: "dev3", active: 1 }];
+
+  const db = fakeDb((sql, binds) => {
+    if (sql.includes("FROM members m") && sql.includes("identity_links")) {
+      // Simulate the query filter logic
+      const results = [];
+      for (const m of members.values()) {
+        const hasLink = identityLinks.some((l) => l.device_hash === m.device_hash);
+        const hasBan = bans.some((b) => b.member_id === m.id || b.device_hash === m.device_hash);
+        const hasRecentEvent = events.some((e) => e.member_id === m.id && e.completed_at >= binds[2]);
+        if (!hasLink && !hasBan && !hasRecentEvent) {
+          results.push({ id: m.id, handle: m.handle, device_hash: m.device_hash });
+        }
+      }
+      return results;
+    }
+    if (sql.includes("UPDATE members SET handle = ?, display_name = ? WHERE id = ?")) {
+      const member = members.get(binds[2]);
+      if (member) {
+        member.handle = binds[0];
+        member.display_name = binds[1];
+      }
+      return { meta: { changes: 1 } };
+    }
+    return null;
+  });
+
+  const reclaimedCount = await handoffAuth.reclaimInactiveHandles(db);
+  assert.equal(reclaimedCount, 1);
+
+  // Account 1: Protected by identity link
+  assert.equal(members.get("m1").handle, "linked_user");
+  // Account 2: Protected by active completion within 60 days
+  assert.equal(members.get("m2").handle, "active_quester");
+  // Account 3: Protected by ban preservation
+  assert.equal(members.get("m3").handle, "banned_user");
+  // Account 4: Reclaimed to reclaimed_<short_hash>
+  assert.ok(members.get("m4").handle.startsWith("reclaimed_"), "abandoned account must be reclaimed");
+});
+

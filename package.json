@@ -2,7 +2,12 @@
   "name": "lunarquest",
   "version": "2.0.0",
   "description": "LunarQuest Companion - Game Bridge & Activity Simulator",
-  "author": "Project Lunar Contributors <contact.theraj01@gmail.com>",
+  "author": "The Lunar Org <lunarquest.dep8t0@bumpmail.io> (https://github.com/The-Lunar-Org)",
+  "homepage": "https://github.com/The-Lunar-Org/lunarquest",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/The-Lunar-Org/lunarquest.git"
+  },
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
@@ -44,6 +49,7 @@
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "framer-motion": "^14.14.0",
+    "liquid-glass-react": "^1.1.1",
     "lucide-react": "^1.16.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

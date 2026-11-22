@@ -7,7 +7,7 @@
 ---
 
 ### 1. ABSOLUTE NON-AFFILIATION NOTICE (DISCORD & GAME PUBLISHERS)
-**LunarQuest** (developed under **Project Lunar**) is an independent, community-developed desktop utility, presence companion, and simulation studio. 
+**LunarQuest** (developed and owned by **The Lunar Org**, https://github.com/The-Lunar-Org) is an independent, community-developed desktop utility, presence companion, and simulation studio. 
 
 **LunarQuest is an independent, unofficial utility and is not affiliated with, endorsed by, sponsored by, or connected to Discord Inc., Valve Corporation, Riot Games, Sony Interactive Entertainment, Rockstar Games, or any listed game publisher. All trademarks, service marks, and game titles belong to their respective owners.**
 

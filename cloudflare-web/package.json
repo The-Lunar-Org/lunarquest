@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler pages dev ./sites/main --port 8787",
+    "dev:org": "wrangler pages dev ./sites/org --port 8789",
     "deploy:main": "wrangler pages deploy ./sites/main --project-name lunarquest --branch main --commit-dirty=true",
     "deploy:leaderboard": "wrangler pages deploy ./sites/leaderboard --project-name lunarquest-leaderboard --branch main --commit-dirty=true",
     "deploy:admin": "wrangler pages deploy ./sites/admin --project-name lunarquest-admin --branch main --commit-dirty=true",

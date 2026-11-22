@@ -7,7 +7,7 @@
 ---
 
 ### IMPORTANT NOTICE TO ALL USERS: BINDING LEGAL AGREEMENT
-PLEASE CAREFULLY REVIEW THIS END-USER LICENSE AGREEMENT ("EULA" OR "AGREEMENT") BEFORE DOWNLOADING, INSTALLING, COPYING, RUNNING, OR USING THE LUNARQUEST APPLICATION, ITS DESKTOP BINARIES, PLATFORM RUNNERS, SYSTEM TRAY BACKGROUND DAEMON, LARP STUDIO MODULES, THE LUNARQUEST VIDEO SHIELD BROWSER EXTENSION, ACCOMPANYING DOCUMENTATION, AND ASSOCIATED SOFTWARE ARTIFACTS (COLLECTIVELY, THE "SOFTWARE"), DEVELOPED BY PROJECT LUNAR ("LICENSOR", "WE", "US", OR "PROJECT LUNAR").
+PLEASE CAREFULLY REVIEW THIS END-USER LICENSE AGREEMENT ("EULA" OR "AGREEMENT") BEFORE DOWNLOADING, INSTALLING, COPYING, RUNNING, OR USING THE LUNARQUEST APPLICATION, ITS DESKTOP BINARIES, PLATFORM RUNNERS, SYSTEM TRAY BACKGROUND DAEMON, LARP STUDIO MODULES, THE LUNARQUEST VIDEO SHIELD BROWSER EXTENSION, ACCOMPANYING DOCUMENTATION, AND ASSOCIATED SOFTWARE ARTIFACTS (COLLECTIVELY, THE "SOFTWARE"), DEVELOPED AND OWNED BY THE LUNAR ORG ("LICENSOR", "THE LUNAR ORG", "PROJECT LUNAR", "WE", "US", HTTPS://GITHUB.COM/THE-LUNAR-ORG).
 
 BY CLICKING "I AGREE", DOWNLOADING, INSTALLING, EXECUTING, OR OTHERWISE USING THE SOFTWARE, YOU ("USER", "LICENSEE", OR "YOU") CONFIRM THAT YOU HAVE READ, UNDERSTOOD, AND AGREE TO BE UNCONDITIONALLY BOUND BY ALL PROVISIONS OF THIS EULA. 
 
@@ -25,7 +25,7 @@ BY CLICKING "I AGREE", DOWNLOADING, INSTALLING, EXECUTING, OR OTHERWISE USING TH
 ---
 
 ### 2. INTELLECTUAL PROPERTY & BRANDING DISCLOSURE
-**2.1 Licensor Intellectual Property:** The Software, including its proprietary codebase, architecture, visual interfaces, icons, geometric brand emblems ("LunarQuest", "Project Lunar"), and documentation, is the exclusive intellectual property of Project Lunar and its contributors, protected by copyright, trademark, and trade secret laws.
+**2.1 Licensor Intellectual Property:** The Software, including its proprietary codebase, architecture, visual interfaces, icons, geometric brand emblems ("LunarQuest", "The Lunar Org", "Project Lunar"), and documentation, is the exclusive intellectual property of The Lunar Org (https://github.com/The-Lunar-Org) and its contributors, protected by copyright, trademark, and trade secret laws.
 
 **2.2 Third-Party Trademarks & Non-Affiliation:**
 - All third-party game names, corporate trade names, trademarks, service marks, logos, console identifiers, and digital storefront identifiers (including but not limited to "Discord", "PlayStation", "Xbox", "Riot Games", "VALORANT", "Valve", "Counter-Strike", "Take-Two", "Rockstar Games", "Steam", "Epic Games", "HoYoverse", "EA", "Blizzard") referenced in the Software, LARP presets, or documentation are the exclusive property of their respective owners.

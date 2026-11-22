@@ -7,7 +7,7 @@
 ---
 
 ### IMPORTANT NOTICE: BINDING LEGAL AGREEMENT
-PLEASE READ THIS TERMS OF SERVICE AGREEMENT ("AGREEMENT" OR "TERMS") CAREFULLY PRIOR TO DOWNLOADING, INSTALLING, EXECUTING, ACCESSING, OR OTHERWISE UTILIZING THE LUNARQUEST DESKTOP APPLICATION, ITS ANCILLARY RUNNER UTILITIES, SYSTEM TRAY BACKGROUND DAEMON, LARP STUDIO MODULES, THE LUNARQUEST VIDEO SHIELD BROWSER EXTENSION, DOCUMENTATION, AND ASSOCIATED SOFTWARE ASSETS (COLLECTIVELY, "LUNARQUEST", THE "APPLICATION", OR THE "SOFTWARE"), DEVELOPED BY PROJECT LUNAR ("PROJECT LUNAR", "WE", "US", OR "LICENSOR").
+PLEASE READ THIS TERMS OF SERVICE AGREEMENT ("AGREEMENT" OR "TERMS") CAREFULLY PRIOR TO DOWNLOADING, INSTALLING, EXECUTING, ACCESSING, OR OTHERWISE UTILIZING THE LUNARQUEST DESKTOP APPLICATION, ITS ANCILLARY RUNNER UTILITIES, SYSTEM TRAY BACKGROUND DAEMON, LARP STUDIO MODULES, THE LUNARQUEST VIDEO SHIELD BROWSER EXTENSION, DOCUMENTATION, AND ASSOCIATED SOFTWARE ASSETS (COLLECTIVELY, "LUNARQUEST", THE "APPLICATION", OR THE "SOFTWARE"), DEVELOPED AND PUBLISHED BY THE LUNAR ORG ("THE LUNAR ORG", "PROJECT LUNAR", "WE", "US", OR "LICENSOR", HTTPS://GITHUB.COM/THE-LUNAR-ORG).
 
 BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTING OR UTILIZING THE SOFTWARE, YOU ("USER", "LICENSEE", OR "YOU") UNCONDITIONALLY AND IRREVOCABLY ACKNOWLEDGE THAT YOU HAVE READ, UNDERSTOOD, AND COVENANT TO BE LEGALLY BOUND BY ALL TERMS, CONDITIONS, OBLIGATIONS, AND STIPULATIONS CONTAINED HEREIN. 
 
@@ -27,7 +27,7 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 ### 2. GRANT OF LIMITED LICENSE & INTELLECTUAL PROPERTY
 **2.1 Limited License Grant:** Subject to User's strict and continuous compliance with the terms and covenants of this Agreement, the End-User License Agreement (`EULA.md`), and the Proprietary Software License (`LICENSE`), Licensor hereby grants to User a personal, revocable, non-exclusive, non-transferable, non-sublicensable, royalty-free, limited license to download, install, execute, and utilize the executable binaries of LunarQuest solely on computer hardware owned or legitimately controlled by User.
 
-**2.2 Reservation of Rights:** All rights, title, copyright, ownership, and interest in and to the original code, architectural patterns, visual brand identifiers ("LunarQuest", "Project Lunar"), and user interface styling not expressly granted herein remain exclusively with Project Lunar.
+**2.2 Reservation of Rights:** All rights, title, copyright, ownership, and interest in and to the original code, architectural patterns, visual brand identifiers ("LunarQuest", "The Lunar Org", "Project Lunar"), and user interface styling not expressly granted herein remain exclusively with The Lunar Org (https://github.com/The-Lunar-Org).
 
 **2.3 Third-Party Trademarks & Nominative Fair Use:**
 - All third-party game names, trademarks, service marks, publisher names, console marks, and corporate identifiers referenced in the Software, LARP presets, or documentation are the exclusive property of their respective owners.
@@ -72,7 +72,7 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 - (c) Variations in third-party API specifications, schema alterations, or deprecation of local inter-process communication protocols;
 - (d) Discrepancies between simulated LARP presence and actual server-side account MMR or match history.
 
-**NO GUARANTEE OF ACCOUNT STANDING.** Project Lunar does not guarantee that any third-party account will remain in good standing, will not be audited, flagged, rate-limited, suspended, restricted, or terminated, or will retain any reward, badge, virtual item, or promotional benefit. **PROJECT LUNAR, ITS FOUNDERS, MAINTAINERS, CONTRIBUTORS, AND AFFILIATES SHALL INCUR NO LIABILITY WHATSOEVER FOR ANY CONSEQUENCE, DISCIPLINARY SANCTION, BAN, LOSS OF REWARDS, OR INCONVENIENCE SUFFERED BY USER IN RELATION TO ANY THIRD-PARTY PLATFORM ACCOUNT OR SERVICE.**
+**NO GUARANTEE OF ACCOUNT STANDING.** Neither The Lunar Org nor Project Lunar guarantees that any third-party account will remain in good standing, will not be audited, flagged, rate-limited, suspended, restricted, or terminated, or will retain any reward, badge, virtual item, or promotional benefit. **THE LUNAR ORG, PROJECT LUNAR, ITS FOUNDERS, MAINTAINERS, CONTRIBUTORS, AND AFFILIATES SHALL INCUR NO LIABILITY WHATSOEVER FOR ANY CONSEQUENCE, DISCIPLINARY SANCTION, BAN, LOSS OF REWARDS, OR INCONVENIENCE SUFFERED BY USER IN RELATION TO ANY THIRD-PARTY PLATFORM ACCOUNT OR SERVICE.**
 
 ---
 

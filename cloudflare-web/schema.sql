@@ -239,6 +239,28 @@ CREATE TABLE IF NOT EXISTS admin_session_state (
   updated_at TEXT NOT NULL DEFAULT ''
 );
 
+CREATE TABLE IF NOT EXISTS identity_links (
+  id TEXT PRIMARY KEY,
+  device_hash TEXT NOT NULL,
+  provider TEXT NOT NULL CHECK(provider IN ('passkey', 'steam', 'google')),
+  subject_hash TEXT NOT NULL,
+  credential_id TEXT,
+  public_key_spki TEXT,
+  sign_count INTEGER DEFAULT 0,
+  created_at TEXT NOT NULL,
+  last_used_at TEXT NOT NULL,
+  UNIQUE(provider, subject_hash)
+);
+
+CREATE TABLE IF NOT EXISTS auth_challenges (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK(kind IN ('passkey_reg', 'passkey_auth', 'steam_state', 'google_state', 'desktop_handoff')),
+  device_hash TEXT,
+  payload_json TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  consumed INTEGER DEFAULT 0
+);
+
 CREATE VIEW IF NOT EXISTS active_bans AS SELECT * FROM bans WHERE active = 1;
 
 CREATE INDEX IF NOT EXISTS idx_events_member ON events(member_id, completed_at DESC);
@@ -273,6 +295,10 @@ CREATE INDEX IF NOT EXISTS idx_device_keys_seen ON device_keys(last_seen DESC);
 CREATE INDEX IF NOT EXISTS idx_subnet_last_seen ON subnet_clusters(last_seen DESC);
 CREATE INDEX IF NOT EXISTS idx_telemetry_subnet ON telemetry(subnet_hash);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_members_handle ON members(handle COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_identity_device ON identity_links(device_hash);
+CREATE INDEX IF NOT EXISTS idx_identity_provider_subject ON identity_links(provider, subject_hash);
+CREATE INDEX IF NOT EXISTS idx_challenges_kind_expires ON auth_challenges(kind, expires_at);
+CREATE INDEX IF NOT EXISTS idx_challenges_consumed ON auth_challenges(consumed);
 
 INSERT OR IGNORE INTO system_state (key, value) VALUES
   ('leaderboard_status', 'live'),
@@ -295,7 +321,10 @@ INSERT OR IGNORE INTO release_config (key, value) VALUES
   ('min_supported_version', '1.9.0'),
   ('session_min_seconds', '840'),
   ('session_max_seconds', '21600'),
-  ('subnet_device_burst', '12');
+  ('subnet_device_burst', '12'),
+  ('passkey_auth_enabled', '1'),
+  ('steam_auth_enabled', '1'),
+  ('google_auth_enabled', '1');
 
 INSERT OR IGNORE INTO content_filters (id, pattern, kind, created_at) VALUES
   ('flt_official', 'official', 'handle', ''),

@@ -12,3 +12,7 @@ export const NON_AFFILIATION_NOTICE =
 export const LEGAL_CONTACT_EMAIL =
   (import.meta.env.VITE_LEGAL_CONTACT_EMAIL as string | undefined)?.trim() || "contact.theraj01@gmail.com";
 export const BACKUP_CONTACT_EMAIL = "contact.theraj01@gmail.com";
+
+/** The owning organization. */
+export const OWNER_ORGANIZATION = "The Lunar Org";
+export const OWNER_ORGANIZATION_URL = "https://github.com/The-Lunar-Org";

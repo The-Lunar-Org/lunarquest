@@ -2,7 +2,9 @@
 name = "lunarquest-runner-macos"
 version = "2.0.0"
 edition = "2021"
-authors = ["Project Lunar Contributors <contact.theraj01@gmail.com>"]
+authors = ["The Lunar Org <lunarquest.dep8t0@bumpmail.io>"]
+homepage = "https://github.com/The-Lunar-Org/lunarquest"
+repository = "https://github.com/The-Lunar-Org/lunarquest"
 
 [dependencies]
 font8x8 = "0.3.1"

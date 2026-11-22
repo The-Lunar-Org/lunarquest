@@ -1,0 +1,282 @@
+/**
+ * Unified Desktop Handoff, Account Re-Binding, Ban Inheritance, and Inactive Reclamation.
+ * Transport handoff codes strictly via `X-LQ-Handoff` header.
+ */
+
+import {
+  jsonResponse,
+  readReleaseConfig,
+  sha256Hex,
+  nowIso,
+  checkRateLimit,
+  evaluateSignatureHeaders,
+  getAllowedOrigin,
+} from "../../lib/core.js";
+
+/** Prune expired or consumed challenges automatically. */
+export async function pruneExpiredChallenges(db) {
+  try {
+    const nowSec = Math.floor(Date.now() / 1000);
+    await db.prepare("DELETE FROM auth_challenges WHERE expires_at < ? OR consumed = 1").bind(nowSec).run();
+  } catch {}
+}
+
+/** 60-day handle reclamation for abandoned, unlinked accounts. */
+export async function reclaimInactiveHandles(db) {
+  try {
+    const sixtyDaysAgo = new Date(Date.now() - 60 * 86400 * 1000).toISOString();
+    const query = `
+      SELECT m.id, m.handle, m.device_hash
+      FROM members m
+      WHERE m.handle <> ''
+        AND m.handle NOT LIKE 'reclaimed_%'
+        AND m.status <> 'protected'
+        AND (
+          (m.last_active_at <> '' AND m.last_active_at < ?)
+          OR (m.last_active_at = '' AND m.created_at <> '' AND m.created_at < ?)
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM identity_links l WHERE l.device_hash = m.device_hash
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM bans b WHERE b.active = 1 AND (b.member_id = m.id OR b.device_hash = m.device_hash)
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM events e WHERE e.member_id = m.id AND e.completed_at >= ?
+        )
+    `;
+    const candidates = await db.prepare(query).bind(sixtyDaysAgo, sixtyDaysAgo, sixtyDaysAgo).all();
+    let reclaimedCount = 0;
+    for (const row of candidates.results || []) {
+      const shortHash = (await sha256Hex(`${row.id}:${row.handle}`)).slice(0, 8);
+      const reclaimedHandle = `reclaimed_${shortHash}`;
+      await db.prepare("UPDATE members SET handle = ?, display_name = ? WHERE id = ?")
+        .bind(reclaimedHandle, reclaimedHandle, row.id)
+        .run();
+      reclaimedCount++;
+    }
+    return reclaimedCount;
+  } catch {
+    return 0;
+  }
+}
+
+export async function handleHandoffAuth({ path, request, url, db, env, origin, ipHash, body, rawBody }) {
+  const allowed = getAllowedOrigin(origin) || origin;
+
+  // Rate limit: strictly 10 auth attempts per 10 minutes per IP
+  const rateLimitOk = await checkRateLimit(db, ipHash, "auth", 10, 600);
+  if (!rateLimitOk) {
+    return jsonResponse({ success: false, error: "Rate limit exceeded. Please wait 10 minutes." }, 429, allowed);
+  }
+
+  // Prune expired challenges opportunistically
+  await pruneExpiredChallenges(db);
+
+  /* ---------------- 1. Status of Linked Providers ---------------- */
+  if (path === "auth/status" && request.method === "GET") {
+    let deviceHash = url.searchParams.get("deviceHash") || "";
+    const pubkey = url.searchParams.get("pubkey") || "";
+    if (deviceHash && !/^[0-9a-f]{64}$/i.test(deviceHash)) {
+      deviceHash = await sha256Hex(`${deviceHash}:${env.HASH_PEPPER}`);
+    }
+    if (!deviceHash && pubkey) {
+      deviceHash = await sha256Hex(`key:${pubkey}:${env.HASH_PEPPER}`);
+    }
+    if (!deviceHash) {
+      return jsonResponse({ success: false, error: "deviceHash required." }, 400, allowed);
+    }
+    const links = await db.prepare(
+      "SELECT provider FROM identity_links WHERE device_hash = ?"
+    ).bind(deviceHash).all();
+    const providers = (links.results || []).map((r) => r.provider);
+    return jsonResponse({
+      success: true,
+      passkey: providers.includes("passkey"),
+      steam: providers.includes("steam"),
+      google: providers.includes("google"),
+      count: providers.length,
+    }, 200, allowed);
+  }
+
+  /* ---------------- 2. Unlink a Provider ---------------- */
+  if (path === "auth/unlink" && request.method === "POST") {
+    const bodySha = await sha256Hex(typeof rawBody === "string" && rawBody.length > 0 ? rawBody : JSON.stringify(body || {}));
+    const proof = await evaluateSignatureHeaders(request, bodySha);
+    if (!proof.present || !proof.ok) {
+      return jsonResponse({ success: false, error: "Valid desktop signature proof required." }, 401, allowed);
+    }
+
+    const deviceId = body?.deviceId || "";
+    const deviceHash = deviceId
+      ? await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`)
+      : await sha256Hex(`key:${proof.publicKey}:${env.HASH_PEPPER}`);
+
+    const provider = body?.provider || "";
+    if (!["passkey", "steam", "google"].includes(provider)) {
+      return jsonResponse({ success: false, error: "Invalid provider." }, 400, allowed);
+    }
+
+    await db.prepare(
+      "DELETE FROM identity_links WHERE device_hash = ? AND provider = ?"
+    ).bind(deviceHash, provider).run();
+
+    return jsonResponse({ success: true, unlinked: provider }, 200, allowed);
+  }
+
+  /* ---------------- 3. Claim Handoff Code & Rebind Account ---------------- */
+  if (path === "auth/handoff/claim" && request.method === "POST") {
+    // Extract handoff code STRICTLY from X-LQ-Handoff header (protect core credential shield)
+    const handoffCode = (request.headers.get("x-lq-handoff") || "").trim().toUpperCase();
+    if (!handoffCode || handoffCode.length < 6 || handoffCode.length > 32) {
+      return jsonResponse({ success: false, error: "X-LQ-Handoff header required." }, 400, allowed);
+    }
+
+    // Authenticated by new desktop install's Ed25519 signature proof
+    const bodySha = await sha256Hex(typeof rawBody === "string" && rawBody.length > 0 ? rawBody : JSON.stringify(body || {}));
+    const proof = await evaluateSignatureHeaders(request, bodySha);
+    if (!proof.present || !proof.ok) {
+      return jsonResponse({ success: false, error: "Valid desktop Ed25519 signature required." }, 401, allowed);
+    }
+
+    const newDeviceId = body?.deviceId || "";
+    if (!newDeviceId) {
+      return jsonResponse({ success: false, error: "deviceId required in request payload." }, 400, allowed);
+    }
+    const newDeviceHash = await sha256Hex(`${newDeviceId}:${env.HASH_PEPPER}`);
+
+    // Verify and atomically burn handoff code
+    const handoffHash = await sha256Hex(handoffCode);
+    const nowSec = Math.floor(Date.now() / 1000);
+
+    const challenge = await db.prepare(
+      "SELECT * FROM auth_challenges WHERE id = ? AND kind = 'desktop_handoff' AND consumed = 0 AND expires_at >= ?"
+    ).bind(handoffHash, nowSec).first();
+
+    if (!challenge) {
+      return jsonResponse({ success: false, error: "Invalid, expired, or consumed handoff code." }, 401, allowed);
+    }
+
+    // Atomically burn handoff challenge
+    await db.prepare("UPDATE auth_challenges SET consumed = 1 WHERE id = ?").bind(handoffHash).run();
+
+    let payload;
+    try {
+      payload = JSON.parse(challenge.payload_json);
+    } catch {
+      payload = {};
+    }
+
+    const targetDeviceHash = payload.targetDeviceHash || challenge.device_hash;
+    if (!targetDeviceHash) {
+      return jsonResponse({ success: false, error: "Target account identity not found in challenge." }, 400, allowed);
+    }
+
+    // Lookup original account profile
+    const originalMember = await db.prepare(
+      "SELECT * FROM members WHERE device_hash = ?"
+    ).bind(targetDeviceHash).first();
+
+    if (!originalMember) {
+      return jsonResponse({ success: false, error: "Account profile associated with identity was not found." }, 404, allowed);
+    }
+
+    // BAN INHERITANCE: If recovered account has active PERM, TEMP, HWID, or SHADOW sanction,
+    // cascade sanction to new device_hash and record audit entry.
+    const activeBan = await db.prepare(
+      "SELECT * FROM bans WHERE (member_id = ? OR device_hash = ?) AND active = 1 ORDER BY created_at DESC"
+    ).bind(originalMember.id, targetDeviceHash).first();
+
+    if (activeBan) {
+      const banId = crypto.randomUUID();
+      const auditId = crypto.randomUUID();
+      const now = nowIso();
+      const reason = `Inherited sanction (${activeBan.mode}) from recovered account ${originalMember.id}`;
+
+      await db.prepare(
+        "INSERT INTO bans (id, member_id, device_hash, network_hash, hwid_hash, mode, reason, expires_at, active, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'system:ban_inherited', ?)"
+      ).bind(
+        banId,
+        originalMember.id,
+        newDeviceHash,
+        activeBan.network_hash || "",
+        activeBan.hwid_hash || "",
+        activeBan.mode,
+        reason,
+        activeBan.expires_at || "",
+        now
+      ).run();
+
+      await db.prepare(
+        "INSERT INTO admin_audit_logs (id, actor, action, target, detail, ip_hash, created_at) VALUES (?, 'system', 'auth.ban_inherited', ?, ?, ?, ?)"
+      ).bind(
+        auditId,
+        originalMember.id,
+        `mode=${activeBan.mode}; targetDevice=${newDeviceHash}; prevDevice=${targetDeviceHash}`,
+        ipHash,
+        now
+      ).run();
+
+      return jsonResponse({ success: false, error: "Account is sanctioned. Ban cascaded to new installation." }, 403, allowed);
+    }
+
+    // Re-bind recovered user's profile, stats, and identity_links to newDeviceHash + new public key
+    const now = nowIso();
+
+    // If a fresh empty placeholder row was created for newDeviceHash, delete it first to avoid collision
+    if (newDeviceHash !== targetDeviceHash) {
+      const temporaryNew = await db.prepare("SELECT id FROM members WHERE device_hash = ?").bind(newDeviceHash).first();
+      if (temporaryNew && temporaryNew.id !== originalMember.id) {
+        // Only delete placeholder if it has zero events
+        const eventCount = await db.prepare("SELECT COUNT(*) as c FROM events WHERE member_id = ?").bind(temporaryNew.id).first();
+        if (Number(eventCount?.c || 0) === 0) {
+          await db.prepare("DELETE FROM member_stats WHERE member_id = ?").bind(temporaryNew.id).run();
+          await db.prepare("DELETE FROM telemetry WHERE member_id = ?").bind(temporaryNew.id).run();
+          await db.prepare("DELETE FROM members WHERE id = ?").bind(temporaryNew.id).run();
+        }
+      }
+    }
+
+    // Re-bind member row to newDeviceHash
+    await db.prepare(
+      "UPDATE members SET device_hash = ?, last_active_at = ? WHERE id = ?"
+    ).bind(newDeviceHash, now, originalMember.id).run();
+
+    // Re-bind telemetry and quest_completions
+    await db.prepare(
+      "UPDATE telemetry SET device_hash = ?, updated_at = ? WHERE member_id = ?"
+    ).bind(newDeviceHash, now, originalMember.id).run();
+
+    await db.prepare(
+      "UPDATE quest_completions SET device_hash = ? WHERE member_id = ?"
+    ).bind(newDeviceHash, originalMember.id).run();
+
+    // Re-bind all identity_links for this user
+    await db.prepare(
+      "UPDATE identity_links SET device_hash = ?, last_used_at = ? WHERE device_hash = ?"
+    ).bind(newDeviceHash, now, targetDeviceHash).run();
+
+    // Register / update new device key
+    await db.prepare(
+      `INSERT INTO device_keys (device_hash, public_key, first_seen, last_seen)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(device_hash) DO UPDATE SET public_key = excluded.public_key, last_seen = excluded.last_seen`
+    ).bind(newDeviceHash, proof.publicKey, now, now).run();
+
+    return jsonResponse({
+      success: true,
+      restored: true,
+      handle: originalMember.handle,
+      displayName: originalMember.display_name,
+      userId: originalMember.id,
+    }, 200, allowed);
+  }
+
+  /* ---------------- 4. Handle Inactive Reclamation (Triggered) ---------------- */
+  if (path === "auth/reclaim" && request.method === "POST") {
+    const count = await reclaimInactiveHandles(db);
+    return jsonResponse({ success: true, reclaimedCount: count }, 200, allowed);
+  }
+
+  return jsonResponse({ success: false, error: "Endpoint not found." }, 404, allowed);
+}

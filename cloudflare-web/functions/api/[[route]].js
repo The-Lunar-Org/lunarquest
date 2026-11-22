@@ -52,6 +52,10 @@ import {
 import { handleAdminApi } from "../lib/admin-api.js";
 import { handlePublicApi, publicLeaderboardRow, projectLeaderboard, resolveCampaignKey } from "../lib/public-api.js";
 import { handleLeaderboardV2 } from "../lib/v2-api.js";
+import { handlePasskeyAuth } from "./auth/passkey.js";
+import { handleSteamAuth } from "./auth/steam.js";
+import { handleGoogleAuth } from "./auth/google.js";
+import { handleHandoffAuth, reclaimInactiveHandles, pruneExpiredChallenges } from "./auth/handoff.js";
 import { resolveCatalogEntry, publiclyVisibleClause, verifySessionToken, cachedJson } from "../lib/fortress.js";
 import { isSupabaseConfigured, syncToSupabase } from "./supabase.js";
 
@@ -81,7 +85,7 @@ export async function onRequest(context) {
         "Access-Control-Allow-Origin": allowed,
         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
         "Access-Control-Allow-Headers":
-          "Content-Type, X-CSRF-Token, X-Admin-CSRF, X-LQ-Pubkey, X-LQ-Timestamp, X-LQ-Nonce, X-LQ-Signature, X-LQ-Session",
+          "Content-Type, X-CSRF-Token, X-Admin-CSRF, X-LQ-Pubkey, X-LQ-Timestamp, X-LQ-Nonce, X-LQ-Signature, X-LQ-Session, X-LQ-Handoff",
         "Access-Control-Max-Age": "86400",
         Vary: "Origin",
       });
@@ -107,13 +111,15 @@ export async function onRequest(context) {
     path === "user/delete" ||
     path === "user/logs" ||
     path === "reports" ||
-    path.startsWith("v2/");
+    path.startsWith("v2/") ||
+    path.startsWith("auth/");
   if (needsPepper && !env.HASH_PEPPER) {
     return jsonResponse({ success: false, error: "Service unavailable." }, 503, origin);
   }
   const needsDatabase =
     ["stats", "leaderboard", "username/check", "username/update", "telemetry/quest-complete", "telemetry/heartbeat", "telemetry/register", "telemetry/hwid-ack", "telemetry/check-ban", "user/delete", "user/logs", "reports"].includes(path) ||
     path.startsWith("v2/") ||
+    path.startsWith("auth/") ||
     path.startsWith("admin/");
   if (needsDatabase && !db) {
     return jsonResponse({ success: false, error: "Leaderboard database is not configured." }, 503, origin);
@@ -134,6 +140,36 @@ export async function onRequest(context) {
     }
     const v2Response = await handleLeaderboardV2({ path, request, url, db, env, origin, body: shield.payload, rawBody: shield.text });
     return v2Response || jsonResponse({ success: false, error: "Endpoint not found." }, 404, origin);
+  }
+
+  /* ---------------- auth & identity surface ---------------- */
+
+  if (path.startsWith("auth/")) {
+    const shield = await shieldBody(request, 16384);
+    if (shield.error) {
+      return jsonResponse({ success: false, error: shield.error }, shield.status, origin);
+    }
+    const authContext = {
+      path,
+      request,
+      url,
+      db,
+      env,
+      origin,
+      ipHash,
+      body: shield.payload,
+      rawBody: shield.text,
+    };
+    if (path.startsWith("auth/passkey/")) {
+      return handlePasskeyAuth(authContext);
+    }
+    if (path.startsWith("auth/steam/")) {
+      return handleSteamAuth(authContext);
+    }
+    if (path.startsWith("auth/google/")) {
+      return handleGoogleAuth(authContext);
+    }
+    return handleHandoffAuth(authContext);
   }
 
   /* ---------------- admin surface (admin host only) ---------------- */
@@ -266,4 +302,10 @@ export const __securityInternals = {
   versionAtLeast,
   evaluateSignatureHeaders,
   hashSubnetPrefix,
+  handlePasskeyAuth,
+  handleSteamAuth,
+  handleGoogleAuth,
+  handleHandoffAuth,
+  reclaimInactiveHandles,
+  pruneExpiredChallenges,
 };

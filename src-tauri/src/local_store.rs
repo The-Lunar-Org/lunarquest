@@ -325,9 +325,36 @@ pub fn user_state_path(app_data_dir: &Path) -> PathBuf {
 }
 
 pub fn load_settings(app_data_dir: &Path) -> AppSettings {
-    read_json::<AppSettings>(&settings_path(app_data_dir))
+    let mut settings = read_json::<AppSettings>(&settings_path(app_data_dir))
         .normalize()
-        .unwrap_or_default()
+        .unwrap_or_default();
+
+    // Auto-restore identity from OS vault if running on fresh install or app-data was reset
+    let mut restored = false;
+    if settings.device_id.is_none() {
+        if let Some(val) = crate::device_identity::read_vault_secret(crate::device_identity::VAULT_KEY_DEVICE_ID) {
+            settings.device_id = Some(val);
+            restored = true;
+        }
+    }
+    if settings.erasure_token.is_none() {
+        if let Some(val) = crate::device_identity::read_vault_secret(crate::device_identity::VAULT_KEY_ERASURE) {
+            settings.erasure_token = Some(val);
+            restored = true;
+        }
+    }
+    if settings.machine_username.is_none() {
+        if let Some(val) = crate::device_identity::read_vault_secret(crate::device_identity::VAULT_KEY_USERNAME) {
+            settings.machine_username = Some(val);
+            restored = true;
+        }
+    }
+
+    if restored {
+        let _ = write_json(&settings_path(app_data_dir), &settings);
+    }
+
+    settings
 }
 
 pub fn save_settings(app_data_dir: &Path, settings: AppSettings) -> Result<AppSettings, String> {
@@ -335,6 +362,18 @@ pub fn save_settings(app_data_dir: &Path, settings: AppSettings) -> Result<AppSe
     std::fs::create_dir_all(app_data_dir)
         .map_err(|error| format!("Failed to create app data directory: {}", error))?;
     write_json(&settings_path(app_data_dir), &normalized)?;
+
+    // Persist identity into OS vault
+    if let Some(ref dev_id) = normalized.device_id {
+        let _ = crate::device_identity::write_vault_secret(crate::device_identity::VAULT_KEY_DEVICE_ID, dev_id);
+    }
+    if let Some(ref tok) = normalized.erasure_token {
+        let _ = crate::device_identity::write_vault_secret(crate::device_identity::VAULT_KEY_ERASURE, tok);
+    }
+    if let Some(ref uname) = normalized.machine_username {
+        let _ = crate::device_identity::write_vault_secret(crate::device_identity::VAULT_KEY_USERNAME, uname);
+    }
+
     Ok(normalized)
 }
 

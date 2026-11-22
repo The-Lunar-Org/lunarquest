@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" fill="#000000"/>
+  <rect x="12" y="12" width="1000" height="1000" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="22"/>
+  <g transform="translate(172 172) scale(6.8)">
+    <path d="M 46 14 A 36 36 0 1 0 46 86 A 38 42 0 0 1 46 14 Z" fill="#FFFFFF"/>
+    <path d="M 54 34 L 78 50 L 54 66 L 61 50 Z" fill="#000000" fill-opacity="0.86"/>
+    <path d="M 76 20 C 76 24 74 26 70 26 C 74 26 76 28 76 32 C 76 28 78 26 82 26 C 78 26 76 24 76 20 Z" fill="#FFFFFF"/>
+  </g>
+</svg>

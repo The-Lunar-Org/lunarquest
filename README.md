@@ -8,6 +8,7 @@
 *Native Tauri 2 · Rust · React 19 · macOS · Windows · Linux*
 
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-white?style=flat-square)](https://github.com/topics/cross-platform)
+[![Organization](https://img.shields.io/badge/Organization-The%20Lunar%20Org-white?style=flat-square)](https://github.com/The-Lunar-Org)
 [![Stack](https://img.shields.io/badge/Stack-Tauri%202%20%2B%20Rust%20%2B%20React%2019-white?style=flat-square)](https://tauri.app)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-white?style=flat-square)](#privacy)
 [![License](https://img.shields.io/badge/License-Proprietary-white?style=flat-square)](LICENSE)
@@ -193,20 +194,21 @@ Full policy: [PRIVACY_POLICY.md](docs/legal/PRIVACY_POLICY.md) | [Data Collectio
 
 > **Non-Affiliation Notice:** LunarQuest is an independent, unofficial utility and is not affiliated with, endorsed by, sponsored by, or connected to Discord Inc., Valve Corporation, Riot Games, Sony Interactive Entertainment, Rockstar Games, or any listed game publisher. All trademarks, service marks, and game titles belong to their respective owners.
 >
-> **Brand & Artwork Notice:** The LunarQuest geometric mark and user-interface styling are original creations of Project Lunar Contributors. The repository bundles no third-party logos, console badges, game cover art, or publisher artwork. Game titles and application IDs appear only for nominative technical identification. Rights-holder requests are handled through the [DMCA & IP Takedown Policy](docs/legal/DMCA_POLICY.md) and the signed remote compliance kill-switch.
+> **Brand & Artwork Notice:** The LunarQuest geometric mark and user-interface styling are original creations of The Lunar Org (https://github.com/The-Lunar-Org). The repository bundles no third-party logos, console badges, game cover art, or publisher artwork. Game titles and application IDs appear only for nominative technical identification. Rights-holder requests are handled through the [DMCA & IP Takedown Policy](docs/legal/DMCA_POLICY.md) and the signed remote compliance kill-switch.
 
 ---
 
 ## Contact & Support
 
 For licensing inquiries, bug reports, and support:  
-- **Email:** [contact.theraj01@gmail.com](mailto:contact.theraj01@gmail.com)
+- **Email:** [contact.theraj01@gmail.com](mailto:contact.theraj01@gmail.com)  
+- **Organization:** [The Lunar Org on GitHub](https://github.com/The-Lunar-Org)
 
 ---
 
 <div align="center">
 
-**© 2026 Project Lunar Contributors — All Rights Reserved**  
-*Proprietary software. Redistribution or modification without explicit written permission is prohibited.*
+**© 2026 The Lunar Org (https://github.com/The-Lunar-Org) — All Rights Reserved**  
+*Proprietary software. Published and maintained by The Lunar Org.*
 
 </div>

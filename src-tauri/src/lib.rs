@@ -1923,6 +1923,71 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
     Ok(())
 }
 
+static PENDING_CLAIM_CODE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub fn parse_and_validate_auth_claim(raw_url: &str) -> Option<String> {
+    let parsed = reqwest::Url::parse(raw_url).ok()?;
+    if parsed.scheme() != "lunarquest" {
+        return None;
+    }
+    let host = parsed.host_str().unwrap_or("");
+    let path = parsed.path().trim_matches('/');
+    if !(host == "auth" && path == "claim") && !(host.is_empty() && path == "auth/claim") {
+        return None;
+    }
+    if parsed.fragment().is_some() {
+        return None;
+    }
+
+    let mut claim_code: Option<String> = None;
+    for (k, v) in parsed.query_pairs() {
+        if k == "code" {
+            if v.len() >= 6 && v.len() <= 32 && v.chars().all(|c| c.is_ascii_alphanumeric()) {
+                claim_code = Some(v.to_string());
+            } else {
+                return None;
+            }
+        } else {
+            return None;
+        }
+    }
+    claim_code
+}
+
+#[tauri::command]
+fn is_vault_active() -> bool {
+    crate::device_identity::is_os_vault_available()
+}
+
+#[tauri::command]
+fn get_pending_claim_code() -> Option<String> {
+    if let Ok(mut lock) = PENDING_CLAIM_CODE.lock() {
+        lock.take()
+    } else {
+        None
+    }
+}
+
+#[tauri::command]
+fn rebind_identity_vault(
+    handle: AppHandle,
+    device_id: String,
+    erasure_token: String,
+    machine_username: String,
+) -> Result<(), String> {
+    let app_dir = resolve_app_data_dir(&handle)?;
+    let mut settings = local_store::load_settings(&app_dir);
+    settings.device_id = Some(device_id.clone());
+    settings.erasure_token = Some(erasure_token.clone());
+    settings.machine_username = Some(machine_username.clone());
+    let _ = local_store::save_settings(&app_dir, settings);
+
+    let _ = crate::device_identity::write_vault_secret(crate::device_identity::VAULT_KEY_DEVICE_ID, &device_id);
+    let _ = crate::device_identity::write_vault_secret(crate::device_identity::VAULT_KEY_ERASURE, &erasure_token);
+    let _ = crate::device_identity::write_vault_secret(crate::device_identity::VAULT_KEY_USERNAME, &machine_username);
+    Ok(())
+}
+
 fn resolve_app_data_dir(handle: &AppHandle) -> Result<std::path::PathBuf, String> {
     let dir = handle
         .path()
@@ -2752,8 +2817,33 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(navigation_guard())
         .setup(|app| {
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                let handle = app.handle().clone();
+                app.deep_link().on_open_url(move |event| {
+                    for url in event.urls() {
+                        if let Some(code) = parse_and_validate_auth_claim(url.as_str()) {
+                            if let Ok(mut lock) = PENDING_CLAIM_CODE.lock() {
+                                *lock = Some(code.clone());
+                            }
+                            let _ = handle.emit("auth://claim", serde_json::json!({ "code": code }));
+                        }
+                    }
+                });
+                if let Ok(Some(urls)) = app.deep_link().get_current() {
+                    for url in urls {
+                        if let Some(code) = parse_and_validate_auth_claim(url.as_str()) {
+                            if let Ok(mut lock) = PENDING_CLAIM_CODE.lock() {
+                                *lock = Some(code);
+                            }
+                        }
+                    }
+                }
+            }
             #[cfg(target_os = "macos")]
             {
                 prune_stale_app_copies();
@@ -2906,6 +2996,9 @@ pub fn run() {
             save_app_settings,
             sign_request,
             device_public_key,
+            is_vault_active,
+            get_pending_claim_code,
+            rebind_identity_vault,
             get_user_state,
             save_user_state,
             record_quest_completion,
@@ -2972,4 +3065,46 @@ pub fn run() {
         }
         let _ = app_handle;
     });
+}
+
+#[cfg(test)]
+mod deep_link_tests {
+    use super::*;
+
+    #[test]
+    fn validates_auth_claim_deep_links() {
+        assert_eq!(
+            parse_and_validate_auth_claim("lunarquest://auth/claim?code=K9X2M7P4"),
+            Some("K9X2M7P4".to_string())
+        );
+        // Arbitrary extra queries must be rejected
+        assert_eq!(
+            parse_and_validate_auth_claim("lunarquest://auth/claim?code=K9X2M7P4&admin=true"),
+            None
+        );
+        // Non-alphanumeric code rejected
+        assert_eq!(
+            parse_and_validate_auth_claim("lunarquest://auth/claim?code=K9X2-M7P4!"),
+            None
+        );
+        // Arbitrary paths rejected
+        assert_eq!(
+            parse_and_validate_auth_claim("lunarquest://settings"),
+            None
+        );
+        assert_eq!(
+            parse_and_validate_auth_claim("lunarquest://auth/other?code=K9X2M7P4"),
+            None
+        );
+        // Scheme must be lunarquest
+        assert_eq!(
+            parse_and_validate_auth_claim("https://auth/claim?code=K9X2M7P4"),
+            None
+        );
+        // Fragments rejected
+        assert_eq!(
+            parse_and_validate_auth_claim("lunarquest://auth/claim?code=K9X2M7P4#frag"),
+            None
+        );
+    }
 }

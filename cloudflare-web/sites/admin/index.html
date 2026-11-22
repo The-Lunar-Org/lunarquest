@@ -778,6 +778,36 @@
                           <span class="ops-toggle-track"></span>
                         </span>
                       </label>
+                      <label class="ops-switch-row">
+                        <span class="ops-switch-copy">
+                          <strong>Passkey Authentication (WebAuthn)</strong>
+                          <small>Allow runners to bind and recover handles using biometric or hardware security keys.</small>
+                        </span>
+                        <span class="ops-toggle">
+                          <input type="checkbox" id="release-passkey-auth" role="switch" />
+                          <span class="ops-toggle-track"></span>
+                        </span>
+                      </label>
+                      <label class="ops-switch-row">
+                        <span class="ops-switch-copy">
+                          <strong>Steam OpenID 2.0 (Blind-Hashed)</strong>
+                          <small>Allow runners to link Steam profiles via zero-PII salted HMAC hashes.</small>
+                        </span>
+                        <span class="ops-toggle">
+                          <input type="checkbox" id="release-steam-auth" role="switch" />
+                          <span class="ops-toggle-track"></span>
+                        </span>
+                      </label>
+                      <label class="ops-switch-row">
+                        <span class="ops-switch-copy">
+                          <strong>Google Sign-In (Blind-Hashed)</strong>
+                          <small>Allow runners to link Google accounts via zero-PII salted subject hashes (openid scope only).</small>
+                        </span>
+                        <span class="ops-toggle">
+                          <input type="checkbox" id="release-google-auth" role="switch" />
+                          <span class="ops-toggle-track"></span>
+                        </span>
+                      </label>
                     </div>
 
                     <div class="ops-release-actions">

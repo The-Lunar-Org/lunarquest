@@ -1608,7 +1608,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
               />
             </div>
 
-            {/* Dynamic Valorant Live Reader & Stage Selector (when playing or spoofing Valorant) */}
+            {/* Dynamic Valorant Live Reader & Stage Selector (when playing or broadcasting Valorant) */}
             {(current.activityName?.toLowerCase().includes("valorant") || current.appId === "700136079562375258") && (
               <div className="mt-3.5 space-y-3 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5">
                 <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5">

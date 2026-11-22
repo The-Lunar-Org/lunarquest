@@ -28,6 +28,14 @@ const FOOTER_GROUPS = [
     ],
   },
   {
+    title: "Organization",
+    links: [
+      { label: "The Lunar Org", href: "https://github.com/The-Lunar-Org" },
+      { label: "GitHub Repository", href: "https://github.com/The-Lunar-Org/lunarquest" },
+      { label: "Support (Ko-fi)", href: RELEASE.support },
+    ],
+  },
+  {
     title: "Legal",
     links: [
       { label: "Legal center", href: LEGAL_URL },
@@ -101,7 +109,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenChangelog }) => (
       </div>
 
       <div className="lq-footer-bottom">
-        <span>© {new Date().getFullYear()} Project Lunar Contributors</span>
+        <span>© {new Date().getFullYear()} <a href="https://github.com/The-Lunar-Org" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--lq-text)] transition-colors">The Lunar Org</a></span>
         <span className="lq-footer-disclaimer">{NON_AFFILIATION_NOTICE}</span>
         <a href={`mailto:${LEGAL_CONTACT_EMAIL}`}>Legal contact</a>
       </div>

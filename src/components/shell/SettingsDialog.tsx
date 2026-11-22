@@ -26,14 +26,28 @@ import {
   Volume2,
   Trash2,
   AlertTriangle,
+  Key,
+  Fingerprint,
+  ExternalLink,
+  ShieldCheck,
 } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { listen } from "@tauri-apps/api/event";
 import { useAppVersion } from "../../lib/appVersion";
 import {
   isLeaderboardOptedIn,
   getMachineUsername,
   updateMachineUsername,
   checkUsernameAvailability,
+  getDeviceId,
+  LEADERBOARD_API_ORIGIN,
 } from "../../lib/telemetry";
+import {
+  fetchIdentityStatus,
+  unlinkIdentityProvider,
+  claimRecoveryHandoff,
+  type LinkedProvidersStatus,
+} from "../../lib/recoveryApi";
 import { toErrorMessage } from "../../lib/errors";
 import { LEGAL_CONTACT_EMAIL, NON_AFFILIATION_NOTICE } from "../../data/legalNotice";
 import { formatDuration } from "../../lib/games";
@@ -50,7 +64,7 @@ import { Input } from "../ui/Input";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Switch } from "../ui/Switch";
 
-export type SettingsSection = "appearance" | "general" | "privacy" | "advanced" | "about";
+export type SettingsSection = "appearance" | "general" | "privacy" | "identity" | "advanced" | "about";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -77,6 +91,7 @@ const SECTIONS: Array<{
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "general", label: "General", icon: SlidersHorizontal },
   { id: "privacy", label: "Privacy & Data", icon: Shield },
+  { id: "identity", label: "Identity & Recovery", icon: Key },
   { id: "advanced", label: "Advanced", icon: Globe },
   { id: "about", label: "About", icon: Info },
 ];
@@ -299,6 +314,110 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const [wipeStep, setWipeStep] = useState<0 | 1 | 2>(0);
   const [isWiping, setIsWiping] = useState(false);
   const [wipeStatus, setWipeStatus] = useState<string | null>(null);
+
+  // Identity & Recovery state
+  const [isVaultActive, setIsVaultActive] = useState<boolean>(true);
+  const [identityStatus, setIdentityStatus] = useState<LinkedProvidersStatus>({
+    passkey: false,
+    steam: false,
+    google: false,
+    count: 0,
+  });
+  const [identityLoading, setIdentityLoading] = useState<boolean>(false);
+  const [identityError, setIdentityError] = useState<string | null>(null);
+  const [confirmUnlink, setConfirmUnlink] = useState<"passkey" | "steam" | "google" | null>(null);
+  const [restoreModalOpen, setRestoreModalOpen] = useState<boolean>(false);
+  const [handoffInput, setHandoffInput] = useState<string>("");
+  const [claimStatus, setClaimStatus] = useState<{ loading: boolean; error?: string; success?: string }>({
+    loading: false,
+  });
+
+  const refreshIdentity = () => {
+    invoke<boolean>("is_vault_active")
+      .then((active) => setIsVaultActive(Boolean(active)))
+      .catch(() => setIsVaultActive(false));
+    fetchIdentityStatus().then(setIdentityStatus).catch(() => {});
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    refreshIdentity();
+
+    // Check if deep link opened the app with claim code
+    invoke<string | null>("get_pending_claim_code")
+      .then((code) => {
+        if (code) {
+          setHandoffInput(code);
+          setSection("identity");
+          setRestoreModalOpen(true);
+        }
+      })
+      .catch(() => {});
+
+    // Listen to real-time deep-link events
+    let unlisten: (() => void) | undefined;
+    listen<{ code: string }>("auth://claim", (event) => {
+      if (event.payload?.code) {
+        setHandoffInput(event.payload.code);
+        setSection("identity");
+        setRestoreModalOpen(true);
+      }
+    })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {});
+
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, [open]);
+
+  const handleUnlink = async (provider: "passkey" | "steam" | "google") => {
+    if (identityStatus.count <= 1 && confirmUnlink !== provider) {
+      setConfirmUnlink(provider);
+      return;
+    }
+    setIdentityLoading(true);
+    setIdentityError(null);
+    try {
+      const res = await unlinkIdentityProvider(provider);
+      if (!res.success) {
+        setIdentityError(res.error || "Failed to unlink provider.");
+      } else {
+        setConfirmUnlink(null);
+        refreshIdentity();
+      }
+    } catch (err: unknown) {
+      setIdentityError(err instanceof Error ? err.message : "Unlink failed.");
+    } finally {
+      setIdentityLoading(false);
+    }
+  };
+
+  const handleClaimHandoff = async () => {
+    const code = handoffInput.trim().toUpperCase();
+    if (!code) return;
+    setClaimStatus({ loading: true });
+    try {
+      const res = await claimRecoveryHandoff(code);
+      if (!res.success) {
+        setClaimStatus({ loading: false, error: res.error || "Handoff claim failed." });
+      } else {
+        setClaimStatus({
+          loading: false,
+          success: `Handle "${res.handle || "Restored"}" successfully bound to this installation!`,
+        });
+        if (res.handle) {
+          setMachineUsernameState(res.handle);
+        }
+        refreshIdentity();
+        onRefreshUserState().catch(() => {});
+      }
+    } catch (err: unknown) {
+      setClaimStatus({ loading: false, error: err instanceof Error ? err.message : "Claim failed." });
+    }
+  };
 
   useEffect(() => {
     if (!open || section !== "privacy") return;
@@ -1034,6 +1153,283 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
             </div>
           )}
 
+          {section === "identity" && (
+            <div className="space-y-6">
+              <header className="flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Identity &amp; Recovery</h3>
+                  <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
+                    Unified zero-PII identity recovery. Bind external providers to retain and restore your handle and leaderboard ranking across installations.
+                  </p>
+                </div>
+                <div className="shrink-0">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider tabular-nums ${
+                      isVaultActive
+                        ? "border-white/20 bg-white/10 text-white"
+                        : "border-white/10 bg-white/5 text-[var(--text-tertiary)]"
+                    }`}
+                  >
+                    <ShieldCheck className="h-3 w-3" />
+                    {isVaultActive ? "OS VAULT PROTECTED" : "LOCAL KEY FILE"}
+                  </span>
+                </div>
+              </header>
+
+              {identityError && (
+                <div className="rounded border border-red-500/30 bg-red-500/10 p-3 text-[11px] text-red-300">
+                  {identityError}
+                </div>
+              )}
+
+              {confirmUnlink && (
+                <div className="rounded border border-white/20 bg-[var(--surface-sunken)] p-3.5 space-y-2">
+                  <div className="text-[11px] font-semibold text-white">
+                    Unlink Last Recovery Method?
+                  </div>
+                  <p className="text-[10.5px] leading-relaxed text-[var(--text-secondary)]">
+                    Unlinking your only recovery provider means your handle and leaderboard rank cannot be recovered if this local installation is lost or reinstalled.
+                  </p>
+                  <div className="flex gap-2 pt-1">
+                    <Button
+                      compact
+                      variant="danger"
+                      disabled={identityLoading}
+                      onClick={() => handleUnlink(confirmUnlink)}
+                    >
+                      Confirm Unlink
+                    </Button>
+                    <Button
+                      compact
+                      variant="ghost"
+                      onClick={() => setConfirmUnlink(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2.5">
+                {/* 1. Passkey */}
+                <div className="flex items-center justify-between rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5">
+                  <div className="flex items-start gap-3">
+                    <Fingerprint className="mt-0.5 h-4 w-4 shrink-0 text-white" />
+                    <div>
+                      <div className="text-[11px] font-medium text-[var(--text-primary)]">
+                        Passkey (Biometric / Hardware Key)
+                      </div>
+                      <p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">
+                        FIDO2 WebAuthn cryptographic key bound to this device identity.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded border tabular-nums ${
+                        identityStatus.passkey
+                          ? "border-white/25 bg-white/10 text-white"
+                          : "border-white/10 bg-white/5 text-[var(--text-tertiary)]"
+                      }`}
+                    >
+                      {identityStatus.passkey ? "LINKED" : "NOT LINKED"}
+                    </span>
+                    {identityStatus.passkey ? (
+                      <Button
+                        compact
+                        variant="ghost"
+                        disabled={identityLoading}
+                        onClick={() => handleUnlink("passkey")}
+                      >
+                        Unlink
+                      </Button>
+                    ) : (
+                      <Button
+                        compact
+                        disabled={identityLoading}
+                        onClick={() => {
+                          const url = `${LEADERBOARD_API_ORIGIN}/recover.html?mode=link&deviceId=${encodeURIComponent(getDeviceId())}`;
+                          openUrl(url).catch(() => {});
+                        }}
+                      >
+                        Link
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {/* 2. Steam */}
+                <div className="flex items-center justify-between rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5">
+                  <div className="flex items-start gap-3">
+                    <Key className="mt-0.5 h-4 w-4 shrink-0 text-white" />
+                    <div>
+                      <div className="text-[11px] font-medium text-[var(--text-primary)]">
+                        Steam Identity (Blind-Hashed)
+                      </div>
+                      <p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">
+                        Zero-PII Steam OpenID 2.0 with HMAC pepper hashing. Never stores raw SteamID64.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded border tabular-nums ${
+                        identityStatus.steam
+                          ? "border-white/25 bg-white/10 text-white"
+                          : "border-white/10 bg-white/5 text-[var(--text-tertiary)]"
+                      }`}
+                    >
+                      {identityStatus.steam ? "LINKED" : "NOT LINKED"}
+                    </span>
+                    {identityStatus.steam ? (
+                      <Button
+                        compact
+                        variant="ghost"
+                        disabled={identityLoading}
+                        onClick={() => handleUnlink("steam")}
+                      >
+                        Unlink
+                      </Button>
+                    ) : (
+                      <Button
+                        compact
+                        disabled={identityLoading}
+                        onClick={() => {
+                          const url = `${LEADERBOARD_API_ORIGIN}/api/auth/steam/start?mode=link&deviceHash=${encodeURIComponent(getDeviceId())}`;
+                          openUrl(url).catch(() => {});
+                        }}
+                      >
+                        Link
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {/* 3. Google */}
+                <div className="flex items-center justify-between rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5">
+                  <div className="flex items-start gap-3">
+                    <Shield className="mt-0.5 h-4 w-4 shrink-0 text-white" />
+                    <div>
+                      <div className="text-[11px] font-medium text-[var(--text-primary)]">
+                        Google Identity (Blind-Hashed)
+                      </div>
+                      <p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">
+                        Minimal openid scope ONLY. Instant token revocation and HMAC-SHA256 subject hashing.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded border tabular-nums ${
+                        identityStatus.google
+                          ? "border-white/25 bg-white/10 text-white"
+                          : "border-white/10 bg-white/5 text-[var(--text-tertiary)]"
+                      }`}
+                    >
+                      {identityStatus.google ? "LINKED" : "NOT LINKED"}
+                    </span>
+                    {identityStatus.google ? (
+                      <Button
+                        compact
+                        variant="ghost"
+                        disabled={identityLoading}
+                        onClick={() => handleUnlink("google")}
+                      >
+                        Unlink
+                      </Button>
+                    ) : (
+                      <Button
+                        compact
+                        disabled={identityLoading}
+                        onClick={() => {
+                          const url = `${LEADERBOARD_API_ORIGIN}/api/auth/google/start?mode=link&deviceHash=${encodeURIComponent(getDeviceId())}`;
+                          openUrl(url).catch(() => {});
+                        }}
+                      >
+                        Link
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Restore Existing Handle Section */}
+              <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="text-[11px] font-medium text-[var(--text-primary)]">
+                    Restore Existing Handle
+                  </div>
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-[var(--text-tertiary)]">
+                    Re-bind Installation
+                  </span>
+                </div>
+                <p className="text-[10px] leading-relaxed text-[var(--text-secondary)]">
+                  On fresh installs, authenticate via our web portal with your linked provider to generate an 8-character handoff code, or let deep-linking auto-restore your profile.
+                </p>
+
+                <div className="flex flex-col gap-2.5 sm:flex-row">
+                  <Button
+                    compact
+                    icon={<ExternalLink className="h-3 w-3" />}
+                    onClick={() => {
+                      openUrl(`${LEADERBOARD_API_ORIGIN}/recover.html`).catch(() => {});
+                    }}
+                  >
+                    Open Recovery Portal
+                  </Button>
+                  <Button
+                    compact
+                    variant="secondary"
+                    onClick={() => setRestoreModalOpen(true)}
+                  >
+                    Enter Handoff Code
+                  </Button>
+                </div>
+              </div>
+
+              {/* Restore Modal Dialog */}
+              {restoreModalOpen && (
+                <div className="rounded-[var(--control-radius)] border border-white/20 bg-[#0C0D10] p-4 space-y-3">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                    <span className="text-[12px] font-semibold text-white">Enter One-Time Handoff Code</span>
+                    <button
+                      type="button"
+                      className="text-[11px] text-[var(--text-tertiary)] hover:text-white"
+                      onClick={() => setRestoreModalOpen(false)}
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <p className="text-[10.5px] text-[var(--text-secondary)]">
+                    Paste the 8-character code displayed on the recovery portal (valid for 5 minutes).
+                  </p>
+                  <div className="flex gap-2">
+                    <Input
+                      value={handoffInput}
+                      onChange={(e) => setHandoffInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8))}
+                      maxLength={8}
+                      placeholder="e.g. 7K9X2M4P"
+                      className="font-mono text-[12px] tracking-wider uppercase text-center"
+                    />
+                    <Button
+                      compact
+                      disabled={claimStatus.loading || handoffInput.trim().length < 6}
+                      onClick={handleClaimHandoff}
+                    >
+                      {claimStatus.loading ? "Claiming…" : "Claim Handle"}
+                    </Button>
+                  </div>
+                  {claimStatus.error && (
+                    <p className="text-[10px] text-red-400">{claimStatus.error}</p>
+                  )}
+                  {claimStatus.success && (
+                    <p className="text-[10px] text-green-400">{claimStatus.success}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {section === "advanced" && (
             <div className="space-y-6">
               <header>
@@ -1264,7 +1660,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               <header>
                 <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">About LunarQuest</h3>
                 <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
-                  Independent desktop companion for local Discord quest orchestration.
+                  Independent desktop companion for local Discord quest orchestration. Developed and published by{" "}
+                  <a href="https://github.com/The-Lunar-Org" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-[var(--text-primary)]">
+                    The Lunar Org
+                  </a>.
                 </p>
               </header>
 
@@ -1301,7 +1700,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 {NON_AFFILIATION_NOTICE}
               </p>
               <p className="text-[10px] leading-5 text-[var(--text-tertiary)]">
-                Legal contact: <a className="underline underline-offset-2" href={`mailto:${LEGAL_CONTACT_EMAIL}`}>{LEGAL_CONTACT_EMAIL}</a>
+                Organization: <a className="underline underline-offset-2" href="https://github.com/The-Lunar-Org" target="_blank" rel="noopener noreferrer">The Lunar Org (GitHub)</a> · Legal contact: <a className="underline underline-offset-2" href={`mailto:${LEGAL_CONTACT_EMAIL}`}>{LEGAL_CONTACT_EMAIL}</a>
               </p>
             </div>
           )}

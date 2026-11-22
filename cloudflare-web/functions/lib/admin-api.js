@@ -500,6 +500,15 @@ export async function handleAdminApi(ctx) {
       if (typeof policy.requireSignatures === "boolean") {
         await setPolicy("require_signatures", policy.requireSignatures ? "1" : "0");
       }
+      if (typeof policy.passkeyAuthEnabled === "boolean") {
+        await setPolicy("passkey_auth_enabled", policy.passkeyAuthEnabled ? "1" : "0");
+      }
+      if (typeof policy.steamAuthEnabled === "boolean") {
+        await setPolicy("steam_auth_enabled", policy.steamAuthEnabled ? "1" : "0");
+      }
+      if (typeof policy.googleAuthEnabled === "boolean") {
+        await setPolicy("google_auth_enabled", policy.googleAuthEnabled ? "1" : "0");
+      }
       if (/^\d+\.\d+\.\d+$/.test(String(policy.signatureRequiredVersion || ""))) {
         await setPolicy("signature_required_version", String(policy.signatureRequiredVersion));
       }
@@ -640,9 +649,18 @@ export async function handleAdminApi(ctx) {
         clusterSize = Math.max(1, Number(clusterRow?.c || 1));
       } catch {}
     }
+    let linkedProviders = [];
+    try {
+      const linkRows = await db
+        .prepare("SELECT provider FROM identity_links WHERE device_hash = ?")
+        .bind(member.device_hash)
+        .all();
+      linkedProviders = (linkRows.results || []).map((r) => r.provider.toUpperCase());
+    } catch {}
     return jsonResponse(
       {
         success: true,
+        linkedProviders,
         member: memberRow({
           ...member,
           risk_score: telemetry?.risk_score || 0,

@@ -7,7 +7,7 @@
 
 ### 1. OUR COMMITMENT
 
-Project Lunar respects the copyright, trademark, and related rights of game developers, publishers, platform operators, artists, and authors. LunarQuest is an independent local Rich Presence controller and activity testing utility. It is not produced, endorsed, sponsored, or approved by Discord Inc., Valve Corporation, Riot Games, Sony Interactive Entertainment, Rockstar Games, or any listed game publisher.
+The Lunar Org (https://github.com/The-Lunar-Org) respects the copyright, trademark, and related rights of game developers, publishers, platform operators, artists, and authors. LunarQuest is an independent local Rich Presence controller and activity testing utility. It is not produced, endorsed, sponsored, or approved by Discord Inc., Valve Corporation, Riot Games, Sony Interactive Entertainment, Rockstar Games, or any listed game publisher.
 
 **LunarQuest is an independent, unofficial utility and is not affiliated with, endorsed by, sponsored by, or connected to Discord Inc., Valve Corporation, Riot Games, Sony Interactive Entertainment, Rockstar Games, or any listed game publisher. All trademarks, service marks, and game titles belong to their respective owners.**
 
@@ -81,4 +81,4 @@ Knowingly submitting a materially false or misleading notice may expose the send
 
 ---
 
-*Project Lunar / independent software. Legal contact: `contact.theraj01@gmail.com`.*
+*The Lunar Org (https://github.com/The-Lunar-Org) / independent software. Legal contact: `contact.theraj01@gmail.com`.*

@@ -2,15 +2,15 @@
 
 **Last Revised: November 21, 2026**
 
-LunarQuest is proprietary software. It bundles the third-party components below and
+LunarQuest is proprietary software owned and published by The Lunar Org (https://github.com/The-Lunar-Org). It bundles the third-party components below and
 distributes them under their respective licences. This page is generated from the
 actual lockfiles by `scripts/audit-licenses.mjs`.
 
 ## Audit result
 
 - **Zero GPL, AGPL, LGPL, or SSPL contamination.**
-- Rust / Tauri dependencies: **649**.
-- JavaScript / npm dependencies: **101**.
+- Rust / Tauri dependencies: **659**.
+- JavaScript / npm dependencies: **102**.
 - Optional copyleft offers where we select a permissive option: **2**.
 
 ### Optional copyleft offers (permissive option selected)
@@ -130,6 +130,7 @@ actual lockfiles by `scripts/audit-licenses.mjs`.
 - `tauri-codegen@2.7.5 (cargo)`
 - `tauri-macros@2.7.5 (cargo)`
 - `tauri-plugin@2.7.3 (cargo)`
+- `tauri-plugin-deep-link@2.6.3 (cargo)`
 - `tauri-plugin-opener@2.7.3 (cargo)`
 - `tauri-plugin-process@2.4.0 (cargo)`
 - `tauri-plugin-updater@2.14.1 (cargo)`
@@ -207,6 +208,10 @@ actual lockfiles by `scripts/audit-licenses.mjs`.
 ### CC-BY-4.0
 
 - `caniuse-lite@1.0.30001826 (npm)`
+
+### CC0-1.0
+
+- `tiny-keccak@2.0.2 (cargo)`
 
 ### CC0-1.0 OR MIT-0 OR Apache-2.0
 
@@ -294,6 +299,7 @@ actual lockfiles by `scripts/audit-licenses.mjs`.
 - `clsx@2.1.1 (npm)`
 - `combine@4.6.9 (cargo)`
 - `convert-source-map@2.0.0 (npm)`
+- `crunchy@0.2.4 (cargo)`
 - `csstype@3.2.3 (npm)`
 - `darling@0.24.1 (cargo)`
 - `darling_core@0.24.1 (cargo)`
@@ -355,6 +361,7 @@ actual lockfiles by `scripts/audit-licenses.mjs`.
 - `jsesc@3.1.0 (npm)`
 - `json5@2.2.3 (npm)`
 - `libredox@0.1.25 (cargo)`
+- `liquid-glass-react@1.1.1 (npm)`
 - `magic-string@1.4.5 (npm)`
 - `marked@18.2.0 (npm)`
 - `memoffset@0.9.1 (cargo)`
@@ -376,6 +383,7 @@ actual lockfiles by `scripts/audit-licenses.mjs`.
 - `open@5.4.5 (cargo)`
 - `openssl-sys@0.9.118 (cargo)`
 - `orbclient@0.3.55 (cargo)`
+- `ordered-multimap@0.7.3 (cargo)`
 - `pango@0.18.3 (cargo)`
 - `pango-sys@0.18.0 (cargo)`
 - `phf@0.13.1 (cargo)`
@@ -402,6 +410,7 @@ actual lockfiles by `scripts/audit-licenses.mjs`.
 - `redox_syscall@0.9.5 (cargo)`
 - `redox_users@0.5.3 (cargo)`
 - `rollup@4.68.3 (npm)`
+- `rust-ini@0.21.3 (cargo)`
 - `schannel@0.1.30 (cargo)`
 - `scheduler@0.28.0 (npm)`
 - `schemars@0.8.22 (cargo)`
@@ -502,6 +511,8 @@ actual lockfiles by `scripts/audit-licenses.mjs`.
 - `cfg-expr@0.15.8 (cargo)`
 - `cfg-if@1.0.5 (cargo)`
 - `chrono@0.4.45 (cargo)`
+- `const-random@0.1.18 (cargo)`
+- `const-random-macro@0.1.16 (cargo)`
 - `cookie@0.18.2 (cargo)`
 - `core-foundation@0.10.1 (cargo)`
 - `core-foundation@0.9.4 (cargo)`
@@ -525,6 +536,7 @@ actual lockfiles by `scripts/audit-licenses.mjs`.
 - `dirs@7.0.0 (cargo)`
 - `dirs-sys@0.5.0 (cargo)`
 - `displaydoc@0.2.7 (cargo)`
+- `dlv-list@0.5.2 (cargo)`
 - `dtoa@1.0.11 (cargo)`
 - `dyn-clone@1.0.20 (cargo)`
 - `either@1.19.0 (cargo)`
@@ -551,6 +563,7 @@ actual lockfiles by `scripts/audit-licenses.mjs`.
 - `getrandom@0.4.3 (cargo)`
 - `glob@0.3.4 (cargo)`
 - `hashbrown@0.12.3 (cargo)`
+- `hashbrown@0.14.5 (cargo)`
 - `hashbrown@0.17.1 (cargo)`
 - `heck@0.4.1 (cargo)`
 - `heck@0.5.0 (cargo)`
@@ -575,6 +588,7 @@ actual lockfiles by `scripts/audit-licenses.mjs`.
 - `js-sys@0.3.107 (cargo)`
 - `jsonptr@0.7.1 (cargo)`
 - `keyboard-types@0.8.3 (cargo)`
+- `keyring@3.6.3 (cargo)`
 - `libc@0.2.191 (cargo)`
 - `lock_api@0.4.14 (cargo)`
 - `log@0.4.35 (cargo)`

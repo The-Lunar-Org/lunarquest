@@ -619,6 +619,17 @@
         el("span", { textContent: "Total Quests / Orbs Earned" }),
         el("strong", { className: "ops-mono", textContent: `${Number(m.totalQuests || 0).toLocaleString()} Quests · ${Number(m.totalOrbs || 0).toLocaleString()} Orbs` }),
       ]));
+      const linked = Array.isArray(data.linkedProviders) && data.linkedProviders.length > 0
+        ? data.linkedProviders
+        : [];
+      detailEl.appendChild(el("div", { className: "ops-detail-row" }, [
+        el("span", { textContent: "Linked Identity Badges" }),
+        el("div", { style: "display: flex; gap: 6px; flex-wrap: wrap;" },
+          linked.length > 0
+            ? linked.map((p) => el("span", { className: "ops-status-badge ops-status-badge--success", textContent: p }))
+            : [el("span", { className: "ops-status-badge ops-status-badge--muted", textContent: "None" })]
+        ),
+      ]));
 
       // Wire drawer actions
       state.activeMember = m;
@@ -1242,6 +1253,9 @@
       const minVerInput = document.getElementById("release-min-version");
       const channelSelect = document.getElementById("release-channel");
       const sigsToggle = document.getElementById("release-require-sigs");
+      const passkeyToggle = document.getElementById("release-passkey-auth");
+      const steamToggle = document.getElementById("release-steam-auth");
+      const googleToggle = document.getElementById("release-google-auth");
 
       if (appVerInput) appVerInput.value = data.appVersion || "1.8.6";
       if (instVerInput) instVerInput.value = data.installerVersion || "1.8.6";
@@ -1250,6 +1264,9 @@
       const policy = data.releaseConfig || {};
       if (minVerInput) minVerInput.value = policy.minSupportedVersion || "1.8.0";
       if (sigsToggle) sigsToggle.checked = Boolean(policy.requireSignatures);
+      if (passkeyToggle) passkeyToggle.checked = policy.passkeyAuthEnabled !== false;
+      if (steamToggle) steamToggle.checked = policy.steamAuthEnabled !== false;
+      if (googleToggle) googleToggle.checked = policy.googleAuthEnabled !== false;
 
       // Compliance manifest
       const blockedAppIds = document.getElementById("compliance-blocked");
@@ -1915,6 +1932,9 @@
         const minSupportedVersion = document.getElementById("release-min-version")?.value.trim() || "";
         const channel = document.getElementById("release-channel")?.value || "stable";
         const requireSignatures = Boolean(document.getElementById("release-require-sigs")?.checked);
+        const passkeyAuthEnabled = Boolean(document.getElementById("release-passkey-auth")?.checked);
+        const steamAuthEnabled = Boolean(document.getElementById("release-steam-auth")?.checked);
+        const googleAuthEnabled = Boolean(document.getElementById("release-google-auth")?.checked);
 
         if (releaseStatus) releaseStatus.textContent = "Updating release policy...";
 
@@ -1928,6 +1948,9 @@
               releaseConfig: {
                 minSupportedVersion,
                 requireSignatures,
+                passkeyAuthEnabled,
+                steamAuthEnabled,
+                googleAuthEnabled,
               },
             },
           });

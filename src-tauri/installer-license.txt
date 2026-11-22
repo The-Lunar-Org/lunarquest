@@ -20,7 +20,7 @@ Applicable Version: LunarQuest v1.8.5 and later
 
 IMPORTANT NOTICE TO ALL USERS: BINDING LEGAL AGREEMENT
 ------------------------------------------------------
-PLEASE CAREFULLY REVIEW THIS END-USER LICENSE AGREEMENT ("EULA" OR "AGREEMENT") BEFORE DOWNLOADING, INSTALLING, COPYING, RUNNING, OR USING THE LUNARQUEST APPLICATION, ITS DESKTOP BINARIES, PLATFORM RUNNERS, SYSTEM TRAY BACKGROUND DAEMON, LARP STUDIO MODULES, THE LUNARQUEST VIDEO SHIELD BROWSER EXTENSION, ACCOMPANYING DOCUMENTATION, AND ASSOCIATED SOFTWARE ARTIFACTS (COLLECTIVELY, THE "SOFTWARE"), DEVELOPED BY PROJECT LUNAR ("LICENSOR", "WE", "US", OR "PROJECT LUNAR").
+PLEASE CAREFULLY REVIEW THIS END-USER LICENSE AGREEMENT ("EULA" OR "AGREEMENT") BEFORE DOWNLOADING, INSTALLING, COPYING, RUNNING, OR USING THE LUNARQUEST APPLICATION, ITS DESKTOP BINARIES, PLATFORM RUNNERS, SYSTEM TRAY BACKGROUND DAEMON, LARP STUDIO MODULES, THE LUNARQUEST VIDEO SHIELD BROWSER EXTENSION, ACCOMPANYING DOCUMENTATION, AND ASSOCIATED SOFTWARE ARTIFACTS (COLLECTIVELY, THE "SOFTWARE"), DEVELOPED AND OWNED BY THE LUNAR ORG ("LICENSOR", "THE LUNAR ORG", "PROJECT LUNAR", "WE", "US", HTTPS://GITHUB.COM/THE-LUNAR-ORG).
 
 BY CLICKING "I AGREE", DOWNLOADING, INSTALLING, EXECUTING, OR OTHERWISE USING THE SOFTWARE, YOU ("USER", "LICENSEE", OR "YOU") CONFIRM THAT YOU HAVE READ, UNDERSTOOD, AND AGREE TO BE UNCONDITIONALLY BOUND BY ALL PROVISIONS OF THIS EULA.
 
@@ -40,7 +40,7 @@ IF YOU DO NOT AGREE TO EACH AND EVERY TERM OF THIS EULA, YOU HAVE NO RIGHT TO AC
 
 2. INTELLECTUAL PROPERTY & BRANDING DISCLOSURE
 ----------------------------------------------
-2.1 Licensor Intellectual Property: The Software, including its proprietary codebase, architecture, visual interfaces, icons, geometric brand emblems ("LunarQuest", "Project Lunar"), and documentation, is the exclusive intellectual property of Project Lunar and its contributors, protected by copyright, trademark, and trade secret laws.
+2.1 Licensor Intellectual Property: The Software, including its proprietary codebase, architecture, visual interfaces, icons, geometric brand emblems ("LunarQuest", "The Lunar Org", "Project Lunar"), and documentation, is the exclusive intellectual property of The Lunar Org (https://github.com/The-Lunar-Org) and its contributors, protected by copyright, trademark, and trade secret laws.
 
 2.2 Third-Party Trademarks & Non-Affiliation:
 - All third-party game names, corporate trade names, trademarks, service marks, logos, console identifiers, and digital storefront identifiers (including but not limited to "Discord", "PlayStation", "Xbox", "Riot Games", "VALORANT", "Valve", "Counter-Strike", "Take-Two", "Rockstar Games", "Steam", "Epic Games", "HoYoverse", "EA", "Blizzard") referenced in the Software, LARP presets, or documentation are the exclusive property of their respective owners.
@@ -172,7 +172,7 @@ Applicable Version: LunarQuest v1.8.5 and later
 
 IMPORTANT NOTICE: BINDING LEGAL AGREEMENT
 -----------------------------------------
-PLEASE READ THIS TERMS OF SERVICE AGREEMENT ("AGREEMENT" OR "TERMS") CAREFULLY PRIOR TO DOWNLOADING, INSTALLING, EXECUTING, ACCESSING, OR OTHERWISE UTILIZING THE LUNARQUEST DESKTOP APPLICATION, ITS ANCILLARY RUNNER UTILITIES, SYSTEM TRAY BACKGROUND DAEMON, LARP STUDIO MODULES, THE LUNARQUEST VIDEO SHIELD BROWSER EXTENSION, DOCUMENTATION, AND ASSOCIATED SOFTWARE ASSETS (COLLECTIVELY, "LUNARQUEST", THE "APPLICATION", OR THE "SOFTWARE"), DEVELOPED BY PROJECT LUNAR ("PROJECT LUNAR", "WE", "US", OR "LICENSOR").
+PLEASE READ THIS TERMS OF SERVICE AGREEMENT ("AGREEMENT" OR "TERMS") CAREFULLY PRIOR TO DOWNLOADING, INSTALLING, EXECUTING, ACCESSING, OR OTHERWISE UTILIZING THE LUNARQUEST DESKTOP APPLICATION, ITS ANCILLARY RUNNER UTILITIES, SYSTEM TRAY BACKGROUND DAEMON, LARP STUDIO MODULES, THE LUNARQUEST VIDEO SHIELD BROWSER EXTENSION, DOCUMENTATION, AND ASSOCIATED SOFTWARE ASSETS (COLLECTIVELY, "LUNARQUEST", THE "APPLICATION", OR THE "SOFTWARE"), DEVELOPED AND PUBLISHED BY THE LUNAR ORG ("THE LUNAR ORG", "PROJECT LUNAR", "WE", "US", OR "LICENSOR", HTTPS://GITHUB.COM/THE-LUNAR-ORG).
 
 BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTING OR UTILIZING THE SOFTWARE, YOU ("USER", "LICENSEE", OR "YOU") UNCONDITIONALLY AND IRREVOCABLY ACKNOWLEDGE THAT YOU HAVE READ, UNDERSTOOD, AND COVENANT TO BE LEGALLY BOUND BY ALL TERMS, CONDITIONS, OBLIGATIONS, AND STIPULATIONS CONTAINED HEREIN.
 
@@ -194,7 +194,7 @@ IF YOU DO NOT CONSENT TO BE BOUND BY THIS AGREEMENT IN ITS ENTIRETY, YOU MUST IM
 ---------------------------------------------------
 2.1 Limited License Grant: Subject to User's strict and continuous compliance with the terms and covenants of this Agreement, the End-User License Agreement (EULA.md), and the Proprietary Software License (LICENSE), Licensor hereby grants to User a personal, revocable, non-exclusive, non-transferable, non-sublicensable, royalty-free, limited license to download, install, execute, and utilize the executable binaries of LunarQuest solely on computer hardware owned or legitimately controlled by User.
 
-2.2 Reservation of Rights: All rights, title, copyright, ownership, and interest in and to the original code, architectural patterns, visual brand identifiers ("LunarQuest", "Project Lunar"), and user interface styling not expressly granted herein remain exclusively with Project Lunar.
+2.2 Reservation of Rights: All rights, title, copyright, ownership, and interest in and to the original code, architectural patterns, visual brand identifiers ("LunarQuest", "The Lunar Org", "Project Lunar"), and user interface styling not expressly granted herein remain exclusively with The Lunar Org (https://github.com/The-Lunar-Org).
 
 2.3 Third-Party Trademarks & Nominative Fair Use:
 - All third-party game names, trademarks, service marks, publisher names, console marks, and corporate identifiers referenced in the Software, LARP presets, or documentation are the exclusive property of their respective owners.
@@ -241,7 +241,7 @@ IF YOU DO NOT CONSENT TO BE BOUND BY THIS AGREEMENT IN ITS ENTIRETY, YOU MUST IM
 - (c) Variations in third-party API specifications, schema alterations, or deprecation of local inter-process communication protocols;
 - (d) Discrepancies between simulated LARP presence and actual server-side account MMR or match history.
 
-NO GUARANTEE OF ACCOUNT STANDING. Project Lunar does not guarantee that any third-party account will remain in good standing, will not be audited, flagged, rate-limited, suspended, restricted, or terminated, or will retain any reward, badge, virtual item, or promotional benefit. PROJECT LUNAR, ITS FOUNDERS, MAINTAINERS, CONTRIBUTORS, AND AFFILIATES SHALL INCUR NO LIABILITY WHATSOEVER FOR ANY CONSEQUENCE, DISCIPLINARY SANCTION, BAN, LOSS OF REWARDS, OR INCONVENIENCE SUFFERED BY USER IN RELATION TO ANY THIRD-PARTY PLATFORM ACCOUNT OR SERVICE.
+NO GUARANTEE OF ACCOUNT STANDING. Neither The Lunar Org nor Project Lunar guarantees that any third-party account will remain in good standing, will not be audited, flagged, rate-limited, suspended, restricted, or terminated, or will retain any reward, badge, virtual item, or promotional benefit. THE LUNAR ORG, PROJECT LUNAR, ITS FOUNDERS, MAINTAINERS, CONTRIBUTORS, AND AFFILIATES SHALL INCUR NO LIABILITY WHATSOEVER FOR ANY CONSEQUENCE, DISCIPLINARY SANCTION, BAN, LOSS OF REWARDS, OR INCONVENIENCE SUFFERED BY USER IN RELATION TO ANY THIRD-PARTY PLATFORM ACCOUNT OR SERVICE.
 
 ------------------------------------------------------------------------
 
@@ -354,7 +354,7 @@ Applicable Version: LunarQuest v1.8.5 and later
 
 PREAMBLE: ZERO-SURVEILLANCE ARCHITECTURAL COMMITMENT
 ----------------------------------------------------
-Project Lunar and its contributors ("Project Lunar", "we", "us", or "our") hold the fundamental privacy rights and digital autonomy of software users in the highest regard. LunarQuest ("LunarQuest", the "Application", or the "Software") is fundamentally conceived, engineered, and maintained pursuant to an uncompromising Privacy-by-Design and Local-Execution-First paradigm.
+The Lunar Org and its contributors ("The Lunar Org", "Project Lunar", "we", "us", or "our", https://github.com/The-Lunar-Org) hold the fundamental privacy rights and digital autonomy of software users in the highest regard. LunarQuest ("LunarQuest", the "Application", or the "Software") is fundamentally conceived, engineered, and maintained pursuant to an uncompromising Privacy-by-Design and Local-Execution-First paradigm.
 
 This Privacy Policy ("Policy") provides exhaustive legal disclosure detailing how information is handled, processed, safeguarded, and isolated during the operation of LunarQuest across host operating systems including Apple macOS, Microsoft Windows, and GNU/Linux, together with the bundled LunarQuest Video Shield browser extension.
 
@@ -589,7 +589,7 @@ Applicable Version: LunarQuest v1.8.5 and later
 
 1. ABSOLUTE NON-AFFILIATION NOTICE (DISCORD & GAME PUBLISHERS)
 --------------------------------------------------------------
-LunarQuest (developed under Project Lunar) is an independent, community-developed desktop utility, presence companion, and simulation studio.
+LunarQuest (developed and owned by The Lunar Org, https://github.com/The-Lunar-Org) is an independent, community-developed desktop utility, presence companion, and simulation studio.
 
 LunarQuest is an independent, unofficial utility and is not affiliated with, endorsed by, sponsored by, or connected to Discord Inc., Valve Corporation, Riot Games, Sony Interactive Entertainment, Rockstar Games, or any listed game publisher. All trademarks, service marks, and game titles belong to their respective owners.
 

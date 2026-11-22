@@ -256,6 +256,9 @@ export async function readReleaseConfig(db) {
     sessionMinSeconds: 840,
     sessionMaxSeconds: 21600,
     subnetDeviceBurst: 12,
+    passkeyAuthEnabled: true,
+    steamAuthEnabled: true,
+    googleAuthEnabled: true,
   };
   if (!db) return defaults;
   try {
@@ -268,6 +271,9 @@ export async function readReleaseConfig(db) {
       sessionMinSeconds: Number(map.session_min_seconds) || defaults.sessionMinSeconds,
       sessionMaxSeconds: Number(map.session_max_seconds) || defaults.sessionMaxSeconds,
       subnetDeviceBurst: Number(map.subnet_device_burst) || defaults.subnetDeviceBurst,
+      passkeyAuthEnabled: map.passkey_auth_enabled !== "0",
+      steamAuthEnabled: map.steam_auth_enabled !== "0",
+      googleAuthEnabled: map.google_auth_enabled !== "0",
     };
   } catch {
     return defaults;
@@ -342,7 +348,7 @@ function corsHeaders(origin) {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers":
-      "Content-Type, X-CSRF-Token, X-Admin-CSRF, X-LQ-Pubkey, X-LQ-Timestamp, X-LQ-Nonce, X-LQ-Signature, X-LQ-Session",
+      "Content-Type, X-CSRF-Token, X-Admin-CSRF, X-LQ-Pubkey, X-LQ-Timestamp, X-LQ-Nonce, X-LQ-Signature, X-LQ-Session, X-LQ-Handoff",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
