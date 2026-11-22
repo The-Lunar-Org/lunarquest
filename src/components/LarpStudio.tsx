@@ -28,8 +28,7 @@ import type {
   LarpPlatform,
   LarpProfile,
 } from "../types";
-import { ArenaIcon, ConsoleIcon, HandheldIcon } from "./brand/ConsoleIcons";
-import { isAppBlocked, isFeatureDisabled, useCompliance } from "../lib/compliance";
+import { PlayStationIcon, ValorantIcon, XboxIcon } from "./brand/ConsoleIcons";
 import { Button } from "./ui/Button";
 import { Dialog, DialogActions } from "./ui/Dialog";
 import { Popover } from "./ui/Popover";
@@ -47,38 +46,37 @@ export interface LarpStudioProps {
   activeQuests?: GameEntry[];
 }
 
-// Preset status badges. Artwork is intentionally omitted: every visual inside the app is an
-// original monochrome glyph, never third-party game art or a publisher mark.
+// Preset status badges (hosted CDN URLs, rendered inside Discord's image proxy).
 export const PRESET_BADGES = {
   VALORANT: {
-    label: "ARENA",
-    url: "",
-    text: "Top tier",
+    label: "VALORANT",
+    url: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png",
+    text: "Radiant",
   },
   LIVE: {
     label: "LIVE",
-    url: "",
+    url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=150&q=80",
     text: "LIVE",
   },
   RANKED: {
     label: "RANKED",
-    url: "",
-    text: "Ranked #1",
+    url: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png",
+    text: "Radiant #1",
   },
   DEV: {
     label: "DEV",
-    url: "",
+    url: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=150&q=80",
     text: "DEV BUILD",
   },
 };
 
-// Console platform definitions. Corner badges are omitted so no third-party logo is fetched.
+// Console platform definitions and hosted corner badges.
 export const CONSOLE_PLATFORMS: Record<
   LarpPlatform,
   {
     label: string;
     shortLabel: string;
-    /** Neutral header label shown in Discord's "Playing on …" presence header. */
+    /** Brand family shown in Discord's "Playing on …" presence header. */
     presenceLabel: string;
     badgeUrl?: string;
     badgeText?: string;
@@ -94,33 +92,36 @@ export const CONSOLE_PLATFORMS: Record<
     icon: Monitor,
   },
   ps5: {
-    label: "Console 5",
-    shortLabel: "C5",
-    presenceLabel: "Console",
-    badgeText: "Console 5",
+    label: "PlayStation 5",
+    shortLabel: "PS5",
+    presenceLabel: "PlayStation",
+    badgeUrl: "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/playstation.png",
+    badgeText: "PlayStation 5",
     platformKey: "ps5",
-    icon: HandheldIcon,
+    icon: PlayStationIcon,
   },
   xbox: {
-    label: "Console Series",
-    shortLabel: "Series",
-    presenceLabel: "Console",
-    badgeText: "Console Series",
+    label: "Xbox Series X|S",
+    shortLabel: "Xbox",
+    presenceLabel: "Xbox",
+    badgeUrl: "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/xbox.png",
+    badgeText: "Xbox Series X|S",
     platformKey: "xbox",
-    icon: ConsoleIcon,
+    icon: XboxIcon,
   },
   ps4: {
-    label: "Console 4",
-    shortLabel: "C4",
-    presenceLabel: "Console",
-    badgeText: "Console 4",
+    label: "PlayStation 4",
+    shortLabel: "PS4",
+    presenceLabel: "PlayStation",
+    badgeUrl: "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/playstation.png",
+    badgeText: "PlayStation 4",
     platformKey: "ps4",
-    icon: HandheldIcon,
+    icon: PlayStationIcon,
   },
 };
 
-/** Original local mark used when a preset has no third-party artwork. */
-export const OFFICIAL_VALORANT_ICON = "/lunar-mark.svg";
+export const OFFICIAL_VALORANT_ICON =
+  "https://cdn.discordapp.com/app-icons/700136079562375258/e55fc8259df1548328f977d302779ab7.png";
 
 export interface ValorantMapOption {
   name: string;
@@ -128,13 +129,13 @@ export interface ValorantMapOption {
 }
 
 export const VALORANT_MAP_OPTIONS: ValorantMapOption[] = [
-  { name: "Ascent", splash: "" },
-  { name: "Sunset", splash: "" },
-  { name: "Abyss", splash: "" },
-  { name: "Bind", splash: "" },
-  { name: "Haven", splash: "" },
-  { name: "Split", splash: "" },
-  { name: "Lotus", splash: "" },
+  { name: "Ascent", splash: "https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png" },
+  { name: "Sunset", splash: "https://media.valorant-api.com/maps/92584fbe-486a-b1b2-9faa-39b0f486b498/splash.png" },
+  { name: "Abyss", splash: "https://media.valorant-api.com/maps/224b0a95-48b9-f703-1bd8-67aca101a61f/splash.png" },
+  { name: "Bind", splash: "https://media.valorant-api.com/maps/2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba/splash.png" },
+  { name: "Haven", splash: "https://media.valorant-api.com/maps/2bee0dc9-4ffe-519b-1cbd-7fbe763a6047/splash.png" },
+  { name: "Split", splash: "https://media.valorant-api.com/maps/d960549e-486a-b1b2-9faa-39b0f486b498/splash.png" },
+  { name: "Lotus", splash: "https://media.valorant-api.com/maps/2fe4ed3a-450a-948b-6d6b-e89a78e680a9/splash.png" },
 ];
 
 export interface ValorantRankOption {
@@ -143,12 +144,12 @@ export interface ValorantRankOption {
 }
 
 export const VALORANT_RANK_OPTIONS: ValorantRankOption[] = [
-  { tier: "Top tier", icon: "" },
-  { tier: "Elite 3", icon: "" },
-  { tier: "Ascendant 3", icon: "" },
-  { tier: "Diamond 3", icon: "" },
-  { tier: "Platinum 3", icon: "" },
-  { tier: "Gold 3", icon: "" },
+  { tier: "Radiant", icon: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png" },
+  { tier: "Immortal 3", icon: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/26/largeicon.png" },
+  { tier: "Ascendant 3", icon: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/23/largeicon.png" },
+  { tier: "Diamond 3", icon: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/20/largeicon.png" },
+  { tier: "Platinum 3", icon: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/17/largeicon.png" },
+  { tier: "Gold 3", icon: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/14/largeicon.png" },
 ];
 
 export interface ValorantStageOption {
@@ -170,15 +171,15 @@ export const VALORANT_STAGE_OPTIONS: ValorantStageOption[] = [
 export const CURATED_PRESETS: LarpProfile[] = [
   {
     id: "gta-6-clean",
-    name: "Open World · Night Drive",
+    name: "GTA VI · Clean",
     platform: "desktop",
     appId: "1445160676522856458",
-    activityName: "Open World Night Drive",
+    activityName: "Grand Theft Auto VI",
     activityType: 0,
     details: "",
     state: "",
-    largeImage: "",
-    largeText: "Open World Night Drive",
+    largeImage: "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
+    largeText: "Grand Theft Auto VI",
     smallImage: "",
     smallText: "",
     timeMode: "backdated",
@@ -189,25 +190,25 @@ export const CURATED_PRESETS: LarpProfile[] = [
     partyCurrent: 1,
     partyMax: 4,
     buttonsEnabled: false,
-    button1: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button1: { label: "Rockstar Games", url: "https://www.rockstargames.com" },
     button2Enabled: false,
-    button2: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button2: { label: "Rockstar Games", url: "https://www.rockstargames.com" },
     dualMode: false,
     execName: "GTA6.exe",
   },
   {
     id: "gta-6-ps5",
-    name: "Open World · Console 5",
+    name: "GTA VI · PlayStation 5",
     platform: "ps5",
     appId: "1445160676522856458",
-    activityName: "Open World Night Drive",
+    activityName: "Grand Theft Auto VI",
     activityType: 0,
     details: "",
     state: "",
-    largeImage: "",
-    largeText: "Open World Night Drive",
+    largeImage: "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
+    largeText: "Grand Theft Auto VI",
     smallImage: CONSOLE_PLATFORMS.ps5.badgeUrl || "",
-    smallText: "Console 5",
+    smallText: "PlayStation 5",
     timeMode: "backdated",
     backdateHours: 0,
     backdateMinutes: 17,
@@ -216,25 +217,25 @@ export const CURATED_PRESETS: LarpProfile[] = [
     partyCurrent: 1,
     partyMax: 4,
     buttonsEnabled: false,
-    button1: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button1: { label: "PlayStation Store", url: "https://store.playstation.com" },
     button2Enabled: false,
-    button2: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button2: { label: "Rockstar Games", url: "https://www.rockstargames.com" },
     dualMode: false,
     execName: "GTA6.exe",
   },
   {
     id: "gta-6-xbox",
-    name: "Open World · Console Series",
+    name: "GTA VI · Xbox Series X|S",
     platform: "xbox",
     appId: "1445160676522856458",
-    activityName: "Open World Night Drive",
+    activityName: "Grand Theft Auto VI",
     activityType: 0,
     details: "",
     state: "",
-    largeImage: "",
-    largeText: "Open World Night Drive",
+    largeImage: "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png",
+    largeText: "Grand Theft Auto VI",
     smallImage: CONSOLE_PLATFORMS.xbox.badgeUrl || "",
-    smallText: "Console Series",
+    smallText: "Xbox Series X|S",
     timeMode: "backdated",
     backdateHours: 0,
     backdateMinutes: 48,
@@ -243,25 +244,25 @@ export const CURATED_PRESETS: LarpProfile[] = [
     partyCurrent: 1,
     partyMax: 4,
     buttonsEnabled: false,
-    button1: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button1: { label: "Xbox Wire", url: "https://news.xbox.com" },
     button2Enabled: false,
-    button2: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button2: { label: "Rockstar Games", url: "https://www.rockstargames.com" },
     dualMode: false,
     execName: "GTA6.exe",
   },
   {
     id: "valorant-radiant-ranked",
-    name: "Arena · Top Tier",
+    name: "VALORANT · Radiant (Official)",
     platform: "desktop",
     appId: "700136079562375258",
-    activityName: "Arena Tactical",
+    activityName: "VALORANT",
     activityType: 0,
     details: "Competitive (Haven) 0 - 1",
     state: "",
     largeImage: OFFICIAL_VALORANT_ICON,
     largeText: "VALORANT",
-    smallImage: "",
-    smallText: "Top tier",
+    smallImage: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png",
+    smallText: "Radiant",
     timeMode: "backdated",
     backdateHours: 0,
     backdateMinutes: 2,
@@ -270,25 +271,25 @@ export const CURATED_PRESETS: LarpProfile[] = [
     partyCurrent: 2,
     partyMax: 5,
     buttonsEnabled: false,
-    button1: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button1: { label: "Tracker.gg Profile", url: "https://tracker.gg/valorant" },
     button2Enabled: false,
-    button2: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button2: { label: "Watch Live", url: "https://twitch.tv" },
     dualMode: false,
     execName: "VALORANT-Win64-Shipping.exe",
   },
   {
     id: "valorant-sunset-immortal",
-    name: "Arena · Live Match",
+    name: "VALORANT · Immortal (Sunset)",
     platform: "desktop",
     appId: "700136079562375258",
-    activityName: "Arena Tactical",
+    activityName: "VALORANT",
     activityType: 0,
     details: "Competitive (Sunset) 11 - 4",
     state: "In Match · Defending",
-    largeImage: "",
+    largeImage: "https://media.valorant-api.com/maps/92584fbe-486a-b1b2-9faa-39b0f486b498/splash.png",
     largeText: "Sunset",
-    smallImage: "",
-    smallText: "Elite 3",
+    smallImage: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/26/largeicon.png",
+    smallText: "Immortal 3",
     timeMode: "backdated",
     backdateHours: 0,
     backdateMinutes: 28,
@@ -297,25 +298,25 @@ export const CURATED_PRESETS: LarpProfile[] = [
     partyCurrent: 5,
     partyMax: 5,
     buttonsEnabled: false,
-    button1: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button1: { label: "Tracker.gg Profile", url: "https://tracker.gg/valorant" },
     button2Enabled: false,
-    button2: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button2: { label: "Watch Match", url: "https://twitch.tv" },
     dualMode: false,
     execName: "VALORANT-Win64-Shipping.exe",
   },
   {
     id: "valorant-lobby-queue",
-    name: "Arena · In Queue",
+    name: "VALORANT · In Queue (Lobby)",
     platform: "desktop",
     appId: "700136079562375258",
-    activityName: "Arena Tactical",
+    activityName: "VALORANT",
     activityType: 0,
     details: "Competitive — Queueing",
     state: "In Queue · Party (5 of 5)",
-    largeImage: "",
+    largeImage: "https://media.valorant-api.com/maps/224b0a95-48b9-f703-1bd8-67aca101a61f/splash.png",
     largeText: "Abyss",
-    smallImage: "",
-    smallText: "Top tier",
+    smallImage: "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png",
+    smallText: "Radiant",
     timeMode: "elapsed",
     backdateHours: 0,
     backdateMinutes: 2,
@@ -324,22 +325,22 @@ export const CURATED_PRESETS: LarpProfile[] = [
     partyCurrent: 5,
     partyMax: 5,
     buttonsEnabled: true,
-    button1: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button1: { label: "Tracker.gg Profile", url: "https://tracker.gg/valorant" },
     button2Enabled: false,
-    button2: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button2: { label: "Join Party", url: "https://tracker.gg/valorant" },
     dualMode: false,
     execName: "VALORANT-Win64-Shipping.exe",
   },
   {
     id: "cs2-faceit-lvl10",
-    name: "Tactical Shooter · Ranked",
+    name: "CS2 · Faceit Lvl 10",
     platform: "desktop",
     appId: "1158877933042143272",
-    activityName: "Tactical Shooter",
+    activityName: "Counter-Strike 2",
     activityType: 5,
     details: "Mirage · Overtime",
     state: "Faceit Level 10 Match",
-    largeImage: "",
+    largeImage: "https://cdn.discordapp.com/app-icons/1158877933042143272/558f5a26ecb3b17c3dea3d15c1df537a.png",
     largeText: "Counter-Strike 2",
     smallImage: PRESET_BADGES.LIVE.url,
     smallText: "LIVE",
@@ -351,23 +352,23 @@ export const CURATED_PRESETS: LarpProfile[] = [
     partyCurrent: 5,
     partyMax: 5,
     buttonsEnabled: true,
-    button1: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button1: { label: "Faceit Match Room", url: "https://www.faceit.com" },
     button2Enabled: false,
-    button2: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button2: { label: "HLTV Scoreboard", url: "https://www.hltv.org" },
     dualMode: false,
     execName: "cs2.exe",
   },
   {
     id: "hl3-playtest-build",
-    name: "Sci-Fi Playtest",
+    name: "Half-Life 3",
     platform: "desktop",
     appId: "1440139778141196421",
-    activityName: "Sci-Fi Playtest",
+    activityName: "Half-Life 3",
     activityType: 0,
-    details: "Engine Sandbox",
-    state: "Campaign Chapter 4 · Test Range",
-    largeImage: "",
-    largeText: "Sci-Fi Playtest Build",
+    details: "Source 2 Engine Test",
+    state: "Campaign Chapter 4 · Xen Citadel",
+    largeImage: "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=300&q=80",
+    largeText: "Half-Life 3 Confidential Playtest",
     smallImage: PRESET_BADGES.DEV.url,
     smallText: "DEV BUILD",
     timeMode: "backdated",
@@ -378,9 +379,9 @@ export const CURATED_PRESETS: LarpProfile[] = [
     partyCurrent: 1,
     partyMax: 4,
     buttonsEnabled: false,
-    button1: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button1: { label: "Steam Community", url: "https://store.steampowered.com" },
     button2Enabled: false,
-    button2: { label: "Project site", url: "https://lunarquest.pages.dev" },
+    button2: { label: "Valve Corporation", url: "https://www.valvesoftware.com" },
     dualMode: false,
     execName: "hl3.exe",
   },
@@ -515,7 +516,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
             ) {
               updated.appId = "1445160676522856458";
               updated.largeImage =
-                "";
+                "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png";
             }
             // Upgrade legacy unsplash rainbow image to authentic radiant rank icon
             if (
@@ -523,8 +524,8 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
               updated.smallImage?.includes("photo-1511512578047")
             ) {
               updated.smallImage =
-                "";
-              updated.smallText = "Top tier";
+                "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png";
+              updated.smallText = "Radiant";
             }
             return updated;
           });
@@ -544,7 +545,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
         if (p?.id && p?.activityName) {
           let updated = { ...p };
           // The console GTA presets are being retired in favor of the clean card
-          // (Playing / Open World Night Drive / artwork / timer).
+          // (Playing / Grand Theft Auto VI / artwork / timer).
           if (updated.id === "gta-6-ps5" || updated.id === "gta-6-xbox") {
             updated = { ...CURATED_PRESETS[0] };
           }
@@ -555,15 +556,15 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
           ) {
             updated.appId = "1445160676522856458";
             updated.largeImage =
-              "";
+              "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png";
           }
           if (
             updated.smallImage?.includes("photo-1579546929518-9e396f3cc809") ||
             updated.smallImage?.includes("photo-1511512578047")
           ) {
             updated.smallImage =
-              "";
-            updated.smallText = "Top tier";
+              "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/27/largeicon.png";
+            updated.smallText = "Radiant";
           }
           return updated;
         }
@@ -672,9 +673,6 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     matchStartTime: Date.now(),
   });
 
-  const compliance = useCompliance();
-  const consolePresetsDisabled = isFeatureDisabled("console_presets");
-
   // Valorant live client reader state.
   const [isSyncingValorant, setIsSyncingValorant] = useState(false);
   const [valorantLockfileInfo, setValorantLockfileInfo] = useState<string | null>(null);
@@ -683,7 +681,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   const isConsolePresence = currentPlatform !== "desktop";
   const isPlayingGame = current.activityType === 0;
   const PresenceIcon =
-    currentPlatform === "xbox" ? ConsoleIcon : currentPlatform === "desktop" ? Monitor : HandheldIcon;
+    currentPlatform === "xbox" ? XboxIcon : currentPlatform === "desktop" ? Monitor : PlayStationIcon;
 
   // Debounced 25,296-game catalog search.
   useEffect(() => {
@@ -774,8 +772,8 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
   const applyPlatform = (platform: LarpPlatform) => {
     const isConsole = platform === "ps5" || platform === "xbox" || platform === "ps4";
     // Console presets carry a hosted brand crest: Discord's local card cannot render a
-    // "Playing on Console" header, so the label is what marks the platform client-side.
-    const consoleBadgeTexts = new Set(["Console 5", "Console 4", "Console Series"]);
+    // "Playing on PlayStation" header, so the crest is what marks the platform client-side.
+    const consoleBadgeTexts = new Set(["PlayStation 5", "PlayStation 4", "Xbox Series X|S"]);
     const consoleBadgeUrls = new Set(
       Object.values(CONSOLE_PLATFORMS)
         .map((conf) => conf.badgeUrl)
@@ -885,7 +883,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
     }
   }, [current.timeMode, current.backdateHours, current.backdateMinutes, current.countdownMinutes]);
 
-  // Discord-style presence header: "Playing on Console" / "Playing on PC".
+  // Discord-style presence header: "Playing on PlayStation" / "Playing on Xbox" / "Playing on PC".
   const activityHeaderLabel = useMemo(() => {
     let action = "Playing";
     if (current.activityType === 2) action = "Listening to";
@@ -897,7 +895,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
       // Plain Discord activity header for PC presets.
       return action;
     }
-    return `${action} on ${platformLabel || "Console"}`;
+    return `${action} on ${platformLabel || "PlayStation"}`;
   }, [current.activityType, currentPlatform]);
 
   // Helper to construct and send the presence frame to Discord IPC
@@ -1011,22 +1009,6 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
 
   // Broadcast LARP to Discord via the Rust IPC engine.
   const handleBroadcast = async () => {
-    if (isFeatureDisabled("larp_studio")) {
-      showToast("LARP Studio is unavailable under the current compliance manifest.", "error");
-      return;
-    }
-    if (isAppBlocked(current.appId)) {
-      showToast("This game title is unavailable at the request of its rights holder.", "error");
-      return;
-    }
-    if (consolePresetsDisabled && currentPlatform !== "desktop") {
-      showToast("Console presets are unavailable under the current compliance manifest.", "error");
-      return;
-    }
-    if (current.dualMode && isFeatureDisabled("quest_runner")) {
-      showToast("The native quest runner is unavailable under the current compliance manifest.", "error");
-      return;
-    }
     if (currentPlatform !== "desktop" && !consoleConsent) {
       openConsoleConsent();
       showToast("Accept the console presence disclosure to broadcast this preset.", "info");
@@ -1271,7 +1253,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
       if (state.isRunning) {
         setCurrent((prev) => ({
           ...prev,
-          activityName: "Arena Tactical",
+          activityName: "VALORANT",
           appId: "700136079562375258",
           details: state.recommendedTopLine,
           state: state.recommendedBottomLine,
@@ -1452,7 +1434,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
         {/* LEFT: 4-card consumer composer */}
         <div className="space-y-4 xl:col-span-7">
-          {/* CARD 1 — Game and platform preset */}
+          {/* CARD 1 — Game & platform spoofer */}
           <section className="step-card p-4">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
               <div className="flex items-center gap-2.5">
@@ -1462,7 +1444,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                 </span>
               </div>
               <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
-                Presence Preset
+                Spoofer
               </span>
             </div>
 
@@ -1486,7 +1468,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                       setIsSearchOpen(true);
                     }
                   }}
-                  placeholder="Search any game or type a custom title..."
+                  placeholder="Search GTA VI, Valorant, Half-Life 3, or any game..."
                   className="h-[var(--control-height)] min-w-0 flex-1 border-0 bg-transparent font-mono text-[12px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-tertiary)]"
                   aria-label="Search games or type a custom title"
                 />
@@ -1575,9 +1557,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
             </div>
 
             <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {(["desktop", "ps5", "xbox", "ps4"] as LarpPlatform[])
-                .filter((plt) => plt === "desktop" || !consolePresetsDisabled)
-                .map((plt) => {
+              {(["desktop", "ps5", "xbox", "ps4"] as LarpPlatform[]).map((plt) => {
                 const conf = CONSOLE_PLATFORMS[plt];
                 const Icon = conf.icon;
                 const isSelected = currentPlatform === plt;
@@ -1628,12 +1608,12 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
               />
             </div>
 
-            {/* Arena live reader and stage selector (visible for the matching local client) */}
+            {/* Dynamic Valorant Live Reader & Stage Selector (when playing or spoofing Valorant) */}
             {(current.activityName?.toLowerCase().includes("valorant") || current.appId === "700136079562375258") && (
               <div className="mt-3.5 space-y-3 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5">
                 <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5">
                   <div className="flex items-center gap-2">
-                    <ArenaIcon className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                    <ValorantIcon className="h-3.5 w-3.5 text-[#ff4655]" />
                     <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
                       Valorant Dynamic Matchmaker &amp; Sync
                     </span>
@@ -1954,7 +1934,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                   className="ui-input"
                 />
                 <p className="text-[9px] text-[var(--text-tertiary)]">
-                  Leave blank for a neutral console look.
+                  Leave blank for a pure PSN / Xbox console look.
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -2403,7 +2383,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                   )}
 
                   <p className="text-[9px] leading-4 text-[var(--text-tertiary)]">
-                    Buttons are disabled automatically on console presets so simulated presence stays
+                    Buttons are disabled automatically on PS5, Xbox, and PS4 presets so console spoofs stay
                     100% authentic — turn them on here only if you want them.
                   </p>
                 </div>
@@ -2703,7 +2683,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
           if (!open) handleDeclineConsoleConsent();
         }}
         title="Console presence disclosure"
-        description="Read this before enabling a console presence preset."
+        description="Read this before enabling PlayStation or Xbox presence."
         icon={<Lock className="h-4 w-4" />}
         size="md"
         footer={
@@ -2736,7 +2716,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
           <ul className="space-y-2">
             <li className="flex gap-2">
               <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]" aria-hidden="true" />
-              <span>Discord renders a neutral console label on your activity card.</span>
+              <span>Discord renders the platform name and the PS/Xbox crest on your activity card.</span>
             </li>
             <li className="flex gap-2">
               <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]" aria-hidden="true" />
@@ -2759,7 +2739,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
               className="mt-1 h-3.5 w-3.5 shrink-0 accent-[var(--text-primary)]"
             />
             <span>
-              I understand this is a cosmetic simulation, not a console-network connection, and I
+              I understand this is a cosmetic simulation, not a PlayStation or Xbox connection, and I
               accept the risk.
             </span>
           </label>

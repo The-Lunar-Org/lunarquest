@@ -86,6 +86,15 @@ export const ArenaIcon: React.FC<{ className?: string }> = ({ className = "h-4 w
   </svg>
 );
 
+export const PlayStationIcon = HandheldIcon;
+export const XboxIcon = ConsoleIcon;
+export const ValorantIcon = ArenaIcon;
+export const DiscordIcon = ChatPresenceIcon;
+export const AppleIcon = MacOsIcon;
+export const WindowsIcon = WindowsOsIcon;
+export const LinuxIcon = LinuxOsIcon;
+
+
 /**
  * Live signal node: a pulsing radio node used in topology and interceptor
  * diagrams. Pair with the `sig-node` CSS animation class.
