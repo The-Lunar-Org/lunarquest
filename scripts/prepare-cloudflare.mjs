@@ -59,6 +59,11 @@ if (fs.existsSync(logoSource)) {
   fs.copyFileSync(logoSource, path.join(publicRoot, "logo.png"));
 }
 
+const skySource = path.join(root, "public", "lunar-sky.jpg");
+if (fs.existsSync(skySource)) {
+  fs.copyFileSync(skySource, path.join(publicRoot, "lunar-sky.jpg"));
+}
+
 const previewSource = path.join(root, "public", "preview");
 const previewTarget = path.join(publicRoot, "preview");
 if (fs.existsSync(previewSource)) {

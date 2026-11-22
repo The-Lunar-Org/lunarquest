@@ -4,6 +4,14 @@
 @source "../../cloudflare-web/landing.html";
 
 @font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/instrument-serif-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "Inter Variable";
   src: url("/fonts/inter-latin.woff2") format("woff2");
   font-weight: 100 900;
@@ -21,6 +29,7 @@
 
 @theme {
   --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -742,6 +751,253 @@ img {
 
 .lq-platform-menu-footer:hover {
   color: var(--lq-text);
+}
+
+/* ---------- 100vh Atmospheric Lunar Hero Face ---------- */
+.lq-hero-fullscreen {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  min-height: 600px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: calc(var(--lq-header-offset) + 8px) 24px 36px;
+  overflow: hidden;
+  background-color: #060810;
+  background-image: url("/lunar-sky.jpg");
+  background-size: cover;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  text-align: center;
+}
+
+.lq-hero-fullscreen-horizon {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 35vh;
+  background: linear-gradient(to top, rgba(6, 8, 16, 0.65) 0%, transparent 100%);
+  pointer-events: none;
+}
+
+.lq-hero-fullscreen-center {
+  position: relative;
+  z-index: 2;
+  max-width: 960px;
+  margin-top: auto;
+  margin-bottom: 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.lq-hero-face-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+  margin-bottom: 14px;
+}
+
+.lq-hero-face-title-main {
+  font-size: clamp(34px, 5.2vw, 68px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: #ffffff;
+}
+
+.lq-hero-face-title-accent {
+  font-family: var(--font-serif);
+  font-size: clamp(40px, 6.4vw, 82px);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: rgba(255, 255, 255, 0.92);
+  margin-top: 2px;
+}
+
+.lq-hero-face-sub {
+  font-size: clamp(14px, 1.5vw, 16.5px);
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.72);
+  max-width: 520px;
+  margin: 0 auto 18px;
+  font-weight: 400;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.lq-hero-face-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+/* Frosted Liquid Glass Pills in React Landing */
+.lq-glass-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  min-width: 172px;
+  height: 52px;
+  padding: 0 32px;
+  border-radius: 9999px;
+  text-decoration: none;
+  font-family: var(--font-sans);
+  font-size: 16.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+  overflow: hidden;
+  isolation: isolate;
+
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.58) 0%,
+    rgba(255, 255, 255, 0.38) 100%
+  );
+
+  backdrop-filter: blur(28px) saturate(180%) brightness(120%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%) brightness(120%);
+
+  box-shadow:
+    inset 0 2px 2px 0 #ffffff,
+    inset 0 -1.5px 2px 0 rgba(255, 255, 255, 0.5),
+    inset 0 0 28px 0 rgba(255, 255, 255, 0.35),
+    0 14px 40px -6px rgba(0, 0, 0, 0.55),
+    0 4px 12px 0 rgba(0, 0, 0, 0.3);
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.lq-glass-pill::before {
+  content: "";
+  position: absolute;
+  inset: 1px 1px auto 1px;
+  height: 48%;
+  border-radius: 9999px 9999px 0 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.65) 0%,
+    rgba(255, 255, 255, 0.2) 65%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.lq-glass-pill::after {
+  content: "";
+  position: absolute;
+  inset: -100%;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.2) 48%,
+    rgba(255, 255, 255, 0.5) 50%,
+    rgba(255, 255, 255, 0.2) 52%,
+    transparent 62%
+  );
+  transform: translateX(-65%);
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.lq-glass-pill:hover::after {
+  transform: translateX(65%);
+}
+
+.lq-glass-pill:hover {
+  background: #ffffff;
+  color: #080a10;
+  text-shadow: none;
+  border-color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow:
+    0 18px 44px -8px rgba(0, 0, 0, 0.7),
+    0 0 28px -2px rgba(255, 255, 255, 0.5);
+}
+
+.lq-glass-pill:hover svg {
+  color: #080a10;
+}
+
+.lq-glass-pill:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.lq-glass-pill--active {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.46) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.85);
+  border-top-color: #ffffff;
+}
+
+.lq-hero-face-reassurance {
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.65);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.lq-hero-face-cue {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-top-color: rgba(255, 255, 255, 0.95);
+  border-bottom-color: rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  color: #ffffff;
+  padding: 10px 24px;
+  border-radius: 9999px;
+  transition: all 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+  font-size: 13.5px;
+  font-weight: 550;
+  text-decoration: none;
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 1px 0 rgba(255, 255, 255, 0.25),
+    0 8px 28px -4px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.lq-hero-face-cue:hover {
+  color: #080a10;
+  border-color: #ffffff;
+  background: #ffffff;
+  text-shadow: none;
+  transform: translateY(-2px);
+  box-shadow:
+    0 12px 32px -4px rgba(0, 0, 0, 0.6),
+    0 0 24px rgba(255, 255, 255, 0.45);
 }
 
 /* ---------- hero ---------- */

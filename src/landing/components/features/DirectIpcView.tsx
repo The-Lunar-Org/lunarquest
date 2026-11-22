@@ -120,7 +120,7 @@ export const DirectIpcView: React.FC = () => {
           </div>
           <h3>Custom Rich Presence studio with live profile preview.</h3>
           <p>
-            Simulate authentic gameplay presence with 1-click console platform spoofing (PS5 / Xbox / PC), Valorant dynamic matchmaker, and instant local Discord IPC output.
+            Simulate authentic gameplay presence with 1-click console platform presets (PS5 / Xbox / PC), Valorant dynamic matchmaker, and instant local Discord IPC output.
           </p>
         </div>
         <span className="lq-live-pill" data-active={connected}>
@@ -131,9 +131,9 @@ export const DirectIpcView: React.FC = () => {
 
       <div className="lq-ipc-layout">
         <div className="lq-ipc-editor">
-          {/* Console Platform Spoofer */}
-          <div className="lq-summary-label">1-Click Console Platform Spoofer</div>
-          <div className="lq-larp-platform-bar" role="group" aria-label="Select spoofed gaming platform">
+          {/* Console Platform Presets */}
+          <div className="lq-summary-label">1-Click Console Platform Presets</div>
+          <div className="lq-larp-platform-bar" role="group" aria-label="Select gaming platform">
             <button
               type="button"
               className="lq-larp-platform-btn"
@@ -284,7 +284,7 @@ export const DirectIpcView: React.FC = () => {
                 <input value={badge} onChange={(event) => setBadge(event.target.value)} />
               </label>
               <label className="lq-field">
-                <span>Spoofed Platform Header</span>
+                <span>Console Platform Header</span>
                 <input value={headerLabel} readOnly style={{ opacity: 0.7 }} />
               </label>
             </div>
@@ -403,7 +403,7 @@ export const DirectIpcView: React.FC = () => {
             </div>
             <div>
               <span>Platform</span>
-              <strong>{platform.toUpperCase()} Spoof</strong>
+              <strong>{platform.toUpperCase()} Broadcast</strong>
             </div>
             <div>
               <span>Status</span>

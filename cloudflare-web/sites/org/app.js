@@ -48,9 +48,7 @@
   }
   const matchingPill = document.getElementById(`pill-${detectedPlatform}`);
   if (matchingPill) {
-    matchingPill.style.borderColor = "rgba(255, 255, 255, 0.45)";
-    matchingPill.style.background = "rgba(255, 255, 255, 0.08)";
-    matchingPill.style.boxShadow = "0 14px 38px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.3)";
+    matchingPill.classList.add("glass-pill--detected");
   }
 
   // Auto-open if URL has hash or query parameter (for deep linking / preview)

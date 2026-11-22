@@ -4,7 +4,7 @@ import { Bookmark, Check, Copy, GripVertical, Link2, Pause, Play, ShieldCheck, V
 const DURATION = 135;
 
 const BOOKMARKLET =
-  `javascript:(function(){if(location.protocol!=='https:'||!/^([a-z0-9-]+\\.)?discord\\.com$/i.test(location.hostname))return;try{var K='__lq_shield_v3__';var P=HTMLMediaElement.prototype;function inQuest(v){try{return /quest/i.test(location.pathname)||!!(v&&v.closest&&v.closest('[role="dialog"]'));}catch(e){return false;}}if(!P.pause[K]){var orig=P.pause;var wrapped=function pause(){try{if(inQuest(this)){return Promise.resolve();}return orig.apply(this,arguments);}catch(e){return orig.apply(this,arguments);}};Object.defineProperty(wrapped,K,{value:true});P.pause=wrapped;}try{var D=Document.prototype;Object.defineProperty(D,'hidden',{get:function(){return false;},configurable:true,enumerable:true});Object.defineProperty(D,'visibilityState',{get:function(){return 'visible';},configurable:true,enumerable:true});D.hasFocus=function(){return true;};}catch(e){}function m(){document.querySelectorAll('video').forEach(function(v){if(!inQuest(v))return;v.muted=true;v.playbackRate=1.0;if(v.paused){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}});document.querySelectorAll('div,p,span').forEach(function(el){if(el.textContent&&el.textContent.indexOf('We paused the video while you are away')!==-1){el.style.display='none';}});}m();var t=setInterval(m,500);P.pause[K+'t']=t;alert('LunarQuest Away-Shield active. Semantic selectors only: away-pause blocked on quests, audio muted, focus spoofed.');}catch(e){}})();`;
+  `javascript:(function(){if(location.protocol!=='https:'||!/^([a-z0-9-]+\\.)?discord\\.com$/i.test(location.hostname))return;try{var K='__lq_shield_v3__';var P=HTMLMediaElement.prototype;function inQuest(v){try{return /quest/i.test(location.pathname)||!!(v&&v.closest&&v.closest('[role="dialog"]'));}catch(e){return false;}}if(!P.pause[K]){var orig=P.pause;var wrapped=function pause(){try{if(inQuest(this)){return Promise.resolve();}return orig.apply(this,arguments);}catch(e){return orig.apply(this,arguments);}};Object.defineProperty(wrapped,K,{value:true});P.pause=wrapped;}try{var D=Document.prototype;Object.defineProperty(D,'hidden',{get:function(){return false;},configurable:true,enumerable:true});Object.defineProperty(D,'visibilityState',{get:function(){return 'visible';},configurable:true,enumerable:true});D.hasFocus=function(){return true;};}catch(e){}function m(){document.querySelectorAll('video').forEach(function(v){if(!inQuest(v))return;v.muted=true;v.playbackRate=1.0;if(v.paused){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}});document.querySelectorAll('div,p,span').forEach(function(el){if(el.textContent&&el.textContent.indexOf('We paused the video while you are away')!==-1){el.style.display='none';}});}m();var t=setInterval(m,500);P.pause[K+'t']=t;alert('LunarQuest Away-Shield active. Semantic selectors only: away-pause blocked on quests, audio muted, focus maintained.');}catch(e){}})();`;
 
 function formatTime(seconds: number): string {
   const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
@@ -111,15 +111,15 @@ export const VideoShieldView: React.FC = () => {
 
         <div className="lq-video-side">
           <div className="lq-radar-card">
-            <div className="lq-summary-label">Focus spoof radar</div>
+            <div className="lq-summary-label">Focus shield radar</div>
             <div className="lq-radar-wrap">
               <svg
                 viewBox="0 0 240 240"
                 className="lq-radar"
                 role="img"
-                aria-label="Focus spoof radar: visibility, document focus, and media session all pinned to a stable 1.0× playback state."
+                aria-label="Focus shield radar: visibility, document focus, and media session all pinned to a stable 1.0× playback state."
               >
-                <title>Focus spoof radar — visibility, focus and media state held stable</title>
+                <title>Focus shield radar — visibility, focus and media state held stable</title>
                 <circle cx="120" cy="120" r="102" />
                 <circle cx="120" cy="120" r="76" />
                 <circle cx="120" cy="120" r="50" />

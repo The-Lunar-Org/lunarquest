@@ -133,19 +133,28 @@ html, body {
   gap: 10px;
   text-decoration: none;
   color: #ffffff;
-  padding: 8px 16px;
+  padding: 8px 18px;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.05) 50%,
+    rgba(255, 255, 255, 0.1) 100%
+  );
+  backdrop-filter: blur(20px) saturate(190%) brightness(110%);
+  -webkit-backdrop-filter: blur(20px) saturate(190%) brightness(110%);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-top-color: rgba(255, 255, 255, 0.7);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.7),
+    0 6px 20px rgba(0, 0, 0, 0.35);
   transition: all 0.2s ease;
 }
 
 .brand-link:hover {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.55);
+  transform: translateY(-1px);
 }
 
 .brand-icon {
@@ -290,72 +299,158 @@ html, body {
   font-weight: 400;
 }
 
-/* Frosted Dark Glass Platform Pills */
+/* Frosted Liquid Glass Platform Pills */
 .hero-actions {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  margin-bottom: 24px;
+  gap: 14px;
+  margin-bottom: 22px;
   flex-wrap: wrap;
 }
 
 .glass-pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-width: 154px;
-  padding: 14px 30px;
+  gap: 11px;
+  min-width: 172px;
+  height: 52px;
+  padding: 0 32px;
   border-radius: 9999px;
   text-decoration: none;
   font-family: var(--font-sans);
+  font-size: 16.5px;
+  font-weight: 550;
   cursor: pointer;
-  transition: all 0.26s var(--spring-easing);
+  transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.09);
-  backdrop-filter: blur(24px) saturate(150%);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  overflow: hidden;
+  isolation: isolate;
+
+  /* Layered anisotropic glass borders: crisp top specular edge, soft bottom ground reflection */
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+
+  /* Ethereal frosted white liquid glass volume (Needle / VisionOS physical optics) */
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.58) 0%,
+    rgba(255, 255, 255, 0.38) 100%
+  );
+
+  /* Deep optical blur & saturation: diffuses background clouds into soft silver-white sea-glass */
+  backdrop-filter: blur(28px) saturate(180%) brightness(120%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%) brightness(120%);
+
+  /* Multi-stage specular caustics: top bevel glow, inner rim light, ambient lens diffusion */
   box-shadow:
-    0 12px 32px -8px rgba(0, 0, 0, 0.5),
-    inset 0 1px 1px rgba(255, 255, 255, 0.4),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.1);
+    inset 0 2px 2px 0 #ffffff,
+    inset 0 -1.5px 2px 0 rgba(255, 255, 255, 0.5),
+    inset 0 0 28px 0 rgba(255, 255, 255, 0.35),
+    0 14px 40px -6px rgba(0, 0, 0, 0.55),
+    0 4px 12px 0 rgba(0, 0, 0, 0.3);
   color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* Glass specular lens sheen across top curvature */
+.glass-pill::before {
+  content: "";
+  position: absolute;
+  inset: 1px 1px auto 1px;
+  height: 48%;
+  border-radius: 9999px 9999px 0 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.65) 0%,
+    rgba(255, 255, 255, 0.2) 65%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Diagonal glass glare streak that glides on hover */
+.glass-pill::after {
+  content: "";
+  position: absolute;
+  inset: -100%;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.2) 48%,
+    rgba(255, 255, 255, 0.5) 50%,
+    rgba(255, 255, 255, 0.2) 52%,
+    transparent 62%
+  );
+  transform: translateX(-65%);
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.glass-pill:hover::after {
+  transform: translateX(65%);
 }
 
 .glass-pill:hover {
   background: #ffffff;
-  color: #060810;
+  color: #080a10;
+  text-shadow: none;
   border-color: #ffffff;
   transform: translateY(-2px);
   box-shadow:
-    0 16px 40px -8px rgba(0, 0, 0, 0.65),
-    inset 0 1px 1px #ffffff;
+    0 18px 44px -8px rgba(0, 0, 0, 0.7),
+    0 0 28px -2px rgba(255, 255, 255, 0.5);
 }
 
-.glass-pill:hover .pill-icon,
-.glass-pill:hover .pill-title {
-  color: #060810;
+.glass-pill:hover .pill-icon {
+  color: #080a10;
 }
 
 .glass-pill:active {
   transform: translateY(1px) scale(0.98);
 }
 
+.glass-pill--detected {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.36) 45%,
+    rgba(255, 255, 255, 0.44) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.75);
+  border-top-color: #ffffff;
+  box-shadow:
+    inset 0 2.5px 2px 0 #ffffff,
+    inset 0 -1.5px 2px 0 rgba(255, 255, 255, 0.45),
+    inset 0 0 28px 0 rgba(255, 255, 255, 0.3),
+    0 16px 44px -6px rgba(0, 0, 0, 0.55),
+    0 4px 14px 0 rgba(0, 0, 0, 0.3);
+}
+
 .pill-icon {
+  position: relative;
+  z-index: 2;
   width: 18px;
   height: 18px;
   color: #ffffff;
   flex-shrink: 0;
-  opacity: 0.9;
+  opacity: 0.95;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
 
 .pill-title {
+  position: relative;
+  z-index: 2;
   font-size: 15px;
   font-weight: 550;
   letter-spacing: -0.01em;
   color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* Reassurance Micro-Copy */
@@ -381,27 +476,43 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-top-color: rgba(255, 255, 255, 0.95);
+  border-bottom-color: rgba(255, 255, 255, 0.3);
   cursor: pointer;
   color: #ffffff;
-  padding: 9px 22px;
+  padding: 10px 24px;
   border-radius: 9999px;
-  transition: all 0.22s ease;
+  transition: all 0.24s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
-  font-size: 13px;
+  font-size: 13.5px;
+  font-weight: 550;
   text-decoration: none;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 1px 0 rgba(255, 255, 255, 0.25),
+    0 8px 28px -4px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .deep-dive-cue:hover {
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.38);
-  background: rgba(255, 255, 255, 0.16);
-  transform: translateY(-1px);
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+  color: #080a10;
+  border-color: #ffffff;
+  background: #ffffff;
+  text-shadow: none;
+  transform: translateY(-2px);
+  box-shadow:
+    0 12px 32px -4px rgba(0, 0, 0, 0.6),
+    0 0 24px rgba(255, 255, 255, 0.45);
+}
+    0 12px 34px -4px rgba(0, 0, 0, 0.65);
 }
 
 /* Smooth Outro Transition Styles */
