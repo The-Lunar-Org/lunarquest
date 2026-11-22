@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { SiteHeader } from "./components/SiteHeader";
 import { Hero } from "./components/Hero";
-import { DeepDiveSection } from "./components/DeepDiveSection";
+import { HowItWorks } from "./components/HowItWorks";
+import { AppDeepDive } from "./components/AppDeepDive";
+import { BentoGrid } from "./components/BentoGrid";
+import { FaqSection } from "./components/FaqSection";
+import { DownloadDock } from "./components/DownloadDock";
 import { SiteFooter } from "./components/SiteFooter";
 import { ChangelogDialog } from "./components/ChangelogDialog";
 import { DownloadFallbackDialog } from "./components/DownloadFallbackDialog";
@@ -28,7 +32,11 @@ export const LandingPage: React.FC = () => {
       <SiteHeader onOpenChangelog={() => setChangelogOpen(true)} />
       <main id="main">
         <Hero />
-        <DeepDiveSection />
+        <HowItWorks />
+        <AppDeepDive />
+        <BentoGrid />
+        <FaqSection />
+        <DownloadDock />
       </main>
       <SiteFooter onOpenChangelog={() => setChangelogOpen(true)} />
       <ChangelogDialog open={changelogOpen} onClose={() => setChangelogOpen(false)} />

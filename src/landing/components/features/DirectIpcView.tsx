@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Monitor, Power, Radio, Sparkles, Timer } from "lucide-react";
-import { ArenaIcon, ConsoleIcon, HandheldIcon } from "../../../components/brand/ConsoleIcons";
+import { PlayStationIcon, ValorantIcon, XboxIcon } from "../../../components/brand/ConsoleIcons";
 
 type ConsolePlatform = "desktop" | "ps5" | "xbox";
 
@@ -22,7 +22,7 @@ const PRESETS: LarpPreset[] = [
     code: "VAL",
     platform: "desktop",
     details: "Competitive (Ascent)",
-    state: "In Match (11 - 9) · Squad 2 of 5",
+    state: "In Match (11 - 9) · 👥 2 of 5",
     badge: "Radiant #1",
     isValorant: true,
   },
@@ -42,7 +42,7 @@ const PRESETS: LarpPreset[] = [
     platform: "xbox",
     details: "Exploring Vice City",
     state: "Chapter 1 · Jason & Lucia",
-    badge: "Console Series",
+    badge: "Xbox",
   },
   {
     id: "730",
@@ -56,8 +56,8 @@ const PRESETS: LarpPreset[] = [
 ];
 
 const VALORANT_STAGES = [
-  { label: "Ascent · Overtime", details: "Competitive (Ascent)", state: "In Match (11 - 9) · Squad 2 of 5" },
-  { label: "Sunset · Match Point", details: "Competitive (Sunset)", state: "In Match (12 - 10) · Squad 5 of 5" },
+  { label: "Ascent · Overtime", details: "Competitive (Ascent)", state: "In Match (11 - 9) · 👥 2 of 5" },
+  { label: "Sunset · Match Point", details: "Competitive (Sunset)", state: "In Match (12 - 10) · 👥 5 of 5" },
   { label: "Lobby · Ready", details: "In Lobby (Party 5/5)", state: "Queueing Competitive" },
   { label: "Agent Select · Haven", details: "Agent Select — Haven", state: "Locking Jett · 45s left" },
 ];
@@ -99,14 +99,14 @@ export const DirectIpcView: React.FC = () => {
   const handlePlatformChange = (p: ConsolePlatform) => {
     setPlatform(p);
     if (p === "ps5") setBadge("PS5");
-    else if (p === "xbox") setBadge("Console Series");
+    else if (p === "xbox") setBadge("Xbox");
     else if (selectedPreset.isValorant) setBadge("Radiant #1");
     else setBadge("PC");
   };
 
   const headerLabel = useMemo(() => {
     if (platform === "ps5") return "PLAYING ON PS5";
-    if (platform === "xbox") return "PLAYING ON CONSOLE";
+    if (platform === "xbox") return "PLAYING ON XBOX";
     return "PLAYING A GAME";
   }, [platform]);
 
@@ -120,7 +120,7 @@ export const DirectIpcView: React.FC = () => {
           </div>
           <h3>Custom Rich Presence studio with live profile preview.</h3>
           <p>
-            Simulate a local gameplay presence with one-click console platform presets (Console 5 / Series / PC), dynamic arena matchmaking, and instant local Discord IPC output.
+            Simulate authentic gameplay presence with 1-click console platform spoofing (PS5 / Xbox / PC), Valorant dynamic matchmaker, and instant local Discord IPC output.
           </p>
         </div>
         <span className="lq-live-pill" data-active={connected}>
@@ -131,9 +131,9 @@ export const DirectIpcView: React.FC = () => {
 
       <div className="lq-ipc-layout">
         <div className="lq-ipc-editor">
-          {/* Console Platform Presets */}
-          <div className="lq-summary-label">1-Click Console Platform Presets</div>
-          <div className="lq-larp-platform-bar" role="group" aria-label="Select a simulated console platform">
+          {/* Console Platform Spoofer */}
+          <div className="lq-summary-label">1-Click Console Platform Spoofer</div>
+          <div className="lq-larp-platform-bar" role="group" aria-label="Select spoofed gaming platform">
             <button
               type="button"
               className="lq-larp-platform-btn"
@@ -149,8 +149,8 @@ export const DirectIpcView: React.FC = () => {
               data-active={platform === "ps5"}
               onClick={() => handlePlatformChange("ps5")}
             >
-              <HandheldIcon className="h-3.5 w-3.5" />
-              <span>Console 5</span>
+              <PlayStationIcon className="h-3.5 w-3.5" />
+              <span>PlayStation 5</span>
             </button>
             <button
               type="button"
@@ -158,8 +158,8 @@ export const DirectIpcView: React.FC = () => {
               data-active={platform === "xbox"}
               onClick={() => handlePlatformChange("xbox")}
             >
-              <ConsoleIcon className="h-3.5 w-3.5" />
-              <span>Console Series</span>
+              <XboxIcon className="h-3.5 w-3.5" />
+              <span>Xbox Series X|S</span>
             </button>
           </div>
 
@@ -204,7 +204,7 @@ export const DirectIpcView: React.FC = () => {
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                  <ArenaIcon className="h-3.5 w-3.5" />
+                  <ValorantIcon className="h-3.5 w-3.5" />
                   <strong style={{ fontSize: "10px", color: "var(--lq-text)" }}>
                     Valorant Dynamic Matchmaker
                   </strong>
@@ -284,7 +284,7 @@ export const DirectIpcView: React.FC = () => {
                 <input value={badge} onChange={(event) => setBadge(event.target.value)} />
               </label>
               <label className="lq-field">
-                <span>Simulated Platform Header</span>
+                <span>Spoofed Platform Header</span>
                 <input value={headerLabel} readOnly style={{ opacity: 0.7 }} />
               </label>
             </div>
@@ -403,7 +403,7 @@ export const DirectIpcView: React.FC = () => {
             </div>
             <div>
               <span>Platform</span>
-              <strong>{platform.toUpperCase()} Presence</strong>
+              <strong>{platform.toUpperCase()} Spoof</strong>
             </div>
             <div>
               <span>Status</span>

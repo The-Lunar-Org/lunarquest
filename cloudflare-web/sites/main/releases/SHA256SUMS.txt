@@ -121,3 +121,5 @@ c0c39ecada28cece8910c0881b58ef00decdd6be8d4c5e7c7ce18c3de646afdb  LunarQuest-1.9
 445b416238e0a2489e60eaaa362ae5cd25809643130ebd9a72f03dcaec5a3373  LunarQuest-1.9.8-1.x86_64.rpm
 ee8c5b42f399c42eed42e564b22c88d75dd68bbbdcb181b8b7c8df47a4aae4c4  LunarQuest-1.9.9-1.x86_64.rpm
 9792cf8add0c1eb685f155cfb52e395d0a6a22718fbcead62c2d199e6e935bbd  LunarQuest-2.0.0-1.x86_64.rpm
+35cbba08f78619a85d3fd72b77a78e40bc561e79a1ed72ebb6323c74ef6265ab  LunarQuest_2.0.1_aarch64.app.tar.gz
+35cbba08f78619a85d3fd72b77a78e40bc561e79a1ed72ebb6323c74ef6265ab  LunarQuest_2.0.1_x64.app.tar.gz

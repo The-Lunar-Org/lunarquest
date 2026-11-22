@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { Check, Database, Layers, Radio, Shield, Sparkles } from "lucide-react";
 import { QueueView } from "./QueueView";
-import { INSTALLER_VERSION } from "../../content";
 
 export const QuestsCatalogView: React.FC = () => {
   const [activeMode, setActiveMode] = useState<"screenshot" | "simulator">("screenshot");
@@ -30,7 +29,7 @@ export const QuestsCatalogView: React.FC = () => {
                   : "text-[#A3A3A3] hover:text-[#FFFFFF]"
               }`}
             >
-              Desktop UI (v{INSTALLER_VERSION})
+              Desktop UI (v1.8.6)
             </button>
             <button
               type="button"
@@ -51,8 +50,8 @@ export const QuestsCatalogView: React.FC = () => {
         <div className="space-y-3">
           <div className="relative overflow-hidden rounded-[8px] border border-[rgba(255,255,255,0.08)] bg-[#0A0A0A]">
             <img
-              src="/preview/quests-catalog.svg"
-              alt={`LunarQuest v${INSTALLER_VERSION} Active Quests Catalog`}
+              src="/preview/quests-catalog.webp"
+              alt="LunarQuest v1.8.6 Active Quests Catalog"
               className="h-auto w-full object-cover"
               loading="lazy"
             />

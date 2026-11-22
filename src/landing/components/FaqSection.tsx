@@ -1,8 +1,7 @@
 import React, { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Plus } from "lucide-react";
-import { FAQ_ITEMS, LEGAL_URL } from "../content";
-import { LEGAL_CONTACT_EMAIL } from "../../data/legalNotice";
+import { FAQ_ITEMS, LEGAL_URL, RELEASE } from "../content";
 import { Reveal } from "./Reveal";
 import { SectionHeading } from "./SectionHeading";
 import { SpotlightCard } from "./SpotlightCard";
@@ -28,7 +27,7 @@ export const FaqSection: React.FC = () => {
               <div className="lq-feature-kicker">Need a hand?</div>
               <h3>Talk to a human.</h3>
               <p>Support covers setup, detection, runner behavior, and privacy requests.</p>
-              <a href={`mailto:${LEGAL_CONTACT_EMAIL}`} className="lq-text-link">Contact support <span aria-hidden="true">↗</span></a>
+              <a href={RELEASE.email} className="lq-text-link">Contact support <span aria-hidden="true">↗</span></a>
               <a href={LEGAL_URL} className="lq-text-link">Legal center <span aria-hidden="true">↗</span></a>
               <div className="lq-faq-aside-foot"><span className="lq-status-dot" aria-hidden="true" /> Local-first by default</div>
             </SpotlightCard>

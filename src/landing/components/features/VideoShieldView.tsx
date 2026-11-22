@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Pause, Play, ShieldCheck, VolumeX } from "lucide-react";
+import { Bookmark, Check, Copy, GripVertical, Link2, Pause, Play, ShieldCheck, VolumeX } from "lucide-react";
 
 const DURATION = 135;
+
+const BOOKMARKLET =
+  `javascript:(function(){if(location.protocol!=='https:'||!/^([a-z0-9-]+\\.)?discord\\.com$/i.test(location.hostname))return;try{var K='__lq_shield_v3__';var P=HTMLMediaElement.prototype;function inQuest(v){try{return /quest/i.test(location.pathname)||!!(v&&v.closest&&v.closest('[role="dialog"]'));}catch(e){return false;}}if(!P.pause[K]){var orig=P.pause;var wrapped=function pause(){try{if(inQuest(this)){return Promise.resolve();}return orig.apply(this,arguments);}catch(e){return orig.apply(this,arguments);}};Object.defineProperty(wrapped,K,{value:true});P.pause=wrapped;}try{var D=Document.prototype;Object.defineProperty(D,'hidden',{get:function(){return false;},configurable:true,enumerable:true});Object.defineProperty(D,'visibilityState',{get:function(){return 'visible';},configurable:true,enumerable:true});D.hasFocus=function(){return true;};}catch(e){}function m(){document.querySelectorAll('video').forEach(function(v){if(!inQuest(v))return;v.muted=true;v.playbackRate=1.0;if(v.paused){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}});document.querySelectorAll('div,p,span').forEach(function(el){if(el.textContent&&el.textContent.indexOf('We paused the video while you are away')!==-1){el.style.display='none';}});}m();var t=setInterval(m,500);P.pause[K+'t']=t;alert('LunarQuest Away-Shield active. Semantic selectors only: away-pause blocked on quests, audio muted, focus spoofed.');}catch(e){}})();`;
 
 function formatTime(seconds: number): string {
   const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
@@ -14,6 +17,8 @@ export const VideoShieldView: React.FC = () => {
   const [blurred, setBlurred] = useState(false);
   const [playing, setPlaying] = useState(true);
   const [elapsed, setElapsed] = useState(108);
+  const [pinned, setPinned] = useState(false);
+  const [copied, setCopied] = useState(false);
   const advancing = playing && (!blurred || shield);
   const progress = Math.min(100, (elapsed / DURATION) * 100);
 
@@ -25,6 +30,16 @@ export const VideoShieldView: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [advancing]);
 
+  const copyBookmarklet = async () => {
+    try {
+      await navigator.clipboard.writeText(BOOKMARKLET);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  };
+
   return (
     <div className="lq-feature-view lq-video-view">
       <header className="lq-feature-head">
@@ -34,7 +49,7 @@ export const VideoShieldView: React.FC = () => {
             Background video shield
           </div>
           <h3>Keep the tab awake. Keep it honest.</h3>
-          <p>Visibility state is stabilized, audio stays muted, and playback remains at an authentic 1.0× while you use another window.</p>
+          <p>Visibility events are intercepted, audio stays muted, and playback remains at an authentic 1.0× while you use another window.</p>
         </div>
         <div className="lq-live-pill">
           <span className="lq-status-dot" aria-hidden="true" />
@@ -96,15 +111,15 @@ export const VideoShieldView: React.FC = () => {
 
         <div className="lq-video-side">
           <div className="lq-radar-card">
-            <div className="lq-summary-label">Focus stability monitor</div>
+            <div className="lq-summary-label">Focus spoof radar</div>
             <div className="lq-radar-wrap">
               <svg
                 viewBox="0 0 240 240"
                 className="lq-radar"
                 role="img"
-                aria-label="Focus stability monitor: visibility, document focus, and media session all pinned to a stable 1.0× playback state."
+                aria-label="Focus spoof radar: visibility, document focus, and media session all pinned to a stable 1.0× playback state."
               >
-                <title>Focus stability monitor — visibility, focus and media state held stable</title>
+                <title>Focus spoof radar — visibility, focus and media state held stable</title>
                 <circle cx="120" cy="120" r="102" />
                 <circle cx="120" cy="120" r="76" />
                 <circle cx="120" cy="120" r="50" />
@@ -128,7 +143,7 @@ export const VideoShieldView: React.FC = () => {
 
           <div className="lq-signal-list">
             {[
-              ["visibilitychange", shield ? "stabilized" : "native"],
+              ["visibilitychange", shield ? "intercepted" : "native"],
               ["document.hidden", "false"],
               ["visibilityState", "visible"],
               ["playbackRate", "1.0×"],
@@ -141,6 +156,55 @@ export const VideoShieldView: React.FC = () => {
               </div>
             ))}
           </div>
+        </div>
+      </div>
+
+      <div className="lq-bookmarklet">
+        <div className="lq-bookmarklet-copy">
+          <div className="lq-feature-kicker"><Bookmark className="h-3.5 w-3.5" aria-hidden="true" /> Bookmarklet</div>
+          <h4>Add it once. No dragging required.</h4>
+          <p>
+            Copy the bookmarklet URL, then create a bookmark by keyboard. It only intercepts visibility events and
+            mutes audio.
+          </p>
+          <ol className="lq-bookmarklet-steps">
+            <li>Activate <strong>Copy bookmarklet URL</strong> below.</li>
+            <li>Open the bookmark manager with <kbd>⌘⌥B</kbd> (macOS) or <kbd>Ctrl+Shift+O</kbd> (Windows/Linux).</li>
+            <li>Choose <strong>Add new bookmark</strong> and paste the copied <code>javascript:</code> URL into the URL field.</li>
+            <li>Open the Discord quest page and activate the bookmark from the bookmarks bar.</li>
+          </ol>
+        </div>
+        <div
+          className="lq-bookmarklet-drop"
+          data-pinned={pinned}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            setPinned(true);
+          }}
+        >
+          <span
+            draggable
+            onDragStart={(event) => {
+              event.dataTransfer.setData("text/plain", BOOKMARKLET);
+              event.dataTransfer.effectAllowed = "copy";
+            }}
+          >
+            <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
+            <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+            LunarQuest Video Shield
+          </span>
+          <button type="button" className="lq-secondary-btn" onClick={() => void copyBookmarklet()}>
+            {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+            {copied ? "Copied" : "Copy bookmarklet URL"}
+          </button>
+          <span className="sr-only" role="status" aria-live="polite">
+            {copied ? "Bookmarklet URL copied to clipboard." : ""}
+          </span>
+        </div>
+        <div className="lq-bookmarklet-foot">
+          <span><Link2 className="h-3 w-3" aria-hidden="true" /> javascript: bookmarklet / local</span>
+          <span>{pinned ? "Pinned / ready" : "Drop target"}</span>
         </div>
       </div>
     </div>
