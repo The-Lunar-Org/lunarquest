@@ -11,7 +11,7 @@
   const exploreBtn = document.getElementById("hero-explore-btn");
   const cueBtn = document.getElementById("cue-deep-dive-btn");
   const navBtn = document.getElementById("nav-deep-dive-btn");
-  const TARGET_URL = "https://lunarquest.pages.dev/#how-it-works";
+  const TARGET_URL = "https://lunarquest.pages.dev/";
 
   function navigateWithTransition(e) {
     if (e) {
