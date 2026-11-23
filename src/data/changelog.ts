@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.1";
+export const CURRENT_VERSION = "2.0.2";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.2",
+    title: "Windows Trust Hygiene & Native Lifecycle Hardening",
+    date: "November 23, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Hardened Windows binary metadata and process lifecycle, removed inherited repository identifiers, minimized the dependency surface, and added explicit installer download headers with a local SHA-256 verifier.",
+    highlights: [
+      {
+        type: "security",
+        description:
+          "Windows PE metadata: complete VERSIONINFO and asInvoker manifests for the desktop app and native runner, a stable WiX UpgradeCode, and optional Authenticode signing hooks.",
+      },
+      {
+        type: "arch",
+        description:
+          "Replaced taskkill.exe with owned Win32 job-object termination (TerminateJobObject + CloseHandle), eliminating external process-kill utilities.",
+      },
+      {
+        type: "web",
+        description:
+          "Installers now download with explicit media types and attachment disposition; the downloads page hashes files locally with Web Crypto against SHA256SUMS.txt.",
+      },
+      {
+        type: "security",
+        description:
+          "Removed the inherited detectable-games mirror and legacy identifiers, and minimized sysinfo features and Unix-only dependency scope.",
+      },
+    ],
+  },
   {
     version: "2.0.1",
     title: "Zero-PII Account Recovery & Identity Suite",
     date: "November 23, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Added unified, zero-PII account recovery and identity linking supporting native OS Keychain auto-restore, WebAuthn Passkeys, blind-hashed Steam OpenID, and Google Sign-In.",
     highlights: [

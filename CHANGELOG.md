@@ -50,10 +50,19 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `1.9.7` (Clean GTA VI presence and minimal card)
 * `2.0.0` (Mission Control 2.0 & Universal Operations Suite)
 * `2.0.1` (Zero-PII Account Recovery & Identity Suite)
+* `2.0.2` (Windows trust hygiene, native job-object lifecycle, and installer download hardening)
 
 ---
 
-## [2.0.1] - 2026-11-23 (Current Release)
+## [2.0.2] - 2026-11-23 (Current Release)
+### Windows Trust Hygiene & Native Lifecycle Hardening
+- **PE Metadata**: Complete Windows VERSIONINFO (publisher, description, versions, OriginalFilename) and asInvoker manifests for both the desktop app and the native runner, with a stable WiX UpgradeCode. [SEC]
+- **Native Lifecycle**: Replaced taskkill.exe with owned Win32 job-object termination (TerminateJobObject + CloseHandle); no shell utility or PID reopen remains. [ARCH]
+- **Signed Release Ready**: Added an opt-in Authenticode signCommand overlay and env-driven signtool / Azure Trusted Signing helper for the runner, executable, and installers. [SEC]
+- **Download Hardening**: Explicit installer media types, attachment disposition, nosniff, and immutable caching; the downloads page now verifies SHA-256 locally with Web Crypto. [WEB]
+- **Dependency Hygiene**: Removed the inherited detectable-games mirror and legacy identifiers, minimized sysinfo features, scoped Unix-only dependencies, and dropped private Cargo metadata URLs. [SEC]
+
+## [2.0.1] - 2026-11-23
 ### Zero-PII Account Recovery & Identity Suite
 - **Zero-PII Identity Linking**: Added unified identity recovery supporting native OS Keychain auto-restore, WebAuthn Passkeys, blind-hashed Steam OpenID 2.0, and Google Sign-In (`openid` scope only). [SEC]
 - **Desktop Deep-Link Handoff**: Registered safe `lunarquest://auth/claim?code=...` protocol handler with strict alphanumeric code verification, parameter pollution rejection, and CLI argument parsing on cold-boot. [FEAT]
