@@ -35,11 +35,11 @@
 
 :root {
   color-scheme: dark;
-  --lq-void: #050507;
-  --lq-section: #0b0c0e;
-  --lq-surface: #121317;
-  --lq-surface-raised: #17181d;
-  --lq-hover: #1a1c22;
+  --lq-void: #050814;
+  --lq-section: #090e1f;
+  --lq-surface: #0e162c;
+  --lq-surface-raised: #141f3d;
+  --lq-hover: #19264a;
   --lq-text: #ffffff;
   --lq-body: #d4d4d8;
   --lq-label: #a1a1aa;
@@ -1258,7 +1258,7 @@ img {
   inset: -60px 0 auto;
   height: 440px;
   pointer-events: none;
-  background: radial-gradient(ellipse 65% 40% at 50% 0%, rgba(255, 255, 255, 0.03) 0%, transparent 70%);
+  background: radial-gradient(ellipse 65% 40% at 50% 0%, rgba(56, 114, 224, 0.05) 0%, transparent 70%);
   opacity: 0.7;
 }
 
@@ -7026,12 +7026,12 @@ html[data-lq-text-scale="xlarge"] {
 
 /* Night (21:00 - 04:59) - Deep obsidian-indigo starlight */
 .lq-page[data-tod="night"] {
-  --lq-void: #060812;
-  --lq-section: #0a0d1d;
-  --lq-surface: #101426;
+  --lq-void: #050814;
+  --lq-section: #090e1f;
+  --lq-surface: #0e162c;
   background-color: var(--lq-void);
   background-image:
-    radial-gradient(ellipse 90% 50% at 50% -10%, rgba(56, 114, 224, 0.10) 0%, transparent 65%),
+    radial-gradient(ellipse 90% 50% at 50% -10%, rgba(56, 114, 224, 0.09) 0%, transparent 65%),
     radial-gradient(ellipse 70% 40% at 85% 25%, rgba(70, 120, 230, 0.05) 0%, transparent 55%),
     radial-gradient(ellipse 80% 45% at 15% 55%, rgba(45, 90, 190, 0.04) 0%, transparent 60%),
     radial-gradient(ellipse 90% 50% at 50% 85%, rgba(50, 100, 210, 0.06) 0%, transparent 65%);
@@ -7047,43 +7047,43 @@ html[data-lq-text-scale="xlarge"] {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(6, 8, 18, 0.10) 25%,
-    rgba(6, 8, 18, 0.40) 50%,
-    rgba(6, 8, 18, 0.75) 75%,
-    rgba(6, 8, 18, 0.94) 90%,
-    #060812 100%
+    rgba(5, 8, 20, 0.10) 25%,
+    rgba(5, 8, 20, 0.40) 50%,
+    rgba(5, 8, 20, 0.75) 75%,
+    rgba(5, 8, 20, 0.94) 90%,
+    #050814 100%
   );
 }
 .lq-page[data-tod="night"] .lq-header[data-scrolled="true"] {
-  background: rgba(6, 8, 18, 0.88);
+  background: rgba(5, 8, 20, 0.88);
 }
 .lq-tod-dot[data-tod="night"] {
   background-color: #818cf8;
   box-shadow: 0 0 8px #818cf8;
 }
 
-/* Dawn (05:00 - 07:59) - Soft violet and subtle morning rose */
+/* Dawn (05:00 - 07:59) - Soft cold morning azure and subtle celestial starlight */
 .lq-page[data-tod="dawn"] {
-  --lq-void: #090714;
-  --lq-section: #0f0b20;
-  --lq-surface: #15102a;
+  --lq-void: #060a17;
+  --lq-section: #0a1124;
+  --lq-surface: #0f1932;
   background-color: var(--lq-void);
   background-image:
-    radial-gradient(ellipse 95% 55% at 50% -10%, rgba(160, 70, 120, 0.09) 0%, transparent 65%),
-    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(130, 60, 160, 0.06) 0%, transparent 55%),
-    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(90, 50, 140, 0.04) 0%, transparent 60%),
-    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(140, 70, 90, 0.05) 0%, transparent 65%);
+    radial-gradient(ellipse 95% 55% at 50% -10%, rgba(45, 110, 210, 0.09) 0%, transparent 65%),
+    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(55, 125, 220, 0.06) 0%, transparent 55%),
+    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(35, 95, 190, 0.05) 0%, transparent 60%),
+    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(40, 105, 200, 0.06) 0%, transparent 65%);
 }
 .lq-page[data-tod="dawn"] .lq-hero-sky {
-  filter: brightness(0.92) contrast(1.06) saturate(1.10) hue-rotate(-10deg);
+  filter: brightness(0.92) contrast(1.05) saturate(1.08) hue-rotate(2deg);
 }
 .lq-page[data-tod="dawn"] .lq-hero-atmosphere {
   background: linear-gradient(
     180deg,
-    rgba(25, 10, 35, 0.25) 0%,
-    rgba(100, 40, 80, 0.12) 50%,
-    rgba(140, 70, 60, 0.10) 75%,
-    #090714 100%
+    rgba(10, 25, 60, 0.22) 0%,
+    rgba(25, 65, 140, 0.12) 50%,
+    rgba(40, 95, 180, 0.09) 75%,
+    #060a17 100%
   );
   mix-blend-mode: soft-light;
 }
@@ -7091,19 +7091,19 @@ html[data-lq-text-scale="xlarge"] {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(9, 7, 20, 0.10) 25%,
-    rgba(9, 7, 20, 0.40) 50%,
-    rgba(9, 7, 20, 0.75) 75%,
-    rgba(9, 7, 20, 0.94) 90%,
-    #090714 100%
+    rgba(6, 10, 23, 0.10) 25%,
+    rgba(6, 10, 23, 0.40) 50%,
+    rgba(6, 10, 23, 0.75) 75%,
+    rgba(6, 10, 23, 0.94) 90%,
+    #060a17 100%
   );
 }
 .lq-page[data-tod="dawn"] .lq-header[data-scrolled="true"] {
-  background: rgba(9, 7, 20, 0.88);
+  background: rgba(6, 10, 23, 0.88);
 }
 .lq-tod-dot[data-tod="dawn"] {
-  background-color: #f472b6;
-  box-shadow: 0 0 8px #f472b6;
+  background-color: #60a5fa;
+  box-shadow: 0 0 8px #60a5fa;
 }
 
 /* Day (08:00 - 17:59) - Luminous, calm celestial daytime azure */
@@ -7150,28 +7150,28 @@ html[data-lq-text-scale="xlarge"] {
   box-shadow: 0 0 8px #38bdf8;
 }
 
-/* Dusk (18:00 - 20:59) - Deep twilight with subtle amber/crimson-violet rim */
+/* Dusk (18:00 - 20:59) - Deep twilight midnight navy with subtle celestial starlight */
 .lq-page[data-tod="dusk"] {
-  --lq-void: #0b0711;
-  --lq-section: #110c1a;
-  --lq-surface: #171022;
+  --lq-void: #050815;
+  --lq-section: #090f22;
+  --lq-surface: #0e1730;
   background-color: var(--lq-void);
   background-image:
-    radial-gradient(ellipse 95% 55% at 50% -10%, rgba(180, 75, 45, 0.08) 0%, transparent 65%),
-    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(140, 50, 100, 0.06) 0%, transparent 55%),
-    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(100, 35, 90, 0.04) 0%, transparent 60%),
-    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(150, 60, 45, 0.05) 0%, transparent 65%);
+    radial-gradient(ellipse 95% 55% at 50% -10%, rgba(50, 105, 215, 0.09) 0%, transparent 65%),
+    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(65, 120, 230, 0.06) 0%, transparent 55%),
+    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(40, 85, 190, 0.05) 0%, transparent 60%),
+    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(45, 100, 210, 0.06) 0%, transparent 65%);
 }
 .lq-page[data-tod="dusk"] .lq-hero-sky {
-  filter: brightness(0.92) contrast(1.06) saturate(1.15) hue-rotate(-16deg);
+  filter: brightness(0.90) contrast(1.05) saturate(1.05) hue-rotate(0deg);
 }
 .lq-page[data-tod="dusk"] .lq-hero-atmosphere {
   background: linear-gradient(
     180deg,
-    rgba(20, 8, 16, 0.25) 0%,
-    rgba(90, 30, 50, 0.12) 50%,
-    rgba(120, 50, 25, 0.10) 75%,
-    #0b0711 100%
+    rgba(10, 20, 50, 0.22) 0%,
+    rgba(25, 55, 125, 0.12) 50%,
+    rgba(40, 85, 170, 0.09) 75%,
+    #050815 100%
   );
   mix-blend-mode: soft-light;
 }
@@ -7179,19 +7179,19 @@ html[data-lq-text-scale="xlarge"] {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(11, 7, 17, 0.10) 25%,
-    rgba(11, 7, 17, 0.40) 50%,
-    rgba(11, 7, 17, 0.75) 75%,
-    rgba(11, 7, 17, 0.94) 90%,
-    #0b0711 100%
+    rgba(5, 8, 21, 0.10) 25%,
+    rgba(5, 8, 21, 0.40) 50%,
+    rgba(5, 8, 21, 0.75) 75%,
+    rgba(5, 8, 21, 0.94) 90%,
+    #050815 100%
   );
 }
 .lq-page[data-tod="dusk"] .lq-header[data-scrolled="true"] {
-  background: rgba(11, 7, 17, 0.88);
+  background: rgba(5, 8, 21, 0.88);
 }
 .lq-tod-dot[data-tod="dusk"] {
-  background-color: #fb923c;
-  box-shadow: 0 0 8px #fb923c;
+  background-color: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
 }
 
 /* Time of Day Atmosphere Header Chip */
