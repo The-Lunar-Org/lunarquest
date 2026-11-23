@@ -58,7 +58,7 @@ View the full timeline from origin to current release in [CHANGELOG.md](CHANGELO
 |---|---|
 | **Dual-Engine Emulation** | OS process emulation *and* direct Discord IPC socket — two independent paths to Quest detection |
 | **Quest Timer** | Live 15-minute progress bar with milestone celebration when the threshold is met |
-| **25,000+ Game Library** | Powered by `markterence/discord-quest-completer` & Discord detectable library with instant search & disk caching |
+| **25,000+ Game Library** | Powered by the official Discord detectable-applications API and a bundled offline snapshot, with instant search and disk caching |
 | **Multi-Executable Engine** | Inspect & select any platform binary or launcher target with cross-platform fallback |
 | **Custom Game Support** | Add any Discord Application ID and executable with one click |
 | **Zero Credentials** | Never asks for tokens, passwords, or any Discord account access |
@@ -69,7 +69,7 @@ View the full timeline from origin to current release in [CHANGELOG.md](CHANGELO
 
 ## Supported Quest Games
 
-LunarQuest ships with 46+ verified Quest games out of the box, with instant search across all 25,296 detectable games from the `markterence/discord-quest-completer` mirror:
+LunarQuest ships with 46+ verified Quest games out of the box, with instant search across all 25,296 detectable games from the official Discord detectable-applications API and bundled snapshot:
 
 | Game | Win32 Executable | macOS Bundle | Linux ELF |
 |---|---|---|---|

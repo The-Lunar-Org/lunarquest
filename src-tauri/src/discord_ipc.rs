@@ -809,7 +809,7 @@ pub fn ipc_socket_available() -> bool {
 
 /// Windows Named Pipe discovery: probe every `discord-ipc-0..9` pipe, so a future Discord
 /// packaging change that moves the pipe index never breaks presence. Results are cached for
-/// >=1s (same as the Unix path) because each probe is a synchronous pipe open and callers such
+/// at least 1s (same as the Unix path) because each probe is a synchronous pipe open and callers such
 /// as `get_status()` invoke this while holding the session lock on every UI poll.
 #[cfg(windows)]
 pub fn ipc_socket_slots() -> Vec<u32> {

@@ -426,6 +426,18 @@ test("Windows runner embeds PE VERSIONINFO and an asInvoker manifest", () => {
   assert.ok(signer.includes("LQ_TRUSTED_SIGNING_ENDPOINT"));
   assert.ok(signer.includes("signtool"));
   assert.ok(!/BEGIN (RSA |EC )?PRIVATE KEY/.test(signer), "no private key material may be committed");
+
+  // tauri-build omits OriginalFilename. Both Windows build paths must patch it before packaging.
+  const patch = read("scripts/patch-windows-metadata.ps1");
+  assert.ok(patch.includes("--set-version-string \"OriginalFilename\""));
+  assert.match(patch, /[0-9a-f]{64}/, "rcedit must be pinned by SHA-256");
+  assert.ok(read("scripts/build-windows-remote.mjs").includes("patch-windows-metadata.ps1"));
+  assert.ok(read("scripts/build-windows-remote.mjs").includes("tauri build --no-bundle"));
+  assert.ok(read("scripts/build-windows-remote.mjs").includes("tauri bundle"));
+  assert.ok(read("scripts/build-linux-remote.mjs").includes("patch-windows-metadata.ps1"));
+  assert.ok(read("scripts/build-linux-remote.mjs").includes("tauri bundle"));
+  assert.ok(read("src-tauri/tauri.unsigned.conf.json").includes("createUpdaterArtifacts"));
+  assert.ok(read("scripts/build-windows-remote.mjs").includes("tauri.unsigned.conf.json"));
 });
 
 test("Windows production code never spawns shell utilities or uses packers", () => {
@@ -435,12 +447,14 @@ test("Windows production code never spawns shell utilities or uses packers", () 
     "runners/windows/src/main.rs",
     "runners/windows/src/win_main.rs",
   ];
+  // Strip the trailing #[cfg(test)] module so denylist fixtures cannot mask production strings.
+  const productionOnly = (source) => source.replace(/#\[cfg\(test\)\][\s\S]*$/, "");
   for (const file of productionFiles) {
-    const source = read(file);
+    const source = productionOnly(read(file));
     const lower = source.toLowerCase();
-    assert.ok(!lower.includes("taskkill"), `${file} must not reference taskkill`);
-    assert.ok(!lower.includes("upx"), `${file} must not reference UPX`);
-    // A denylist string may name cmd.exe; an invocation may not.
+    for (const forbidden of ["taskkill", "cmd.exe", "powershell", "upx"]) {
+      assert.ok(!lower.includes(forbidden), `${file} production code must not reference ${forbidden}`);
+    }
     assert.ok(
       !/Command::new\(\s*(?:[^)]*?)(?:"|')(?:cmd|powershell)/i.test(source),
       `${file} must not spawn cmd or powershell`

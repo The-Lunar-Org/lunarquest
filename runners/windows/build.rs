@@ -17,7 +17,7 @@ const COMPANY: &str = "The Lunar Org";
 const PRODUCT: &str = "LunarQuest";
 const DESCRIPTION: &str = "LunarQuest Game Runner";
 const INTERNAL_NAME: &str = "lunarquest-runner";
-const ORIGINAL_FILENAME: &str = "lunarquest-runner.exe";
+const ORIGINAL_FILENAME: &str = "lunarquest-runner-windows.exe";
 const COPYRIGHT: &str = "Copyright (C) 2026 The Lunar Org";
 
 fn manifest_path() -> PathBuf {

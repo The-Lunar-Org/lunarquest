@@ -76,11 +76,25 @@ if ($signing) {
   Write-Output "[builder] signing the embedded runner before linking"
   & powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/sign-windows.ps1 src-tauri/resources/lunarquest-runner-windows.exe
   if ($LASTEXITCODE -ne 0) { exit 43 }
-  Write-Output "[builder] tauri build with Authenticode signCommand"
-  pnpm tauri build --config src-tauri/tauri.signing.conf.json
+  Write-Output "[builder] compile bundle input with Authenticode signCommand"
+  pnpm tauri build --no-bundle --config src-tauri/tauri.signing.conf.json
 } else {
-  Write-Output "[builder] tauri build (unsigned; set LQ_SIGN_* to enable Authenticode)"
-  pnpm tauri build --no-sign
+  Write-Output "[builder] compile bundle input (unsigned; set LQ_SIGN_* to enable Authenticode)"
+  pnpm tauri build --no-bundle --no-sign
+}
+if ($LASTEXITCODE -ne 0) { exit 44 }
+
+# tauri-build omits OriginalFilename; patch the executable before packaging and signing.
+$env:LQ_APP_VERSION = "${version}"
+& powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/patch-windows-metadata.ps1 `
+  src-tauri/target/release/lunarquest.exe `
+  src-tauri/target/release/LunarQuest.exe
+if ($LASTEXITCODE -ne 0) { exit 48 }
+
+if ($signing) {
+  pnpm tauri bundle --bundles nsis,msi --config src-tauri/tauri.signing.conf.json
+} else {
+  pnpm tauri bundle --bundles nsis,msi --config src-tauri/tauri.unsigned.conf.json
 }
 if ($LASTEXITCODE -ne 0) { exit 44 }
 

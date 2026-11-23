@@ -187,8 +187,31 @@ if not exist "%TEMP%\\lq-win" mkdir "%TEMP%\\lq-win"
 tar -xzf "%USERPROFILE%\\lq-src-${head}.tar.gz" -C "%TEMP%\\lq-win"
 cd /d "%TEMP%\\lq-win\\lunarquest"
 call pnpm install --frozen-lockfile || exit /b 42
-> "%TEMP%\\lq-bundle.json" echo {"bundle":{"createUpdaterArtifacts":false}}
-call pnpm exec tauri build --config "%TEMP%\\lq-bundle.json" --bundles nsis,msi || exit /b 43
+set "SIGNING="
+if defined LQ_SIGN_THUMBPRINT set "SIGNING=1"
+if defined LQ_SIGN_SUBJECT set "SIGNING=1"
+if defined LQ_SIGN_PFX set "SIGNING=1"
+if defined LQ_SIGN_COMMAND set "SIGNING=1"
+if defined LQ_TRUSTED_SIGNING_ENDPOINT set "SIGNING=1"
+if defined SIGNING (
+  echo [remote] signing runner resource before bundling
+  call powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\\sign-windows.ps1 src-tauri\\resources\\lunarquest-runner-windows.exe || exit /b 46
+  call pnpm exec tauri build --config src-tauri\\tauri.signing.conf.json --no-bundle || exit /b 43
+) else (
+  > "%TEMP%\\lq-bundle.json" echo {"bundle":{"createUpdaterArtifacts":false}}
+  call pnpm exec tauri build --config "%TEMP%\\lq-bundle.json" --no-bundle || exit /b 43
+)
+set "LQ_APP_VERSION=${version}"
+call powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\\patch-windows-metadata.ps1 "src-tauri\\target\\release\\lunarquest.exe" "src-tauri\\target\\release\\LunarQuest.exe" || exit /b 48
+if defined SIGNING (
+  call pnpm exec tauri bundle --bundles nsis,msi --config src-tauri\\tauri.signing.conf.json || exit /b 43
+) else (
+  call pnpm exec tauri bundle --bundles nsis,msi --config "%TEMP%\\lq-bundle.json" || exit /b 43
+)
+if defined SIGNING (
+  echo [remote] signing installers
+  call powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\\sign-windows.ps1 "src-tauri\\target\\release\\bundle\\nsis\\LunarQuest_${version}_x64-setup.exe" "src-tauri\\target\\release\\bundle\\msi\\LunarQuest_${version}_x64_en-US.msi" || exit /b 47
+)
 copy /Y "src-tauri\\target\\release\\bundle\\nsis\\*.exe" "%USERPROFILE%\\" || exit /b 44
 copy /Y "src-tauri\\target\\release\\bundle\\msi\\*.msi" "%USERPROFILE%\\" || exit /b 45
 echo [remote] windows build complete

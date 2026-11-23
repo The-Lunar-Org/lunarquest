@@ -1008,7 +1008,7 @@ fn pkill_under_path(path: &Path) {
 }
 
 /// Windows equivalent: kill only processes whose executable path lives under the sandbox
-/// folder. Uses sysinfo to enumerate processes by their exe path so we never spawn PowerShell.
+/// folder. Uses sysinfo to enumerate processes by their exe path, so no shell utility is spawned.
 #[cfg(windows)]
 fn kill_under_path(path: &Path) {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};

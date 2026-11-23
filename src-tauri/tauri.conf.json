@@ -68,7 +68,7 @@
     "category": "Utility",
     "shortDescription": "Run Discord quests without installing the game.",
     "longDescription": "LunarQuest is a local-first desktop companion that runs lightweight native game runners and writes local Discord IPC presence on macOS, Windows, and Linux. No tokens, no game downloads, no cloud account.",
-    "copyright": "Copyright \u00a9 2026 The Lunar Org (https://github.com/The-Lunar-Org)",
+    "copyright": "Copyright © 2026 The Lunar Org",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

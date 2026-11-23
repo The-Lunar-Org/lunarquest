@@ -777,7 +777,7 @@ Strict sequential semantic versioning engine with zero skipped releases, an inte
 
 ## [1.1.0] - 2026-11-15
 ### Added
-- Integrated complete 25,296-title detectable games directory powered by `markterence/discord-quest-completer` mirror.
+- Integrated the complete 25,296-title detectable games directory from the official Discord detectable-applications API and a bundled offline snapshot.
 - Pre-loaded 46+ verified top multiplayer games in initial catalog.
 - Support for titles across Steam, Epic Games, Battle.net, Riot Client, and indie launchers.
 
