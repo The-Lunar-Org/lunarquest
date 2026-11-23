@@ -14,15 +14,41 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.3";
+export const CURRENT_VERSION = "2.0.4";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.4",
+    title: "Support Desk Appeal Category & Cross-OS Identity Synchronization",
+    date: "November 24, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Added in-app Appeal option in the support modal, resolved Windows WebView2 CORS/CORP header issues for unique handles, and unified multi-OS Google account identity synchronization.",
+    highlights: [
+      {
+        type: "ui",
+        description:
+          "In-App Ban & Sanction Appeal Category: Added dedicated Appeal option in the support desk modal with pre-attached diagnostics and reference handling.",
+      },
+      {
+        type: "fix",
+        description:
+          "Windows WebView2 CORS/CORP Fix: Configured Cross-Origin-Resource-Policy cross-origin headers to prevent Failed to fetch errors during handle registration.",
+      },
+      {
+        type: "feat",
+        description:
+          "Multi-OS Google Identity Sync: Unified account handle synchronization across macOS, Windows, and Linux devices linked to the same Google identity.",
+      },
+    ],
+  },
   {
     version: "2.0.3",
     title: "Instant Hardware Ban Enforcement & Modal Lockout Desk",
     date: "November 23, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Added immediate startup security posture verification, edge-to-kernel hardware ban enforcement regardless of telemetry opt-in, and an unclosable Hardware Suspension lockout modal with one-click appeal submission and cryptographic GDPR erasure.",
     highlights: [

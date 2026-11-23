@@ -51,10 +51,18 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `2.0.0` (Mission Control 2.0 & Universal Operations Suite)
 * `2.0.1` (Zero-PII Account Recovery & Identity Suite)
 * `2.0.2` (Windows trust hygiene, native job-object lifecycle, and installer download hardening)
+* `2.0.3` (Instant hardware ban enforcement, lockout modal, and appeal support)
+* `2.0.4` (Support desk appeal category, WebView2 cross-origin identity fix, and multi-OS Google handle synchronization)
 
 ---
 
-## [2.0.3] - 2026-11-23 (Current Release)
+## [2.0.4] - 2026-11-24 (Current Release)
+### Support Appeal Category & Cross-OS Identity Synchronization
+- **In-App Ban & Sanction Appeal Category**: Added dedicated "Appeal" tab in the in-app Support desk modal (`DiscordSupportModal`) alongside Game Request and Bug Report, allowing runners to submit administrative reviews and ban appeals directly with pre-attached diagnostics. [UI]
+- **Windows WebView2 CORS/CORP Fix**: Configured `Cross-Origin-Resource-Policy: cross-origin` on edge API responses, resolving `Failed to fetch` errors when saving unique machine identities in Windows WebView2. [NET]
+- **Multi-OS Google Identity Sync**: Unified account handle synchronization across macOS, Windows, and Linux devices linked to the same Google identity up to the 3-device limit. [AUTH]
+
+## [2.0.3] - 2026-11-23
 ### Instant Hardware Ban Enforcement & Modal Lockout Desk
 - **Zero-Bypass Ban Posture**: Client queries security and challenge status immediately at launch even if leaderboard telemetry is turned off, ensuring edge-issued administrative sanctions cannot be avoided by disabling network preferences. [SEC]
 - **Hardware Ban Lockout Modal**: Fullscreen unclosable security modal on hardware-locked devices featuring direct Ban Appeal dispatch with pre-attached system diagnostics. [UI]

@@ -86,9 +86,7 @@ if ($LASTEXITCODE -ne 0) { exit 44 }
 
 # tauri-build omits OriginalFilename; patch the executable before packaging and signing.
 $env:LQ_APP_VERSION = "${version}"
-& powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/patch-windows-metadata.ps1 `
-  src-tauri/target/release/lunarquest.exe `
-  src-tauri/target/release/LunarQuest.exe
+& powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/patch-windows-metadata.ps1 src-tauri/target/release/lunarquest.exe src-tauri/target/release/LunarQuest.exe
 if ($LASTEXITCODE -ne 0) { exit 48 }
 
 if ($signing) {
