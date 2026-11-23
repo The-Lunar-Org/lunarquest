@@ -37,6 +37,8 @@ import {
 } from "./lib/telemetry";
 import { fetchIdentityStatus } from "./lib/recoveryApi";
 
+import { BannedModal } from "./components/shell/BannedModal";
+
 // Secondary views and heavy dialogs are split into their own chunks and fetched on demand.
 const ActiveQuestBar = lazy(() =>
   import("./components/ActiveQuestBar").then((module) => ({ default: module.ActiveQuestBar }))
@@ -242,6 +244,7 @@ export const App: React.FC = () => {
     loadQuestCompletionStore()
   );
   const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const [isBanned, setIsBanned] = useState(false);
   const [catalogTotal, setCatalogTotal] = useState<number | null>(null);
   const catalogLoadingRef = useRef(false);
   const catalogBootstrapRef = useRef(false);
@@ -832,10 +835,29 @@ export const App: React.FC = () => {
     void refreshIpcFallback();
     void refreshDiscordStatus();
 
+    // Check local HWID lock status immediately on startup
+    void invoke<boolean>("check_hardware_ban")
+      .then((banned) => {
+        if (banned) setIsBanned(true);
+      })
+      .catch(() => undefined);
+
     if (isLeaderboardOptedIn()) {
-      void sendTelemetryHeartbeat();
+      void sendTelemetryHeartbeat().then(() => {
+        void invoke<boolean>("check_hardware_ban")
+          .then((banned) => {
+            if (banned) setIsBanned(true);
+          })
+          .catch(() => undefined);
+      });
     } else {
-      void checkSecurityBanStatus();
+      void checkSecurityBanStatus().then(() => {
+        void invoke<boolean>("check_hardware_ban")
+          .then((banned) => {
+            if (banned) setIsBanned(true);
+          })
+          .catch(() => undefined);
+      });
     }
 
     invoke<boolean>("check_onboarding_accepted")
@@ -2102,6 +2124,14 @@ export const App: React.FC = () => {
             onOpenLegal={() => setIsLegalModalOpen(true)}
           />
         </Suspense>
+      )}
+
+      {isBanned && (
+        <BannedModal
+          onAppeal={() => {
+            setIsDiscordModalOpen(true);
+          }}
+        />
       )}
 
       <UpdateToast {...updater} />
