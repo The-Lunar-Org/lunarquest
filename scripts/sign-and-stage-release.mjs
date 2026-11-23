@@ -81,6 +81,14 @@ if (appPath) {
   fs.copyFileSync(tarDest, tarX64Dest);
   console.log(`Signing macOS x64 updater archive with version ${version}...`);
   ensureSigned(tarX64Dest, { allowResign: true });
+
+  const dmgArm64Dest = path.join(releasesDir, `LunarQuest_${version}_aarch64.dmg`);
+  const dmgX64Dest = path.join(releasesDir, `LunarQuest_${version}_x64.dmg`);
+  if (fs.existsSync(dmgArm64Dest) && !fs.existsSync(dmgX64Dest)) {
+    fs.copyFileSync(dmgArm64Dest, dmgX64Dest);
+    console.log(`Signing macOS x64 dmg with version ${version}...`);
+    ensureSigned(dmgX64Dest, { allowResign: true });
+  }
 } else {
   console.warn("No macOS .app bundle found locally. Skipping macOS packaging.");
 }

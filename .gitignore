@@ -46,13 +46,14 @@ node_modules/
 !runners/*/Cargo.toml
 !.cargo/config.toml
 !cloudflare-web/wrangler.toml
-!src-tauri/tauri.*.conf.json
 *.json
 !package.json
 !cloudflare-web/package.json
 !lunarquest-extension/manifest.json
 !data/*.json
 !cloudflare-web/sites/main/releases/*.json
+!src-tauri/tauri.conf.json
+!src-tauri/tauri.*.conf.json
 vite.config.*
 tsconfig*.json
 .prettierrc*

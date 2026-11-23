@@ -76,29 +76,14 @@ function LoginGate({ onAuthed }: { onAuthed: () => void }) {
 
   return (
     <main className="grid min-h-full place-items-center p-6">
-      <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: "easeOut" }} className="grid w-full max-w-4xl gap-10 md:grid-cols-[1.1fr_1fr] md:items-center">
-        <div>
-          <div className="micro-label mb-3 flex items-center gap-2">
-            <i className="dot-live size-[7px] rounded-full bg-warn" /> Isolated admin host · authentication required
-          </div>
-          <h1 className="text-[44px] font-semibold leading-[1.05] tracking-tight">
-            Mission
-            <br />
-            <span className="text-ion">control.</span>
-          </h1>
-          <p className="mt-4 max-w-md text-[13.5px] leading-relaxed text-mute">
-            Restricted surface for community moderation, real-time telemetry, support triage, and release configuration.
-            The console does not load until the edge verifies an HttpOnly session.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[11.5px] text-mute">
-            <span className="flex items-center gap-1.5">{icon(<><path d="M12 3 20 6v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6l8-3Z" /></>)} Host-isolated API</span>
-            <span className="flex items-center gap-1.5">{icon(<><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></>)} HttpOnly session</span>
-            <span className="flex items-center gap-1.5">{icon(<><path d="M3 12h4l2-6 4 12 2-6h6" /></>)} Rate-limited login</span>
-          </div>
-        </div>
-
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: "easeOut" }}
+        className="w-full max-w-sm"
+      >
         <form
-          className="panel p-6"
+          className="panel p-7 text-center"
           onSubmit={(event) => {
             event.preventDefault();
             if (!password || pending) return;
@@ -107,34 +92,43 @@ function LoginGate({ onAuthed }: { onAuthed: () => void }) {
             login.mutate(undefined, { onSettled: () => setPending(false) });
           }}
         >
-          <div className="micro-label mb-1 flex items-center justify-between">
-            <span>Operator sign-in</span>
-            <span>01</span>
+          <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-xl border border-line bg-surface">
+            <img src="/lunar-mark.svg" alt="LunarQuest" className="size-6" />
           </div>
-          <label htmlFor="password" className="mb-2 block text-[13px] font-medium text-ink-2">
-            Administrator key
-          </label>
-          <input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            autoFocus
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="Enter administrator key"
-            className="w-full rounded-lg border border-line-2 bg-void/60 px-3.5 py-2.5 font-mono text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-ion/50"
-          />
-          <button
-            type="submit"
-            disabled={pending || !password}
-            className="mt-3 w-full rounded-lg border border-transparent bg-ion-2 py-2.5 text-sm font-medium text-white transition-all hover:bg-ion disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {pending ? "Verifying…" : "Authenticate"}
-          </button>
-          {error && <p className="mt-2.5 text-xs text-danger" role="status">{error}</p>}
-          <div className="mt-5 flex items-center justify-between border-t border-line pt-3 font-mono text-[10px] uppercase tracking-widest text-faint">
-            <span>Server-side verification</span>
-            <span>CSRF required for writes</span>
+
+          <h1 className="text-xl font-semibold tracking-tight text-ink">
+            Mission Control
+          </h1>
+          <p className="mt-1 text-xs text-mute">
+            Enter administrator key to continue
+          </p>
+
+          <div className="mt-6 text-left">
+            <label htmlFor="password" className="sr-only">
+              Administrator key
+            </label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              autoFocus
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Administrator key"
+              className="w-full rounded-lg border border-line-2 bg-void/60 px-3.5 py-2.5 font-mono text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-ion/50"
+            />
+            <button
+              type="submit"
+              disabled={pending || !password}
+              className="mt-3.5 w-full rounded-lg border border-transparent bg-ion-2 py-2.5 text-sm font-medium text-white transition-all hover:bg-ion disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {pending ? "Verifying…" : "Sign In"}
+            </button>
+            {error && (
+              <p className="mt-3 text-center text-xs text-danger" role="status">
+                {error}
+              </p>
+            )}
           </div>
         </form>
       </motion.div>

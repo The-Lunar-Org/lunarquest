@@ -32,8 +32,9 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
 // Newest Tailscale address first, then the older registrations as fallbacks.
 const TARGET_HOSTS = ["100.70.0.24", "100.100.177.34", "100.103.20.90", "100.99.21.38"];
 const USER = "thera";
-const REMOTE_PATH = "C:\\Users\\thera\\Projects\\lunarquest";
+const REMOTE_PATH = "C:\\Project\\lunarquest";
 const REMOTE_SCRIPT = "C:/Users/thera/lq-build-release.ps1";
+const REMOTE_SRC = "C:/Users/thera/lq-src-windows.tar.gz";
 
 function findActiveHost() {
   for (const host of TARGET_HOSTS) {
@@ -63,12 +64,11 @@ const buildScript = `$ErrorActionPreference = "Stop"
 Set-Location '${REMOTE_PATH}'
 $env:RUSTFLAGS = "--remap-path-prefix=$env:USERPROFILE=C:/build/project $env:RUSTFLAGS"
 
-git fetch origin
+tar -xzf '${REMOTE_SRC}' -C '${REMOTE_PATH}'
 if ($LASTEXITCODE -ne 0) { exit 40 }
-git checkout main
+
+pnpm install --frozen-lockfile
 if ($LASTEXITCODE -ne 0) { exit 41 }
-git reset --hard origin/main
-if ($LASTEXITCODE -ne 0) { exit 42 }
 
 $signing = [bool]$env:LQ_SIGN_THUMBPRINT -or [bool]$env:LQ_SIGN_SUBJECT -or [bool]$env:LQ_SIGN_PFX -or [bool]$env:LQ_SIGN_COMMAND -or [bool]$env:LQ_TRUSTED_SIGNING_ENDPOINT
 
@@ -90,9 +90,9 @@ $env:LQ_APP_VERSION = "${version}"
 if ($LASTEXITCODE -ne 0) { exit 48 }
 
 if ($signing) {
-  pnpm tauri bundle --bundles nsis,msi --config src-tauri/tauri.signing.conf.json
+  pnpm tauri bundle --bundles nsis --bundles msi --config src-tauri/tauri.signing.conf.json
 } else {
-  pnpm tauri bundle --bundles nsis,msi --config src-tauri/tauri.unsigned.conf.json
+  pnpm tauri bundle --bundles nsis --bundles msi --config src-tauri/tauri.unsigned.conf.json
 }
 if ($LASTEXITCODE -ne 0) { exit 44 }
 
@@ -114,9 +114,16 @@ exit 0
 `;
 
 const localScript = path.join(os.tmpdir(), `lq-build-release-${process.pid}.ps1`);
+const localTar = path.join(os.tmpdir(), `lq-src-release-${process.pid}.tar.gz`);
 fs.writeFileSync(localScript, buildScript.replace(/\r?\n/g, "\r\n"), "utf8");
 
 try {
+  console.log("Archiving current repository HEAD...");
+  execFileSync("git", ["archive", "--format=tar.gz", "-o", localTar, "HEAD"], { cwd: root });
+  console.log("Uploading source archive and build script to Windows builder...");
+  execFileSync("scp", ["-o", "BatchMode=yes", localTar, `${USER}@${activeHost}:${REMOTE_SRC}`], {
+    stdio: "inherit",
+  });
   execFileSync("scp", ["-o", "BatchMode=yes", localScript, `${USER}@${activeHost}:${REMOTE_SCRIPT}`], {
     stdio: "inherit",
   });
@@ -132,6 +139,7 @@ try {
   );
 } finally {
   fs.rmSync(localScript, { force: true });
+  fs.rmSync(localTar, { force: true });
 }
 
 const nsisRemote = `${REMOTE_PATH.replaceAll("\\", "/")}/src-tauri/target/release/bundle/nsis/LunarQuest_${version}_x64-setup.exe`;
