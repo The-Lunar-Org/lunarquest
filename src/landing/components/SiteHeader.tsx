@@ -20,6 +20,7 @@ import {
 } from "../content";
 import { useDetectedPlatform } from "../lib/platform";
 import { requestDownload } from "../lib/download";
+import type { TimeOfDayInfo } from "../lib/useTimeOfDay";
 
 const PLATFORM_ICONS = {
   macos: Laptop,
@@ -29,27 +30,47 @@ const PLATFORM_ICONS = {
 
 interface SiteHeaderProps {
   onOpenChangelog: () => void;
+  timeOfDayInfo?: TimeOfDayInfo;
+  isScrolled?: boolean;
 }
 
-export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenChangelog }) => {
+export const SiteHeader: React.FC<SiteHeaderProps> = ({
+  onOpenChangelog,
+  timeOfDayInfo,
+  isScrolled = false,
+}) => {
   const detected = useDetectedPlatform();
   const detectedKey = detected === "unknown" ? null : (detected as PlatformKey);
   const [selectedPlatform, setSelectedPlatform] = useState<PlatformKey | null>(null);
   const activePlatform = selectedPlatform ?? detectedKey ?? "macos";
   const activePlatformInfo = PLATFORMS[activePlatform];
   const [downloadOpen, setDownloadOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<NavId>("how-it-works");
+  const [activeSection, setActiveSection] = useState<NavId | null>(null);
+  const [internalScrolled, setInternalScrolled] = useState(isScrolled);
   const downloadRef = useRef<HTMLDivElement | null>(null);
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
+    const handleScroll = () => {
+      setInternalScrolled(window.scrollY > 50);
+      if (window.scrollY < 280) {
+        setActiveSection(null);
+      }
+    };
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+
     const sections = NAV_ITEMS.map((item) => document.getElementById(item.id)).filter(
       (section): section is HTMLElement => Boolean(section)
     );
-    if (!sections.length) return;
+    if (!sections.length) return () => window.removeEventListener("scroll", handleScroll);
 
     const observer = new IntersectionObserver(
       (entries) => {
+        if (window.scrollY < 280) {
+          setActiveSection(null);
+          return;
+        }
         const visible = entries
           .filter((entry) => entry.isIntersecting)
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
@@ -57,11 +78,14 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenChangelog }) => {
           setActiveSection(visible[0].target.id as NavId);
         }
       },
-      { rootMargin: "-24% 0px -58% 0px", threshold: [0.05, 0.2, 0.5] }
+      { rootMargin: "-15% 0px -50% 0px", threshold: [0.08, 0.25, 0.5] }
     );
 
     sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      observer.disconnect();
+    };
   }, []);
 
   useEffect(() => {
@@ -82,10 +106,20 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenChangelog }) => {
     };
   }, [downloadOpen]);
 
+  const effectiveScrolled = isScrolled || internalScrolled;
+
   return (
-    <header className="lq-header">
+    <header className="lq-header" data-scrolled={effectiveScrolled}>
       <div className="lq-container lq-header-inner">
-        <a href="#top" className="lq-brand" aria-label="LunarQuest home">
+        <a
+          href="#top"
+          className="lq-brand"
+          aria-label="LunarQuest home"
+          onClick={(e) => {
+            e.preventDefault();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        >
           <LunarMark size={25} />
           <Wordmark />
           <span className="lq-version-pill">v{RELEASE.appVersion}</span>
@@ -101,7 +135,16 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenChangelog }) => {
                 className="lq-nav-link"
                 data-active={active}
                 aria-current={active ? "location" : undefined}
-                onClick={() => setActiveSection(item.id)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setActiveSection(item.id);
+                  const el = document.getElementById(item.id);
+                  if (el) {
+                    const headerOffset = 76;
+                    const top = el.getBoundingClientRect().top + window.pageYOffset - headerOffset;
+                    window.scrollTo({ top, behavior: "smooth" });
+                  }
+                }}
               >
                 {active ? (
                   <motion.span
@@ -121,6 +164,20 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenChangelog }) => {
         </nav>
 
         <div className="lq-header-actions">
+          {timeOfDayInfo ? (
+            <button
+              type="button"
+              className="lq-tod-toggle"
+              onClick={timeOfDayInfo.cycle}
+              title={`Sky atmosphere: ${timeOfDayInfo.label} (${timeOfDayInfo.timeString} local time). Click to preview all daily phases.`}
+              aria-label={`Atmosphere: ${timeOfDayInfo.label}. Click to cycle atmosphere.`}
+            >
+              <span className="lq-tod-dot" data-tod={timeOfDayInfo.tod} aria-hidden="true" />
+              <span className="lq-tod-time">{timeOfDayInfo.timeString}</span>
+              <span className="lq-tod-label">{timeOfDayInfo.label}</span>
+            </button>
+          ) : null}
+
           <button type="button" className="lq-changelog-link" onClick={onOpenChangelog}>
             <History className="h-3.5 w-3.5" aria-hidden="true" />
             Changelog

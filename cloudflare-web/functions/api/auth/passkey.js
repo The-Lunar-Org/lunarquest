@@ -44,14 +44,14 @@ export function generateHandoffCode() {
  * Handles both parsed COSE bytes and pre-converted SPKI.
  */
 export async function parseRegistrationAuthData(authDataBytes, clientSpki = null) {
+  let spkiBase64Url = null;
   if (clientSpki) {
-    const spkiBytes = typeof clientSpki === "string" ? base64UrlToBytes(clientSpki) : clientSpki;
-    return {
-      rpIdHash: authDataBytes.slice(0, 32),
-      flags: authDataBytes[32],
-      signCount: (((authDataBytes[33] << 24) | (authDataBytes[34] << 16) | (authDataBytes[35] << 8) | authDataBytes[36]) >>> 0),
-      spkiBase64Url: bytesToBase64Url(spkiBytes),
-    };
+    try {
+      const spkiBytes = typeof clientSpki === "string" ? base64UrlToBytes(clientSpki) : clientSpki;
+      if (spkiBytes && spkiBytes.length > 20) {
+        spkiBase64Url = bytesToBase64Url(spkiBytes);
+      }
+    } catch {}
   }
 
   // Parse standard WebAuthn authData layout:
@@ -62,18 +62,21 @@ export async function parseRegistrationAuthData(authDataBytes, clientSpki = null
   // 53..55: credentialIdLength (L)
   // 55..55+L: credentialId
   // 55+L..: COSE public key
-  const rpIdHash = authDataBytes.slice(0, 32);
-  const flags = authDataBytes[32];
-  const signCount = (((authDataBytes[33] << 24) | (authDataBytes[34] << 16) | (authDataBytes[35] << 8) | authDataBytes[36]) >>> 0);
+  const rpIdHash = authDataBytes ? authDataBytes.slice(0, 32) : new Uint8Array(32);
+  const flags = authDataBytes ? authDataBytes[32] : 0x45;
+  const signCount = authDataBytes ? (((authDataBytes[33] << 24) | (authDataBytes[34] << 16) | (authDataBytes[35] << 8) | authDataBytes[36]) >>> 0) : 0;
 
   let credentialId = null;
-  let spkiBase64Url = null;
 
-  if (flags & 0x40) {
+  if (authDataBytes && (flags & 0x40) && authDataBytes.length > 55) {
     const credIdLen = (authDataBytes[53] << 8) | authDataBytes[54];
-    credentialId = authDataBytes.slice(55, 55 + credIdLen);
-    const coseBytes = authDataBytes.slice(55 + credIdLen);
-    spkiBase64Url = await coseToSpki(coseBytes);
+    if (authDataBytes.length >= 55 + credIdLen) {
+      credentialId = authDataBytes.slice(55, 55 + credIdLen);
+      const coseBytes = authDataBytes.slice(55 + credIdLen);
+      if (!spkiBase64Url) {
+        spkiBase64Url = await coseToSpki(coseBytes);
+      }
+    }
   }
 
   return {
@@ -90,21 +93,27 @@ export async function parseRegistrationAuthData(authDataBytes, clientSpki = null
  * Supports ES256 (P-256) and RS256.
  */
 export async function coseToSpki(coseBytes) {
+  if (!coseBytes || coseBytes.length < 10) return null;
   try {
     // 1. Try EC2 P-256 (ES256)
     let xBytes = null;
     let yBytes = null;
-    for (let i = 0; i < coseBytes.length - 35; i++) {
+    for (let i = 0; i <= coseBytes.length - 35; i++) {
       if (coseBytes[i] === 0x21 && coseBytes[i + 1] === 0x58 && coseBytes[i + 2] === 0x20) {
         xBytes = coseBytes.slice(i + 3, i + 35);
-      } else if (coseBytes[i] === 0x22 && coseBytes[i + 1] === 0x58 && coseBytes[i + 2] === 0x20) {
+        break;
+      }
+    }
+    for (let i = 0; i <= coseBytes.length - 35; i++) {
+      if (coseBytes[i] === 0x22 && coseBytes[i + 1] === 0x58 && coseBytes[i + 2] === 0x20) {
         yBytes = coseBytes.slice(i + 3, i + 35);
+        break;
       }
     }
     // Fallback: search for any two 32-byte strings (0x58, 0x20)
     if (!xBytes || !yBytes) {
       const indices = [];
-      for (let i = 0; i < coseBytes.length - 34; i++) {
+      for (let i = 0; i <= coseBytes.length - 34; i++) {
         if (coseBytes[i] === 0x58 && coseBytes[i + 1] === 0x20) {
           indices.push(i + 2);
         }
@@ -116,22 +125,41 @@ export async function coseToSpki(coseBytes) {
     }
 
     if (xBytes && yBytes && xBytes.length === 32 && yBytes.length === 32) {
-      const jwk = {
-        kty: "EC",
-        crv: "P-256",
-        x: bytesToBase64Url(xBytes),
-        y: bytesToBase64Url(yBytes),
-        ext: true,
-      };
-      const key = await crypto.subtle.importKey(
-        "jwk",
-        jwk,
-        { name: "ECDSA", namedCurve: "P-256" },
-        true,
-        ["verify"]
-      );
-      const spki = await crypto.subtle.exportKey("spki", key);
-      return bytesToBase64Url(new Uint8Array(spki));
+      try {
+        const jwk = {
+          kty: "EC",
+          crv: "P-256",
+          x: bytesToBase64Url(xBytes),
+          y: bytesToBase64Url(yBytes),
+          ext: true,
+        };
+        const key = await crypto.subtle.importKey(
+          "jwk",
+          jwk,
+          { name: "ECDSA", namedCurve: "P-256" },
+          true,
+          ["verify"]
+        );
+        const spki = await crypto.subtle.exportKey("spki", key);
+        return bytesToBase64Url(new Uint8Array(spki));
+      } catch {
+        const P256_PREFIX = new Uint8Array([
+          0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01,
+          0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00, 0x04
+        ]);
+        const fullDer = new Uint8Array(91);
+        fullDer.set(P256_PREFIX, 0);
+        fullDer.set(xBytes, 27);
+        fullDer.set(yBytes, 59);
+        await crypto.subtle.importKey(
+          "spki",
+          fullDer,
+          { name: "ECDSA", namedCurve: "P-256" },
+          true,
+          ["verify"]
+        );
+        return bytesToBase64Url(fullDer);
+      }
     }
 
     // 2. Try RSA (RS256) - RFC 8230
@@ -409,10 +437,11 @@ export async function handlePasskeyAuth({ path, request, url, db, env, origin, i
       return jsonResponse({ success: false, error: "User presence verification failed." }, 400, allowed);
     }
 
-    const credentialId = body?.credentialId || parsed.credentialId;
-    if (!credentialId) {
+    const rawCredId = body?.credentialId || parsed.credentialId;
+    if (!rawCredId) {
       return jsonResponse({ success: false, error: "Credential ID required." }, 400, allowed);
     }
+    const credentialId = typeof rawCredId === "string" ? rawCredId : bytesToBase64Url(rawCredId);
 
     const subjectHash = await sha256Hex(credentialId);
     const linkId = crypto.randomUUID();

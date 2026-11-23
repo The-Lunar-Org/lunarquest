@@ -288,7 +288,7 @@
           <strong>Provider Linked Successfully</strong><br />
           Your account is now bound to this recovery method. You may close this tab and return to the LunarQuest desktop application.
         </div>
-        <button type="button" class="action-btn" onclick="window.close()">Close Window</button>
+        <button type="button" class="action-btn" onclick="try{window.location.href='lunarquest://auth/claim?code=LINKED';}catch(e){} setTimeout(function(){window.close();}, 500);">Return to LunarQuest</button>
       </div>
 
       <div id="view-error" style="display: none;">

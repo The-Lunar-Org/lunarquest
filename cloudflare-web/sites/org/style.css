@@ -273,6 +273,38 @@ html, body {
   margin-bottom: 22px;
 }
 
+/* Word-by-Word Staggered Entrance Unmasking */
+.word-wrap {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  margin-right: 0.24em;
+  padding-right: 0.08em;
+}
+
+.word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(115%);
+  filter: blur(8px);
+  animation: wordEntrance 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: calc(0.12s + var(--i) * 0.075s);
+  will-change: transform, opacity, filter;
+}
+
+@keyframes wordEntrance {
+  0% {
+    opacity: 0;
+    transform: translateY(115%);
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
 .hero-title-main {
   font-size: clamp(38px, 6.2vw, 76px);
   font-weight: 700;
@@ -290,6 +322,18 @@ html, body {
   margin-top: 4px;
 }
 
+/* Ensure italic font calligraphic terminals (like "e" in "the") are never clipped */
+.hero-title-accent .word-wrap {
+  overflow: hidden;
+  padding-right: 0.28em;
+  padding-left: 0.04em;
+  margin-right: 0.06em;
+}
+
+.hero-title-accent .word {
+  padding-right: 0.14em;
+}
+
 .hero-subtitle {
   font-size: clamp(15px, 1.8vw, 17.5px);
   line-height: 1.5;
@@ -297,63 +341,85 @@ html, body {
   max-width: 520px;
   margin: 0 auto;
   font-weight: 400;
+  opacity: 0;
+  transform: translateY(16px);
+  filter: blur(6px);
+  animation: wordEntrance 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: 0.65s;
 }
 
-/* Frosted Liquid Glass Platform Pills */
+/* Apple-Grade OS Action Dock */
 .hero-actions {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
   margin-bottom: 22px;
-  flex-wrap: wrap;
+  opacity: 0;
+  transform: translateY(20px);
+  filter: blur(6px);
+  animation: wordEntrance 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: 0.82s;
 }
 
+/* Apple-Grade Reactive Liquid Glass Button */
 .glass-pill {
+  --rx: 50%;
+  --ry: 50%;
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 11px;
-  min-width: 172px;
+  gap: 12px;
+  min-width: 228px;
   height: 52px;
-  padding: 0 32px;
+  padding: 0 34px;
   border-radius: 9999px;
   text-decoration: none;
   font-family: var(--font-sans);
-  font-size: 16.5px;
+  font-size: 15.5px;
   font-weight: 550;
   cursor: pointer;
-  transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
   overflow: hidden;
   isolation: isolate;
-
-  /* Layered anisotropic glass borders: crisp top specular edge, soft bottom ground reflection */
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-top: 1.5px solid rgba(255, 255, 255, 0.95);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
-
-  /* Ethereal frosted white liquid glass volume (Needle / VisionOS physical optics) */
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.58) 0%,
-    rgba(255, 255, 255, 0.38) 100%
-  );
-
-  /* Deep optical blur & saturation: diffuses background clouds into soft silver-white sea-glass */
-  backdrop-filter: blur(28px) saturate(180%) brightness(120%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%) brightness(120%);
-
-  /* Multi-stage specular caustics: top bevel glow, inner rim light, ambient lens diffusion */
-  box-shadow:
-    inset 0 2px 2px 0 #ffffff,
-    inset 0 -1.5px 2px 0 rgba(255, 255, 255, 0.5),
-    inset 0 0 28px 0 rgba(255, 255, 255, 0.35),
-    0 14px 40px -6px rgba(0, 0, 0, 0.55),
-    0 4px 12px 0 rgba(0, 0, 0, 0.3);
   color: #ffffff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+
+  /* Optical Liquid Glass Volume */
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.12) 55%,
+    rgba(255, 255, 255, 0.20) 100%
+  );
+
+  /* Apple Caustic Prismatic Edges */
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.20);
+
+  /* Deep Optical Blur & Chromatic Saturation */
+  backdrop-filter: blur(36px) saturate(220%) brightness(116%);
+  -webkit-backdrop-filter: blur(36px) saturate(220%) brightness(116%);
+
+  /* Apple VisionOS / macOS Caustic Rim and Soft Iridescent Bevel */
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 0.5px 3px 0 rgba(190, 225, 255, 0.35),
+    inset 0 -1.5px 2px 0 rgba(0, 0, 0, 0.35),
+    inset 0 0 22px 0 rgba(255, 255, 255, 0.16),
+    0 12px 36px -6px rgba(0, 0, 0, 0.6),
+    0 2px 8px 0 rgba(0, 0, 0, 0.25);
+
+  /* Fluid Apple Spring Physics */
+  transition:
+    padding 0.42s cubic-bezier(0.3, 1.32, 0.5, 1),
+    transform 0.36s cubic-bezier(0.3, 1.32, 0.5, 1),
+    background 0.3s ease,
+    border-color 0.25s ease,
+    box-shadow 0.42s cubic-bezier(0.3, 1.32, 0.5, 1);
 }
 
 /* Glass specular lens sheen across top curvature */
@@ -365,12 +431,34 @@ html, body {
   border-radius: 9999px 9999px 0 0;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.65) 0%,
-    rgba(255, 255, 255, 0.2) 65%,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.15) 60%,
     transparent 100%
   );
   pointer-events: none;
   z-index: 1;
+}
+
+/* Dynamic Moving Specular Caustic Tracker */
+.glass-pill .glass-specular-tracker {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    100px circle at var(--rx, 50%) var(--ry, 50%),
+    rgba(255, 255, 255, 0.65) 0%,
+    rgba(255, 255, 255, 0.22) 32%,
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+  z-index: 2;
+  mix-blend-mode: overlay;
+}
+
+.glass-pill:hover .glass-specular-tracker {
+  opacity: 1;
 }
 
 /* Diagonal glass glare streak that glides on hover */
@@ -381,9 +469,9 @@ html, body {
   background: linear-gradient(
     115deg,
     transparent 38%,
-    rgba(255, 255, 255, 0.2) 48%,
-    rgba(255, 255, 255, 0.5) 50%,
-    rgba(255, 255, 255, 0.2) 52%,
+    rgba(255, 255, 255, 0.18) 48%,
+    rgba(255, 255, 255, 0.45) 50%,
+    rgba(255, 255, 255, 0.18) 52%,
     transparent 62%
   );
   transform: translateX(-65%);
@@ -396,51 +484,67 @@ html, body {
   transform: translateX(65%);
 }
 
+/* Apple Spring Expansion on Hover */
 .glass-pill:hover {
-  background: #ffffff;
-  color: #080a10;
-  text-shadow: none;
-  border-color: #ffffff;
-  transform: translateY(-2px);
+  padding: 0 38px;
+  transform: translateY(-2px) scale(1.02);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.40) 0%,
+    rgba(255, 255, 255, 0.20) 55%,
+    rgba(255, 255, 255, 0.30) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.65);
+  border-top-color: #ffffff;
   box-shadow:
-    0 18px 44px -8px rgba(0, 0, 0, 0.7),
-    0 0 28px -2px rgba(255, 255, 255, 0.5);
+    inset 0 2px 2px 0 #ffffff,
+    inset 0 0.5px 4px 0 rgba(200, 235, 255, 0.5),
+    inset 0 -1.5px 2px 0 rgba(0, 0, 0, 0.25),
+    inset 0 0 32px 0 rgba(255, 255, 255, 0.3),
+    0 20px 48px -8px rgba(0, 0, 0, 0.7),
+    0 0 28px -2px rgba(255, 255, 255, 0.4);
+  color: #ffffff;
 }
 
 .glass-pill:hover .pill-icon {
-  color: #080a10;
+  color: #ffffff;
+  transform: scale(1.12);
 }
 
 .glass-pill:active {
-  transform: translateY(1px) scale(0.98);
+  transform: perspective(800px) rotateX(0deg) rotateY(0deg) translateY(0px) scale(0.96);
+  box-shadow:
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 0 16px 0 rgba(0, 0, 0, 0.4),
+    0 4px 16px -2px rgba(0, 0, 0, 0.6);
 }
 
 .glass-pill--detected {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.55) 0%,
-    rgba(255, 255, 255, 0.36) 45%,
-    rgba(255, 255, 255, 0.44) 100%
+    rgba(255, 255, 255, 0.36) 0%,
+    rgba(255, 255, 255, 0.18) 55%,
+    rgba(255, 255, 255, 0.26) 100%
   );
-  border-color: rgba(255, 255, 255, 0.75);
+  border-color: rgba(255, 255, 255, 0.55);
   border-top-color: #ffffff;
   box-shadow:
-    inset 0 2.5px 2px 0 #ffffff,
-    inset 0 -1.5px 2px 0 rgba(255, 255, 255, 0.45),
-    inset 0 0 28px 0 rgba(255, 255, 255, 0.3),
-    0 16px 44px -6px rgba(0, 0, 0, 0.55),
-    0 4px 14px 0 rgba(0, 0, 0, 0.3);
+    inset 0 2px 2px 0 #ffffff,
+    inset 0 -1px 2px 0 rgba(0, 0, 0, 0.3),
+    inset 0 0 26px 0 rgba(255, 255, 255, 0.25),
+    0 16px 40px -6px rgba(0, 0, 0, 0.6);
 }
 
 .pill-icon {
   position: relative;
   z-index: 2;
-  width: 18px;
-  height: 18px;
-  color: #ffffff;
+  width: 18px !important;
+  height: 18px !important;
+  max-width: 18px;
+  max-height: 18px;
   flex-shrink: 0;
-  opacity: 0.95;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  color: #ffffff;
+  transition: transform 0.35s cubic-bezier(0.3, 1.32, 0.5, 1);
 }
 
 .pill-title {
@@ -463,9 +567,12 @@ html, body {
   font-weight: 400;
   letter-spacing: 0.01em;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  animation: wordEntrance 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: 0.96s;
 }
 
-/* Bottom Interactive Cue */
+/* Bottom Interactive Cue - Apple Liquid Glass Style */
 .hero-footer {
   display: flex;
   justify-content: center;
@@ -478,41 +585,52 @@ html, body {
   gap: 8px;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.38) 0%,
-    rgba(255, 255, 255, 0.22) 100%
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.10) 100%
   );
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-top-color: rgba(255, 255, 255, 0.95);
-  border-bottom-color: rgba(255, 255, 255, 0.3);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  border-top-color: rgba(255, 255, 255, 0.85);
+  border-bottom-color: rgba(255, 255, 255, 0.2);
   cursor: pointer;
   color: #ffffff;
-  padding: 10px 24px;
+  padding: 10px 26px;
   border-radius: 9999px;
-  transition: all 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.35s cubic-bezier(0.3, 1.32, 0.5, 1);
   user-select: none;
   font-size: 13.5px;
   font-weight: 550;
   text-decoration: none;
   box-shadow:
-    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.92),
-    inset 0 -1px 1px 0 rgba(255, 255, 255, 0.25),
-    0 8px 28px -4px rgba(0, 0, 0, 0.45);
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -1px 1px 0 rgba(0, 0, 0, 0.25),
+    0 8px 24px -4px rgba(0, 0, 0, 0.45);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  animation: wordEntrance 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: 1.05s;
 }
 
 .deep-dive-cue:hover {
-  color: #080a10;
-  border-color: #ffffff;
-  background: #ffffff;
-  text-shadow: none;
-  transform: translateY(-2px);
+  padding: 10px 32px;
+  transform: translateY(-2px) scale(1.03);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.16) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.55);
+  border-top-color: #ffffff;
   box-shadow:
-    0 12px 32px -4px rgba(0, 0, 0, 0.6),
-    0 0 24px rgba(255, 255, 255, 0.45);
+    inset 0 1.5px 1px 0 #ffffff,
+    0 12px 32px -6px rgba(0, 0, 0, 0.6),
+    0 0 20px -2px rgba(255, 255, 255, 0.3);
+  color: #ffffff;
 }
-    0 12px 34px -4px rgba(0, 0, 0, 0.65);
+
+.deep-dive-cue:active {
+  transform: translateY(0px) scale(0.97);
 }
 
 /* Smooth Outro Transition Styles */

@@ -30,6 +30,7 @@ import {
   Fingerprint,
   ExternalLink,
   ShieldCheck,
+  RefreshCw,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { listen } from "@tauri-apps/api/event";
@@ -346,10 +347,19 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     if (!open) return;
     refreshIdentity();
 
+    // Auto-refresh when returning from browser or periodically while open
+    const pollTimer = window.setInterval(refreshIdentity, 2000);
+    const handleFocus = () => refreshIdentity();
+    window.addEventListener("focus", handleFocus);
+
     // Check if deep link opened the app with claim code
     invoke<string | null>("get_pending_claim_code")
       .then((code) => {
         if (code) {
+          if (code.startsWith("LINKED")) {
+            refreshIdentity();
+            return;
+          }
           setHandoffInput(code);
           setSection("identity");
           setRestoreModalOpen(true);
@@ -361,6 +371,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     let unlisten: (() => void) | undefined;
     listen<{ code: string }>("auth://claim", (event) => {
       if (event.payload?.code) {
+        if (event.payload.code.startsWith("LINKED")) {
+          refreshIdentity();
+          return;
+        }
         setHandoffInput(event.payload.code);
         setSection("identity");
         setRestoreModalOpen(true);
@@ -372,9 +386,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       .catch(() => {});
 
     return () => {
+      window.clearInterval(pollTimer);
+      window.removeEventListener("focus", handleFocus);
       if (unlisten) unlisten();
     };
-  }, [open]);
+  }, [open, section]);
 
   const handleUnlink = async (provider: "passkey" | "steam" | "google") => {
     if (identityStatus.count <= 1 && confirmUnlink !== provider) {
@@ -1217,7 +1233,16 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     Unified zero-PII identity recovery. Bind external providers to retain and restore your handle and leaderboard ranking across installations.
                   </p>
                 </div>
-                <div className="shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    compact
+                    variant="ghost"
+                    icon={<RefreshCw className={`h-3 w-3 ${identityLoading ? "animate-spin" : ""}`} />}
+                    onClick={refreshIdentity}
+                    title="Refresh link status"
+                  >
+                    Refresh
+                  </Button>
                   <span
                     className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider tabular-nums ${
                       isVaultActive

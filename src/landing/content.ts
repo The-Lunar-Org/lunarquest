@@ -54,10 +54,11 @@ export const PLATFORMS = {
 export const PLATFORM_KEYS: PlatformKey[] = ["macos", "windows", "linux"];
 
 export const NAV_ITEMS = [
-  { label: "How It Works", shortLabel: "How", id: "how-it-works" },
   { label: "App Preview", shortLabel: "App", id: "app-preview" },
+  { label: "How It Works", shortLabel: "How", id: "how-it-works" },
   { label: "Features", shortLabel: "Features", id: "features" },
   { label: "Security", shortLabel: "Security", id: "security" },
+  { label: "Changelog", shortLabel: "Notes", id: "changelog" },
   { label: "FAQ", shortLabel: "FAQ", id: "faq" },
 ] as const;
 
@@ -311,6 +312,42 @@ export interface ChangelogPreviewEntry {
 }
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
+  {
+    version: "2.0.1",
+    title: "Zero-PII Account Recovery & Identity Suite",
+    date: "November 23, 2026",
+    summary:
+      "Added unified, zero-PII account recovery and identity linking supporting native OS Keychain auto-restore, WebAuthn Passkeys, blind-hashed Steam OpenID, and Google Sign-In.",
+    highlights: [
+      { type: "security", description: "Zero-PII identity recovery: added support for native OS Keychain auto-restore, WebAuthn passkeys, blind-hashed Steam OpenID 2.0, and Google Sign-In." },
+      { type: "feat", description: "Desktop deep-link handoff: added lunarquest://auth/claim handler with parameter-pollution protection and CLI cold-boot integration." },
+      { type: "ui", description: "Settings Identity & Recovery panel: added live provider status, linking actions, and last-provider unlinking confirmation modal." },
+    ],
+  },
+  {
+    version: "2.0.0",
+    title: "Mission Control 2.0 & Universal Operations Suite",
+    date: "November 22, 2026",
+    summary:
+      "LunarQuest 2.0: Complete Swiss monochrome zero-trust Mission Control rebuild, edge telemetry resilience, stealth infrastructure sanitization, and unified cross-platform release suite.",
+    highlights: [
+      { type: "ui", description: "Rebuilt Mission Control into a clean, zero-trust Swiss monochrome dashboard with zero ads, elevated tactile animations, and SVG iconography." },
+      { type: "security", description: "Stealth infrastructure sanitization: removed all internal database engines and server architectural leakage." },
+      { type: "fix", description: "Broadened auto-updater endpoint target resolution to reliably service OS-level queries across all desktop clients." },
+    ],
+  },
+  {
+    version: "1.9.12",
+    title: "Background Playback Only",
+    date: "November 22, 2026",
+    summary:
+      "The bundled extension drops its quest sequencer and completion reporting. It now only keeps Discord video quests playing while the tab is unfocused: muted, 1.0x, compact player, manual claiming.",
+    highlights: [
+      { type: "feat", description: "The extension keeps background playback, mute, 1.0x pacing, and a 360px player; popup exposes enabled, mute, and low-quality switches." },
+      { type: "fix", description: "Removed auto-advance, auto-claim, completion reporting, loopback bridge, and background worker." },
+      { type: "ui", description: "Video Quest Hub now describes manual claiming and no longer shows a completion feed." },
+    ],
+  },
   {
     version: "1.9.11",
     title: "Leaderboard Identity Recovery & Clean Slate",

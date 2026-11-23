@@ -110,7 +110,10 @@ async function handlePasskeyRegistration(challenge) {
     }
 
     const response = credential.response;
-    const authData = response.getAuthenticatorData ? base64UrlEncode(response.getAuthenticatorData()) : null;
+    const pubKey = typeof response.getPublicKey === "function" ? response.getPublicKey() : null;
+    const publicKeySpki = pubKey ? base64UrlEncode(pubKey) : null;
+    const rawAuthData = typeof response.getAuthenticatorData === "function" ? response.getAuthenticatorData() : null;
+    const authData = rawAuthData ? base64UrlEncode(rawAuthData) : null;
     const finishRes = await fetch("/api/auth/passkey/register/finish", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -120,6 +123,7 @@ async function handlePasskeyRegistration(challenge) {
         clientDataJSON: base64UrlEncode(response.clientDataJSON),
         attestationObject: response.attestationObject ? base64UrlEncode(response.attestationObject) : null,
         authenticatorData: authData,
+        publicKeySpki: publicKeySpki,
       }),
     });
 
@@ -129,6 +133,9 @@ async function handlePasskeyRegistration(challenge) {
     }
 
     showView("view-linked");
+    try {
+      window.location.href = "lunarquest://auth/claim?code=LINKED";
+    } catch (e) {}
   } catch (err) {
     const errEl = document.getElementById("error-message");
     if (errEl) errEl.textContent = err.message || "Passkey registration failed.";
@@ -212,6 +219,12 @@ window.addEventListener("DOMContentLoaded", () => {
 
   if (linkedParam) {
     showView("view-linked");
+    try {
+      window.location.href = "lunarquest://auth/claim?code=LINKED";
+    } catch (e) {}
+    try {
+      window.location.href = "lunarquest://auth/claim?code=LINKED";
+    } catch (e) {}
     return;
   }
 
