@@ -257,6 +257,7 @@ export const App: React.FC = () => {
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const appVersion = useAppVersion();
   const [isDiscordModalOpen, setIsDiscordModalOpen] = useState(false);
+  const [supportInitialType, setSupportInitialType] = useState<"game_request" | "bug_report" | "appeal">("game_request");
   const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
   const [isChangelogModalOpen, setIsChangelogModalOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
@@ -2097,7 +2098,11 @@ export const App: React.FC = () => {
         <Suspense fallback={null}>
           <DiscordSupportModal
             isOpen
-            onClose={() => setIsDiscordModalOpen(false)}
+            initialType={supportInitialType}
+            onClose={() => {
+              setIsDiscordModalOpen(false);
+              setSupportInitialType("game_request");
+            }}
             onAddCustomGame={() => {
               setIsDiscordModalOpen(false);
               navigate("catalog");
@@ -2129,6 +2134,7 @@ export const App: React.FC = () => {
       {isBanned && (
         <BannedModal
           onAppeal={() => {
+            setSupportInitialType("appeal");
             setIsDiscordModalOpen(true);
           }}
         />

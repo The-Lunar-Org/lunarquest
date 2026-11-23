@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.2";
+export const CURRENT_VERSION = "2.0.3";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.3",
+    title: "Instant Hardware Ban Enforcement & Modal Lockout Desk",
+    date: "November 23, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Added immediate startup security posture verification, edge-to-kernel hardware ban enforcement regardless of telemetry opt-in, and an unclosable Hardware Suspension lockout modal with one-click appeal submission and cryptographic GDPR erasure.",
+    highlights: [
+      {
+        type: "security",
+        description:
+          "Zero-Bypass Ban Posture: Client queries security and challenge status immediately at launch even if leaderboard telemetry is turned off, ensuring edge-issued administrative sanctions cannot be avoided by disabling network preferences.",
+      },
+      {
+        type: "ui",
+        description:
+          "Hardware Ban Lockout Modal: Fullscreen unclosable security modal on hardware-locked devices featuring direct Ban Appeal dispatch with pre-attached system diagnostics.",
+      },
+      {
+        type: "legal",
+        description:
+          "Cryptographic Self-Serve Purge: Added one-click 'Delete All Data' to the lockout modal, enabling immediate GDPR Art. 17 edge erasure and local data wiping.",
+      },
+      {
+        type: "perf",
+        description:
+          "Replaced PowerShell fallback process scanning with inline sysinfo enumeration, eliminating powershell.exe spawns during Windows session cleanup.",
+      },
+    ],
+  },
   {
     version: "2.0.2",
     title: "Windows Trust Hygiene & Native Lifecycle Hardening",
     date: "November 23, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Hardened Windows binary metadata and process lifecycle, removed inherited repository identifiers, minimized the dependency surface, and added explicit installer download headers with a local SHA-256 verifier.",
     highlights: [

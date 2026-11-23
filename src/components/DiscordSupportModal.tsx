@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Plus,
   Send,
+  ShieldAlert,
   X,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -43,6 +44,8 @@ interface DiscordSupportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onAddCustomGame?: () => void;
+  /** Initial report category to display (defaults to game_request) */
+  initialType?: "game_request" | "bug_report" | "appeal";
   /** Sanitized, zero-PII diagnostics built by the shell. Never sent unless toggled on. */
   diagnostics?: Record<string, unknown> | null;
 }
@@ -53,9 +56,16 @@ export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({
   isOpen,
   onClose,
   onAddCustomGame,
+  initialType = "game_request",
   diagnostics,
 }) => {
-  const [reportType, setReportType] = useState<"game_request" | "bug_report">("game_request");
+  const [reportType, setReportType] = useState<"game_request" | "bug_report" | "appeal">(initialType);
+
+  useEffect(() => {
+    if (isOpen && initialType) {
+      setReportType(initialType);
+    }
+  }, [isOpen, initialType]);
   const [title, setTitle] = useState("");
   const [details, setDetails] = useState("");
   const [contact, setContact] = useState("");
@@ -160,7 +170,7 @@ export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({
     setIsSubmitting(true);
     setOffline(false);
     try {
-      const includeDiagnostics = reportType === "bug_report" && attachDiagnostics && Boolean(diagnostics);
+      const includeDiagnostics = (reportType === "bug_report" || reportType === "appeal") && attachDiagnostics && Boolean(diagnostics);
       const receipt = await invoke<SupportReceipt>("submit_in_app_report", {
         reportType,
         title: title.trim(),
@@ -235,9 +245,25 @@ export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title="Report & game request"
-      description="Dispatch a report directly to the Lunar support desk."
-      icon={<MessageSquare className="h-4 w-4" />}
+      title={
+        reportType === "appeal"
+          ? "Sanction appeal"
+          : reportType === "bug_report"
+          ? "Report an issue"
+          : "Report & game request"
+      }
+      description={
+        reportType === "appeal"
+          ? "Submit an administrative review or ban appeal directly to the moderation team."
+          : "Dispatch a report directly to the Lunar support desk."
+      }
+      icon={
+        reportType === "appeal" ? (
+          <ShieldAlert className="h-4 w-4 text-red-400" />
+        ) : (
+          <MessageSquare className="h-4 w-4" />
+        )
+      }
       size="md"
       footer={
         submittedTicket ? (
@@ -291,7 +317,7 @@ export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({
                 loading={isSubmitting}
                 disabled={!canSubmit}
               >
-                Submit report
+                {reportType === "appeal" ? "Submit appeal" : "Submit report"}
               </Button>
             }
           />
@@ -419,11 +445,18 @@ export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({
             options={[
               { value: "game_request", label: "Request game", icon: <Gamepad2 className="h-3.5 w-3.5" /> },
               { value: "bug_report", label: "Report bug", icon: <Bug className="h-3.5 w-3.5" /> },
+              { value: "appeal", label: "Appeal", icon: <ShieldAlert className="h-3.5 w-3.5" /> },
             ]}
           />
 
           <Field
-            label={reportType === "game_request" ? "Game title and executable" : "Issue summary"}
+            label={
+              reportType === "game_request"
+                ? "Game title and executable"
+                : reportType === "appeal"
+                ? "Handle or Ban Reference"
+                : "Issue summary"
+            }
             required
           >
             <Input
@@ -432,14 +465,24 @@ export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               placeholder={
-                reportType === "game_request" ? "Apex Legends (r5apex.exe)" : "Quest timer paused unexpectedly"
+                reportType === "game_request"
+                  ? "Apex Legends (r5apex.exe)"
+                  : reportType === "appeal"
+                  ? "e.g. 1tslunar / HWID Ban Appeal"
+                  : "Quest timer paused unexpectedly"
               }
               className="font-mono"
             />
           </Field>
 
           <Field
-            label={reportType === "game_request" ? "Details and platform" : "Steps to reproduce"}
+            label={
+              reportType === "game_request"
+                ? "Details and platform"
+                : reportType === "appeal"
+                ? "Appeal explanation & circumstances"
+                : "Steps to reproduce"
+            }
             required
           >
             <Textarea
@@ -450,6 +493,8 @@ export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({
               placeholder={
                 reportType === "game_request"
                   ? "Include the Discord application ID or download launcher if known."
+                  : reportType === "appeal"
+                  ? "Explain why the sanction should be lifted, any actions taken, and relevant context."
                   : "Describe the expected and actual behavior, including any error text."
               }
               className="font-mono"
@@ -550,7 +595,7 @@ export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({
             )}
           </div>
 
-          {reportType === "bug_report" && (
+          {(reportType === "bug_report" || reportType === "appeal") && (
             <div className="flex items-start justify-between gap-3 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-2.5">
               <div className="min-w-0">
                 <div className="text-[10.5px] font-medium text-[var(--text-primary)]">

@@ -54,7 +54,14 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [2.0.2] - 2026-11-23 (Current Release)
+## [2.0.3] - 2026-11-23 (Current Release)
+### Instant Hardware Ban Enforcement & Modal Lockout Desk
+- **Zero-Bypass Ban Posture**: Client queries security and challenge status immediately at launch even if leaderboard telemetry is turned off, ensuring edge-issued administrative sanctions cannot be avoided by disabling network preferences. [SEC]
+- **Hardware Ban Lockout Modal**: Fullscreen unclosable security modal on hardware-locked devices featuring direct Ban Appeal dispatch with pre-attached system diagnostics. [UI]
+- **Cryptographic Self-Serve Purge**: Added one-click 'Delete All Data' to the lockout modal, enabling immediate GDPR Art. 17 edge erasure and local data wiping. [LEGAL]
+- **PowerShell Elimination**: Replaced PowerShell fallback process scanning with inline sysinfo enumeration, eliminating powershell.exe spawns during Windows session cleanup. [PERF]
+
+## [2.0.2] - 2026-11-23
 ### Windows Trust Hygiene & Native Lifecycle Hardening
 - **PE Metadata**: Complete Windows VERSIONINFO (publisher, description, versions, OriginalFilename) and asInvoker manifests for both the desktop app and the native runner, with a stable WiX UpgradeCode. [SEC]
 - **Native Lifecycle**: Replaced taskkill.exe with owned Win32 job-object termination (TerminateJobObject + CloseHandle); no shell utility or PID reopen remains. [ARCH]
