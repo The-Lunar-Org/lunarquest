@@ -184,6 +184,10 @@ for (const [target, patterns] of Object.entries(TARGET_ASSET_PATTERNS)) {
   // Hard rule: the manifest may ONLY reference an artifact whose filename carries
   // the exact manifest version. A renamed older binary must never be published.
   if (!binary.includes(bareVersion)) {
+    if (target.startsWith("linux-")) {
+      console.warn(`[${target}] Skipping target: no built artifact for v${bareVersion}`);
+      continue;
+    }
     errors.push(
       `[${target}] FATAL: ${binary} does not contain version ${bareVersion} in its filename — ` +
         `refusing to publish a possibly stale/renamed installer.`

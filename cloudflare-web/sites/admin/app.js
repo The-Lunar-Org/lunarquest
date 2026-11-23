@@ -2056,11 +2056,26 @@
     }
 
     // Member Drawer Actions
+    const unbanBtn = document.getElementById("action-unban");
     const shadowBtn = document.getElementById("action-shadow");
     const tempBtn = document.getElementById("action-temp");
     const hwidBtn = document.getElementById("action-hwid");
     const clawbackBtn = document.getElementById("action-clawback");
     const purgeBtn = document.getElementById("action-purge");
+
+    if (unbanBtn) {
+      unbanBtn.addEventListener("click", () => {
+        const m = state.activeMember;
+        if (!m) return;
+        confirmSecurityAction(`Lift all bans, hardware suspensions, and clear abuse flags for ${m.displayName || m.handle || "this user"}?`, async () => {
+          await api("admin/members/action", { method: "POST", body: { userId: m.id, action: "unban" } });
+          const drawer = document.getElementById("member-dialog");
+          if (drawer) drawer.close();
+          loadMembers();
+          loadBans();
+        });
+      });
+    }
 
     if (shadowBtn) {
       shadowBtn.addEventListener("click", () => {

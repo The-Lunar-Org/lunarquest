@@ -944,6 +944,15 @@ export async function handleAdminApi(ctx) {
       await audit("member.hwid_ban", memberId, banReason);
       return jsonResponse({ success: true, hwidChallengeIssued: true }, 200, origin);
     }
+    if (action === "unban" || action === "lift_ban") {
+      await db.prepare("UPDATE bans SET active = 0 WHERE member_id = ? OR device_hash = ?").bind(memberId, member.device_hash).run();
+      await db.prepare("DELETE FROM bans WHERE member_id = ? OR device_hash = ?").bind(memberId, member.device_hash).run();
+      await db.prepare("DELETE FROM abuse_flags WHERE member_id = ? OR device_hash = ?").bind(memberId, member.device_hash).run();
+      await db.prepare("UPDATE telemetry SET hwid_challenge_pending = 0, flagged = 0, risk_score = 0, updated_at = ? WHERE member_id = ?").bind(nowIso(), memberId).run();
+      await bumpCacheEpoch(db);
+      await audit("member.unban", memberId, "all bans and hardware locks lifted");
+      return jsonResponse({ success: true, unbanned: true }, 200, origin);
+    }
     if (action === "clawback") {
       await clawbackMember(db, memberId, member.device_hash);
       await bumpCacheEpoch(db);
