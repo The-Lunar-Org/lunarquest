@@ -223,9 +223,6 @@ window.addEventListener("DOMContentLoaded", () => {
     try {
       window.location.href = "lunarquest://auth/claim?code=LINKED";
     } catch (e) {}
-    try {
-      window.location.href = "lunarquest://auth/claim?code=LINKED";
-    } catch (e) {}
     return;
   }
 

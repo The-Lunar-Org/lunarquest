@@ -317,3 +317,17 @@ test("leaderboard participation defaults to off", () => {
   assert.ok(telemetry.includes('return val === "true"'));
   assert.ok(read('src-tauri/src/local_store.rs').includes('leaderboard_opt_in: false'));
 });
+
+test("desktop webview includes unhandled rejection shield and deep-link capabilities", () => {
+  const mainTsx = read("src/main.tsx");
+  assert.ok(mainTsx.includes("unhandledrejection"), "Window must intercept unhandledrejection");
+  assert.ok(mainTsx.includes("event.preventDefault()"), "Unhandled rejections must be intercepted cleanly");
+
+  const tauriConf = JSON.parse(read("src-tauri/tauri.conf.json"));
+  assert.deepEqual(tauriConf.plugins?.["deep-link"]?.schemes, ["lunarquest"], "Only lunarquest URI scheme allowed");
+
+  const appTsx = read("src/App.tsx");
+  assert.ok(appTsx.includes('"get_pending_claim_code"'), "App must ingest cold-boot claim code");
+  assert.ok(appTsx.includes('"auth://claim"'), "App must listen for auth://claim deep-link events");
+  assert.ok(appTsx.includes("onClaimCodeConsumed"), "Claim code must be consumed and cleared after modal display");
+});

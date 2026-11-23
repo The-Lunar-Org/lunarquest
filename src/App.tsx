@@ -1475,7 +1475,9 @@ export const App: React.FC = () => {
   };
 
   const handleTestRunnerStop = async (execName: string) => {
-    await invoke("terminate_emulated_game", { execName });
+    try {
+      await invoke("terminate_emulated_game", { execName });
+    } catch {}
     await refreshActiveGames();
   };
 
@@ -1949,9 +1951,13 @@ export const App: React.FC = () => {
         <Suspense fallback={null}>
           <SettingsDialog
             open
-            onOpenChange={setIsSettingsOpen}
+            onOpenChange={(open) => {
+              setIsSettingsOpen(open);
+              if (!open) setPendingClaimCode(null);
+            }}
             initialSection={settingsSection}
             initialClaimCode={pendingClaimCode || undefined}
+            onClaimCodeConsumed={() => setPendingClaimCode(null)}
             onOpenLeaderboard={() => navigate("leaderboard")}
             onOpenChangelog={() => setIsChangelogModalOpen(true)}
             onOpenUpdate={() => setIsUpdateModalOpen(true)}

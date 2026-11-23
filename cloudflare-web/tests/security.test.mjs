@@ -2369,4 +2369,24 @@ test("POST /api/auth/reclaim enforces strict rate limit (5 attempts per hour per
   assert.ok(blockedData.error.includes("Rate limit exceeded"));
 });
 
+test("recovery portal enforces zero emojis, strict Swiss monochrome styling, and single-use handoff UX", () => {
+  const recoverHtml = fs.readFileSync(path.resolve("cloudflare-web/sites/main/recover.html"), "utf8");
+  const recoverJs = fs.readFileSync(path.resolve("cloudflare-web/sites/main/recover.js"), "utf8");
+
+  // Zero emojis regex
+  const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1FA70}-\u{1FAFF}\u{1F004}\u{1F0CF}]/u;
+  assert.ok(!emojiRegex.test(recoverHtml), "recover.html must contain 0 emojis");
+  assert.ok(!emojiRegex.test(recoverJs), "recover.js must contain 0 emojis");
+
+  // Monochromatic invariant: #050507 canvas, #0C0D10 surface, tabular-nums font styling
+  assert.ok(recoverHtml.includes("--canvas: #050507;"), "Canvas background must be #050507");
+  assert.ok(recoverHtml.includes("--surface: #0C0D10;"), "Surface must be #0C0D10");
+  assert.ok(recoverHtml.includes("tabular-nums"), "Tabular numerals must be configured");
+
+  // Zero duplicate event handling in recover.js
+  const matches = [...recoverJs.matchAll(/window\.location\.href\s*=\s*"lunarquest:\/\/auth\/claim\?code=LINKED";/g)];
+  assert.equal(matches.length, 2, "LINKED deep-link triggers exactly once on ceremony completion and once on manual click");
+});
+
+
 

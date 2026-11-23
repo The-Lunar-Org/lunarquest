@@ -75,6 +75,7 @@ interface SettingsDialogProps {
   onOpenChange: (open: boolean) => void;
   initialSection?: SettingsSection;
   initialClaimCode?: string;
+  onClaimCodeConsumed?: () => void;
   onOpenLeaderboard: () => void;
   onOpenChangelog: () => void;
   onOpenUpdate: () => void;
@@ -277,6 +278,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onOpenChange,
   initialSection = "appearance",
   initialClaimCode,
+  onClaimCodeConsumed,
   onOpenLeaderboard,
   onOpenChangelog,
   onOpenUpdate,
@@ -349,60 +351,28 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     if (!open) return;
     refreshIdentity();
 
-    if (initialClaimCode) {
-      if (initialClaimCode.startsWith("LINKED")) {
-        refreshIdentity();
-      } else {
-        setHandoffInput(initialClaimCode);
-        setSection("identity");
-        setRestoreModalOpen(true);
-      }
-    }
-
     // Auto-refresh when returning from browser or periodically while open
     const pollTimer = window.setInterval(refreshIdentity, 2000);
     const handleFocus = () => refreshIdentity();
     window.addEventListener("focus", handleFocus);
 
-    // Check if deep link opened the app with claim code
-    invoke<string | null>("get_pending_claim_code")
-      .then((code) => {
-        if (code) {
-          if (code.startsWith("LINKED")) {
-            refreshIdentity();
-            return;
-          }
-          setHandoffInput(code);
-          setSection("identity");
-          setRestoreModalOpen(true);
-        }
-      })
-      .catch(() => {});
-
-    // Listen to real-time deep-link events
-    let unlisten: (() => void) | undefined;
-    listen<{ code: string }>("auth://claim", (event) => {
-      if (event.payload?.code) {
-        if (event.payload.code.startsWith("LINKED")) {
-          refreshIdentity();
-          return;
-        }
-        setHandoffInput(event.payload.code);
-        setSection("identity");
-        setRestoreModalOpen(true);
-      }
-    })
-      .then((fn) => {
-        unlisten = fn;
-      })
-      .catch(() => {});
-
     return () => {
       window.clearInterval(pollTimer);
       window.removeEventListener("focus", handleFocus);
-      if (unlisten) unlisten();
     };
-  }, [open, section]);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !initialClaimCode) return;
+    if (initialClaimCode.startsWith("LINKED")) {
+      refreshIdentity();
+    } else {
+      setHandoffInput(initialClaimCode);
+      setSection("identity");
+      setRestoreModalOpen(true);
+    }
+    onClaimCodeConsumed?.();
+  }, [open, initialClaimCode, onClaimCodeConsumed]);
 
   const handleUnlink = async (provider: "passkey" | "steam" | "google") => {
     if (identityStatus.count <= 1 && confirmUnlink !== provider) {
@@ -500,6 +470,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         }
         refreshIdentity();
         onRefreshUserState().catch(() => {});
+        onClaimCodeConsumed?.();
       }
     } catch (err: unknown) {
       setClaimStatus({ loading: false, error: err instanceof Error ? err.message : "Claim failed." });
@@ -1482,7 +1453,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     <button
                       type="button"
                       className="text-[11px] text-[var(--text-tertiary)] hover:text-white"
-                      onClick={() => setRestoreModalOpen(false)}
+                      onClick={() => {
+                        setRestoreModalOpen(false);
+                        onClaimCodeConsumed?.();
+                      }}
                     >
                       Close
                     </button>

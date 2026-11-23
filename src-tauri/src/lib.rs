@@ -3089,6 +3089,19 @@ mod deep_link_tests {
             parse_and_validate_auth_claim("lunarquest://auth/claim?code=K9X2M7P4"),
             Some("K9X2M7P4".to_string())
         );
+        // Supports LINKED signal code, triple slash, and case-insensitive scheme
+        assert_eq!(
+            parse_and_validate_auth_claim("lunarquest://auth/claim?code=LINKED"),
+            Some("LINKED".to_string())
+        );
+        assert_eq!(
+            parse_and_validate_auth_claim("LUNARQUEST://auth/claim?code=LINKED"),
+            Some("LINKED".to_string())
+        );
+        assert_eq!(
+            parse_and_validate_auth_claim("lunarquest:///auth/claim?code=LINKED"),
+            Some("LINKED".to_string())
+        );
         // Arbitrary extra queries must be rejected
         assert_eq!(
             parse_and_validate_auth_claim("lunarquest://auth/claim?code=K9X2M7P4&admin=true"),
