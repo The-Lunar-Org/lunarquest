@@ -75,6 +75,8 @@ export const ANTI_CHEAT_PROTECTED_STEMS = [
   "r5apex.exe",
   "fortniteclient-win64-shipping.exe",
   "destiny2.exe",
+  "rainbowsix.exe",
+  "rainbowsix_vulkan.exe",
 ];
 
 export function isAntiCheatProtected(execName?: string): boolean {

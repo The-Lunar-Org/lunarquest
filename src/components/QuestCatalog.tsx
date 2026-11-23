@@ -1044,19 +1044,19 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             // card can never remain stuck on "Start via IPC" while the banner shows progress.
             const gameTitle = normalizedTitle(game.name);
             const appRecord = activeRecords.find((record) => String(record.app_id) === game.id);
-            const isCurrentlyActive = isIpcFallback
-              ? isIpcActive
-              : Boolean(appRecord) ||
-                activeExecNames.has(targetExec) ||
-                activeExecNames.has(displayExec) ||
-                activeRecords.some(
-                  (record) =>
-                    (gameTitle.length > 1 && normalizedTitle(record.game_name) === gameTitle) ||
-                    game.executables.some(
-                      (executable) =>
-                        displayExecName(executable.name) === displayExecName(record.exec_name)
-                    )
-                );
+            const isCurrentlyActive =
+              isIpcActive ||
+              Boolean(appRecord) ||
+              activeExecNames.has(targetExec) ||
+              activeExecNames.has(displayExec) ||
+              activeRecords.some(
+                (record) =>
+                  (gameTitle.length > 1 && normalizedTitle(record.game_name) === gameTitle) ||
+                  game.executables.some(
+                    (executable) =>
+                      displayExecName(executable.name) === displayExecName(record.exec_name)
+                  )
+              );
             const isPinned = Boolean(pinnedGameIds?.has(gameKey(game)));
             const activeRecord =
               appRecord ??
@@ -1067,12 +1067,10 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                   record.game_name === game.name ||
                   (gameTitle.length > 1 && normalizedTitle(record.game_name) === gameTitle)
               );
-            const sessionStartedAt = isIpcFallback
-              ? isIpcActive
-                ? activeIpcFallback?.started_at
-                : undefined
+            const sessionStartedAt = isIpcActive
+              ? activeIpcFallback?.started_at
               : activeRecord?.launched_at;
-            const sessionDurationSeconds = isIpcFallback
+            const sessionDurationSeconds = isIpcActive
               ? activeIpcFallback?.duration_seconds ?? questDurationSeconds
               : activeRecord?.duration_seconds ?? durationFor(game, questDurationSeconds);
             const pickerOpen = pickerGameId === game.id;
@@ -1201,23 +1199,29 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                   )}
 
                   <div className={isVideo ? "hidden" : "flex items-center gap-1.5"}>
-                    {isIpcFallback ? (
+                    {isIpcActive ? (
                       <Button
                         compact
-                        variant={isIpcActive ? "danger" : "secondary"}
+                        variant="danger"
                         className="flex-1"
-                        icon={
-                          isIpcActive ? (
-                            <Square className="h-3 w-3 fill-current" />
-                          ) : (
-                            <Radio className="h-3 w-3" />
-                          )
-                        }
+                        icon={<Square className="h-3 w-3 fill-current" />}
                         onClick={() => {
-                          void (isIpcActive ? onStopIpcFallback() : onStartIpcFallback(game));
+                          void onStopIpcFallback();
                         }}
                       >
-                        {isIpcActive ? "Stop IPC" : "Start via IPC"}
+                        Stop session
+                      </Button>
+                    ) : isIpcFallback ? (
+                      <Button
+                        compact
+                        variant={isLiveView ? "primary" : "secondary"}
+                        className="flex-1"
+                        icon={<Radio className="h-3 w-3" />}
+                        onClick={() => {
+                          void onStartIpcFallback(game);
+                        }}
+                      >
+                        Start quest
                       </Button>
                     ) : (
                       <Button
@@ -1490,16 +1494,17 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             <div className="space-y-1.5">
               {(selectedGameForExecModal.executables || []).map((executable, index) => {
                 const isHostNative = executable.os === userPlatform;
+                const isProtected =
+                  isAntiCheatProtected(executable.name) ||
+                  isAntiCheatProtected(selectedGameForExecModal.name);
                 const isEmulatedWin32 =
                   executable.os === "win32" &&
                   userPlatform !== "win32" &&
-                  Boolean(selectedGameForExecModal) &&
-                  !isAntiCheatProtected(executable.name) &&
-                  !isAntiCheatProtected(selectedGameForExecModal.name);
-                const canSpawn = isHostNative || isEmulatedWin32;
-                const canIpcFallback = !canSpawn && executable.os === "win32" && userPlatform !== "win32";
+                  !isProtected;
+                const canSpawn = (isHostNative || isEmulatedWin32) && !isProtected;
+                const canIpcFallback = !canSpawn;
                 const ipcActive =
-                  canIpcFallback && activeIpcFallback?.app_id === selectedGameForExecModal.id;
+                  Boolean(activeIpcFallback && String(activeIpcFallback.app_id) === selectedGameForExecModal.id);
                 const execRunning = canSpawn
                   ? activeRecords.some(
                       (record) =>
@@ -1509,7 +1514,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     ) ||
                     activeExecNames.has(executable.name) ||
                     activeExecNames.has(displayExecName(executable.name))
-                  : Boolean(ipcActive);
+                  : ipcActive;
                 return (
                   <div
                     key={`${executable.name}-${index}`}

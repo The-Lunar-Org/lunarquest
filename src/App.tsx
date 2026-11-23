@@ -993,7 +993,7 @@ export const App: React.FC = () => {
     const durationSeconds = session.duration_seconds;
     const orbs = orbsFromReward(games.find((game) => game.id === session.app_id)?.questReward);
     let reported = false;
-    const tick = () => {
+    const tick = async () => {
       const elapsed = Math.floor(Date.now() / 1000) - session.started_at;
       if (elapsed < durationSeconds) return;
       if (reported) return;
@@ -1006,11 +1006,17 @@ export const App: React.FC = () => {
         orbs,
       });
       handleQuestCompleted(String(session.app_id));
+      showToast(`Quest completed for "${session.game_name}".`, "success");
+      // Cleanly stop the completed IPC session so it never lingers or blocks Safe Pace
+      await invoke("stop_ipc_fallback").catch(() => undefined);
+      setIpcFallback(null);
+      await refreshIpcFallback();
+      await refreshIpcStatus();
     };
     tick();
     const interval = window.setInterval(tick, 5_000);
     return () => window.clearInterval(interval);
-  }, [games, ipcFallback, handleQuestCompleted]);
+  }, [games, ipcFallback, handleQuestCompleted, refreshIpcFallback, refreshIpcStatus, showToast]);
 
   const handleLaunchGame = async (game: GameEntry, execName: string) => {
     await initializeCompliance();
@@ -1032,15 +1038,25 @@ export const App: React.FC = () => {
     }
     // A native quest was started: arm the wrapper-client advisor for this session.
     setAdvisorArmed(true);
-    // Anti-cheat safety check: if live anti-cheat session is active, route to Direct IPC
+
+    // If the title is anti-cheat protected or has no native runner on this platform,
+    // start it immediately via Direct Discord IPC instead of failing or routing to LARP Studio.
+    const strategy = resolveLaunch(game, hostPlatform, execName);
+    if (strategy.kind === "ipc-fallback") {
+      await handleStartIpcFallback(game);
+      return;
+    }
+
+    // Anti-cheat safety check: if a live protected game session is currently active,
+    // gracefully route to Direct IPC mode without spawning binaries.
     try {
       const activeAc = await invoke<string | null>("check_anti_cheat_status");
       if (activeAc) {
         showToast(
-          `Active anti-cheat session detected (${activeAc}) — using Direct IPC mode only to prevent conflicts`,
+          `Active game session detected (${activeAc}) — running quest via Direct IPC to prevent conflicts.`,
           "info"
         );
-        handleSelectForIpc(game);
+        await handleStartIpcFallback(game);
         return;
       }
     } catch {
@@ -1178,7 +1194,7 @@ export const App: React.FC = () => {
         socketSlot: preferredSocketSlot ?? undefined,
       });
       setIpcFallback(record);
-      showToast(`IPC fallback active for "${game.name}" (Win32-only title).`, "info");
+      showToast(`Direct IPC active for "${game.name}".`, "info");
       await refreshIpcStatus();
       await refreshIpcFallback();
     } catch (error) {
@@ -1509,7 +1525,7 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleSelectForIpc = (game: GameEntry) => {
+  const handleOpenInLarpStudio = (game: GameEntry) => {
     setSelectedIpcGame(game);
     navigate("larp");
   };
@@ -1807,7 +1823,7 @@ export const App: React.FC = () => {
             onOpenVideoQuests={() => navigate("video")}
             onLaunchGame={handleLaunchGame}
             onStopGame={handleStopGame}
-            onSelectForIpc={handleSelectForIpc}
+            onSelectForIpc={handleOpenInLarpStudio}
             activeExecNames={activeExecNames}
             onFetchRemoteList={handleFetchRemoteList}
             isFetchingRemote={isFetchingRemote}

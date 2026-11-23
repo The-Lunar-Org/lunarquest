@@ -114,28 +114,22 @@ pub const ANTI_CHEAT_PROTECTED_EXECUTABLES: &[&str] = &[
     "destiny2.exe",
 ];
 
-/// Actively monitored live anti-cheat processes.
-/// If any of these are running in the system process table, native runner binary spawning
-/// is automatically blocked to ensure 100% safety and zero anti-cheat conflict.
+/// Actively monitored live anti-cheat game processes.
+/// If any of these games are currently running in the system process table, native runner
+/// binary spawning is automatically blocked to ensure 100% safety and zero anti-cheat conflict.
+/// Background tray utilities and kernel services (like vgtray/vgc) are intentionally excluded
+/// so that having Vanguard/EAC installed does not block emulating unrelated games.
 pub const LIVE_ANTI_CHEAT_PROCESSES: &[&str] = &[
     "valorant-win64-shipping.exe",
     "valorant.exe",
     "league of legends.exe",
-    "vgc.exe",
-    "vgtray.exe",
-    "easyanticheat.exe",
-    "easyanticheat_eos.exe",
-    "beservice.exe",
-    "beservice_x64.exe",
-    "faceitclient.exe",
-    "faceitservice.exe",
-    "eaanticheat.gameservice.exe",
-    "eaanticheat.gameservicelauncher.exe",
     "cod.exe",
     "r5apex.exe",
     "fortniteclient-win64-shipping.exe",
     "destiny2.exe",
     "cs2.exe",
+    "rainbowsix.exe",
+    "rainbowsix_vulkan.exe",
 ];
 
 /// Returns true if the given executable name matches any protected anti-cheat title.
@@ -175,8 +169,16 @@ pub fn detect_live_anti_cheat_session() -> Option<String> {
             .map(|f| f.to_string_lossy().to_lowercase())
             .unwrap_or_default();
 
+        let clean_name = name_lower.strip_suffix(".exe").unwrap_or(&name_lower);
+        let clean_exe = exe_name_lower.strip_suffix(".exe").unwrap_or(&exe_name_lower);
+
         for &ac_proc in LIVE_ANTI_CHEAT_PROCESSES {
-            if name_lower == ac_proc || exe_name_lower == ac_proc {
+            let clean_ac = ac_proc.strip_suffix(".exe").unwrap_or(ac_proc);
+            if name_lower == ac_proc
+                || exe_name_lower == ac_proc
+                || clean_name == clean_ac
+                || clean_exe == clean_ac
+            {
                 return Some(ac_proc.to_string());
             }
         }

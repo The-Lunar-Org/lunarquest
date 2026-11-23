@@ -795,7 +795,7 @@ img {
   align-items: center;
   padding: clamp(24px, 4vh, 48px) clamp(16px, 4vw, 32px) clamp(24px, 4vh, 40px);
   overflow: hidden;
-  background-color: #060812;
+  background-color: var(--lq-void);
   text-align: center;
 }
 
@@ -825,10 +825,11 @@ img {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(5, 5, 7, 0.12) 20%,
-    rgba(5, 5, 7, 0.48) 50%,
-    rgba(5, 5, 7, 0.85) 75%,
-    #050507 100%
+    rgba(6, 8, 18, 0.06) 20%,
+    rgba(6, 8, 18, 0.28) 45%,
+    rgba(6, 8, 18, 0.65) 70%,
+    rgba(6, 8, 18, 0.92) 88%,
+    var(--lq-void) 100%
   );
   pointer-events: none;
 }
@@ -1254,12 +1255,11 @@ img {
 
 .lq-hero-glow {
   position: absolute;
-  inset: -140px -20% auto;
-  height: 900px;
+  inset: -60px 0 auto;
+  height: 440px;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 70% 45% at 50% 12%, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 50%, transparent 72%),
-    radial-gradient(ellipse 85% 40% at 50% 0%, rgba(255, 255, 255, 0.06), transparent 70%);
+  background: radial-gradient(ellipse 65% 40% at 50% 0%, rgba(255, 255, 255, 0.03) 0%, transparent 70%);
+  opacity: 0.7;
 }
 
 .lq-hero-gridlines {
@@ -7008,41 +7008,49 @@ html[data-lq-text-scale="xlarge"] {
   transition: opacity 1.2s cubic-bezier(0.16, 1, 0.3, 1), background 1.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.lq-page {
-  transition: background-color 1.2s cubic-bezier(0.16, 1, 0.3, 1), background-image 1.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.lq-hero-fullscreen {
-  transition: filter 1.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 1.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.lq-hero-fullscreen-horizon {
-  transition: background 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+.lq-page,
+.lq-hero-fullscreen,
+.lq-hero-fullscreen-horizon,
+.lq-hero-atmosphere,
+.lq-hero-sky,
+.lq-how-section,
+.lq-bento-section,
+.lq-download-section,
+.lq-deep-section,
+.lq-faq-section {
+  transition:
+    background-color 1.2s cubic-bezier(0.16, 1, 0.3, 1),
+    background-image 1.2s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 1.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Night (21:00 - 04:59) - Deep obsidian-indigo starlight */
 .lq-page[data-tod="night"] {
-  background-color: #060812;
+  --lq-void: #060812;
+  --lq-section: #0a0d1d;
+  --lq-surface: #101426;
+  background-color: var(--lq-void);
   background-image:
-    radial-gradient(ellipse 90% 50% at 50% -10%, rgba(56, 114, 224, 0.16) 0%, transparent 65%),
-    radial-gradient(ellipse 70% 40% at 85% 25%, rgba(70, 120, 230, 0.08) 0%, transparent 55%),
-    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(45, 90, 190, 0.07) 0%, transparent 60%),
-    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(50, 100, 210, 0.09) 0%, transparent 65%);
+    radial-gradient(ellipse 90% 50% at 50% -10%, rgba(56, 114, 224, 0.10) 0%, transparent 65%),
+    radial-gradient(ellipse 70% 40% at 85% 25%, rgba(70, 120, 230, 0.05) 0%, transparent 55%),
+    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(45, 90, 190, 0.04) 0%, transparent 60%),
+    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(50, 100, 210, 0.06) 0%, transparent 65%);
 }
 .lq-page[data-tod="night"] .lq-hero-sky {
-  filter: brightness(100%) contrast(100%) saturate(100%);
+  filter: brightness(0.85) contrast(1.05) saturate(1.0);
 }
 .lq-page[data-tod="night"] .lq-hero-atmosphere {
-  background: radial-gradient(circle at 50% 20%, rgba(120, 160, 255, 0.06) 0%, transparent 70%);
+  background: radial-gradient(circle at 50% 20%, rgba(120, 160, 255, 0.04) 0%, transparent 70%);
   mix-blend-mode: screen;
 }
 .lq-page[data-tod="night"] .lq-hero-fullscreen-horizon {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(6, 8, 18, 0.12) 20%,
-    rgba(6, 8, 18, 0.48) 50%,
-    rgba(6, 8, 18, 0.85) 75%,
+    rgba(6, 8, 18, 0.10) 25%,
+    rgba(6, 8, 18, 0.40) 50%,
+    rgba(6, 8, 18, 0.75) 75%,
+    rgba(6, 8, 18, 0.94) 90%,
     #060812 100%
   );
 }
@@ -7054,25 +7062,28 @@ html[data-lq-text-scale="xlarge"] {
   box-shadow: 0 0 8px #818cf8;
 }
 
-/* Dawn (05:00 - 07:59) - Soft violet, rose gold, and amber sunrise */
+/* Dawn (05:00 - 07:59) - Soft violet and subtle morning rose */
 .lq-page[data-tod="dawn"] {
-  background-color: #110a1c;
+  --lq-void: #090714;
+  --lq-section: #0f0b20;
+  --lq-surface: #15102a;
+  background-color: var(--lq-void);
   background-image:
-    radial-gradient(ellipse 95% 55% at 50% -10%, rgba(180, 80, 130, 0.20) 0%, transparent 65%),
-    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(150, 80, 190, 0.14) 0%, transparent 55%),
-    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(110, 60, 170, 0.10) 0%, transparent 60%),
-    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(170, 90, 80, 0.12) 0%, transparent 65%);
+    radial-gradient(ellipse 95% 55% at 50% -10%, rgba(160, 70, 120, 0.09) 0%, transparent 65%),
+    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(130, 60, 160, 0.06) 0%, transparent 55%),
+    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(90, 50, 140, 0.04) 0%, transparent 60%),
+    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(140, 70, 90, 0.05) 0%, transparent 65%);
 }
 .lq-page[data-tod="dawn"] .lq-hero-sky {
-  filter: brightness(1.06) contrast(1.08) saturate(1.20) hue-rotate(-15deg);
+  filter: brightness(0.92) contrast(1.06) saturate(1.10) hue-rotate(-10deg);
 }
 .lq-page[data-tod="dawn"] .lq-hero-atmosphere {
   background: linear-gradient(
     180deg,
-    rgba(30, 12, 45, 0.38) 0%,
-    rgba(140, 55, 105, 0.25) 50%,
-    rgba(180, 100, 70, 0.25) 75%,
-    #110a1c 100%
+    rgba(25, 10, 35, 0.25) 0%,
+    rgba(100, 40, 80, 0.12) 50%,
+    rgba(140, 70, 60, 0.10) 75%,
+    #090714 100%
   );
   mix-blend-mode: soft-light;
 }
@@ -7080,14 +7091,15 @@ html[data-lq-text-scale="xlarge"] {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(17, 10, 28, 0.12) 20%,
-    rgba(17, 10, 28, 0.50) 50%,
-    rgba(17, 10, 28, 0.88) 75%,
-    #110a1c 100%
+    rgba(9, 7, 20, 0.10) 25%,
+    rgba(9, 7, 20, 0.40) 50%,
+    rgba(9, 7, 20, 0.75) 75%,
+    rgba(9, 7, 20, 0.94) 90%,
+    #090714 100%
   );
 }
 .lq-page[data-tod="dawn"] .lq-header[data-scrolled="true"] {
-  background: rgba(17, 10, 28, 0.88);
+  background: rgba(9, 7, 20, 0.88);
 }
 .lq-tod-dot[data-tod="dawn"] {
   background-color: #f472b6;
@@ -7096,23 +7108,26 @@ html[data-lq-text-scale="xlarge"] {
 
 /* Day (08:00 - 17:59) - Luminous, calm celestial daytime azure */
 .lq-page[data-tod="day"] {
-  background-color: #07132a;
+  --lq-void: #060d1b;
+  --lq-section: #0a1426;
+  --lq-surface: #0f1d35;
+  background-color: var(--lq-void);
   background-image:
-    radial-gradient(ellipse 95% 55% at 50% -10%, rgba(35, 110, 200, 0.24) 0%, transparent 68%),
-    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(45, 125, 220, 0.16) 0%, transparent 58%),
-    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(25, 90, 180, 0.12) 0%, transparent 60%),
-    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(40, 120, 210, 0.14) 0%, transparent 65%);
+    radial-gradient(ellipse 95% 55% at 50% -10%, rgba(35, 110, 200, 0.10) 0%, transparent 68%),
+    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(45, 125, 220, 0.06) 0%, transparent 58%),
+    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(25, 90, 180, 0.05) 0%, transparent 60%),
+    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(40, 120, 210, 0.06) 0%, transparent 65%);
 }
 .lq-page[data-tod="day"] .lq-hero-sky {
-  filter: brightness(1.12) contrast(1.06) saturate(1.15) hue-rotate(8deg);
+  filter: brightness(1.05) contrast(1.02) saturate(1.10) hue-rotate(5deg);
 }
 .lq-page[data-tod="day"] .lq-hero-atmosphere {
   background: linear-gradient(
     180deg,
-    rgba(10, 35, 80, 0.35) 0%,
-    rgba(25, 80, 160, 0.22) 50%,
-    rgba(50, 120, 200, 0.18) 75%,
-    #07132a 100%
+    rgba(10, 35, 80, 0.20) 0%,
+    rgba(25, 80, 160, 0.12) 50%,
+    rgba(50, 120, 200, 0.08) 75%,
+    #060d1b 100%
   );
   mix-blend-mode: soft-light;
 }
@@ -7120,39 +7135,43 @@ html[data-lq-text-scale="xlarge"] {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(7, 19, 42, 0.12) 20%,
-    rgba(7, 19, 42, 0.50) 50%,
-    rgba(7, 19, 42, 0.88) 75%,
-    #07132a 100%
+    rgba(6, 13, 27, 0.10) 25%,
+    rgba(6, 13, 27, 0.40) 50%,
+    rgba(6, 13, 27, 0.75) 75%,
+    rgba(6, 13, 27, 0.94) 90%,
+    #060d1b 100%
   );
 }
 .lq-page[data-tod="day"] .lq-header[data-scrolled="true"] {
-  background: rgba(7, 19, 42, 0.88);
+  background: rgba(6, 13, 27, 0.88);
 }
 .lq-tod-dot[data-tod="day"] {
   background-color: #38bdf8;
   box-shadow: 0 0 8px #38bdf8;
 }
 
-/* Dusk (18:00 - 20:59) - Fiery sunset amber, coral & crimson-violet twilight */
+/* Dusk (18:00 - 20:59) - Deep twilight with subtle amber/crimson-violet rim */
 .lq-page[data-tod="dusk"] {
-  background-color: #140916;
+  --lq-void: #0b0711;
+  --lq-section: #110c1a;
+  --lq-surface: #171022;
+  background-color: var(--lq-void);
   background-image:
-    radial-gradient(ellipse 95% 55% at 50% -10%, rgba(200, 90, 40, 0.22) 0%, transparent 65%),
-    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(160, 60, 130, 0.16) 0%, transparent 55%),
-    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(120, 45, 110, 0.12) 0%, transparent 60%),
-    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(180, 70, 50, 0.14) 0%, transparent 65%);
+    radial-gradient(ellipse 95% 55% at 50% -10%, rgba(180, 75, 45, 0.08) 0%, transparent 65%),
+    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(140, 50, 100, 0.06) 0%, transparent 55%),
+    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(100, 35, 90, 0.04) 0%, transparent 60%),
+    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(150, 60, 45, 0.05) 0%, transparent 65%);
 }
 .lq-page[data-tod="dusk"] .lq-hero-sky {
-  filter: brightness(1.08) contrast(1.10) saturate(1.25) hue-rotate(-24deg);
+  filter: brightness(0.92) contrast(1.06) saturate(1.15) hue-rotate(-16deg);
 }
 .lq-page[data-tod="dusk"] .lq-hero-atmosphere {
   background: linear-gradient(
     180deg,
-    rgba(35, 12, 28, 0.40) 0%,
-    rgba(140, 45, 75, 0.26) 50%,
-    rgba(180, 85, 35, 0.28) 75%,
-    #140916 100%
+    rgba(20, 8, 16, 0.25) 0%,
+    rgba(90, 30, 50, 0.12) 50%,
+    rgba(120, 50, 25, 0.10) 75%,
+    #0b0711 100%
   );
   mix-blend-mode: soft-light;
 }
@@ -7160,14 +7179,15 @@ html[data-lq-text-scale="xlarge"] {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(20, 9, 22, 0.12) 20%,
-    rgba(20, 9, 22, 0.50) 50%,
-    rgba(20, 9, 22, 0.88) 75%,
-    #140916 100%
+    rgba(11, 7, 17, 0.10) 25%,
+    rgba(11, 7, 17, 0.40) 50%,
+    rgba(11, 7, 17, 0.75) 75%,
+    rgba(11, 7, 17, 0.94) 90%,
+    #0b0711 100%
   );
 }
 .lq-page[data-tod="dusk"] .lq-header[data-scrolled="true"] {
-  background: rgba(20, 9, 22, 0.88);
+  background: rgba(11, 7, 17, 0.88);
 }
 .lq-tod-dot[data-tod="dusk"] {
   background-color: #fb923c;
