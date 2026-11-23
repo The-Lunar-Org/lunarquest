@@ -55,7 +55,7 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "security",
         description:
-          "Zero-Bypass Ban Posture: Client queries security and challenge status immediately at launch even if leaderboard telemetry is turned off, ensuring edge-issued administrative sanctions cannot be avoided by disabling network preferences.",
+          "Enforced Ban Posture: Client queries security and challenge status immediately at launch even if leaderboard telemetry is turned off, ensuring edge-issued administrative sanctions cannot be avoided by disabling network preferences.",
       },
       {
         type: "ui",

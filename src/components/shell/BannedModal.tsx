@@ -63,7 +63,7 @@ export const BannedModal: React.FC<BannedModalProps> = ({ onAppeal }) => {
 
         <div className="my-5 space-y-3 text-xs leading-relaxed text-[var(--text-secondary)]">
           <p>
-            An administrative sanction or automated integrity trigger has suspended this hardware footprint. Game emulation sessions, process spoofing, and Rich Presence bridging are disabled.
+            An administrative sanction or automated integrity trigger has suspended this hardware footprint. Game emulation sessions, runner process naming, and Rich Presence bridging are disabled.
           </p>
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3 space-y-1 font-mono text-[11px]">
             <div className="text-[var(--text-tertiary)] flex justify-between">

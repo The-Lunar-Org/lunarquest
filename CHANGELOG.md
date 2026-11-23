@@ -64,7 +64,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ## [2.0.3] - 2026-11-23
 ### Instant Hardware Ban Enforcement & Modal Lockout Desk
-- **Zero-Bypass Ban Posture**: Client queries security and challenge status immediately at launch even if leaderboard telemetry is turned off, ensuring edge-issued administrative sanctions cannot be avoided by disabling network preferences. [SEC]
+- **Enforced Ban Posture**: Client queries security and challenge status immediately at launch even if leaderboard telemetry is turned off, ensuring edge-issued administrative sanctions cannot be avoided by disabling network preferences. [SEC]
 - **Hardware Ban Lockout Modal**: Fullscreen unclosable security modal on hardware-locked devices featuring direct Ban Appeal dispatch with pre-attached system diagnostics. [UI]
 - **Cryptographic Self-Serve Purge**: Added one-click 'Delete All Data' to the lockout modal, enabling immediate GDPR Art. 17 edge erasure and local data wiping. [LEGAL]
 - **PowerShell Elimination**: Replaced PowerShell fallback process scanning with inline sysinfo enumeration, eliminating powershell.exe spawns during Windows session cleanup. [PERF]
