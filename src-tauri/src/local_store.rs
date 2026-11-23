@@ -72,6 +72,8 @@ pub struct AppSettings {
     /// Update channel: `stable` (default) or `beta`. Both consume the same signed binaries;
     /// the channel only selects which edge feed the updater asks for.
     pub release_channel: String,
+    /// Native runner HUD style: `auto` (default), `minimal`, `themed`, `animated`, or `card`.
+    pub runner_overlay: String,
 }
 
 impl Default for AppSettings {
@@ -91,6 +93,7 @@ impl Default for AppSettings {
             onboarding_accepted: false,
             onboarding_policy_version: String::new(),
             release_channel: "stable".to_string(),
+            runner_overlay: "auto".to_string(),
         }
     }
 }
@@ -117,6 +120,15 @@ impl AppSettings {
         self.release_channel = match self.release_channel.trim().to_ascii_lowercase().as_str() {
             "beta" => "beta".to_string(),
             _ => "stable".to_string(),
+        };
+
+        // Only the five shipped overlay modes are accepted; anything else falls back to auto.
+        self.runner_overlay = match self.runner_overlay.trim().to_ascii_lowercase().as_str() {
+            "minimal" => "minimal".to_string(),
+            "themed" => "themed".to_string(),
+            "animated" => "animated".to_string(),
+            "card" => "card".to_string(),
+            _ => "auto".to_string(),
         };
 
         self.custom_registry_url = match self.custom_registry_url {

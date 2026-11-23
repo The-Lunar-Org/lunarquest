@@ -6,6 +6,8 @@
 //! developer on macOS/Linux can still run `cargo check --all-targets` for the workspace.
 
 #[cfg(windows)]
+mod overlay;
+#[cfg(windows)]
 mod win_main;
 
 #[cfg(windows)]

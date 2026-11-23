@@ -130,6 +130,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   autoSyncRegistry: true,
   safePace: true,
   releaseChannel: "stable",
+  runnerOverlay: "auto",
 };
 
 const EMPTY_USER_STATE: UserState = {
@@ -1075,6 +1076,8 @@ export const App: React.FC = () => {
         execName,
         durationSeconds,
         safePace: settings.safePace,
+        overlayStyle: settings.runnerOverlay ?? "auto",
+        artUrl: resolveGameIcon(game) ?? null,
       });
       showToast(`Emulation launched for "${game.name}".`, "success");
 
@@ -1225,6 +1228,8 @@ export const App: React.FC = () => {
       execName,
       durationSeconds,
       safePace: settings.safePace,
+      overlayStyle: settings.runnerOverlay ?? "auto",
+      artUrl: resolveGameIcon(game) ?? null,
     });
     if (hostPlatform !== "win32") {
       try {

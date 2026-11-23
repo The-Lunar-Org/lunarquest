@@ -473,6 +473,27 @@ test("Windows production code never spawns shell utilities or uses packers", () 
   assert.ok(!/\bupx\b/i.test(read("package.json")), "no package script may invoke UPX");
 });
 
+test("runner overlay stays offline, opt-in, and degrades safely", () => {
+  const runner = read("runners/windows/src/win_main.rs");
+  const overlay = read("runners/windows/src/overlay.rs");
+  for (const mode of ["minimal", "themed", "animated", "card", "auto"]) {
+    assert.ok(runner.includes(`"${mode}"`), `runner must support the ${mode} overlay mode`);
+  }
+  assert.ok(runner.includes("RUNNER_OVERLAY_STYLE"));
+  assert.ok(runner.includes("RUNNER_OVERLAY_ART"));
+  assert.ok(runner.includes("UpdateLayeredWindow"));
+  assert.ok(overlay.includes("GdiplusStartup"));
+  assert.ok(!runner.includes("reqwest"), "the runner must never open a network client");
+  assert.ok(!overlay.includes("reqwest"), "the renderer must never open a network client");
+
+  const art = read("src-tauri/src/runner_art.rs");
+  assert.ok(art.includes("MAX_ART_BYTES"));
+  assert.ok(art.includes("starts_with(\"https://\")"));
+  assert.ok(art.includes("sniff"));
+  const store = read("src-tauri/src/local_store.rs");
+  assert.ok(store.includes("runner_overlay"));
+});
+
 test("no invasive Win32 memory or injection imports anywhere", () => {
   const files = [...walk("src-tauri/src"), ...walk("runners/windows/src")].filter((file) =>
     file.endsWith(".rs")

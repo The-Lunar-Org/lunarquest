@@ -172,6 +172,8 @@ export interface AppSettings {
   onboardingPolicyVersion?: string | null;
   /** Update feed: stable (default) or public beta. Both consume the same signed binaries. */
   releaseChannel?: "stable" | "beta";
+  /** Native runner HUD: auto (default), minimal, themed, animated, or frameless card. */
+  runnerOverlay?: "auto" | "minimal" | "themed" | "animated" | "card";
 }
 
 export interface CustomGameRecord {

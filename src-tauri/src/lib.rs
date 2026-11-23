@@ -7,6 +7,8 @@ mod discord_ipc;
 mod extension;
 mod local_store;
 mod process_manager;
+#[cfg(target_os = "windows")]
+mod runner_art;
 mod video_bridge;
 
 use device_identity::{device_public_key, sign_request};
@@ -627,7 +629,19 @@ fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
     Ok(format!("Local data cleanly wiped: {:?}", wiped_targets))
 }
 
+fn normalize_overlay_style(value: &str) -> Option<String> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "auto" => Some("auto".to_string()),
+        "minimal" => Some("minimal".to_string()),
+        "themed" => Some("themed".to_string()),
+        "animated" => Some("animated".to_string()),
+        "card" => Some("card".to_string()),
+        _ => None,
+    }
+}
+
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn launch_emulated_game(
     handle: AppHandle,
     app_id: u64,
@@ -635,6 +649,8 @@ async fn launch_emulated_game(
     exec_name: String,
     duration_seconds: Option<u32>,
     safe_pace: Option<bool>,
+    overlay_style: Option<String>,
+    art_url: Option<String>,
 ) -> Result<ActiveGameRecord, String> {
     let app_id_str = app_id.to_string();
     // app_id 0 is reserved for the built-in "Runner Sandbox" self-test; every real launch must
@@ -654,6 +670,28 @@ async fn launch_emulated_game(
         return Err("Execution halted: this machine is locked due to an active hardware suspension.".to_string());
     }
 
+    let style = overlay_style
+        .as_deref()
+        .and_then(normalize_overlay_style)
+        .or_else(|| {
+            resolve_app_data_dir(&handle)
+                .ok()
+                .map(|dir| local_store::load_settings(&dir).runner_overlay)
+        })
+        .unwrap_or_else(|| "auto".to_string());
+
+    // The runner is offline; the desktop app stages validated art inside the session sandbox.
+    #[cfg(target_os = "windows")]
+    let art = match process_manager::sandbox_app_dir(&handle, app_id) {
+        Ok(folder) => runner_art::prepare(&folder, art_url.as_deref()).await,
+        Err(_) => None,
+    };
+    #[cfg(not(target_os = "windows"))]
+    let art = {
+        let _ = &art_url;
+        None
+    };
+
     let config = GameLaunchConfig {
         app_id,
         game_name,
@@ -661,7 +699,8 @@ async fn launch_emulated_game(
         duration_seconds: normalize_duration(duration_seconds),
         safe_pace: safe_pace.unwrap_or(true),
     };
-    process_manager::spawn_game_emulation(&handle, config)
+    let overlay = process_manager::RunnerOverlay { style, art };
+    process_manager::spawn_game_emulation(&handle, config, &overlay)
 }
 
 #[tauri::command]

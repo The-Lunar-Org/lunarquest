@@ -532,15 +532,54 @@ fn apply_runner_metadata(
     game_name: &str,
     exec_name: &str,
     duration_seconds: u32,
+    overlay: &RunnerOverlay,
 ) {
     cmd.env("GAME_WINDOW_TITLE", sanitize_spawn_arg(game_name))
         .env("GAME_EXECUTABLE_NAME", exec_name)
-        .env("GAME_SESSION_SECONDS", duration_seconds.to_string());
+        .env("GAME_SESSION_SECONDS", duration_seconds.to_string())
+        .env("RUNNER_OVERLAY_STYLE", &overlay.style);
+    match overlay.art.as_deref() {
+        Some(path) => {
+            cmd.env("RUNNER_OVERLAY_ART", path);
+        }
+        None => {
+            cmd.env_remove("RUNNER_OVERLAY_ART");
+        }
+    }
+}
+
+/// Visual preferences handed to the native runner.
+#[derive(Debug, Clone)]
+pub struct RunnerOverlay {
+    /// auto | minimal | themed | animated | card
+    pub style: String,
+    /// Absolute path inside the session sandbox, already magic-byte validated.
+    pub art: Option<PathBuf>,
+}
+
+impl Default for RunnerOverlay {
+    fn default() -> Self {
+        Self {
+            style: "auto".to_string(),
+            art: None,
+        }
+    }
+}
+
+/// Resolve (and create) the per-application sandbox folder used for runner copies and art.
+#[cfg(target_os = "windows")]
+pub fn sandbox_app_dir(handle: &AppHandle, app_id: u64) -> Result<PathBuf, String> {
+    let games_dir = get_sandbox_dir(handle)?;
+    let app_folder = games_dir.join(app_id.to_string());
+    safe_create_dir(&games_dir, &app_folder)?;
+    restrict_dir_permissions(&app_folder);
+    Ok(app_folder)
 }
 
 pub fn spawn_game_emulation(
     handle: &AppHandle,
     config: GameLaunchConfig,
+    overlay: &RunnerOverlay,
 ) -> Result<ActiveGameRecord, String> {
     // Hold the launch gate across the count check, integrity verification, and process creation.
     let _spawn_guard = SPAWN_GATE
@@ -659,7 +698,7 @@ pub fn spawn_game_emulation(
 
             let mut cmd = std::process::Command::new(&target_bin);
             cmd.current_dir(&target_dir);
-            apply_runner_metadata(&mut cmd, &safe_game_name, &clean_exec, config.duration_seconds);
+            apply_runner_metadata(&mut cmd, &safe_game_name, &clean_exec, config.duration_seconds, overlay);
             let child = cmd.spawn().map_err(|e| {
                 format!(
                     "Failed to spawn Win32-path runner {:?} on macOS: {}",
@@ -751,7 +790,7 @@ pub fn spawn_game_emulation(
         // that matches the CFBundleExecutable and stays alive for the entire quest session.
         let mut cmd = std::process::Command::new(&dst_binary);
         cmd.current_dir(&target_dir);
-        apply_runner_metadata(&mut cmd, &safe_game_name, &clean_exec, config.duration_seconds);
+        apply_runner_metadata(&mut cmd, &safe_game_name, &clean_exec, config.duration_seconds, overlay);
 
         let child = cmd
             .spawn()
@@ -790,7 +829,7 @@ pub fn spawn_game_emulation(
         let mut cmd = std::process::Command::new(&target_exe);
         // DLL sideloading prevention: pin working directory explicitly to the isolated target directory.
         cmd.current_dir(&target_dir);
-        apply_runner_metadata(&mut cmd, &safe_game_name, &final_exec_name, config.duration_seconds);
+        apply_runner_metadata(&mut cmd, &safe_game_name, &final_exec_name, config.duration_seconds, overlay);
         let child = cmd
             .spawn()
             .map_err(|e| format!("Failed to spawn Windows process: {}", e))?;
@@ -829,7 +868,7 @@ pub fn spawn_game_emulation(
 
         let mut cmd = std::process::Command::new(&target_bin);
         cmd.current_dir(&target_dir);
-        apply_runner_metadata(&mut cmd, &safe_game_name, &clean_exec, config.duration_seconds);
+        apply_runner_metadata(&mut cmd, &safe_game_name, &clean_exec, config.duration_seconds, overlay);
         let child = cmd
             .spawn()
             .map_err(|e| format!("Failed to spawn Linux process: {}", e))?;

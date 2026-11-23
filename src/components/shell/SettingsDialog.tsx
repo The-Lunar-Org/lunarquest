@@ -1176,6 +1176,31 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 />
               </div>
 
+              <div className="space-y-2 border-b border-[var(--border-subtle)] pb-4">
+                <div className="flex items-start gap-3">
+                  <Monitor className="mt-0.5 h-4 w-4 text-[var(--text-tertiary)]" />
+                  <div>
+                    <div className="text-[11px] font-medium text-[var(--text-primary)]">Runner overlay</div>
+                    <div className="mt-0.5 text-[10px] leading-4 text-[var(--text-tertiary)]">
+                      Controls the native session window. Auto animates only on machines with 8+ cores on AC power,
+                      and falls back to Themed or Minimal if frames run long.
+                    </div>
+                  </div>
+                </div>
+                <SegmentedControl
+                  ariaLabel="Runner overlay style"
+                  value={settings.runnerOverlay ?? "auto"}
+                  onChange={(value) => void persistSettings({ runnerOverlay: value })}
+                  options={[
+                    { value: "auto", label: "Auto" },
+                    { value: "minimal", label: "Minimal" },
+                    { value: "themed", label: "Themed" },
+                    { value: "animated", label: "Animated" },
+                    { value: "card", label: "Card" },
+                  ]}
+                />
+              </div>
+
               <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
                 <div className="flex items-start gap-3">
                   <Layers className="mt-0.5 h-4 w-4 text-[var(--text-tertiary)]" />
