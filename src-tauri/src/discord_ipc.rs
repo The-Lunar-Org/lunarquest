@@ -315,6 +315,8 @@ impl DiscordIpcSession {
         candidates
     }
 
+    // Used by the Unix connect path; retained on Windows for named-pipe discovery tooling.
+    #[cfg_attr(windows, allow(dead_code))]
     pub fn find_socket_path() -> Result<PathBuf, String> {
         #[cfg(unix)]
         {
@@ -346,6 +348,7 @@ impl DiscordIpcSession {
 
     /// Open a specific `discord-ipc-<slot>` socket/pipe so the user can choose between stock
     /// Discord and a wrapper client when both expose a transport at the same time.
+    #[cfg_attr(windows, allow(dead_code))]
     pub fn find_socket_slot(slot: u32) -> Result<PathBuf, String> {
         if slot > 9 {
             return Err("Security Policy Violation: IPC slot must be between 0 and 9.".to_string());

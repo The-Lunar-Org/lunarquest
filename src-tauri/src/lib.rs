@@ -1567,6 +1567,9 @@ fn validate_report_attachments(
 }
 
 #[tauri::command]
+// Tauri commands deserialize their arguments by name; grouping them into a struct would change
+// the public IPC contract for no runtime benefit.
+#[allow(clippy::too_many_arguments)]
 async fn submit_in_app_report(
     handle: AppHandle,
     report_type: String,
@@ -2051,7 +2054,7 @@ static PENDING_CLAIM_CODE: std::sync::Mutex<Option<String>> = std::sync::Mutex::
 pub fn parse_and_validate_auth_claim(raw_url: &str) -> Option<String> {
     let clean = raw_url.trim().trim_matches('"').trim_matches('\'');
     let parsed = reqwest::Url::parse(clean).ok()?;
-    if parsed.scheme().to_ascii_lowercase() != "lunarquest" {
+    if !parsed.scheme().eq_ignore_ascii_case("lunarquest") {
         return None;
     }
     let host = parsed.host_str().unwrap_or("");
