@@ -659,11 +659,50 @@ async function identity(db, body, request, env, origin, url, rawBody = "") {
   });
   if (!auth.ok) return jsonResponse({ success: false, error: auth.error }, auth.status, origin);
   const erasureHash = await sha256Hex(`${erasureToken}:${env.HASH_PEPPER}`);
-  const profile = await db
+  let profile = await db
     .prepare("SELECT id FROM members WHERE device_hash = ? AND erasure_hash = ?")
     .bind(deviceHash, erasureHash)
     .first();
-  if (!profile) return jsonResponse({ success: false, error: "Identity could not be verified." }, 403, origin);
+
+  if (!profile) {
+    const existingDevice = await db.prepare("SELECT id, erasure_hash FROM members WHERE device_hash = ?").bind(deviceHash).first();
+    if (existingDevice && existingDevice.erasure_hash) {
+      return jsonResponse({ success: false, error: "Identity could not be verified." }, 403, origin);
+    }
+
+    const collision = await db.prepare("SELECT id FROM members WHERE handle = ? COLLATE NOCASE").bind(candidate).first();
+    if (collision && (!existingDevice || collision.id !== existingDevice.id)) {
+      return jsonResponse({ success: false, error: "Username is already taken by another runner." }, 409, origin);
+    }
+
+    const now = nowIso();
+    const publicId = existingDevice ? existingDevice.id : `usr_${deviceHash.slice(0, 24)}`;
+    const platform = cleanText(payload.platform, 24) || "Desktop";
+    const clientVersion = cleanText(payload.clientVersion, 24) || "unknown";
+
+    if (existingDevice) {
+      await db.prepare("UPDATE members SET erasure_hash = ?, handle = ?, display_name = ? WHERE id = ?").bind(erasureHash, candidate, candidate, existingDevice.id).run();
+    } else {
+      await db
+        .prepare(
+          `INSERT INTO members
+            (id, device_hash, erasure_hash, handle, display_name, platform, client_version, status, opt_in_at, last_active_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`
+        )
+        .bind(publicId, deviceHash, erasureHash, candidate, candidate, platform, clientVersion, now, now, now)
+        .run();
+      await db
+        .prepare(
+          `INSERT INTO member_stats (member_id, total_quests, total_minutes, total_orbs, active_days, last_completed_at, favorite_game, updated_at)
+           VALUES (?, 0, 0, 0, 0, '', 'General Quests', ?)
+           ON CONFLICT(member_id) DO NOTHING`
+        )
+        .bind(publicId, now)
+        .run();
+    }
+    return jsonResponse({ success: true, username: candidate }, 200, origin);
+  }
+
   const collision = await db.prepare("SELECT id FROM members WHERE handle = ? COLLATE NOCASE").bind(candidate).first();
   if (collision && collision.id !== profile.id) {
     return jsonResponse({ success: false, error: "Username is already taken by another runner." }, 409, origin);
