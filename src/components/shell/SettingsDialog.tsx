@@ -74,6 +74,7 @@ interface SettingsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialSection?: SettingsSection;
+  initialClaimCode?: string;
   onOpenLeaderboard: () => void;
   onOpenChangelog: () => void;
   onOpenUpdate: () => void;
@@ -275,6 +276,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   open,
   onOpenChange,
   initialSection = "appearance",
+  initialClaimCode,
   onOpenLeaderboard,
   onOpenChangelog,
   onOpenUpdate,
@@ -346,6 +348,16 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   useEffect(() => {
     if (!open) return;
     refreshIdentity();
+
+    if (initialClaimCode) {
+      if (initialClaimCode.startsWith("LINKED")) {
+        refreshIdentity();
+      } else {
+        setHandoffInput(initialClaimCode);
+        setSection("identity");
+        setRestoreModalOpen(true);
+      }
+    }
 
     // Auto-refresh when returning from browser or periodically while open
     const pollTimer = window.setInterval(refreshIdentity, 2000);

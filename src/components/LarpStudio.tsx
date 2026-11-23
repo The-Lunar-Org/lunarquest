@@ -1613,7 +1613,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
               <div className="mt-3.5 space-y-3 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5">
                 <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5">
                   <div className="flex items-center gap-2">
-                    <ValorantIcon className="h-3.5 w-3.5 text-[#ff4655]" />
+                    <ValorantIcon className="h-3.5 w-3.5 text-[var(--text-primary)]" />
                     <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
                       Valorant Dynamic Matchmaker &amp; Sync
                     </span>

@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import {
   BookOpen,
   DownloadCloud,
@@ -247,6 +248,7 @@ export const App: React.FC = () => {
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("appearance");
+  const [pendingClaimCode, setPendingClaimCode] = useState<string | null>(null);
   const [addGameOpen, setAddGameOpen] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [isConnectingIpc, setIsConnectingIpc] = useState(false);
@@ -842,9 +844,11 @@ export const App: React.FC = () => {
       void fetchActiveQuests(false);
       void refreshSystemInfo();
       void refreshConflicts();
-      void getAppVersion().then((version) => {
-        showToast(`LunarQuest v${version} ready · Connected to edge ledger · Zero-token emulation`, "info");
-      });
+      void getAppVersion()
+        .then((version) => {
+          showToast(`LunarQuest v${version} ready · Connected to edge ledger · Zero-token emulation`, "info");
+        })
+        .catch(() => undefined);
     });
   }, [
     fetchActiveQuests,
@@ -855,6 +859,37 @@ export const App: React.FC = () => {
     refreshSystemInfo,
     refreshConflicts,
   ]);
+
+  // Global listener for desktop deep link handoffs (lunarquest://auth/claim?code=...)
+  useEffect(() => {
+    // Check if cold-boot launched with pending claim code
+    invoke<string | null>("get_pending_claim_code")
+      .then((code) => {
+        if (code) {
+          setPendingClaimCode(code);
+          setSettingsSection("identity");
+          setIsSettingsOpen(true);
+        }
+      })
+      .catch(() => undefined);
+
+    let unlisten: (() => void) | undefined;
+    listen<{ code: string }>("auth://claim", (event) => {
+      if (event.payload?.code) {
+        setPendingClaimCode(event.payload.code);
+        setSettingsSection("identity");
+        setIsSettingsOpen(true);
+      }
+    })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => undefined);
+
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, []);
 
   // Adaptive polling: fast only while a quest is running, slow when idle, fully paused when the
   // window is hidden or minimized. No timers fire while the app is in the background. Process
@@ -1916,6 +1951,7 @@ export const App: React.FC = () => {
             open
             onOpenChange={setIsSettingsOpen}
             initialSection={settingsSection}
+            initialClaimCode={pendingClaimCode || undefined}
             onOpenLeaderboard={() => navigate("leaderboard")}
             onOpenChangelog={() => setIsChangelogModalOpen(true)}
             onOpenUpdate={() => setIsUpdateModalOpen(true)}
