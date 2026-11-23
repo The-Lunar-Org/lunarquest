@@ -22,7 +22,7 @@ const PRESETS: LarpPreset[] = [
     code: "VAL",
     platform: "desktop",
     details: "Competitive (Ascent)",
-    state: "In Match (11 - 9) · 👥 2 of 5",
+    state: "In Match (11 - 9) · 2 of 5",
     badge: "Radiant #1",
     isValorant: true,
   },
@@ -56,8 +56,8 @@ const PRESETS: LarpPreset[] = [
 ];
 
 const VALORANT_STAGES = [
-  { label: "Ascent · Overtime", details: "Competitive (Ascent)", state: "In Match (11 - 9) · 👥 2 of 5" },
-  { label: "Sunset · Match Point", details: "Competitive (Sunset)", state: "In Match (12 - 10) · 👥 5 of 5" },
+  { label: "Ascent · Overtime", details: "Competitive (Ascent)", state: "In Match (11 - 9) · 2 of 5" },
+  { label: "Sunset · Match Point", details: "Competitive (Sunset)", state: "In Match (12 - 10) · 5 of 5" },
   { label: "Lobby · Ready", details: "In Lobby (Party 5/5)", state: "Queueing Competitive" },
   { label: "Agent Select · Haven", details: "Agent Select — Haven", state: "Locking Jett · 45s left" },
 ];

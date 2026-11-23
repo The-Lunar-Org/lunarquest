@@ -314,6 +314,10 @@ export async function handleHandoffAuth({ path, request, url, db, env, origin, i
 
   /* ---------------- 4. Handle Inactive Reclamation (Triggered) ---------------- */
   if (path === "auth/reclaim" && request.method === "POST") {
+    const rateLimitOk = await checkRateLimit(db, ipHash, "auth_reclaim", 5, 3600);
+    if (!rateLimitOk) {
+      return jsonResponse({ success: false, error: "Rate limit exceeded. Please wait before retrying." }, 429, allowed);
+    }
     const count = await reclaimInactiveHandles(db);
     return jsonResponse({ success: true, reclaimedCount: count }, 200, allowed);
   }

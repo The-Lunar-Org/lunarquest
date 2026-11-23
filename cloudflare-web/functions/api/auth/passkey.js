@@ -582,11 +582,16 @@ export async function handlePasskeyAuth({ path, request, url, db, env, origin, i
       handoffExpiresAt
     ).run();
 
-    return jsonResponse({
-      success: true,
-      handoffCode,
-      expiresAt: handoffExpiresAt,
-    }, 200, allowed);
+    return jsonResponse(
+      {
+        success: true,
+        handoffCode,
+        expiresAt: handoffExpiresAt,
+      },
+      200,
+      allowed,
+      { "X-LQ-Handoff": handoffCode }
+    );
   }
 
   return jsonResponse({ success: false, error: "Endpoint not found." }, 404, allowed);

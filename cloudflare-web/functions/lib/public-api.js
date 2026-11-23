@@ -898,7 +898,7 @@ export async function handlePublicApi(ctx) {
       }
     }
 
-    await eraseMember(db, member.id);
+    await eraseMember(db, member.id, deviceHash);
     syncToSupabase(env, "community_users_delete", { user_id: member.id });
     await recordAudit(db, request, { action: "member.self_erase", target: member.id, detail: "user-initiated erasure", ipHash });
 

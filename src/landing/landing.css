@@ -35,18 +35,18 @@
 
 :root {
   color-scheme: dark;
-  --lq-void: #060812;
-  --lq-section: #080b18;
-  --lq-surface: #0e1324;
-  --lq-surface-raised: #141b32;
-  --lq-hover: #19223e;
+  --lq-void: #050507;
+  --lq-section: #0b0c0e;
+  --lq-surface: #121317;
+  --lq-surface-raised: #17181d;
+  --lq-hover: #1a1c22;
   --lq-text: #ffffff;
-  --lq-body: #d4d7e2;
-  --lq-label: #9aa2ba;
-  --lq-muted: #6e7792;
-  --lq-line: rgba(255, 255, 255, 0.08);
-  --lq-line-strong: rgba(255, 255, 255, 0.18);
-  --lq-line-soft: rgba(255, 255, 255, 0.04);
+  --lq-body: #d4d4d8;
+  --lq-label: #a1a1aa;
+  --lq-muted: #8e8e95;
+  --lq-line: rgba(255, 255, 255, 0.10);
+  --lq-line-strong: rgba(255, 255, 255, 0.20);
+  --lq-line-soft: rgba(255, 255, 255, 0.06);
   --lq-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --lq-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --lq-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
@@ -118,12 +118,7 @@ img {
   min-height: 100vh;
   overflow-x: clip;
   padding-top: var(--lq-header-offset);
-  background-color: #060812;
-  background-image:
-    radial-gradient(ellipse 90% 50% at 50% -10%, rgba(56, 114, 224, 0.18) 0%, transparent 65%),
-    radial-gradient(ellipse 70% 40% at 85% 25%, rgba(70, 120, 230, 0.08) 0%, transparent 55%),
-    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(45, 90, 190, 0.07) 0%, transparent 60%),
-    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(50, 100, 210, 0.09) 0%, transparent 65%);
+  background-color: var(--lq-void);
   background-attachment: fixed;
 }
 
@@ -135,13 +130,13 @@ img {
 .lq-section {
   position: relative;
   padding: clamp(72px, 9vw, 132px) 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  background: transparent;
+  border-top: 1px solid var(--lq-line);
+  background: var(--lq-section);
   scroll-margin-top: calc(var(--lq-header-offset) + 20px);
 }
 
 .lq-section:nth-of-type(odd) {
-  background: rgba(255, 255, 255, 0.015);
+  background: var(--lq-void);
 }
 
 .lq-noise {
@@ -506,10 +501,10 @@ img {
   margin: 0;
   z-index: 100;
   isolation: isolate;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(6, 8, 18, 0.88);
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(5, 5, 7, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   transform: translateZ(0);
   transition:
     background-color 300ms var(--lq-ease),
@@ -7021,98 +7016,75 @@ html[data-lq-text-scale="xlarge"] {
   transition: background-color 1.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Night (21:00 - 04:59) */
+/* Night */
 .lq-page[data-tod="night"] {
-  background-color: #060812;
-  background-image:
-    radial-gradient(ellipse 90% 50% at 50% -10%, rgba(56, 114, 224, 0.16) 0%, transparent 65%),
-    radial-gradient(ellipse 70% 40% at 85% 25%, rgba(70, 120, 230, 0.08) 0%, transparent 55%),
-    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(45, 90, 190, 0.07) 0%, transparent 60%),
-    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(50, 100, 210, 0.09) 0%, transparent 65%);
+  background-color: #050507;
 }
 .lq-page[data-tod="night"] .lq-hero-fullscreen {
-  background-color: #060812;
+  background-color: #050507;
 }
 .lq-page[data-tod="night"] .lq-hero-fullscreen-horizon {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(6, 8, 18, 0.12) 20%,
-    rgba(6, 8, 18, 0.48) 50%,
-    rgba(6, 8, 18, 0.85) 75%,
-    #060812 100%
+    rgba(5, 5, 7, 0.12) 20%,
+    rgba(5, 5, 7, 0.48) 50%,
+    rgba(5, 5, 7, 0.85) 75%,
+    #050507 100%
   );
 }
 
-/* Dawn (05:00 - 07:59) - Soft violet & rose twilight */
+/* Dawn */
 .lq-page[data-tod="dawn"] {
-  background-color: #0c0a18;
-  background-image:
-    radial-gradient(ellipse 95% 55% at 50% -10%, rgba(220, 110, 160, 0.20) 0%, transparent 65%),
-    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(180, 100, 220, 0.14) 0%, transparent 55%),
-    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(120, 90, 200, 0.10) 0%, transparent 60%),
-    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(200, 90, 140, 0.10) 0%, transparent 65%);
+  background-color: #050507;
 }
 .lq-page[data-tod="dawn"] .lq-hero-fullscreen {
-  background-color: #0c0a18;
-  filter: contrast(104%) saturate(115%);
+  background-color: #050507;
 }
 .lq-page[data-tod="dawn"] .lq-hero-fullscreen-horizon {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(12, 10, 24, 0.12) 20%,
-    rgba(12, 10, 24, 0.50) 50%,
-    rgba(12, 10, 24, 0.88) 75%,
-    #0c0a18 100%
+    rgba(5, 5, 7, 0.12) 20%,
+    rgba(5, 5, 7, 0.48) 50%,
+    rgba(5, 5, 7, 0.85) 75%,
+    #050507 100%
   );
 }
 
-/* Day (08:00 - 17:59) - Luminous stratosphere azure */
+/* Day */
 .lq-page[data-tod="day"] {
-  background-color: #071126;
-  background-image:
-    radial-gradient(ellipse 95% 55% at 50% -10%, rgba(40, 140, 255, 0.28) 0%, transparent 68%),
-    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(50, 170, 255, 0.18) 0%, transparent 58%),
-    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(30, 110, 220, 0.14) 0%, transparent 60%),
-    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(40, 150, 255, 0.16) 0%, transparent 65%);
+  background-color: #050507;
 }
 .lq-page[data-tod="day"] .lq-hero-fullscreen {
-  background-color: #071126;
-  filter: brightness(112%) contrast(108%) saturate(125%);
+  background-color: #050507;
 }
 .lq-page[data-tod="day"] .lq-hero-fullscreen-horizon {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(7, 17, 38, 0.12) 20%,
-    rgba(7, 17, 38, 0.48) 50%,
-    rgba(7, 17, 38, 0.85) 75%,
-    #071126 100%
+    rgba(5, 5, 7, 0.12) 20%,
+    rgba(5, 5, 7, 0.48) 50%,
+    rgba(5, 5, 7, 0.85) 75%,
+    #050507 100%
   );
 }
 
-/* Dusk (18:00 - 20:59) - Amber & violet sunset */
+/* Dusk */
 .lq-page[data-tod="dusk"] {
-  background-color: #100814;
-  background-image:
-    radial-gradient(ellipse 95% 55% at 50% -10%, rgba(245, 120, 50, 0.22) 0%, transparent 65%),
-    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(190, 70, 150, 0.16) 0%, transparent 55%),
-    radial-gradient(ellipse 80% 45% at 15% 55%, rgba(140, 50, 120, 0.12) 0%, transparent 60%),
-    radial-gradient(ellipse 90% 50% at 50% 85%, rgba(220, 80, 70, 0.12) 0%, transparent 65%);
+  background-color: #050507;
 }
 .lq-page[data-tod="dusk"] .lq-hero-fullscreen {
-  background-color: #100814;
-  filter: contrast(106%) saturate(120%) hue-rotate(-8deg);
+  background-color: #050507;
 }
 .lq-page[data-tod="dusk"] .lq-hero-fullscreen-horizon {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(16, 8, 20, 0.12) 20%,
-    rgba(16, 8, 20, 0.50) 50%,
-    rgba(16, 8, 20, 0.88) 75%,
-    #100814 100%
+    rgba(5, 5, 7, 0.12) 20%,
+    rgba(5, 5, 7, 0.48) 50%,
+    rgba(5, 5, 7, 0.85) 75%,
+    #050507 100%
   );
 }
 
@@ -7122,7 +7094,7 @@ html[data-lq-text-scale="xlarge"] {
   min-height: 32px;
   align-items: center;
   gap: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.10);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.04);
   backdrop-filter: blur(16px);
@@ -7136,36 +7108,31 @@ html[data-lq-text-scale="xlarge"] {
   transition: all 180ms var(--lq-ease);
 }
 .lq-tod-toggle:hover {
-  border-color: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.25);
   background: rgba(255, 255, 255, 0.08);
   color: var(--lq-text);
   transform: translateY(-1px);
 }
 .lq-tod-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
+  background-color: #ffffff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
   transition: background-color 0.4s ease, box-shadow 0.4s ease;
 }
-.lq-tod-dot[data-tod="night"] {
-  background-color: #818cf8;
-  box-shadow: 0 0 8px #818cf8;
-}
-.lq-tod-dot[data-tod="dawn"] {
-  background-color: #f472b6;
-  box-shadow: 0 0 8px #f472b6;
-}
-.lq-tod-dot[data-tod="day"] {
-  background-color: #38bdf8;
-  box-shadow: 0 0 8px #38bdf8;
-}
+.lq-tod-dot[data-tod="night"],
+.lq-tod-dot[data-tod="dawn"],
+.lq-tod-dot[data-tod="day"],
 .lq-tod-dot[data-tod="dusk"] {
-  background-color: #fb923c;
-  box-shadow: 0 0 8px #fb923c;
+  background-color: #ffffff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
 }
 .lq-tod-time {
   color: var(--lq-text);
   font-weight: 600;
+  font-family: var(--lq-mono);
+  font-variant-numeric: tabular-nums;
 }
 .lq-tod-label {
   opacity: 0.75;
@@ -7195,27 +7162,23 @@ html[data-lq-text-scale="xlarge"] {
   display: flex;
   flex-direction: column;
   height: 100%;
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(12, 16, 28, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: #0C0D10;
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   transition: border-color 0.24s var(--lq-ease), transform 0.24s var(--lq-ease);
 }
 
 .lq-changelog-card:hover {
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.25);
   transform: translateY(-2px);
 }
 
 .lq-changelog-card[data-latest="true"] {
-  border-color: rgba(130, 220, 255, 0.32);
-  background: linear-gradient(
-    180deg,
-    rgba(16, 26, 48, 0.65) 0%,
-    rgba(10, 15, 28, 0.65) 100%
-  );
+  border-color: rgba(255, 255, 255, 0.22);
+  background: #121317;
 }
 
 .lq-changelog-card-top {
@@ -7239,6 +7202,7 @@ html[data-lq-text-scale="xlarge"] {
   border-radius: 6px;
   padding: 2px 8px;
   font-family: var(--lq-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 600;
   color: #fff;
@@ -7252,15 +7216,16 @@ html[data-lq-text-scale="xlarge"] {
   padding: 2px 8px;
   font-size: 9.5px;
   font-weight: 600;
-  color: #34d399;
-  background: rgba(52, 211, 153, 0.12);
-  border: 1px solid rgba(52, 211, 153, 0.3);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.20);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .lq-changelog-card-date {
   font-family: var(--lq-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10px;
   color: var(--lq-label);
 }
@@ -7312,30 +7277,18 @@ html[data-lq-text-scale="xlarge"] {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   flex-shrink: 0;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.lq-highlight-type--security {
-  color: #60a5fa;
-  background: rgba(96, 165, 250, 0.12);
-  border: 1px solid rgba(96, 165, 250, 0.28);
-}
-
-.lq-highlight-type--feat {
-  color: #a78bfa;
-  background: rgba(167, 139, 250, 0.12);
-  border: 1px solid rgba(167, 139, 250, 0.28);
-}
-
-.lq-highlight-type--ui {
-  color: #34d399;
-  background: rgba(52, 211, 153, 0.12);
-  border: 1px solid rgba(52, 211, 153, 0.28);
-}
-
+.lq-highlight-type--security,
+.lq-highlight-type--feat,
+.lq-highlight-type--ui,
 .lq-highlight-type--fix {
-  color: #fb923c;
-  background: rgba(251, 146, 60, 0.12);
-  border: 1px solid rgba(251, 146, 60, 0.28);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .lq-highlight-text {

@@ -832,7 +832,7 @@ export async function handleAdminApi(ctx) {
       );
     }
     if (action === "purge" || action === "erase") {
-      await eraseMember(db, memberId);
+      await eraseMember(db, memberId, member?.device_hash || "");
       await bumpCacheEpoch(db);
       await audit("member.purge", memberId, "GDPR full profile erase");
       return jsonResponse({ success: true, purged: true }, 200, origin);
@@ -1132,7 +1132,8 @@ export async function handleAdminApi(ctx) {
     }
     const now = nowIso();
     if (action === "erase") {
-      await eraseMember(db, memberId);
+      const targetMember = await db.prepare("SELECT device_hash FROM members WHERE id = ?").bind(memberId).first();
+      await eraseMember(db, memberId, targetMember?.device_hash || "");
       await bumpCacheEpoch(db);
     } else if (action === "reset" || action === "clawback" || action === "score_clawback") {
       await clawbackMember(db, memberId);
