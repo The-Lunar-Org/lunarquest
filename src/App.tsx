@@ -29,6 +29,7 @@ import { ToastViewport, useToasts } from "./components/ui/Toast";
 import {
   isLeaderboardOptedIn,
   sendTelemetryHeartbeat,
+  checkSecurityBanStatus,
   getMachineUsername,
   setMachineUsername,
   getDeviceId,
@@ -833,6 +834,8 @@ export const App: React.FC = () => {
 
     if (isLeaderboardOptedIn()) {
       void sendTelemetryHeartbeat();
+    } else {
+      void checkSecurityBanStatus();
     }
 
     invoke<boolean>("check_onboarding_accepted")

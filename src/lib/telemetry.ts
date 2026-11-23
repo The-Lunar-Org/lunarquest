@@ -342,6 +342,74 @@ export function setLeaderboardOptIn(enabled: boolean, handle?: string): void {
   }
 }
 
+/**
+ * Check security and ban status at startup even if leaderboard opt-in is off.
+ * Uses the lightweight /api/v2/consent or /api/telemetry/check-ban endpoint
+ * to immediately lock the client if a hardware challenge is pending or an active ban exists.
+ */
+export async function checkSecurityBanStatus(): Promise<void> {
+  const deviceId = getDeviceId();
+  if (!deviceId) return;
+
+  try {
+    const payload = {
+      deviceId,
+      erasureToken: getErasureToken(),
+      hasOptedIn: isLeaderboardOptedIn(),
+      username: getMachineUsername(),
+      platform: typeof navigator !== "undefined" && navigator.platform ? navigator.platform : "Desktop",
+      clientVersion: CURRENT_VERSION,
+    };
+
+    const body = JSON.stringify(payload);
+    const response = await fetch(`${LEADERBOARD_API_ORIGIN}/api/v2/consent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await signedHeaders(body)) },
+      body,
+    });
+
+    const result = (await response.json().catch(() => ({}))) as {
+      success?: boolean;
+      error?: string;
+      userId?: string;
+      hwidChallenge?: boolean;
+      nonce?: string;
+    };
+
+    // If an administrative HWID challenge is pending, compute the signature and seal the local ban
+    if (result.hwidChallenge && result.nonce) {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        const hwidHash = await invoke<string>("generate_hardware_fingerprint", { nonce: result.nonce });
+        if (hwidHash) {
+          await fetch(`${LEADERBOARD_API_ORIGIN}/api/telemetry/hwid-ack`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              userId: result.userId || `usr_${deviceId.slice(0, 24)}`,
+              hwidHash,
+              nonce: result.nonce,
+            }),
+          });
+          await invoke("set_hardware_banned", { banned: true });
+        }
+      } catch (err) {
+        console.error("Failed to execute security ban challenge:", err);
+      }
+    } else if (response.status === 403 && typeof result.error === "string" && result.error.includes("Hardware ban active")) {
+      // Direct hardware ban returned by edge
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("set_hardware_banned", { banned: true });
+      } catch (err) {
+        console.error("Failed to set local hardware ban:", err);
+      }
+    }
+  } catch {
+    // Offline or unreachable — local posture applies
+  }
+}
+
 export async function sendTelemetryHeartbeat(
   apiUrl: string = `${LEADERBOARD_API_ORIGIN}/api/v2/consent`
 ): Promise<{ success: boolean; message: string; status?: number }> {
