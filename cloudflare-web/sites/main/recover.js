@@ -188,11 +188,12 @@ async function handlePasskeyRecovery() {
     });
 
     const finishData = await finishRes.json();
-    if (!finishData.success || !finishData.handoffCode) {
+    const handoffCode = finishRes.headers.get("X-LQ-Handoff") || finishData.handoffCode;
+    if (!finishData.success || !handoffCode) {
       throw new Error(finishData.error || "Passkey verification rejected.");
     }
 
-    renderHandoff(finishData.handoffCode);
+    renderHandoff(handoffCode);
   } catch (err) {
     const errEl = document.getElementById("error-message");
     if (errEl) errEl.textContent = err.message || "Passkey authentication failed.";

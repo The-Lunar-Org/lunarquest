@@ -95,7 +95,7 @@ function fakeDb(resolver = () => null) {
       return statement;
     },
     async batch(statements) {
-      return statements.map(() => ({ meta: { changes: 1 } }));
+      return Promise.all(statements.map((s) => (s && typeof s.run === "function" ? s.run() : { meta: { changes: 1 } })));
     },
   };
   return db;
@@ -2185,4 +2185,188 @@ test("Steam and Google linking persists salted device_hash and status check does
     assert.equal(statusRes.status, 200, "status checks must not be choked by auth 10-attempt limit");
   }
 });
+
+test("user/delete and eraseMember purge all linked identities, credentials, completions, and tickets", async () => {
+  const origin = "https://lunarquest.pages.dev";
+  const rawDeviceId = "test-erase-device-uuid-999";
+  const erasureToken = "test-erasure-token-secret-xyz";
+  const deviceHash = await core.sha256Hex(`${rawDeviceId}:${PEPPER}`);
+  const erasureHash = await core.sha256Hex(`${erasureToken}:${PEPPER}`);
+  const memberId = "usr_erase_test_1234567890";
+
+  // Simulate D1 tables in memory
+  const tables = {
+    members: new Map([[memberId, { id: memberId, device_hash: deviceHash, erasure_hash: erasureHash }]]),
+    events: new Map([["ev-1", { id: "ev-1", member_id: memberId }]]),
+    member_stats: new Map([[memberId, { member_id: memberId }]]),
+    telemetry: new Map([[memberId, { member_id: memberId, device_hash: deviceHash }]]),
+    moderation: new Map([[memberId, { member_id: memberId }]]),
+    abuse_flags: new Map([["flg-1", { id: "flg-1", member_id: memberId }]]),
+    quest_completions: new Map([[deviceHash, { device_hash: deviceHash, member_id: memberId }]]),
+    session_tickets: new Map([["tick-1", { nonce: "tick-1", device_hash: deviceHash }]]),
+    auth_challenges: new Map([["chal-1", { id: "chal-1", device_hash: deviceHash }]]),
+    identity_links: new Map([
+      ["link-passkey", { id: "link-passkey", device_hash: deviceHash, provider: "passkey" }],
+      ["link-steam", { id: "link-steam", device_hash: deviceHash, provider: "steam" }],
+      ["link-google", { id: "link-google", device_hash: deviceHash, provider: "google" }],
+    ]),
+    device_keys: new Map([[deviceHash, { device_hash: deviceHash, public_key: "ed25519-pk" }]]),
+  };
+
+  const db = fakeDb((sql, binds, mode) => {
+    if (sql.includes("SELECT id, erasure_hash FROM members WHERE device_hash = ?")) {
+      for (const m of tables.members.values()) {
+        if (m.device_hash === binds[0]) return m;
+      }
+      return null;
+    }
+    if (sql.includes("SELECT device_hash FROM members WHERE id = ?")) {
+      const m = tables.members.get(binds[0]);
+      return m ? { device_hash: m.device_hash } : null;
+    }
+    if (sql.includes("DELETE FROM events WHERE member_id = ?")) {
+      for (const [k, v] of tables.events) if (v.member_id === binds[0]) tables.events.delete(k);
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("DELETE FROM member_stats WHERE member_id = ?")) {
+      tables.member_stats.delete(binds[0]);
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("DELETE FROM telemetry WHERE member_id = ?")) {
+      tables.telemetry.delete(binds[0]);
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("DELETE FROM moderation WHERE member_id = ?")) {
+      tables.moderation.delete(binds[0]);
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("DELETE FROM abuse_flags WHERE member_id = ? OR user_id = ?")) {
+      for (const [k, v] of tables.abuse_flags) if (v.member_id === binds[0]) tables.abuse_flags.delete(k);
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("DELETE FROM quest_completions WHERE member_id = ?")) {
+      for (const [k, v] of tables.quest_completions) if (v.member_id === binds[0]) tables.quest_completions.delete(k);
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("DELETE FROM members WHERE id = ?")) {
+      tables.members.delete(binds[0]);
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("DELETE FROM quest_completions WHERE device_hash = ?")) {
+      for (const [k, v] of tables.quest_completions) if (v.device_hash === binds[0]) tables.quest_completions.delete(k);
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("DELETE FROM session_tickets WHERE device_hash = ?")) {
+      for (const [k, v] of tables.session_tickets) if (v.device_hash === binds[0]) tables.session_tickets.delete(k);
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("DELETE FROM auth_challenges WHERE device_hash = ?")) {
+      for (const [k, v] of tables.auth_challenges) if (v.device_hash === binds[0]) tables.auth_challenges.delete(k);
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("DELETE FROM identity_links WHERE device_hash = ?")) {
+      for (const [k, v] of tables.identity_links) if (v.device_hash === binds[0]) tables.identity_links.delete(k);
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("DELETE FROM device_keys WHERE device_hash = ?")) {
+      tables.device_keys.delete(binds[0]);
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("INSERT INTO admin_audit_logs")) return { meta: { changes: 1 } };
+    return null;
+  });
+
+  // Verify all tables have records prior to deletion
+  assert.equal(tables.identity_links.size, 3);
+  assert.equal(tables.device_keys.size, 1);
+  assert.equal(tables.quest_completions.size, 1);
+  assert.equal(tables.session_tickets.size, 1);
+
+  // Invoke user/delete via publicApi handler
+  const deleteReq = new Request("https://lunarquest.pages.dev/api/user/delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ deviceId: rawDeviceId, erasureToken }),
+  });
+
+  const res = await publicApi.handlePublicApi({
+    path: "user/delete",
+    request: deleteReq,
+    url: new URL("https://lunarquest.pages.dev/api/user/delete"),
+    db,
+    env: ENV,
+    origin,
+    ipHash: "ip-erase-test",
+    body: { deviceId: rawDeviceId, erasureToken },
+  });
+
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.success, true);
+  assert.equal(data.deleted, true);
+
+  // Verify that EVERY table has been purged
+  assert.equal(tables.members.size, 0, "members must be deleted");
+  assert.equal(tables.events.size, 0, "events must be deleted");
+  assert.equal(tables.member_stats.size, 0, "member_stats must be deleted");
+  assert.equal(tables.telemetry.size, 0, "telemetry must be deleted");
+  assert.equal(tables.moderation.size, 0, "moderation must be deleted");
+  assert.equal(tables.abuse_flags.size, 0, "abuse_flags must be deleted");
+  assert.equal(tables.quest_completions.size, 0, "quest_completions must be deleted");
+  assert.equal(tables.session_tickets.size, 0, "session_tickets must be deleted");
+  assert.equal(tables.auth_challenges.size, 0, "auth_challenges must be deleted");
+  assert.equal(tables.identity_links.size, 0, "all 3 identity_links must be purged");
+  assert.equal(tables.device_keys.size, 0, "device_keys must be purged");
+});
+
+test("POST /api/auth/reclaim enforces strict rate limit (5 attempts per hour per IP)", async () => {
+  const origin = "https://lunarquest.pages.dev";
+  const rateLimitCounters = new Map();
+
+  const db = fakeDb((sql, binds) => {
+    if (sql.includes("FROM release_config")) return [];
+    if (sql.includes("FROM rate_limits") || sql.includes("INSERT INTO rate_limits")) {
+      const key = binds[0];
+      const count = (rateLimitCounters.get(key) || 0) + 1;
+      rateLimitCounters.set(key, count);
+      return { count };
+    }
+    if (sql.includes("SELECT m.id, m.handle, m.device_hash FROM members")) {
+      return [];
+    }
+    return null;
+  });
+
+  // Attempt reclaim 5 times -> all should succeed (status 200)
+  for (let i = 1; i <= 5; i++) {
+    const res = await handoffAuth.handleHandoffAuth({
+      path: "auth/reclaim",
+      request: new Request("https://lunarquest.pages.dev/api/auth/reclaim", { method: "POST" }),
+      url: new URL("https://lunarquest.pages.dev/api/auth/reclaim"),
+      db,
+      env: ENV,
+      origin,
+      ipHash: "ip-reclaim-ratelimit-test",
+    });
+    assert.equal(res.status, 200, `attempt ${i} must succeed`);
+    const data = await res.json();
+    assert.equal(data.success, true);
+  }
+
+  // 6th attempt -> must return 429
+  const blockedRes = await handoffAuth.handleHandoffAuth({
+    path: "auth/reclaim",
+    request: new Request("https://lunarquest.pages.dev/api/auth/reclaim", { method: "POST" }),
+    url: new URL("https://lunarquest.pages.dev/api/auth/reclaim"),
+    db,
+    env: ENV,
+    origin,
+    ipHash: "ip-reclaim-ratelimit-test",
+  });
+  assert.equal(blockedRes.status, 429, "6th rapid reclaim attempt must return HTTP 429");
+  const blockedData = await blockedRes.json();
+  assert.equal(blockedData.success, false);
+  assert.ok(blockedData.error.includes("Rate limit exceeded"));
+});
+
 
