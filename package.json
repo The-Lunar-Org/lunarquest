@@ -37,7 +37,11 @@
     "cf:build:admin": "cd cloudflare-web/apps/admin && pnpm install --silent && npx vite build",
     "cf:deploy:admin": "pnpm cf:build:admin && cd cloudflare-web && npx wrangler pages deploy ./apps/admin/dist --project-name lunarquest-admin --branch main --commit-dirty=true",
     "cf:deploy": "pnpm cf:build && pnpm cf:deploy:main && pnpm cf:deploy:leaderboard && pnpm cf:deploy:admin",
-    "test:security": "node --test cloudflare-web/tests/security.test.mjs && node --test scripts/test-security.mjs",
+    "test:security": "node --test cloudflare-web/tests/security.test.mjs && node --test scripts/test-security.mjs && node --test scripts/test-release-pipeline.mjs",
+    "release:build": "node scripts/release-pipeline.mjs build",
+    "release:test": "node scripts/release-pipeline.mjs test",
+    "release:beta": "node scripts/release-pipeline.mjs publish-beta",
+    "release:promote": "node scripts/release-pipeline.mjs promote-stable",
     "sync:stats": "node scripts/sync-github-stats.mjs",
     "licenses:audit": "node scripts/audit-licenses.mjs"
   },

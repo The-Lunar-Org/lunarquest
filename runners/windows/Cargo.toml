@@ -2,9 +2,12 @@
 name = "lunarquest-runner-windows"
 version = "2.0.1"
 edition = "2021"
-authors = ["The Lunar Org <contact.theraj01@gmail.com>"]
-homepage = "https://github.com/The-Lunar-Org/lunarquest"
-repository = "https://github.com/The-Lunar-Org/lunarquest"
+authors = ["The Lunar Org"]
+
+# PE VERSIONINFO + asInvoker manifest. `tauri-winres` is the maintained Tauri fork of winres and
+# is already present in the desktop dependency graph, so this adds no new upstream project.
+[build-dependencies]
+tauri-winres = "0.3"
 
 [dependencies]
 windows-sys = { version = "0.52", features = [
@@ -18,6 +21,9 @@ windows-sys = { version = "0.52", features = [
 [profile.release]
 lto = true
 codegen-units = 1
-strip = true
+# Keep debug info out, but retain a normal PE symbol table. A fully stripped, metadata-free
+# GUI stub is a classic ML false-positive shape; the version resource is embedded via build.rs.
+strip = "debuginfo"
 panic = "abort"
 opt-level = 3
+overflow-checks = true

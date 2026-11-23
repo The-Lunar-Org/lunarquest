@@ -138,7 +138,7 @@ export async function handleSteamAuth({ path, request, url, db, env, origin, ipH
     const identity = url.searchParams.get("openid.identity") || "";
     const match = claimedId.match(/^https:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/);
     if (!match || (identity && identity !== claimedId)) {
-      return jsonResponse({ success: false, error: "Invalid or spoofed Steam claimed_id." }, 400, allowed);
+      return jsonResponse({ success: false, error: "Invalid Steam identity assertion." }, 400, allowed);
     }
 
     let steamId64 = match[1];

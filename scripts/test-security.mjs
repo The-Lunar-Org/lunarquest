@@ -29,6 +29,21 @@ const root = path.join(here, "..");
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
 const readJson = (relative) => JSON.parse(read(relative));
 
+/** Recursively list files under a repo-relative directory, excluding build/vendor output. */
+function walk(relativeDir) {
+  const files = [];
+  const visit = (absoluteDir) => {
+    for (const entry of fs.readdirSync(absoluteDir, { withFileTypes: true })) {
+      if (["target", "node_modules", ".git", "dist", ".wrangler"].includes(entry.name)) continue;
+      const full = path.join(absoluteDir, entry.name);
+      if (entry.isDirectory()) visit(full);
+      else files.push(path.relative(root, full));
+    }
+  };
+  visit(path.join(root, relativeDir));
+  return files;
+}
+
 test("Tauri security switches stay locked down", () => {
   const config = readJson("src-tauri/tauri.conf.json");
   assert.equal(config.app.withGlobalTauri, false);
@@ -330,4 +345,161 @@ test("desktop webview includes unhandled rejection shield and deep-link capabili
   assert.ok(appTsx.includes('"get_pending_claim_code"'), "App must ingest cold-boot claim code");
   assert.ok(appTsx.includes('"auth://claim"'), "App must listen for auth://claim deep-link events");
   assert.ok(appTsx.includes("onClaimCodeConsumed"), "Claim code must be consumed and cleared after modal display");
+});
+
+/* ------------------------------------------------------------------ */
+/* Clean-room / false-positive hygiene gate                            */
+/* ------------------------------------------------------------------ */
+
+test("no legacy repository identifiers or AV-triggering wording remain", () => {
+  // Build the needles at runtime so this test file cannot match itself.
+  const needles = [
+    ["quest", "completer"].join("-"),
+    ["fake", "game"].join("-"),
+    ["fake", "game"].join("_"),
+    ["mark", "terence"].join(""),
+    ["spoof"],
+    ["by", "pass"].join(""),
+  ];
+  const sources = [
+    ...walk("src"),
+    ...walk("src-tauri/src"),
+    ...walk("runners/macos/src"),
+    ...walk("runners/windows/src"),
+    ...walk("runners/linux/src"),
+    ...walk("cloudflare-web/functions"),
+  ].filter((file) => /\.(rs|ts|tsx|js|mjs)$/.test(file) && !file.includes("/tests/"));
+
+  assert.ok(sources.length > 100, "hygiene scan must cover the full compiled source tree");
+  for (const file of sources) {
+    const lower = read(file).toLowerCase();
+    for (const needle of needles) {
+      assert.ok(!lower.includes(needle), `${file} contains the removed identifier "${needle}"`);
+    }
+  }
+});
+
+test("Windows runner embeds PE VERSIONINFO and an asInvoker manifest", () => {
+  const build = read("runners/windows/build.rs");
+  for (const field of [
+    "FileDescription",
+    "CompanyName",
+    "LegalCopyright",
+    "OriginalFilename",
+    "ProductName",
+    "ProductVersion",
+    "FileVersion",
+  ]) {
+    assert.ok(build.includes(field), `runners/windows/build.rs must set ${field}`);
+  }
+  assert.ok(build.includes("tauri_winres") || build.includes("tauri-winres"), "native MSVC builds must use the PE resource compiler");
+  assert.ok(build.includes("VERSIONINFO"), "the GNU cross path must generate a VERSIONINFO block");
+  assert.ok(build.includes("set_manifest_file"), "the manifest must be embedded with the resource");
+
+  const manifest = read("runners/windows/runner-manifest.xml");
+  assert.ok(manifest.includes('level="asInvoker"'), "runner must run asInvoker");
+  assert.ok(!manifest.includes("requireAdministrator"), "runner must never request elevation");
+  assert.ok(!manifest.includes("uiAccess=\"true\""), "runner must never request uiAccess");
+
+  // The desktop binary gets its VERSIONINFO from tauri-build using these fields.
+  const tauri = readJson("src-tauri/tauri.conf.json");
+  assert.equal(tauri.bundle.publisher, "The Lunar Org");
+  assert.ok(tauri.bundle.shortDescription);
+  assert.ok(tauri.bundle.longDescription);
+  assert.ok(tauri.bundle.copyright);
+  assert.ok(tauri.version);
+  assert.ok(tauri.productName);
+
+  // MSI metadata must be explicit and stable across upgrades.
+  const win = readJson("src-tauri/tauri.windows.conf.json");
+  assert.ok(win.bundle.targets.includes("nsis"), "NSIS target must remain available");
+  assert.ok(win.bundle.targets.includes("msi"), "WiX MSI target must be built");
+  assert.match(win.bundle.windows.wix.upgradeCode, /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/);
+  assert.equal(win.bundle.windows.wix.language, "en-US");
+
+  // Optional Authenticode hook: env-driven, no secret in the repository.
+  const signing = read("src-tauri/tauri.signing.conf.json");
+  assert.ok(signing.includes("signCommand"));
+  assert.ok(signing.includes("scripts/sign-windows.ps1"));
+  const signer = read("scripts/sign-windows.ps1");
+  assert.ok(signer.includes("LQ_SIGN_THUMBPRINT"));
+  assert.ok(signer.includes("LQ_TRUSTED_SIGNING_ENDPOINT"));
+  assert.ok(signer.includes("signtool"));
+  assert.ok(!/BEGIN (RSA |EC )?PRIVATE KEY/.test(signer), "no private key material may be committed");
+});
+
+test("Windows production code never spawns shell utilities or uses packers", () => {
+  const productionFiles = [
+    "src-tauri/src/process_manager.rs",
+    "src-tauri/src/lib.rs",
+    "runners/windows/src/main.rs",
+    "runners/windows/src/win_main.rs",
+  ];
+  for (const file of productionFiles) {
+    const source = read(file);
+    const lower = source.toLowerCase();
+    assert.ok(!lower.includes("taskkill"), `${file} must not reference taskkill`);
+    assert.ok(!lower.includes("upx"), `${file} must not reference UPX`);
+    // A denylist string may name cmd.exe; an invocation may not.
+    assert.ok(
+      !/Command::new\(\s*(?:[^)]*?)(?:"|')(?:cmd|powershell)/i.test(source),
+      `${file} must not spawn cmd or powershell`
+    );
+  }
+
+  // The kill path is the owned job object, not an external utility or a PID reopen.
+  assert.ok(read("src-tauri/src/process_manager.rs").includes("TerminateJobObject"));
+
+  const scripts = walk("scripts")
+    .filter((file) => /\.(mjs|js|ps1|sh)$/.test(file))
+    .filter((file) => !file.startsWith("scripts/test-"))
+    .map(read)
+    .join("\n");
+  assert.ok(!/\bupx\b/i.test(scripts), "no release script may invoke UPX");
+  assert.ok(!/\bupx\b/i.test(read("package.json")), "no package script may invoke UPX");
+});
+
+test("no invasive Win32 memory or injection imports anywhere", () => {
+  const files = [...walk("src-tauri/src"), ...walk("runners/windows/src")].filter((file) =>
+    file.endsWith(".rs")
+  );
+  assert.ok(files.length >= 10, "scan must cover the complete Rust surface");
+  for (const file of files) {
+    const source = read(file);
+    for (const forbidden of [
+      "VirtualAllocEx",
+      "WriteProcessMemory",
+      "ReadProcessMemory",
+      "CreateRemoteThread",
+      "SetWindowsHookEx",
+      "NtUnmapViewOfSection",
+      "OpenProcess",
+    ]) {
+      assert.ok(!source.includes(forbidden), `${file} must not import or call ${forbidden}`);
+    }
+  }
+});
+
+test("installer downloads carry explicit media types and a local verifier", () => {
+  const media = read("cloudflare-web/functions/lib/release-media.js");
+  for (const type of [
+    "application/x-msi",
+    "application/vnd.microsoft.portable-executable",
+    "application/x-apple-diskimage",
+    "application/vnd.debian.binary-package",
+    "application/x-rpm",
+  ]) {
+    assert.ok(media.includes(type), `release media map is missing ${type}`);
+  }
+  assert.ok(media.includes("Content-Disposition"));
+  assert.ok(media.includes("nosniff"));
+  assert.ok(media.includes("Content-Length") || media.includes("new Headers"));
+
+  assert.ok(read("cloudflare-web/functions/releases/[[path]].js").includes("withInstallerHeaders"));
+  assert.ok(read("cloudflare-web/functions/downloads/[[path]].js").includes("withInstallerHeaders"));
+
+  const page = read("cloudflare-web/sites/main/downloads/index.html");
+  assert.ok(page.includes('id="verify-file"'), "downloads page must offer a local verifier");
+  assert.ok(page.includes("Web Crypto"), "the verifier must state that hashing is local");
+  assert.ok(read("cloudflare-web/sites/main/downloads/downloads.js").includes("crypto.subtle.digest"));
 });

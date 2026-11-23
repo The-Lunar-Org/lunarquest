@@ -620,3 +620,71 @@ h2 {
 .skip-link:focus-visible {
   transform: translateY(0);
 }
+
+/* Local SHA-256 verifier (Web Crypto; no upload) */
+.verify-copy {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--quiet);
+}
+
+.verify-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text);
+}
+
+.verify-picker input {
+  max-width: 58%;
+  color: var(--quiet);
+  font-family: var(--sans);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+}
+
+.verify-result {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.verify-result[data-state="match"],
+.verify-result[data-state="mismatch"] {
+  border-color: var(--line-strong);
+}
+
+.verify-result code {
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 11px;
+}
+
+.verify-state {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--quiet);
+}
+
+.verify-result[data-state="match"] .verify-state,
+.verify-result[data-state="mismatch"] .verify-state {
+  color: var(--text);
+}

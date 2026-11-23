@@ -33,6 +33,8 @@ interface SidebarProps {
   updateReady: boolean;
   /** Version string of the pending release, e.g. "1.8.1". */
   updateVersion?: string | null;
+  /** Update feed selected in settings; drives the BETA chip next to the version pill. */
+  releaseChannel?: "stable" | "beta";
   onOpenUpdate: () => void;
 }
 
@@ -56,6 +58,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeSessionLabel,
   updateReady,
   updateVersion,
+  releaseChannel = "stable",
   onOpenUpdate,
 }) => {
   const { os } = usePlatform();
@@ -97,8 +100,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
             LunarQuest
           </span>
         </div>
-        <span className="no-drag shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[9px] tabular-nums text-[var(--text-tertiary)]">
-          v{appVersion}
+        <span className="no-drag flex shrink-0 items-center gap-1">
+          <span className="rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono text-[9px] tabular-nums text-[var(--text-tertiary)]">
+            v{appVersion}
+          </span>
+          {releaseChannel === "beta" && (
+            <span
+              className="rounded border border-[var(--border-strong)] bg-[var(--surface-active)] px-1 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]"
+              title="Public beta update channel"
+            >
+              Beta
+            </span>
+          )}
         </span>
       </div>
 

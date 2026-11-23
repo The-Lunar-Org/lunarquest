@@ -37,6 +37,7 @@ import { normalizeBlockedAppIds, normalizeDisabledFeatures } from "./compliance-
 import { loadCatalog } from "./public-api.js";
 import { bumpCacheEpoch } from "./fortress.js";
 import { readReleaseConfig } from "./core.js";
+import { isSafeAttachmentId, sanitizeAttachmentName } from "./support-media.js";
 
 const MEMBER_SORTS = {
   orbs: "s.total_orbs DESC",
@@ -371,6 +372,44 @@ async function buildOverview(db) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Support media helpers                                               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Delete every R2 object and D1 row attached to the given support-request primary ids.
+ * R2 deletion is best-effort: an object that is already gone must never block the D1
+ * cleanup, and a D1 failure surfaces as a normal error to the caller.
+ */
+async function purgeSupportMedia(db, env, requestIds) {
+  const ids = requestIds.filter((id) => /^sup_[a-z0-9-]{8,64}$/i.test(id));
+  if (ids.length === 0) return 0;
+  const placeholders = ids.map(() => "?").join(",");
+  const rows = await db
+    .prepare(
+      `SELECT a.r2_key AS r2_key, a.ticket_id AS ticket_id
+         FROM support_attachments a
+         JOIN support_requests r ON r.ticket_id = a.ticket_id
+        WHERE r.id IN (${placeholders})`
+    )
+    .bind(...ids)
+    .all();
+  const records = rows.results || [];
+  const bucket = env?.SUPPORT_MEDIA;
+  if (bucket) {
+    await Promise.allSettled(records.map((record) => bucket.delete(record.r2_key)));
+  }
+  const ticketIds = [...new Set(records.map((record) => record.ticket_id).filter(Boolean))];
+  if (ticketIds.length > 0) {
+    const ticketPlaceholders = ticketIds.map(() => "?").join(",");
+    await db
+      .prepare(`DELETE FROM support_attachments WHERE ticket_id IN (${ticketPlaceholders})`)
+      .bind(...ticketIds)
+      .run();
+  }
+  return records.length;
+}
+
+/* ------------------------------------------------------------------ */
 /* Handler                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -460,6 +499,38 @@ export async function handleAdminApi(ctx) {
   if (path === "admin/release" && method === "GET") {
     const flags = await getSystemFlags(db);
     const release = await readReleaseConfig(db);
+    const betaVersion = release.betaVersion;
+    // Beta cohort + triage metrics. Everything here is aggregate or already-hashed; no raw
+    // device identifiers, addresses, or handles cross this boundary.
+    let betaDeviceCount = 0;
+    let betaOpenBugs = 0;
+    let updateStats = [];
+    try {
+      if (betaVersion) {
+        const deviceRow = await db
+          .prepare("SELECT COUNT(*) AS count FROM members WHERE client_version = ?")
+          .bind(betaVersion)
+          .first();
+        betaDeviceCount = Number(deviceRow?.count) || 0;
+        const bugRow = await db
+          .prepare(
+            "SELECT COUNT(*) AS count FROM support_requests WHERE release_channel = 'beta' AND status IN ('open','triaged')"
+          )
+          .first();
+        betaOpenBugs = Number(bugRow?.count) || 0;
+      }
+      const stats = await db
+        .prepare(
+          `SELECT channel, outcome, SUM(count) AS count
+             FROM update_check_stats
+            WHERE day >= date('now', '-7 days')
+            GROUP BY channel, outcome`
+        )
+        .all();
+      updateStats = stats.results || [];
+    } catch {
+      /* metrics are best-effort */
+    }
     return jsonResponse(
       {
         success: true,
@@ -469,6 +540,18 @@ export async function handleAdminApi(ctx) {
         catalogVerifiedAt: flags.catalogVerifiedAt,
         catalogChecksum: flags.catalogChecksum,
         releaseConfig: release,
+        channels: {
+          stable: { version: release.stableVersion || flags.appVersion, rolloutPct: release.stableRolloutPct },
+          beta: {
+            version: betaVersion,
+            publishedAt: release.betaPublishedAt,
+            rolloutPct: release.betaRolloutPct,
+            gateSha: release.betaGateSha,
+            deviceCount: betaDeviceCount,
+            openBugs: betaOpenBugs,
+          },
+        },
+        updateStats,
       },
       200,
       origin
@@ -538,6 +621,82 @@ export async function handleAdminApi(ctx) {
       200,
       origin
     );
+  }
+
+  const setReleaseConfig = async (key, value) => {
+    await db
+      .prepare(
+        "INSERT INTO release_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      )
+      .bind(key, String(value))
+      .run();
+  };
+
+  if (path === "admin/release/promote" && method === "POST") {
+    const body = ctx.body;
+    const version = cleanText(body?.version, 20);
+    // Two-step confirmation: the client must echo the exact version it is promoting.
+    const confirm = cleanText(body?.confirm, 20);
+    const rollout = Number(body?.rollout);
+    if (!/^\d+\.\d+\.\d+$/.test(version) || confirm !== version) {
+      return jsonResponse({ success: false, error: "Promotion confirmation does not match." }, 400, origin);
+    }
+    if (!Number.isInteger(rollout) || ![10, 25, 50, 100].includes(rollout)) {
+      return jsonResponse({ success: false, error: "Rollout must be 10, 25, 50, or 100 percent." }, 400, origin);
+    }
+    const release = await readReleaseConfig(db);
+    if (release.betaVersion !== version) {
+      return jsonResponse({ success: false, error: "Version is not the current public beta." }, 409, origin);
+    }
+    // Fail closed: a beta that never passed the automated gate can never be promoted.
+    if (!/^[0-9a-f]{64}$/i.test(release.betaGateSha)) {
+      return jsonResponse({ success: false, error: "Beta release has no passing gate report." }, 409, origin);
+    }
+    await setReleaseConfig("stable_version", version);
+    await setReleaseConfig("stable_rollout_pct", String(rollout));
+    // Close the beta window: the promoted build now flows through the stable feed only.
+    await setReleaseConfig("beta_rollout_pct", "0");
+    await setState(db, "release_channel", "stable");
+    await setState(db, "app_version", version);
+    await setState(db, "installer_version", version);
+    await audit("release.promote", version, `rollout=${rollout}% gate=${release.betaGateSha.slice(0, 12)}`);
+    return jsonResponse(
+      {
+        success: true,
+        version,
+        rollout,
+        releaseConfig: await readReleaseConfig(db),
+      },
+      200,
+      origin
+    );
+  }
+
+  if (path === "admin/release/rollout" && method === "POST") {
+    const body = ctx.body;
+    const channel = cleanText(body?.channel, 16);
+    const pct = Number(body?.pct);
+    if (!["stable", "beta"].includes(channel) || !Number.isInteger(pct) || ![0, 10, 25, 50, 100].includes(pct)) {
+      return jsonResponse({ success: false, error: "Invalid rollout configuration." }, 400, origin);
+    }
+    const release = await readReleaseConfig(db);
+    if (channel === "beta" && !release.betaVersion) {
+      return jsonResponse({ success: false, error: "No beta release is published." }, 409, origin);
+    }
+    await setReleaseConfig(`${channel}_rollout_pct`, String(pct));
+    await audit("release.rollout", channel, `${pct}%`);
+    return jsonResponse({ success: true, channel, pct }, 200, origin);
+  }
+
+  if (path === "admin/release/halt" && method === "POST") {
+    const body = ctx.body;
+    const channel = cleanText(body?.channel, 16);
+    if (!["stable", "beta"].includes(channel)) {
+      return jsonResponse({ success: false, error: "Invalid channel." }, 400, origin);
+    }
+    await setReleaseConfig(`${channel}_rollout_pct`, "0");
+    await audit("release.halt", channel, "rollout halted at 0%");
+    return jsonResponse({ success: true, channel, pct: 0 }, 200, origin);
   }
 
   /* ---------------- members ---------------- */
@@ -989,10 +1148,13 @@ export async function handleAdminApi(ctx) {
   if (path === "admin/support" && method === "GET") {
     const status = url.searchParams.get("status") || "all";
     const limit = toInteger(url.searchParams.get("limit"), 1, 200, 100);
+    const select = `SELECT sr.*,
+        (SELECT COUNT(*) FROM support_attachments a WHERE a.ticket_id = sr.ticket_id) AS attachment_count
+       FROM support_requests sr`;
     const rows =
       status !== "all" && SUPPORT_STATUSES.has(status)
-        ? await db.prepare("SELECT * FROM support_requests WHERE status = ? ORDER BY created_at DESC LIMIT ?").bind(status, limit).all()
-        : await db.prepare("SELECT * FROM support_requests ORDER BY created_at DESC LIMIT ?").bind(limit).all();
+        ? await db.prepare(`${select} WHERE sr.status = ? ORDER BY sr.created_at DESC LIMIT ?`).bind(status, limit).all()
+        : await db.prepare(`${select} ORDER BY sr.created_at DESC LIMIT ?`).bind(limit).all();
     const counts = await db.prepare("SELECT status, COUNT(*) AS count FROM support_requests GROUP BY status").all();
     return jsonResponse({ success: true, requests: rows.results || [], counts: counts.results || [] }, 200, origin);
   }
@@ -1002,7 +1164,70 @@ export async function handleAdminApi(ctx) {
     const ticket = await db.prepare("SELECT * FROM support_requests WHERE id = ?").bind(id).first();
     if (!ticket) return jsonResponse({ success: false, error: "Ticket not found." }, 404, origin);
     const notes = await db.prepare("SELECT * FROM support_notes WHERE ticket_id = ? ORDER BY created_at ASC").bind(ticket.ticket_id).all();
-    return jsonResponse({ success: true, ticket, notes: notes.results || [] }, 200, origin);
+    const attachments = await db
+      .prepare(
+        `SELECT id, file_name, mime_type, byte_size, width, height, created_at
+           FROM support_attachments WHERE ticket_id = ? ORDER BY created_at ASC`
+      )
+      .bind(ticket.ticket_id)
+      .all();
+    return jsonResponse(
+      { success: true, ticket, notes: notes.results || [], attachments: attachments.results || [] },
+      200,
+      origin
+    );
+  }
+
+  if (path.startsWith("admin/support/attachments/") && method === "GET") {
+    const attachmentId = cleanText(path.slice("admin/support/attachments/".length), 64);
+    if (!isSafeAttachmentId(attachmentId)) {
+      return jsonResponse({ success: false, error: "Invalid attachment." }, 400, origin);
+    }
+    const attachment = await db
+      .prepare("SELECT * FROM support_attachments WHERE id = ?")
+      .bind(attachmentId)
+      .first();
+    if (!attachment) return jsonResponse({ success: false, error: "Attachment not found." }, 404, origin);
+    const bucket = env?.SUPPORT_MEDIA;
+    if (!bucket) {
+      return jsonResponse({ success: false, error: "Attachment storage is not configured." }, 503, origin);
+    }
+    const object = await bucket.get(attachment.r2_key);
+    if (!object) {
+      // Metadata without bytes is a dangling row; remove it so the drawer stops asking.
+      await db.prepare("DELETE FROM support_attachments WHERE id = ?").bind(attachmentId).run();
+      return jsonResponse({ success: false, error: "Attachment bytes are unavailable." }, 404, origin);
+    }
+    const fileName = sanitizeAttachmentName(attachment.file_name, attachment.mime_type);
+    return new Response(object.body, {
+      status: 200,
+      headers: {
+        "Content-Type": attachment.mime_type || "application/octet-stream",
+        "Content-Length": String(attachment.byte_size || 0),
+        "Content-Disposition": `inline; filename="${fileName}"`,
+        "Cache-Control": "private, max-age=300",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Cross-Origin-Resource-Policy": "same-origin",
+        "Referrer-Policy": "no-referrer",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
+
+  if (path === "admin/support/purge" && method === "POST") {
+    // Retention: media for resolved tickets older than 30 days is destroyed, metadata included.
+    const stale = await db
+      .prepare(
+        `SELECT id FROM support_requests
+          WHERE status = 'resolved'
+            AND updated_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days')`
+      )
+      .all();
+    const ids = (stale.results || []).map((row) => row.id);
+    const purged = await purgeSupportMedia(db, env, ids);
+    await audit("support.purge", `${purged} attachment(s)`, `${ids.length} resolved ticket(s) older than 30 days`);
+    return jsonResponse({ success: true, tickets: ids.length, attachments: purged }, 200, origin);
   }
 
   if (path === "admin/support/status" && method === "POST") {
@@ -1020,8 +1245,10 @@ export async function handleAdminApi(ctx) {
     await db.batch(
       cleanIds.map((id) => db.prepare("UPDATE support_requests SET status = ?, updated_at = ? WHERE id = ?").bind(status, now, id))
     );
-    await audit("support.status", cleanIds.join(",").slice(0, 128), status);
-    return jsonResponse({ success: true, updated: cleanIds.length, status }, 200, origin);
+    // Spam classification is also a media deletion: never keep screenshots for junk tickets.
+    const purged = status === "spam" ? await purgeSupportMedia(db, env, cleanIds) : 0;
+    await audit("support.status", cleanIds.join(",").slice(0, 128), `${status}${purged ? ` media_purged=${purged}` : ""}`);
+    return jsonResponse({ success: true, updated: cleanIds.length, status, attachmentsPurged: purged }, 200, origin);
   }
 
   if (path === "admin/support/delete" && method === "POST") {
@@ -1031,10 +1258,12 @@ export async function handleAdminApi(ctx) {
     if (!cleanIds.length || cleanIds.length !== ids.length || cleanIds.length > 50) {
       return jsonResponse({ success: false, error: "Invalid support record." }, 400, origin);
     }
+    // Destroy objects first: after the request rows are gone there is no key left to find.
+    const purged = await purgeSupportMedia(db, env, cleanIds);
     await db.batch(cleanIds.map((id) => db.prepare("DELETE FROM support_notes WHERE ticket_id = (SELECT ticket_id FROM support_requests WHERE id = ?)").bind(id)));
     await db.batch(cleanIds.map((id) => db.prepare("DELETE FROM support_requests WHERE id = ?").bind(id)));
-    await audit("support.delete", cleanIds.join(",").slice(0, 128), "requests deleted");
-    return jsonResponse({ success: true, deleted: cleanIds.length }, 200, origin);
+    await audit("support.delete", cleanIds.join(",").slice(0, 128), `requests and ${purged} attachment(s) deleted`);
+    return jsonResponse({ success: true, deleted: cleanIds.length, attachmentsPurged: purged }, 200, origin);
   }
 
   if (path === "admin/support/notes" && method === "POST") {

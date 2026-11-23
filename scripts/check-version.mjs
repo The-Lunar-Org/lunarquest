@@ -90,7 +90,7 @@ assert(
   'src-tauri/tauri.conf.json must set macOS "signingIdentity": "-" (ad-hoc)'
 );
 assert(
-  read("src-tauri/tauri.conf.json").includes(`"publisher": "Project Lunar"`),
+  read("src-tauri/tauri.conf.json").includes(`"publisher": "The Lunar Org"`),
   "src-tauri/tauri.conf.json must set bundle.publisher for Windows VERSIONINFO"
 );
 assert(

@@ -20,6 +20,8 @@ interface AppShellProps {
   /** True while the updater reports a release ready to install. */
   updateReady: boolean;
   updateVersion?: string | null;
+  /** Update feed selected in settings; renders the BETA chip. */
+  releaseChannel?: "stable" | "beta";
   ipcConnected: boolean;
   discordRunning: boolean;
   /** Exact client the client label, e.g. `Discord + BetterDiscord` or `Vesktop (arRPC)`. */
@@ -42,6 +44,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   activeSessionLabel,
   updateReady,
   updateVersion,
+  releaseChannel = "stable",
   ipcConnected,
   discordRunning,
   clientLabel,
@@ -73,6 +76,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           activeSessionLabel={activeSessionLabel}
           updateReady={updateReady}
           updateVersion={updateVersion}
+          releaseChannel={releaseChannel}
           onOpenUpdate={onOpenUpdate}
         />
         <section className="workspace" aria-label="Workspace">

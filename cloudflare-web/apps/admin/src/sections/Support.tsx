@@ -4,10 +4,20 @@ import { api, post } from "@/api/client";
 import { SectionHeader, SectionState } from "@/components/shell";
 import { Button, Empty, Modal, Panel, Pill, Segmented, type Tone } from "@/components/ui";
 import { useApp } from "@/hooks/useApp";
-import type { SupportDetailResponse, SupportNoteRow, SupportRow } from "@/api/types";
+import type { SupportAttachment, SupportDetailResponse, SupportNoteRow, SupportRow } from "@/api/types";
 
 const shortDate = (value: string | undefined) =>
   !value ? "—" : new Date(value).toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+function parseDiagnostics(raw: string | undefined): Record<string, unknown> | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
 
 type StatusFilter = "open" | "triaged" | "resolved" | "spam" | "all";
 
@@ -19,6 +29,8 @@ export default function Support() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [openId, setOpenId] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [lightbox, setLightbox] = useState<SupportAttachment | null>(null);
+  const [zoom, setZoom] = useState(false);
 
   const queue = useQuery({
     queryKey: ["support", status],
@@ -59,6 +71,16 @@ export default function Support() {
     onError: (error) => toast(error instanceof Error ? error.message : "Support deletion failed.", "danger"),
   });
 
+  const purgeMedia = useMutation({
+    mutationFn: () => post<{ tickets: number; attachments: number }>("/api/admin/support/purge", {}),
+    onSuccess: (payload) => {
+      toast(`Purged ${payload.attachments} screenshot(s) from ${payload.tickets} resolved ticket(s).`, "ok");
+      invalidate();
+      void queryClient.invalidateQueries({ queryKey: ["support-detail"] });
+    },
+    onError: (error) => toast(error instanceof Error ? error.message : "Media purge failed.", "danger"),
+  });
+
   const addNote = useMutation({
     mutationFn: ({ id, body }: { id: string; body: string }) => post<{ notes: SupportNoteRow[] }>("/api/admin/support/notes", { id, body }),
     onSuccess: (payload) => {
@@ -95,6 +117,9 @@ export default function Support() {
   useEffect(() => setSelected(new Set()), [status]);
 
   const statusTone = (value: string): Tone => (value === "open" ? "warn" : value === "resolved" ? "ok" : value === "triaged" ? "info" : "muted");
+  const attachments = detail.data?.attachments ?? [];
+  const diagnostics = parseDiagnostics(detail.data?.ticket.diagnostics_json);
+  const diagnosticsJson = diagnostics ? JSON.stringify(diagnostics, null, 2) : "{}";
 
   return (
     <SectionState query={queue}>
@@ -104,6 +129,21 @@ export default function Support() {
         description="Bug reports and missing-game requests submitted by the desktop app."
       >
         <Button small variant="ghost" onClick={() => queue.refetch()}>↻ Refresh</Button>
+        <Button
+          small
+          variant="danger-ghost"
+          onClick={() =>
+            confirm({
+              title: "Purge resolved media",
+              body: "Delete screenshots for tickets resolved more than 30 days ago? Metadata rows are removed with the objects.",
+              actionLabel: "Purge",
+              danger: true,
+              run: () => purgeMedia.mutate(),
+            })
+          }
+        >
+          Purge 30d media
+        </Button>
       </SectionHeader>
 
       <Panel className="mb-3">
@@ -183,6 +223,11 @@ export default function Support() {
                 <td className="px-3 py-2.5">
                   <div className="font-medium">{request.title || "Untitled report"}</div>
                   <div className="font-mono text-[10.5px] text-faint">{request.platform || "unknown"} · {shortDate(request.created_at)}</div>
+                  {(request.attachment_count ?? 0) > 0 && (
+                    <div className="mt-1 inline-flex items-center rounded border border-line-2 px-1.5 py-0.5 font-mono text-[9.5px] text-mute">
+                      {request.attachment_count} screenshot{(request.attachment_count ?? 0) === 1 ? "" : "s"}
+                    </div>
+                  )}
                 </td>
                 <td className="px-3 py-2.5"><span className="rounded border border-line-2 px-1.5 py-0.5 font-mono text-[10px] text-mute">{request.platform || "desktop"}</span></td>
                 <td className="px-3 py-2.5"><Pill tone={statusTone(request.status)}>{request.status}</Pill></td>
@@ -218,6 +263,7 @@ export default function Support() {
                 ["Application ID", detail.data.ticket.application_id || "—"],
                 ["Executable", detail.data.ticket.executable_name || "—"],
                 ["Contact", detail.data.ticket.contact || "Anonymous"],
+                ["Version / Channel", `${detail.data.ticket.client_version || "—"} / ${detail.data.ticket.release_channel || "stable"}`],
                 ["Last update", shortDate(detail.data.ticket.updated_at)],
               ].map(([label, value]) => (
                 <div key={label}>
@@ -232,6 +278,71 @@ export default function Support() {
               <p className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg border border-line bg-panel-2/50 p-3 text-[12.5px] leading-relaxed text-ink-2">
                 {detail.data.ticket.description}
               </p>
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <div className="micro-label">Screenshots ({attachments.length})</div>
+                <span className="font-mono text-[10px] text-faint">served through the authenticated admin route</span>
+              </div>
+              {attachments.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-line px-3 py-3 text-center text-[11.5px] text-mute">
+                  No screenshots attached.
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {attachments.map((attachment) => (
+                    <button
+                      key={attachment.id}
+                      type="button"
+                      onClick={() => {
+                        setZoom(false);
+                        setLightbox(attachment);
+                      }}
+                      className="overflow-hidden rounded-lg border border-line bg-panel-2/50 text-left transition-colors hover:border-line-2"
+                    >
+                      <img
+                        loading="lazy"
+                        src={`/api/admin/support/attachments/${attachment.id}`}
+                        alt={attachment.file_name}
+                        className="aspect-video w-full object-cover"
+                      />
+                      <div className="px-2 py-1.5">
+                        <div className="truncate text-[11px] text-ink-2">{attachment.file_name}</div>
+                        <div className="font-mono text-[9.5px] tabular-nums text-faint">
+                          {attachment.width}×{attachment.height} · {(attachment.byte_size / 1024).toFixed(0)} KB
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <div className="micro-label">Sanitized diagnostics</div>
+                <Button
+                  small
+                  variant="ghost"
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(diagnosticsJson)
+                      .then(() => toast("Diagnostics JSON copied.", "ok"))
+                      .catch(() => toast("Clipboard access was denied.", "danger"));
+                  }}
+                >
+                  Copy JSON
+                </Button>
+              </div>
+              <details className="rounded-lg border border-line bg-panel-2/40">
+                <summary className="cursor-pointer px-3 py-2 font-mono text-[11px] text-mute">
+                  {diagnostics ? "Expand diagnostics payload" : "No diagnostics attached"}
+                </summary>
+                <pre className="max-h-48 overflow-auto border-t border-line px-3 py-2 font-mono text-[10.5px] leading-relaxed text-ink-2">
+                  {diagnosticsJson}
+                </pre>
+              </details>
             </div>
 
             <div>
@@ -263,6 +374,46 @@ export default function Support() {
                 />
                 <Button type="submit" small variant="primary" disabled={addNote.isPending}>+ Note</Button>
               </form>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(lightbox)}
+        onClose={() => setLightbox(null)}
+        title={lightbox?.file_name || "Screenshot"}
+        width="max-w-4xl"
+      >
+        {lightbox && (
+          <div className="space-y-3">
+            <div className="max-h-[62vh] overflow-auto rounded-lg border border-line bg-void/70 p-2">
+              <img
+                src={`/api/admin/support/attachments/${lightbox.id}`}
+                alt={lightbox.file_name}
+                className={`mx-auto origin-center transition-transform duration-200 ${zoom ? "scale-150" : "scale-100"}`}
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-3 font-mono text-[10.5px] text-faint">
+              <span>
+                {lightbox.width}×{lightbox.height}
+              </span>
+              <span>{(lightbox.byte_size / 1024).toFixed(0)} KB</span>
+              <span>{lightbox.mime_type}</span>
+              <span>{shortDate(lightbox.created_at)}</span>
+              <span className="flex-1" />
+              <Button small variant="ghost" onClick={() => setZoom((current) => !current)}>
+                {zoom ? "Fit" : "Zoom 150%"}
+              </Button>
+              <Button
+                small
+                variant="ghost"
+                onClick={() =>
+                  window.open(`/api/admin/support/attachments/${lightbox.id}`, "_blank", "noopener")
+                }
+              >
+                Open
+              </Button>
             </div>
           </div>
         )}

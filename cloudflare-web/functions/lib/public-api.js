@@ -34,6 +34,22 @@ import {
 } from "./ingestion.js";
 import { syncToSupabase } from "../api/supabase.js";
 import { authorizeSignedRequest, publiclyVisibleClause, resolveCatalogEntry } from "./fortress.js";
+import {
+  ATTACHMENT_UPLOAD_LIMIT_PER_HOUR,
+  MAX_ATTACHMENTS_PER_TICKET,
+  MAX_ATTACHMENT_BYTES,
+  MAX_TOTAL_ATTACHMENT_BYTES,
+  attachmentStorageKey,
+  decodeBase64Strict,
+  sanitizeAttachmentName,
+  sanitizeDiagnostics,
+  sniffImageType,
+} from "./support-media.js";
+
+async function sha256Bytes(bytes) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 const SUPPORT_STATUSES = new Set(["open", "triaged", "resolved", "spam"]);
 
@@ -181,6 +197,7 @@ async function forwardReport(env, payload) {
   const contact = cleanText(payload.contact, 80) || "Anonymous";
   const type = cleanText(payload.type, 24).toUpperCase() || "REPORT";
   const platform = `${cleanText(payload.os, 24)}/${cleanText(payload.arch, 24)}`;
+  const attachments = Math.max(0, Math.min(3, Number(payload.attachment_count) || 0));
 
   const response = await fetch(webhook, {
     method: "POST",
@@ -196,6 +213,7 @@ async function forwardReport(env, payload) {
             { name: "Ticket", value: ticket, inline: true },
             { name: "Contact", value: contact, inline: true },
             { name: "Platform", value: platform, inline: true },
+            { name: "Screenshots", value: String(attachments), inline: true },
           ],
           footer: { text: "Lunar Core / Cloudflare Edge" },
           timestamp: new Date().toISOString(),
@@ -325,13 +343,11 @@ export async function handlePublicApi(ctx) {
     const totalUsers = Number(totals?.totalUsers) || 0;
     const extensionUsers = Math.min(totalUsers, Number(totals?.extensionUsers) || 0);
     const totalMinutes = Number(totals?.totalMinutes) || 0;
-    const adsEnabled = Boolean(flags.adsEnabled && totalUsers >= (flags.adActivationUserThreshold || 10000));
 
     return jsonResponse(
       {
         success: true,
         leaderboardStatus: flags.leaderboardStatus,
-        adsEnabled,
         stats: {
           totalUsers,
           desktopRunners: totalUsers - extensionUsers,
@@ -475,9 +491,16 @@ export async function handlePublicApi(ctx) {
     if (await matchContentFilter(db, candidate)) {
       return jsonResponse({ success: false, error: "Username contains restricted or reserved terms." }, 400, origin);
     }
-    const collision = await db.prepare("SELECT id FROM members WHERE handle = ? COLLATE NOCASE").bind(candidate).first();
+    const collision = await db.prepare("SELECT id, device_hash FROM members WHERE handle = ? COLLATE NOCASE").bind(candidate).first();
     if (collision && collision.id !== userId) {
-      return jsonResponse({ success: false, error: "Username is already taken by another runner." }, 409, origin);
+      const sharedLink = await db.prepare(
+        `SELECT 1 FROM identity_links l1
+         JOIN identity_links l2 ON l1.provider = l2.provider AND l1.subject_hash = l2.subject_hash
+         WHERE l1.device_hash = ? AND l2.device_hash = ?`
+      ).bind(deviceHash, collision.device_hash).first();
+      if (!sharedLink) {
+        return jsonResponse({ success: false, error: "Username is already taken by another runner." }, 409, origin);
+      }
     }
 
     if (member) {
@@ -1029,10 +1052,14 @@ export async function handlePublicApi(ctx) {
     const contact = cleanText(payload?.contact, 80);
     const platform = cleanText(payload?.os, 24) || "unknown";
     const arch = cleanText(payload?.arch, 24) || "unknown";
+    const clientVersion = cleanText(payload?.version, 24) || "";
+    const releaseChannel = cleanText(payload?.channel, 16) === "beta" ? "beta" : "stable";
+    const diagnosticsJson = sanitizeDiagnostics(payload?.diagnostics);
     const { applicationId, executableName } = extractReportFields(payload);
 
     // Anti-flood: one report per reporter address per target per 24h. The target is bound
-    // into the rate key, never interpolated into SQL.
+    // into the rate key, never interpolated into SQL. Run before attachment validation so a
+    // duplicate never burns the hourly screenshot budget.
     const target = cleanText(applicationId || executableName || title, 64) || "general";
     if (!(await checkRateLimit(db, ipHash, `report_target:${target}`, 1, 86400))) {
       return jsonResponse(
@@ -1042,21 +1069,153 @@ export async function handlePublicApi(ctx) {
       );
     }
 
+    // ---- zero-trust attachment validation (before any write) ----
+    const rawAttachments = Array.isArray(payload?.attachments) ? payload.attachments : [];
+    if (rawAttachments.length > MAX_ATTACHMENTS_PER_TICKET) {
+      return jsonResponse(
+        { success: false, error: `At most ${MAX_ATTACHMENTS_PER_TICKET} screenshots per ticket.` },
+        400,
+        origin
+      );
+    }
+    const prepared = [];
+    let totalBytes = 0;
+    for (const item of rawAttachments) {
+      if (!item || typeof item !== "object") {
+        return jsonResponse({ success: false, error: "Invalid attachment payload." }, 400, origin);
+      }
+      const decoded = decodeBase64Strict(item.data, MAX_ATTACHMENT_BYTES);
+      if (decoded.error) {
+        return jsonResponse({ success: false, error: `Attachment rejected: ${decoded.error}.` }, 400, origin);
+      }
+      const mime = sniffImageType(decoded.bytes);
+      if (!mime) {
+        return jsonResponse(
+          { success: false, error: "Only PNG, JPEG, or WebP screenshots are accepted." },
+          400,
+          origin
+        );
+      }
+      totalBytes += decoded.length;
+      if (totalBytes > MAX_TOTAL_ATTACHMENT_BYTES) {
+        return jsonResponse({ success: false, error: "Screenshots exceed the 4.5 MB total limit." }, 413, origin);
+      }
+      prepared.push({
+        bytes: decoded.bytes,
+        mime,
+        name: sanitizeAttachmentName(item.name, mime),
+        width: toInteger(item.width, 0, 20000, 0),
+        height: toInteger(item.height, 0, 20000, 0),
+        sha256: await sha256Bytes(decoded.bytes),
+      });
+    }
+    if (prepared.length > 0) {
+      const withinUploadBudget = await checkWeightedLimit(
+        db,
+        ipHash,
+        "support_attachments",
+        prepared.length,
+        ATTACHMENT_UPLOAD_LIMIT_PER_HOUR,
+        3600
+      );
+      if (!withinUploadBudget) {
+        return jsonResponse(
+          { success: false, error: `Screenshot upload limit reached (${ATTACHMENT_UPLOAD_LIMIT_PER_HOUR} per hour).` },
+          429,
+          origin
+        );
+      }
+    }
+
     try {
       await db
         .prepare(
           `INSERT INTO support_requests
-            (id, ticket_id, type, title, description, contact, platform, arch, application_id, executable_name, status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`
+            (id, ticket_id, type, title, description, contact, platform, arch, application_id, executable_name,
+             diagnostics_json, client_version, release_channel, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`
         )
-        .bind(id, ticketId, type, title, description, contact, platform, arch, applicationId, executableName, now, now)
+        .bind(
+          id,
+          ticketId,
+          type,
+          title,
+          description,
+          contact,
+          platform,
+          arch,
+          applicationId,
+          executableName,
+          diagnosticsJson,
+          clientVersion,
+          releaseChannel,
+          now,
+          now
+        )
         .run();
     } catch {
       return jsonResponse({ success: false, error: "Support queue is temporarily unavailable." }, 503, origin);
     }
 
-    const delivered = await forwardReport(env, payload).catch(() => false);
-    return jsonResponse({ success: true, ticketId, delivered, message: "Report queued." }, 202, origin);
+    // ---- store media (best-effort, bounded failure) ----
+    let storedAttachments = 0;
+    const mediaProblems = [];
+    if (prepared.length > 0) {
+      const bucket = env.SUPPORT_MEDIA;
+      if (!bucket) {
+        mediaProblems.push("storage_unconfigured");
+      } else {
+        for (const attachment of prepared) {
+          const attachmentId = `att_${crypto.randomUUID()}`;
+          const key = attachmentStorageKey(ticketId, attachmentId, attachment.mime);
+          try {
+            await bucket.put(key, attachment.bytes, {
+              httpMetadata: { contentType: attachment.mime, cacheControl: "private, max-age=300" },
+            });
+            await db
+              .prepare(
+                `INSERT INTO support_attachments
+                   (id, ticket_id, r2_key, file_name, mime_type, byte_size, width, height, sha256, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              )
+              .bind(
+                attachmentId,
+                ticketId,
+                key,
+                attachment.name,
+                attachment.mime,
+                attachment.bytes.length,
+                attachment.width,
+                attachment.height,
+                attachment.sha256,
+                now
+              )
+              .run();
+            storedAttachments += 1;
+          } catch {
+            mediaProblems.push("store_failed");
+            await bucket.delete(key).catch(() => undefined);
+          }
+        }
+      }
+    }
+
+    const delivered = await forwardReport(env, { ...payload, attachment_count: storedAttachments }).catch(() => false);
+    return jsonResponse(
+      {
+        success: true,
+        ticketId,
+        delivered,
+        attachments: storedAttachments,
+        attachmentWarning:
+          prepared.length > 0 && storedAttachments < prepared.length
+            ? "Some screenshots could not be stored, but the report was saved."
+            : undefined,
+        message: "Report queued.",
+      },
+      202,
+      origin
+    );
   }
 
   return null;

@@ -10,6 +10,7 @@ import {
   History,
   Power,
   RefreshCw,
+  ShieldCheck,
   WifiOff,
 } from "lucide-react";
 import { Button } from "./ui/Button";
@@ -108,6 +109,16 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       }
     >
       <div className="min-h-[132px] space-y-4">
+        <div className="flex items-center justify-between gap-2 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-1.5">
+          <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+            Channel · {updater?.channel === "beta" ? "Beta" : "Stable"}
+          </span>
+          <span className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+            <ShieldCheck className="h-3 w-3" />
+            Minisign verified
+          </span>
+        </div>
+
         {/* State 1 — up to date */}
         {upToDate && (
           <div className="flex flex-col items-center justify-center gap-3 py-6 text-center">

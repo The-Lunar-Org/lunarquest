@@ -4,12 +4,25 @@
  * Translates release distribution into the official Tauri v2 updater manifest format.
  * Tauri plugin-updater calls this endpoint; it returns a JSON manifest or HTTP 204.
  *
+ * Channels:
+ *   - `X-LQ-Channel: stable` (default) reads `/releases/latest.json`.
+ *   - `X-LQ-Channel: beta` reads `/releases/beta/latest.json`.
+ *   The channel is also accepted as a `channel` query parameter for CLI verification.
+ *
+ * Rollout:
+ *   `release_config.{stable,beta}_rollout_pct` gates the feed. A deterministic bucket is
+ *   derived from the client-supplied, already-hashed `X-LQ-Device` header and the edge
+ *   pepper. `0` halts the channel instantly (HTTP 204 with no manifest); a partial
+ *   rollout excludes devices whose bucket is outside the window. A missing device key
+ *   is only ever served a 100% rollout.
+ *
  * Architecture:
- *   1. Fetches the verified latest.json hosted directly on Cloudflare Pages.
- *   2. If latest.json exists and has valid non-empty signatures, serves it directly.
- *   3. If latest.json is unavailable, queries GitHub Releases API.
- *   4. Ensures that EVERY platform entry in the response has a verified, non-empty minisign signature.
+ *   1. Fetches the verified channel manifest hosted directly on Cloudflare Pages.
+ *   2. Ensures that EVERY platform entry in the response has a verified, non-empty
+ *      minisign signature.
  */
+
+import { readReleaseConfig, recordUpdateCheck, rolloutBucket } from "../lib/core.js";
 
 const UPDATER_TARGETS = new Set([
   "darwin-aarch64",
@@ -23,6 +36,8 @@ const UPDATER_TARGETS = new Set([
   "darwin",
   "linux",
 ]);
+
+const CHANNELS = new Set(["stable", "beta"]);
 
 function parseSemver(value) {
   const match = String(value ?? "").trim().replace(/^v/i, "").match(/^(\d+)\.(\d+)\.(\d+)$/);
@@ -41,29 +56,111 @@ function semverGt(a, b) {
   return left[2] > right[2];
 }
 
+/** Resolve the requested channel. Unknown values fall back to stable, never to beta. */
+function resolveChannel(requestUrl, request) {
+  const header = String(request.headers.get("x-lq-channel") || "").trim().toLowerCase();
+  const query = String(requestUrl.searchParams.get("channel") || "").trim().toLowerCase();
+  const requested = CHANNELS.has(header) ? header : CHANNELS.has(query) ? query : "stable";
+  return requested;
+}
+
+function channelFeedUrl(origin, channel) {
+  return channel === "beta" ? `${origin}/releases/beta/latest.json` : `${origin}/releases/latest.json`;
+}
+
+function responseHeaders(request, channel, rollout) {
+  return {
+    ...corsHeaders(request),
+    "X-LQ-Channel": channel,
+    "X-LQ-Rollout": String(rollout),
+    Vary: "Origin, X-LQ-Channel, X-LQ-Device",
+  };
+}
+
 export async function onRequestGet(context) {
+  const channel = resolveChannel(new URL(context.request.url), context.request);
+  let response;
+  try {
+    response = await handleUpdate(context, channel);
+  } catch {
+    response = new Response(null, { status: 204, headers: responseHeaders(context.request, channel, 0) });
+  }
+
+  // Aggregate-only outcome accounting (no device key, no address). waitUntil keeps the
+  // catalog hot path free of this write.
+  const rolloutHeader = Number(response.headers.get("x-lq-rollout") || 0);
+  const outcome =
+    response.status === 200
+      ? "served"
+      : rolloutHeader === 0
+        ? "halted"
+        : response.headers.get("x-lq-held") === "1"
+          ? "held"
+          : "current";
+  try {
+    context.waitUntil?.(recordUpdateCheck(context.env?.DB, channel, outcome));
+  } catch {
+    /* metrics are best-effort */
+  }
+  return response;
+}
+
+async function handleUpdate(context, channel) {
   const requestUrl = new URL(context.request.url);
   const targetParam = requestUrl.searchParams.get("platform") ?? "";
   const currentVersion = requestUrl.searchParams.get("version") ?? "0.0.0";
   const origin = requestUrl.origin;
 
   if (targetParam && !UPDATER_TARGETS.has(targetParam)) {
-    return new Response(null, { status: 204, headers: corsHeaders(context.request) });
+    return new Response(null, { status: 204, headers: responseHeaders(context.request, channel, 0) });
+  }
+
+  // Halt / rollout gate. Config failures fall back to conservative values: a beta
+  // channel with unknown state is 0% (halted), stable stays at 100%.
+  let rollout = channel === "beta" ? 0 : 100;
+  let configVersion = "";
+  try {
+    const config = await readReleaseConfig(context.env?.DB);
+    rollout = channel === "beta" ? config.betaRolloutPct : config.stableRolloutPct;
+    configVersion = channel === "beta" ? config.betaVersion : config.stableVersion;
+  } catch {
+    /* keep conservative defaults */
+  }
+
+  if (rollout <= 0) {
+    return new Response(null, { status: 204, headers: responseHeaders(context.request, channel, 0) });
+  }
+
+  if (rollout < 100) {
+    let bucket = 100;
+    try {
+      bucket = await rolloutBucket(context.request.headers.get("x-lq-device") || "", context.env?.HASH_PEPPER);
+    } catch {
+      bucket = 100;
+    }
+    if (bucket >= rollout) {
+      return new Response(null, {
+        status: 204,
+        headers: { ...responseHeaders(context.request, channel, rollout), "X-LQ-Held": "1" },
+      });
+    }
   }
 
   try {
-    // Primary Strategy: Read the pre-validated latest.json from our own CDN
-    const latestUrl = `${origin}/releases/latest.json`;
-    const res = await fetch(latestUrl, { cache: "no-store" });
+    // Primary Strategy: Read the pre-validated channel manifest from our own CDN.
+    const res = await fetch(channelFeedUrl(origin, channel), { cache: "no-store" });
     if (res.ok) {
       const manifest = await res.json();
       const latestVer = String(manifest.version ?? "");
 
+      // A published channel config version is an assertion: never serve a manifest that
+      // contradicts it (for example a stale CDN copy after promotion).
+      if (configVersion && latestVer !== configVersion) {
+        return new Response(null, { status: 204, headers: responseHeaders(context.request, channel, rollout) });
+      }
+
       if (!semverGt(latestVer, currentVersion)) {
-        return new Response(null, {
-          status: 204,
-          headers: corsHeaders(context.request),
-        });
+        return new Response(null, { status: 204, headers: responseHeaders(context.request, channel, rollout) });
       }
 
       // Filter out any platform that has an empty/missing signature or an invalid archive type (e.g. DMG on macOS)
@@ -89,18 +186,12 @@ export async function onRequestGet(context) {
           Boolean(validPlatforms[targetParam]) ||
           Object.keys(validPlatforms).some((p) => p.startsWith(`${targetParam}-`));
         if (!matchesTarget) {
-          return new Response(null, {
-            status: 204,
-            headers: corsHeaders(context.request),
-          });
+          return new Response(null, { status: 204, headers: responseHeaders(context.request, channel, rollout) });
         }
       }
 
       if (Object.keys(validPlatforms).length === 0) {
-        return new Response(null, {
-          status: 204,
-          headers: corsHeaders(context.request),
-        });
+        return new Response(null, { status: 204, headers: responseHeaders(context.request, channel, rollout) });
       }
 
       const responseManifest = {
@@ -110,12 +201,18 @@ export async function onRequestGet(context) {
         platforms: validPlatforms,
       };
 
+      // Partial rollouts and the beta channel are never shared-cacheable: the body depends
+      // on the caller's device bucket.
+      const cacheable = channel === "stable" && rollout >= 100;
+
       return new Response(JSON.stringify(responseManifest), {
         status: 200,
         headers: {
-          ...corsHeaders(context.request),
+          ...responseHeaders(context.request, channel, rollout),
           "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "public, max-age=60, stale-while-revalidate=30",
+          "Cache-Control": cacheable
+            ? "public, max-age=60, stale-while-revalidate=30"
+            : "no-store, max-age=0",
           "X-Content-Type-Options": "nosniff",
           "Referrer-Policy": "no-referrer",
         },
@@ -127,7 +224,7 @@ export async function onRequestGet(context) {
 
   return new Response(null, {
     status: 204,
-    headers: corsHeaders(context.request),
+    headers: responseHeaders(context.request, channel, rollout),
   });
 }
 
@@ -164,4 +261,12 @@ function corsHeaders(request) {
 }
 
 /** Exported for the updater security regression suite only. */
-export const __securityInternals = { semverGt, parseSemver, corsHeaders, UPDATER_TARGETS };
+export const __securityInternals = {
+  semverGt,
+  parseSemver,
+  corsHeaders,
+  resolveChannel,
+  channelFeedUrl,
+  UPDATER_TARGETS,
+  CHANNELS,
+};

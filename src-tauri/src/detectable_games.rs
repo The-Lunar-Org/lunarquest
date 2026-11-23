@@ -54,8 +54,6 @@ const DISCORD_DETECTABLE_URLS: &[&str] = &[
     // Unversioned alias, still served today.
     "https://discord.com/api/applications/detectable",
 ];
-const DETECTABLE_MIRROR_URL: &str =
-    "https://markterence.github.io/discord-quest-completer/detectable.json";
 /// Compressed registry snapshot embedded at build time. This is the final fallback: it works with
 /// no network, no cache, and no release server, forever.
 const BASELINE_GZ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/detectable_baseline.json.gz"));
@@ -388,7 +386,8 @@ pub async fn fetch_detectable_games(
     for url in DISCORD_DETECTABLE_URLS {
         endpoints.push((*url).to_string());
     }
-    endpoints.push(DETECTABLE_MIRROR_URL.to_string());
+    // No third-party mirror is consulted. The official Discord API is primary, the on-disk cache
+    // is second, and the build-time baseline snapshot is the offline final fallback.
 
     let mut seen = HashSet::new();
     for url in endpoints {

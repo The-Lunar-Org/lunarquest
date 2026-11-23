@@ -646,7 +646,7 @@ fn merge_quests(quests: Vec<ActiveQuest>, now: i64) -> Vec<ActiveQuest> {
         .collect()
 }
 
-/// Fetch and normalise one JSON feed. `cache_bust` makes the Refresh button bypass any CDN cache.
+/// Fetch and normalise one JSON feed. `cache_bust` makes the Refresh button skip any CDN cache.
 async fn fetch_feed(client: &reqwest::Client, url: &str, cache_bust: u64) -> Vec<ActiveQuest> {
     if !url.starts_with("https://") {
         return Vec::new();

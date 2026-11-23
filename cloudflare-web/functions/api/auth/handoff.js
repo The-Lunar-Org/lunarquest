@@ -98,15 +98,48 @@ export async function handleHandoffAuth({ path, request, url, db, env, origin, i
       return jsonResponse({ success: false, error: "deviceHash required." }, 400, allowed);
     }
     const links = await db.prepare(
-      "SELECT provider FROM identity_links WHERE device_hash = ? OR (device_hash = ? AND ? <> '')"
+      "SELECT provider, subject_hash FROM identity_links WHERE device_hash = ? OR (device_hash = ? AND ? <> '')"
     ).bind(deviceHash, keyHash, keyHash).all();
     const providers = (links.results || []).map((r) => r.provider);
+
+    const member = await db.prepare("SELECT handle, display_name FROM members WHERE device_hash = ?").bind(deviceHash).first();
+    let accountHandle = member?.handle || "";
+    let accountDisplayName = member?.display_name || "";
+
+    // If current machine has a default/temporary handle (e.g. starts with lunar- or empty),
+    // check if any linked identity provider has an established handle from another linked device
+    if (!accountHandle || accountHandle.startsWith("lunar-")) {
+      for (const link of links.results || []) {
+        if (link.subject_hash) {
+          const siblingLinks = await db.prepare(
+            "SELECT device_hash FROM identity_links WHERE provider = ? AND subject_hash = ? AND device_hash <> ?"
+          ).bind(link.provider, link.subject_hash, deviceHash).all();
+          for (const sib of siblingLinks.results || []) {
+            const sibMember = await db.prepare(
+              "SELECT handle, display_name FROM members WHERE device_hash = ?"
+            ).bind(sib.device_hash).first();
+            if (sibMember?.handle && !sibMember.handle.startsWith("lunar-")) {
+              accountHandle = sibMember.handle;
+              accountDisplayName = sibMember.display_name || sibMember.handle;
+              await db.prepare(
+                "UPDATE members SET handle = ?, display_name = ? WHERE device_hash = ?"
+              ).bind(accountHandle, accountDisplayName, deviceHash).run();
+              break;
+            }
+          }
+          if (accountHandle && !accountHandle.startsWith("lunar-")) break;
+        }
+      }
+    }
+
     return jsonResponse({
       success: true,
       passkey: providers.includes("passkey"),
       steam: providers.includes("steam"),
       google: providers.includes("google"),
       count: providers.length,
+      handle: accountHandle || undefined,
+      displayName: accountDisplayName || undefined,
     }, 200, allowed);
   }
 
@@ -264,6 +297,89 @@ export async function handleHandoffAuth({ path, request, url, db, env, origin, i
 
     // Re-bind recovered user's profile, stats, and identity_links to newDeviceHash + new public key
     const now = nowIso();
+
+    // Multi-OS execution with device limit for Google identities
+    if (payload.provider === "google") {
+      const subjectHash = payload.subjectHash;
+      if (subjectHash) {
+        const existingLinks = await db.prepare(
+          "SELECT device_hash FROM identity_links WHERE provider = 'google' AND subject_hash = ?"
+        ).bind(subjectHash).all();
+        const linkedList = [];
+        if (Array.isArray(existingLinks?.results)) {
+          linkedList.push(...existingLinks.results.map((r) => r.device_hash));
+        } else if (Array.isArray(existingLinks)) {
+          linkedList.push(...existingLinks.map((r) => r.device_hash));
+        } else {
+          const singleLink = await db.prepare(
+            "SELECT device_hash FROM identity_links WHERE provider = 'google' AND subject_hash = ?"
+          ).bind(subjectHash).first();
+          if (singleLink?.device_hash) linkedList.push(singleLink.device_hash);
+        }
+
+        if (!linkedList.includes(newDeviceHash)) {
+          if (linkedList.length >= 3) {
+            return jsonResponse({
+              success: false,
+              error: "Device limit reached (maximum 3 devices per account). Please unlink an existing device before adding a new one."
+            }, 403, allowed);
+          }
+          const linkId = crypto.randomUUID();
+          await db.prepare(
+            `INSERT INTO identity_links (id, device_hash, provider, subject_hash, created_at, last_used_at)
+             VALUES (?, ?, 'google', ?, ?, ?)
+             ON CONFLICT(device_hash, provider) DO UPDATE SET
+               subject_hash = excluded.subject_hash,
+               last_used_at = excluded.last_used_at`
+          ).bind(linkId, newDeviceHash, subjectHash, now, now).run();
+        }
+      }
+
+      const finalHandle = payload.handle || originalMember.handle;
+      const finalDisplayName = payload.displayName || originalMember.display_name || finalHandle;
+
+      if (newDeviceHash !== targetDeviceHash) {
+        const temporaryNew = await db.prepare("SELECT id FROM members WHERE device_hash = ?").bind(newDeviceHash).first();
+        if (temporaryNew && temporaryNew.id !== originalMember.id) {
+          await db.prepare(
+            "UPDATE members SET handle = ?, display_name = ?, last_active_at = ? WHERE id = ?"
+          ).bind(finalHandle, finalDisplayName, now, temporaryNew.id).run();
+        } else if (!temporaryNew) {
+          const publicId = `usr_${newDeviceHash.slice(0, 24)}`;
+          await db.prepare(
+            `INSERT INTO members (id, device_hash, erasure_hash, handle, display_name, platform, client_version, status, opt_in_at, last_active_at, created_at)
+             VALUES (?, ?, '', ?, ?, 'Desktop', 'unknown', 'active', ?, ?, ?)
+             ON CONFLICT(device_hash) DO UPDATE SET
+               handle = excluded.handle,
+               display_name = excluded.display_name,
+               last_active_at = excluded.last_active_at`
+          ).bind(publicId, newDeviceHash, finalHandle, finalDisplayName, now, now, now).run();
+          await db.prepare(
+            `INSERT INTO member_stats (member_id, total_quests, total_minutes, total_orbs, active_days, last_completed_at, favorite_game, updated_at)
+             VALUES (?, 0, 0, 0, 0, '', 'General Quests', ?)
+             ON CONFLICT(member_id) DO NOTHING`
+          ).bind(publicId, now).run();
+        }
+      } else {
+        await db.prepare(
+          "UPDATE members SET handle = ?, display_name = ?, last_active_at = ? WHERE device_hash = ?"
+        ).bind(finalHandle, finalDisplayName, now, targetDeviceHash).run();
+      }
+
+      await db.prepare(
+        `INSERT INTO device_keys (device_hash, public_key, first_seen, last_seen)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(device_hash) DO UPDATE SET public_key = excluded.public_key, last_seen = excluded.last_seen`
+      ).bind(newDeviceHash, proof.publicKey, now, now).run();
+
+      return jsonResponse({
+        success: true,
+        restored: true,
+        handle: finalHandle,
+        displayName: finalDisplayName,
+        userId: originalMember.id,
+      }, 200, allowed);
+    }
 
     // If a fresh empty placeholder row was created for newDeviceHash, cleanly migrate events and remove collision
     if (newDeviceHash !== targetDeviceHash) {

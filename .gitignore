@@ -3,6 +3,10 @@
 # Only legal/branding docs are tracked. All source is excluded.
 # ============================================================
 
+# --- Release pipeline working state ---
+.release/
+release-gate-report.json
+
 # --- Build Outputs ---
 dist/
 dist-runners/

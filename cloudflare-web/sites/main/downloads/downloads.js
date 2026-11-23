@@ -33,3 +33,64 @@ if (platform !== "unknown") {
   if (tag) tag.hidden = false;
   detected?.classList.add("is-active");
 }
+
+// Local SHA-256 verifier. The bytes stay in the browser: Web Crypto hashes the selected file,
+// then the result is compared with the published manifest. Nothing is uploaded.
+const verifyInput = document.getElementById("verify-file");
+const verifyResult = document.getElementById("verify-result");
+const verifyHash = document.getElementById("verify-hash");
+
+function setVerifyState(state, label) {
+  if (verifyResult) verifyResult.setAttribute("data-state", state);
+  const stateLabel = verifyResult?.querySelector(".verify-state");
+  if (stateLabel) stateLabel.textContent = label;
+}
+
+function toHex(buffer) {
+  return [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+if (verifyInput) {
+  verifyInput.addEventListener("change", async () => {
+    const file = verifyInput.files?.[0];
+    if (!file) return;
+    if (!window.crypto?.subtle) {
+      setVerifyState("idle", "Web Crypto unavailable");
+      return;
+    }
+
+    setVerifyState("hashing", "Hashing");
+    if (verifyHash) verifyHash.textContent = file.name;
+
+    try {
+      const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+      const hex = toHex(digest);
+      if (verifyHash) verifyHash.textContent = hex;
+
+      let manifest = "";
+      try {
+        const response = await fetch("/releases/SHA256SUMS.txt", { cache: "no-store" });
+        if (response.ok) manifest = await response.text();
+      } catch {
+        // Offline: still show the locally computed digest.
+      }
+
+      const expected = manifest
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => line.split(/\s+/))
+        .find((parts) => parts.length >= 2 && parts[parts.length - 1] === file.name);
+
+      if (!expected) {
+        setVerifyState("unknown", "Digest computed / not in manifest");
+      } else if (expected[0].toLowerCase() === hex) {
+        setVerifyState("match", "Match");
+      } else {
+        setVerifyState("mismatch", "Mismatch");
+      }
+    } catch {
+      setVerifyState("idle", "Could not hash this file");
+    }
+  });
+}

@@ -323,8 +323,19 @@ async function consent(db, body, request, env, origin, rawBody = "") {
 
   let finalHandle = existing?.handle || `lunar-${deviceHash.slice(0, 4)}`;
   if (requested && requested.length >= 3 && !(await matchContentFilter(db, requested))) {
-    const collision = await db.prepare("SELECT id FROM members WHERE handle = ? COLLATE NOCASE").bind(requested).first();
-    if (!collision || collision.id === (existing?.id || publicId)) finalHandle = requested;
+    const collision = await db.prepare("SELECT id, device_hash FROM members WHERE handle = ? COLLATE NOCASE").bind(requested).first();
+    if (!collision || collision.id === (existing?.id || publicId)) {
+      finalHandle = requested;
+    } else {
+      const sharedLink = await db.prepare(
+        `SELECT 1 FROM identity_links l1
+         JOIN identity_links l2 ON l1.provider = l2.provider AND l1.subject_hash = l2.subject_hash
+         WHERE l1.device_hash = ? AND l2.device_hash = ?`
+      ).bind(deviceHash, collision.device_hash).first();
+      if (sharedLink) {
+        finalHandle = requested;
+      }
+    }
   }
 
   await insertMember(db, { userId: publicId, deviceHash, erasureHash, handle: finalHandle, platform, clientVersion, now });
@@ -712,9 +723,16 @@ async function identity(db, body, request, env, origin, url, rawBody = "") {
     return jsonResponse({ success: true, username: candidate }, 200, origin);
   }
 
-  const collision = await db.prepare("SELECT id FROM members WHERE handle = ? COLLATE NOCASE").bind(candidate).first();
+  const collision = await db.prepare("SELECT id, device_hash FROM members WHERE handle = ? COLLATE NOCASE").bind(candidate).first();
   if (collision && collision.id !== profile.id) {
-    return jsonResponse({ success: false, error: "Username is already taken by another runner." }, 409, origin);
+    const sharedLink = await db.prepare(
+      `SELECT 1 FROM identity_links l1
+       JOIN identity_links l2 ON l1.provider = l2.provider AND l1.subject_hash = l2.subject_hash
+       WHERE l1.device_hash = ? AND l2.device_hash = ?`
+    ).bind(profile.device_hash, collision.device_hash).first();
+    if (!sharedLink) {
+      return jsonResponse({ success: false, error: "Username is already taken by another runner." }, 409, origin);
+    }
   }
   await db.prepare("UPDATE members SET handle = ?, display_name = ? WHERE id = ?").bind(candidate, candidate, profile.id).run();
   return jsonResponse({ success: true, username: candidate }, 200, origin);

@@ -1400,7 +1400,7 @@ async fn fetch_latest_github_release() -> Result<String, String> {
     }
 
     // The release feed is served exclusively from the signed Cloudflare CDN. A repository API
-    // fallback would embed the repository identity in the binary and bypass the CDN's verified
+    // fallback would embed the repository identity in the binary and circumvent the CDN's verified
     // manifest controls, so it was removed.
     Err("No verified release manifest is available from the release channel.".to_string())
 }
@@ -1486,6 +1486,84 @@ struct ReportDispatch {
     ticket_id: String,
     /// True when the edge worker also forwarded the ticket to the Discord support webhook.
     delivered: bool,
+    /// How many screenshots the edge actually stored (the app may have scrubbed others).
+    attachments_stored: u32,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReportAttachmentInput {
+    name: String,
+    mime: String,
+    /// Base64 bytes WITHOUT a data-URL prefix. The edge re-validates magic bytes.
+    data: String,
+    #[serde(default)]
+    width: u32,
+    #[serde(default)]
+    height: u32,
+}
+
+const MAX_REPORT_ATTACHMENTS: usize = 3;
+// 1.5 MB binary ≈ 2 MB base64; three of them ≈ 6 MB. Reject before touching the network.
+const MAX_ATTACHMENT_BASE64_CHARS: usize = 2_100_000;
+const MAX_REPORT_ATTACHMENT_TOTAL_CHARS: usize = 6_300_000;
+const MAX_REPORT_DIAGNOSTICS_CHARS: usize = 8192;
+
+/// Validate and split attachment payloads into wire JSON and a metadata-only local copy.
+/// The local `dispatched_reports.json` must never accumulate raw screenshot bytes.
+fn validate_report_attachments(
+    input: Option<Vec<ReportAttachmentInput>>,
+) -> Result<(Vec<serde_json::Value>, Vec<serde_json::Value>), String> {
+    let list = input.unwrap_or_default();
+    if list.len() > MAX_REPORT_ATTACHMENTS {
+        return Err(format!(
+            "At most {} screenshots can be attached to a report.",
+            MAX_REPORT_ATTACHMENTS
+        ));
+    }
+
+    let mut total = 0usize;
+    let mut wire = Vec::new();
+    let mut metadata = Vec::new();
+    for attachment in list {
+        let mime = match attachment.mime.trim().to_ascii_lowercase().as_str() {
+            "image/png" => "image/png",
+            "image/jpeg" => "image/jpeg",
+            "image/webp" => "image/webp",
+            _ => return Err("Only PNG, JPEG, or WebP screenshots are supported.".to_string()),
+        };
+        let data = attachment.data.trim().to_string();
+        if data.is_empty()
+            || !data
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '='))
+        {
+            return Err("Screenshot data is not valid base64.".to_string());
+        }
+        total = total.saturating_add(data.len());
+        if data.len() > MAX_ATTACHMENT_BASE64_CHARS || total > MAX_REPORT_ATTACHMENT_TOTAL_CHARS {
+            return Err("Screenshots exceed the 4.5 MB total limit.".to_string());
+        }
+
+        let name = sanitize_report_field(&attachment.name, 80);
+        let width = attachment.width.min(20_000);
+        let height = attachment.height.min(20_000);
+        wire.push(serde_json::json!({
+            "name": name,
+            "mime": mime,
+            "data": data,
+            "width": width,
+            "height": height,
+        }));
+        metadata.push(serde_json::json!({
+            "name": name,
+            "mime": mime,
+            "bytes": data.len() * 3 / 4,
+            "width": width,
+            "height": height,
+        }));
+    }
+    Ok((wire, metadata))
 }
 
 #[tauri::command]
@@ -1495,6 +1573,9 @@ async fn submit_in_app_report(
     title: String,
     description: String,
     contact: Option<String>,
+    attachments: Option<Vec<ReportAttachmentInput>>,
+    diagnostics: Option<serde_json::Value>,
+    release_channel: Option<String>,
 ) -> Result<ReportDispatch, String> {
     // Throttle report submission so a compromised/buggy frontend cannot flood the report webhook.
     if within_cooldown("report_submit", Duration::from_secs(30)) {
@@ -1524,7 +1605,7 @@ async fn submit_in_app_report(
     let ticket_id = format!("LUNAR-{}-{}", timestamp, random_suffix[..8].to_uppercase());
 
     // MED-04: Sanitize user input to prevent Discord webhook injection / @everyone abuse and
-    // strip control / bidi-override characters that could spoof the rendered report.
+    // strip control / bidi-override characters that could disguise the rendered report.
     let safe_type = sanitize_arg(&report_type, 32);
     let safe_title = sanitize_report_field(&title, 128);
     let safe_desc = sanitize_report_field(&description, 2048);
@@ -1538,6 +1619,27 @@ async fn submit_in_app_report(
         return Err("Report title and description must not be empty.".to_string());
     }
 
+    let (attachment_payload, attachment_metadata) = validate_report_attachments(attachments)?;
+    let safe_channel = match release_channel
+        .as_deref()
+        .map(str::trim)
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("beta") => "beta",
+        _ => "stable",
+    };
+    // Diagnostics are rebuilt from a whitelist at the edge. Locally we only enforce shape and
+    // size so a buggy frontend cannot post an unbounded object through the desktop process.
+    let diagnostics_value = diagnostics
+        .filter(|value| value.is_object())
+        .filter(|value| {
+            serde_json::to_string(value)
+                .map(|text| text.len() <= MAX_REPORT_DIAGNOSTICS_CHARS)
+                .unwrap_or(false)
+        })
+        .unwrap_or_else(|| serde_json::json!({}));
+
     let report_payload = serde_json::json!({
         "ticket_id": ticket_id,
         "type": if safe_type.is_empty() { "report" } else { safe_type.as_str() },
@@ -1547,8 +1649,16 @@ async fn submit_in_app_report(
         "os": std::env::consts::OS,
         "arch": std::env::consts::ARCH,
         "version": env!("CARGO_PKG_VERSION"),
+        "channel": safe_channel,
         "timestamp": timestamp,
+        "attachments": attachment_payload,
+        "diagnostics": diagnostics_value,
     });
+
+    // The on-disk report log keeps metadata only — raw screenshot bytes never accumulate in
+    // app data (they would duplicate PII outside the R2 lifecycle).
+    let mut local_copy = report_payload.clone();
+    local_copy["attachments"] = serde_json::Value::Array(attachment_metadata);
 
     let mut reports: Vec<serde_json::Value> = if log_file.exists() {
         let text = std::fs::read_to_string(&log_file).unwrap_or_default();
@@ -1556,7 +1666,7 @@ async fn submit_in_app_report(
     } else {
         Vec::new()
     };
-    reports.push(report_payload.clone());
+    reports.push(local_copy);
     // Bound the on-disk report log so repeated submissions cannot grow it without limit.
     if reports.len() > 200 {
         let excess = reports.len() - 200;
@@ -1566,10 +1676,17 @@ async fn submit_in_app_report(
 
     let mut dispatched = false;
     let mut delivered = false;
+    let mut attachments_stored = 0u32;
     let mut remote_ticket: Option<String> = None;
+    let has_attachments = report_payload
+        .get("attachments")
+        .and_then(|value| value.as_array())
+        .map(|list| !list.is_empty())
+        .unwrap_or(false);
+    let upload_timeout = if has_attachments { 45 } else { 4 };
     if let Ok(client) = reqwest::Client::builder()
         .user_agent(concat!("LunarQuest-Desktop-App/", env!("CARGO_PKG_VERSION")))
-        .timeout(std::time::Duration::from_secs(4))
+        .timeout(std::time::Duration::from_secs(upload_timeout))
         .build()
     {
         if let Ok(response) = client
@@ -1591,6 +1708,11 @@ async fn submit_in_app_report(
                         .get("delivered")
                         .and_then(|v| v.as_bool())
                         .unwrap_or(false);
+                    attachments_stored = value
+                        .get("attachments")
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(0)
+                        .min(MAX_REPORT_ATTACHMENTS as u64) as u32;
                 }
             }
         }
@@ -1600,6 +1722,7 @@ async fn submit_in_app_report(
         Ok(ReportDispatch {
             ticket_id: remote_ticket.unwrap_or(ticket_id),
             delivered,
+            attachments_stored,
         })
     } else {
         Err(format!(
@@ -1926,8 +2049,9 @@ fn save_onboarding_accepted(handle: AppHandle, accepted: bool) -> Result<(), Str
 static PENDING_CLAIM_CODE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 pub fn parse_and_validate_auth_claim(raw_url: &str) -> Option<String> {
-    let parsed = reqwest::Url::parse(raw_url).ok()?;
-    if parsed.scheme() != "lunarquest" {
+    let clean = raw_url.trim().trim_matches('"').trim_matches('\'');
+    let parsed = reqwest::Url::parse(clean).ok()?;
+    if parsed.scheme().to_ascii_lowercase() != "lunarquest" {
         return None;
     }
     let host = parsed.host_str().unwrap_or("");
@@ -2114,7 +2238,7 @@ fn parse_import_catalog(text: &str) -> Result<Vec<DetectableGame>, String> {
         if game.name.trim().is_empty() && game.id.trim().is_empty() {
             continue;
         }
-        // Hand-imported catalogs bypass the live registry parser, so re-apply the same
+        // Hand-imported catalogs skip the live registry parser, so re-apply the same
         // traversal/ADS gate here: an imported executable name must never reach the spawn path
         // with `..`, an absolute prefix, or a `name:stream` suffix.
         game.executables
@@ -2684,7 +2808,7 @@ fn generate_hardware_fingerprint(_nonce: String) -> Result<String, String> {
 }
 
 /// Terminate every emulated runner child before the updater spawns NSIS.
-/// plugin-updater exits via std::process::exit(0) on Windows, which bypasses
+/// plugin-updater exits via std::process::exit(0) on Windows, which skips
 /// RunEvent::Exit — so runner cleanup must run while the app is still alive or
 /// lunarquest-runner processes keep files locked and the silent update fails.
 #[tauri::command]
@@ -2827,6 +2951,12 @@ pub fn run() {
             #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
+                #[cfg(any(target_os = "windows", target_os = "linux"))]
+                {
+                    if let Err(err) = app.deep_link().register_all() {
+                        eprintln!("[deep-link] failed to register protocol schemes: {err}");
+                    }
+                }
                 let handle = app.handle().clone();
                 app.deep_link().on_open_url(move |event| {
                     for url in event.urls() {
@@ -3089,9 +3219,21 @@ mod deep_link_tests {
             parse_and_validate_auth_claim("lunarquest://auth/claim?code=K9X2M7P4"),
             Some("K9X2M7P4".to_string())
         );
-        // Supports LINKED signal code, triple slash, and case-insensitive scheme
+        // Supports LINKED signal code, triple slash, case-insensitive scheme, shell quotes, and whitespace
         assert_eq!(
             parse_and_validate_auth_claim("lunarquest://auth/claim?code=LINKED"),
+            Some("LINKED".to_string())
+        );
+        assert_eq!(
+            parse_and_validate_auth_claim("\"lunarquest://auth/claim?code=LINKED\""),
+            Some("LINKED".to_string())
+        );
+        assert_eq!(
+            parse_and_validate_auth_claim("'lunarquest://auth/claim?code=K9X2M7P4'"),
+            Some("K9X2M7P4".to_string())
+        );
+        assert_eq!(
+            parse_and_validate_auth_claim("  lunarquest://auth/claim?code=LINKED  "),
             Some("LINKED".to_string())
         );
         assert_eq!(

@@ -213,29 +213,62 @@ window.addEventListener("DOMContentLoaded", () => {
   const challengeParam = url.searchParams.get("challenge");
   const deviceHashParam = url.searchParams.get("deviceId") || url.searchParams.get("deviceHash") || "";
 
-  if (handoffParam) {
-    renderHandoff(handoffParam);
-    return;
-  }
-
-  if (linkedParam) {
-    showView("view-linked");
-    try {
-      window.location.href = "lunarquest://auth/claim?code=LINKED";
-    } catch (e) {}
-    return;
-  }
-
   if (errorParam) {
     const errEl = document.getElementById("error-message");
     if (errEl) {
       if (errorParam === "no_linked_account") {
         errEl.textContent = "No LunarQuest account is linked with this provider profile.";
       } else {
-        errEl.textContent = errorParam.replace(/_/g, " ");
+        errEl.textContent = decodeURIComponent(errorParam).replace(/_/g, " ");
       }
     }
     showView("view-error");
+    return;
+  }
+
+  if (linkedParam) {
+    showView("view-linked");
+    const handoffCode = url.searchParams.get("handoff");
+    if (handoffCode) {
+      launchDeepLink(handoffCode);
+      const codeDisplay = document.getElementById("linked-handoff-code");
+      const codeBox = document.getElementById("linked-code-box");
+      const copyBtn = document.getElementById("btn-copy-linked");
+      const returnBtn = document.getElementById("btn-return-linked");
+      if (codeDisplay) codeDisplay.textContent = handoffCode;
+      if (codeBox) codeBox.style.display = "block";
+      if (copyBtn) {
+        copyBtn.style.display = "flex";
+        copyBtn.onclick = () => {
+          navigator.clipboard?.writeText(handoffCode).catch(() => {});
+          launchDeepLink(handoffCode);
+          const copyText = document.getElementById("copy-linked-text");
+          if (copyText) {
+            copyText.textContent = "COPIED TO CLIPBOARD";
+            setTimeout(() => {
+              copyText.textContent = "Copy Code & Return to App";
+            }, 2000);
+          }
+        };
+      }
+      if (returnBtn) {
+        returnBtn.onclick = () => {
+          launchDeepLink(handoffCode);
+          setTimeout(() => {
+            try { window.close(); } catch {}
+          }, 500);
+        };
+      }
+    } else {
+      try {
+        window.location.href = "lunarquest://auth/claim?code=LINKED";
+      } catch (e) {}
+    }
+    return;
+  }
+
+  if (handoffParam) {
+    renderHandoff(handoffParam);
     return;
   }
 

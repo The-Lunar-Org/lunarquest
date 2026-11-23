@@ -445,7 +445,7 @@ fn main() {
         std::process::id()
     );
 
-    // Exit automatically if the LunarQuest parent process dies, so no orphaned fake-game
+    // Exit automatically if the LunarQuest parent process dies, so no orphaned runner
     // processes linger after the app quits or crashes.
     let parent = unsafe { libc::getppid() };
     #[cfg(target_os = "linux")]

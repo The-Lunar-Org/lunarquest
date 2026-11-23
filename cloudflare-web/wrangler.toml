@@ -10,6 +10,20 @@ binding = "DB"
 database_name = "lunarquest-ledger"
 database_id = "9909b6c2-2517-4d24-8bdb-c60a290bbe6b"
 
+# Support screenshots only. Objects are served exclusively through the authenticated admin
+# endpoint; there is no public bucket URL.
+#
+# R2 is not enabled on this Cloudflare account yet (API error 10042), and `wrangler pages
+# deploy` refuses to resolve a binding for a bucket that does not exist — which would block
+# every deploy. The worker already treats the binding as optional and returns a bounded
+# "storage unconfigured" warning instead of failing the ticket. Once R2 is enabled:
+#   1. npx wrangler r2 bucket create lunarquest-support-media
+#   2. uncomment the three lines below
+#   3. redeploy the Pages project
+# [[r2_buckets]]
+# binding = "SUPPORT_MEDIA"
+# bucket_name = "lunarquest-support-media"
+
 [vars]
 ENVIRONMENT = "production"
 ADMIN_HOST = "lunarquest-admin.pages.dev"

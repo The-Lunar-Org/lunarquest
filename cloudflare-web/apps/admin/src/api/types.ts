@@ -79,6 +79,20 @@ export interface SupportRow {
   status: string;
   created_at: string;
   updated_at: string;
+  diagnostics_json?: string;
+  client_version?: string;
+  release_channel?: string;
+  attachment_count?: number;
+}
+
+export interface SupportAttachment {
+  id: string;
+  file_name: string;
+  mime_type: string;
+  byte_size: number;
+  width: number;
+  height: number;
+  created_at: string;
 }
 
 export interface SupportNoteRow {
@@ -124,8 +138,6 @@ export interface ConfigShape {
   channel: string;
   catalogVerifiedAt: string;
   catalogChecksum: string;
-  adsEnabled: boolean;
-  adActivationUserThreshold: number;
 }
 
 export interface TrendPoint {
@@ -211,6 +223,24 @@ export interface SupportDetailResponse {
   success: boolean;
   ticket: SupportRow;
   notes: SupportNoteRow[];
+  attachments: SupportAttachment[];
+}
+
+export interface ReleaseConfigShape {
+  betaVersion: string;
+  betaPublishedAt: string;
+  betaRolloutPct: number;
+  betaGateSha: string;
+  stableVersion: string;
+  stableRolloutPct: number;
+  minSupportedVersion: string;
+  requireSignatures: boolean;
+}
+
+export interface UpdateStatRow {
+  channel: string;
+  outcome: string;
+  count: number;
 }
 
 export interface ReleaseShape {
@@ -220,6 +250,19 @@ export interface ReleaseShape {
   channel: string;
   catalogVerifiedAt: string;
   catalogChecksum: string;
+  releaseConfig?: ReleaseConfigShape;
+  channels?: {
+    stable: { version: string; rolloutPct: number };
+    beta: {
+      version: string;
+      publishedAt: string;
+      rolloutPct: number;
+      gateSha: string;
+      deviceCount: number;
+      openBugs: number;
+    };
+  };
+  updateStats?: UpdateStatRow[];
 }
 
 export interface CatalogResponse {

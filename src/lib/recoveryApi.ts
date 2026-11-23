@@ -17,6 +17,8 @@ export interface LinkedProvidersStatus {
   steam: boolean;
   google: boolean;
   count: number;
+  handle?: string;
+  displayName?: string;
 }
 
 async function sha256Hex(value: string): Promise<string> {
@@ -48,6 +50,8 @@ export async function fetchIdentityStatus(): Promise<LinkedProvidersStatus> {
       steam: Boolean(data.steam),
       google: Boolean(data.google),
       count: Number(data.count || 0),
+      handle: typeof data.handle === "string" ? data.handle : undefined,
+      displayName: typeof data.displayName === "string" ? data.displayName : undefined,
     };
   } catch {
     return { passkey: false, steam: false, google: false, count: 0 };

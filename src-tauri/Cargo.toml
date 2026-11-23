@@ -2,9 +2,9 @@
 name = "lunarquest"
 version = "2.0.1"
 description = "LunarQuest - Game Bridge & Activity Simulator"
-authors = ["The Lunar Org <contact.theraj01@gmail.com>"]
-homepage = "https://github.com/The-Lunar-Org/lunarquest"
-repository = "https://github.com/The-Lunar-Org/lunarquest"
+authors = ["The Lunar Org"]
+# Deliberately no homepage/repository: those strings are embedded in Cargo metadata and
+# compiled into every binary. Publisher/company metadata lives in tauri.conf.json instead.
 edition = "2021"
 
 [lib]
@@ -29,19 +29,26 @@ reqwest = { version = "0.12", features = ["json"] }
 uuid = { version = "1", features = ["v4"] }
 sysinfo = "0.33"
 once_cell = "1.21"
-libc = "0.2"
 sha2 = "0.10"
 flate2 = "1.1"
 ed25519-dalek = { version = "2", features = ["rand_core"] }
 rand = "0.8"
 keyring = "3"
 
-# Windows parent-death enforcement: assign each runner to a kill-on-close job object.
+# Unix process lifecycle (SIGTERM/SIGKILL) only compiles on Unix hosts.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# Windows parent-death enforcement: assign each runner to a kill-on-close job object, and
+# terminate it with TerminateJobObject instead of spawning the system process-kill utility. The registry feature is
+# only used for a read of HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid (no run keys, no writes).
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.52", features = [
     "Win32_Foundation",
+    # CreateJobObjectW takes a SECURITY_ATTRIBUTES pointer, gated behind Win32_Security.
     "Win32_Security",
     "Win32_System_JobObjects",
+    # JOBOBJECT_EXTENDED_LIMIT_INFORMATION embeds IO_COUNTERS from the Threading module.
     "Win32_System_Threading",
     "Win32_System_Registry",
 ] }

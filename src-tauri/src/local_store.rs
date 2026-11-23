@@ -69,6 +69,9 @@ pub struct AppSettings {
     /// load instead of prompting the user again after every update.
     #[serde(default, alias = "onboardingVersion", alias = "onboarding_version")]
     pub onboarding_policy_version: String,
+    /// Update channel: `stable` (default) or `beta`. Both consume the same signed binaries;
+    /// the channel only selects which edge feed the updater asks for.
+    pub release_channel: String,
 }
 
 impl Default for AppSettings {
@@ -87,6 +90,7 @@ impl Default for AppSettings {
             erasure_token: None,
             onboarding_accepted: false,
             onboarding_policy_version: String::new(),
+            release_channel: "stable".to_string(),
         }
     }
 }
@@ -107,6 +111,13 @@ impl AppSettings {
 
         self.device_id = self.device_id.map(|id| clean_text(&id, 128));
         self.erasure_token = self.erasure_token.map(|tok| clean_text(&tok, 128));
+
+        // Only two update channels exist. Anything else (hand-edited config, older build)
+        // collapses to stable so the client can never point itself at an unknown feed.
+        self.release_channel = match self.release_channel.trim().to_ascii_lowercase().as_str() {
+            "beta" => "beta".to_string(),
+            _ => "stable".to_string(),
+        };
 
         self.custom_registry_url = match self.custom_registry_url {
             None => None,

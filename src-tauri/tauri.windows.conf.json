@@ -21,6 +21,21 @@
     ]
   },
   "bundle": {
-    "licenseFile": "installer-license.rtf"
+    "licenseFile": "installer-license.rtf",
+    "targets": ["nsis", "msi"],
+    "windows": {
+      "allowDowngrades": false,
+      "digestAlgorithm": "sha256",
+      "timestampUrl": "http://timestamp.digicert.com",
+      "tsp": false,
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "wix": {
+        "upgradeCode": "C89B2C76-CE56-495B-8254-9556B4FA7113",
+        "language": "en-US"
+      }
+    }
   }
 }

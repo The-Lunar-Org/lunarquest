@@ -38,6 +38,8 @@ import { useAppVersion } from "../../lib/appVersion";
 import {
   isLeaderboardOptedIn,
   getMachineUsername,
+  setMachineUsername,
+  getErasureToken,
   updateMachineUsername,
   checkUsernameAvailability,
   getDeviceId,
@@ -68,7 +70,14 @@ import { Input } from "../ui/Input";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Switch } from "../ui/Switch";
 
-export type SettingsSection = "appearance" | "general" | "privacy" | "identity" | "advanced" | "about";
+export type SettingsSection =
+  | "appearance"
+  | "general"
+  | "privacy"
+  | "identity"
+  | "updates"
+  | "advanced"
+  | "about";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -98,6 +107,7 @@ const SECTIONS: Array<{
   { id: "general", label: "General", icon: SlidersHorizontal },
   { id: "privacy", label: "Privacy & Data", icon: Shield },
   { id: "identity", label: "Identity & Recovery", icon: Key },
+  { id: "updates", label: "Updates", icon: Download },
   { id: "advanced", label: "Advanced", icon: Globe },
   { id: "about", label: "About", icon: Info },
 ];
@@ -293,6 +303,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 }) => {
   const platform = usePlatform();
   const appVersion = useAppVersion();
+  const releaseChannel: "stable" | "beta" = settings.releaseChannel === "beta" ? "beta" : "stable";
+  const [channelStatus, setChannelStatus] = useState("");
   const [section, setSection] = useState<SettingsSection>(initialSection);
   const navRef = useRef<HTMLElement>(null);
   const navIndicator = useSlidingIndicator(navRef, open ? section : "closed");
@@ -344,7 +356,30 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     invoke<boolean>("is_vault_active")
       .then((active) => setIsVaultActive(Boolean(active)))
       .catch(() => setIsVaultActive(false));
-    fetchIdentityStatus().then(setIdentityStatus).catch(() => {});
+    fetchIdentityStatus()
+      .then((status) => {
+        setIdentityStatus(status);
+        if (status.handle && !status.handle.startsWith("lunar-")) {
+          const current = getMachineUsername();
+          if (current !== status.handle) {
+            setMachineUsername(status.handle);
+            setMachineUsernameState(status.handle);
+            void onSaveSettings({
+              ...settings,
+              machineUsername: status.handle,
+            });
+            const deviceId = getDeviceId();
+            const erasureToken = getErasureToken();
+            invoke("rebind_identity_vault", {
+              deviceId,
+              erasureToken,
+              machineUsername: status.handle,
+            }).catch(() => {});
+            onRefreshUserState().catch(() => {});
+          }
+        }
+      })
+      .catch(() => {});
   };
 
   useEffect(() => {
@@ -364,12 +399,13 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
   useEffect(() => {
     if (!open || !initialClaimCode) return;
-    if (initialClaimCode.startsWith("LINKED")) {
+    if (initialClaimCode === "LINKED") {
       refreshIdentity();
     } else {
       setHandoffInput(initialClaimCode);
       setSection("identity");
       setRestoreModalOpen(true);
+      void handleClaimHandoff(initialClaimCode);
     }
     onClaimCodeConsumed?.();
   }, [open, initialClaimCode, onClaimCodeConsumed]);
@@ -448,8 +484,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     }
   };
 
-  const handleClaimHandoff = async () => {
-    const code = handoffInput.trim().toUpperCase();
+  const handleClaimHandoff = async (overrideCode?: string | React.MouseEvent) => {
+    const code = (typeof overrideCode === "string" ? overrideCode : handoffInput).trim().toUpperCase();
     if (!code) return;
     setClaimStatus({ loading: true });
     try {
@@ -462,9 +498,17 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           success: `Handle "${res.handle || "Restored"}" successfully bound to this installation!`,
         });
         if (res.handle) {
+          setMachineUsername(res.handle);
           setMachineUsernameState(res.handle);
-          onSaveSettings({
+          await onSaveSettings({
             ...settings,
+            machineUsername: res.handle,
+          }).catch(() => {});
+          const deviceId = getDeviceId();
+          const erasureToken = getErasureToken();
+          invoke("rebind_identity_vault", {
+            deviceId,
+            erasureToken,
             machineUsername: res.handle,
           }).catch(() => {});
         }
@@ -655,6 +699,66 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     onOpenChange(false);
     action();
   };
+
+  const releaseChannelCard = (
+    <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="section-label">Release channel</div>
+          <p className="mt-1 text-[10px] leading-5 text-[var(--text-tertiary)]">
+            Beta receives the next signed patch before it is promoted to stable. Both channels install the
+            same minisign-verified binaries; nothing is downloaded from an unverified source.
+          </p>
+        </div>
+        <span
+          className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] tabular-nums ${
+            releaseChannel === "beta"
+              ? "border-[var(--border-strong)] bg-[var(--surface-active)] text-[var(--text-primary)]"
+              : "border-[var(--border-subtle)] text-[var(--text-tertiary)]"
+          }`}
+        >
+          {releaseChannel === "beta" ? "BETA" : "STABLE"}
+        </span>
+      </div>
+      <div
+        role="group"
+        aria-label="Release channel"
+        className="mt-3 grid grid-cols-2 gap-1 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-1"
+      >
+        {(["stable", "beta"] as const).map((channel) => {
+          const active = releaseChannel === channel;
+          return (
+            <button
+              key={channel}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                if (active) return;
+                setChannelStatus("");
+                void onSaveSettings({ ...settings, releaseChannel: channel })
+                  .then(() => setChannelStatus(`Now tracking the ${channel} channel.`))
+                  .catch((error: unknown) =>
+                    setChannelStatus(toErrorMessage(error) || "Could not save the channel.")
+                  );
+              }}
+              className={`flex h-8 items-center justify-center rounded-[calc(var(--control-radius)-2px)] border font-mono text-[10px] uppercase tracking-[0.12em] transition-colors ${
+                active
+                  ? "border-[var(--border-strong)] bg-[var(--surface-active)] text-[var(--text-primary)]"
+                  : "border-transparent text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
+              }`}
+            >
+              {channel === "stable" ? "Stable" : "Beta"}
+            </button>
+          );
+        })}
+      </div>
+      {channelStatus && (
+        <p className="mt-2 font-mono text-[9.5px] leading-4 text-[var(--text-tertiary)]" role="status">
+          {channelStatus}
+        </p>
+      )}
+    </div>
+  );
 
   return (
     <Dialog
@@ -1491,6 +1595,40 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
             </div>
           )}
 
+          {section === "updates" && (
+            <div className="space-y-4">
+              <header>
+                <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Updates</h3>
+                <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
+                  Choose a release channel and verify the signed updater feed. The channel only selects which edge
+                  feed is consulted; both feeds carry the same minisign key.
+                </p>
+              </header>
+
+              {releaseChannelCard}
+
+              <div className="space-y-2">
+                <button type="button" className="sidebar-item" onClick={() => runAndClose(onOpenUpdate)}>
+                  <Download className="h-4 w-4" />
+                  <span className="flex-1 text-left">Check for updates</span>
+                </button>
+                <button type="button" className="sidebar-item" onClick={() => runAndClose(onOpenChangelog)}>
+                  <Check className="h-4 w-4" />
+                  <span className="flex-1 text-left">Changelog</span>
+                </button>
+              </div>
+
+              <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-4">
+                <div className="section-label">Verification</div>
+                <ul className="mt-2 space-y-1.5 text-[10px] leading-5 text-[var(--text-tertiary)]">
+                  <li>Manifests are re-signed and verified before any feed is written.</li>
+                  <li>Partial rollouts are deterministic per device and never shared through the CDN.</li>
+                  <li>Halt sets a channel to 0%, returning no manifest at all.</li>
+                </ul>
+              </div>
+            </div>
+          )}
+
           {section === "advanced" && (
             <div className="space-y-6">
               <header>
@@ -1733,9 +1871,74 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 <div className="mt-1 font-mono text-[22px] tracking-tight text-[var(--text-primary)]">
                   v{appVersion}
                 </div>
-                <div className="mt-1 text-[10.5px] text-[var(--text-tertiary)]">
-                  {OS_LABEL[platform.actualOs]} · {platform.arch} · {platform.runtime === "tauri" ? "Tauri" : "Web preview"}
+                <div className="mt-1 flex items-center gap-1.5 text-[10.5px] text-[var(--text-tertiary)]">
+                  <span>
+                    {OS_LABEL[platform.actualOs]} · {platform.arch} · {platform.runtime === "tauri" ? "Tauri" : "Web preview"}
+                  </span>
+                  {releaseChannel === "beta" && (
+                    <span className="rounded border border-[var(--border-strong)] bg-[var(--surface-active)] px-1 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+                      Beta
+                    </span>
+                  )}
                 </div>
+              </div>
+
+              <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="section-label">Release channel</div>
+                    <p className="mt-1 text-[10px] leading-5 text-[var(--text-tertiary)]">
+                      Beta receives the next signed patch before it is promoted to stable. Both channels install
+                      the same minisign-verified binaries; nothing is downloaded from an unverified source.
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] tabular-nums ${
+                      releaseChannel === "beta"
+                        ? "border-[var(--border-strong)] bg-[var(--surface-active)] text-[var(--text-primary)]"
+                        : "border-[var(--border-subtle)] text-[var(--text-tertiary)]"
+                    }`}
+                  >
+                    {releaseChannel === "beta" ? "BETA" : "STABLE"}
+                  </span>
+                </div>
+                <div
+                  role="group"
+                  aria-label="Release channel"
+                  className="mt-3 grid grid-cols-2 gap-1 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-1"
+                >
+                  {(["stable", "beta"] as const).map((channel) => {
+                    const active = releaseChannel === channel;
+                    return (
+                      <button
+                        key={channel}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          if (active) return;
+                          setChannelStatus("");
+                          void onSaveSettings({ ...settings, releaseChannel: channel })
+                            .then(() => setChannelStatus(`Now tracking the ${channel} channel.`))
+                            .catch((error: unknown) =>
+                              setChannelStatus(toErrorMessage(error) || "Could not save the channel.")
+                            );
+                        }}
+                        className={`flex h-8 items-center justify-center rounded-[calc(var(--control-radius)-2px)] border font-mono text-[10px] uppercase tracking-[0.12em] transition-colors ${
+                          active
+                            ? "border-[var(--border-strong)] bg-[var(--surface-active)] text-[var(--text-primary)]"
+                            : "border-transparent text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        {channel === "stable" ? "Stable" : "Beta"}
+                      </button>
+                    );
+                  })}
+                </div>
+                {channelStatus && (
+                  <p className="mt-2 font-mono text-[9.5px] leading-4 text-[var(--text-tertiary)]" role="status">
+                    {channelStatus}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-2">

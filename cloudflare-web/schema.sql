@@ -148,6 +148,9 @@ CREATE TABLE IF NOT EXISTS support_requests (
   arch TEXT NOT NULL DEFAULT 'unknown',
   application_id TEXT NOT NULL DEFAULT '',
   executable_name TEXT NOT NULL DEFAULT '',
+  diagnostics_json TEXT NOT NULL DEFAULT '{}',
+  client_version TEXT NOT NULL DEFAULT '',
+  release_channel TEXT NOT NULL DEFAULT 'stable',
   status TEXT NOT NULL DEFAULT 'open',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -158,6 +161,20 @@ CREATE TABLE IF NOT EXISTS support_notes (
   ticket_id TEXT NOT NULL,
   author TEXT NOT NULL DEFAULT 'admin',
   body TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(ticket_id) REFERENCES support_requests(ticket_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS support_attachments (
+  id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL,
+  r2_key TEXT NOT NULL,
+  file_name TEXT NOT NULL DEFAULT '',
+  mime_type TEXT NOT NULL DEFAULT '',
+  byte_size INTEGER NOT NULL DEFAULT 0,
+  width INTEGER NOT NULL DEFAULT 0,
+  height INTEGER NOT NULL DEFAULT 0,
+  sha256 TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   FOREIGN KEY(ticket_id) REFERENCES support_requests(ticket_id) ON DELETE CASCADE
 );
@@ -249,7 +266,7 @@ CREATE TABLE IF NOT EXISTS identity_links (
   sign_count INTEGER DEFAULT 0,
   created_at TEXT NOT NULL,
   last_used_at TEXT NOT NULL,
-  UNIQUE(provider, subject_hash)
+  UNIQUE(device_hash, provider)
 );
 
 CREATE TABLE IF NOT EXISTS auth_challenges (
@@ -294,7 +311,7 @@ CREATE INDEX IF NOT EXISTS idx_quest_completions_member ON quest_completions(mem
 CREATE INDEX IF NOT EXISTS idx_device_keys_seen ON device_keys(last_seen DESC);
 CREATE INDEX IF NOT EXISTS idx_subnet_last_seen ON subnet_clusters(last_seen DESC);
 CREATE INDEX IF NOT EXISTS idx_telemetry_subnet ON telemetry(subnet_hash);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_members_handle ON members(handle COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_members_handle ON members(handle COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_identity_device ON identity_links(device_hash);
 CREATE INDEX IF NOT EXISTS idx_identity_provider_subject ON identity_links(provider, subject_hash);
 CREATE INDEX IF NOT EXISTS idx_challenges_kind_expires ON auth_challenges(kind, expires_at);

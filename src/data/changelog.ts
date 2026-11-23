@@ -2134,16 +2134,16 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
   },
   {
     version: "1.1.0",
-    title: "25,000+ Game Library Integration (markterence/discord-quest-completer)",
+    title: "25,000+ Game Library Integration",
     date: "November 15, 2026",
     releaseType: "minor",
     summary:
-      "Integrated the complete 25,296-title detectable games directory powered by the markterence/discord-quest-completer mirror and Discord API.",
+      "Integrated the complete 25,296-title detectable games directory using the official Discord detectable-applications API plus a bundled offline snapshot.",
     highlights: [
       {
         type: "feat",
         description:
-          "Integrated the markterence/discord-quest-completer GitHub mirror (detectable.json).",
+          "Bundled the detectable games directory (detectable.json) and the official Discord API fallback.",
       },
       {
         type: "feat",

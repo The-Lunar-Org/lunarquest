@@ -171,29 +171,6 @@ export default function Overview({ onNavigate }: { onNavigate: (section: "member
               checked={Boolean(cfg?.strictAutoShadowban)}
               onChange={(value) => config.mutate({ strictAutoShadowban: value })}
             />
-            <SwitchRow
-              label="Sponsored mini-ad slot (15-min quest window)"
-              description="Render low-resource muted sponsorship container inside desktop app."
-              checked={Boolean(cfg?.adsEnabled)}
-              onChange={(value) => config.mutate({ adsEnabled: value })}
-            />
-            <div className="flex items-center justify-between gap-4 px-5 py-3.5">
-              <div>
-                <div className="text-[13px] font-medium">Ad activation runner threshold</div>
-                <div className="mt-0.5 text-[11.5px] text-mute">Minimum active runners required before sponsorship containers activate.</div>
-              </div>
-              <input
-                type="number"
-                min={0}
-                defaultValue={cfg?.adActivationUserThreshold ?? 10000}
-                key={cfg?.adActivationUserThreshold}
-                onBlur={(event) => {
-                  const next = Number(event.target.value) || 0;
-                  if (next !== cfg?.adActivationUserThreshold) config.mutate({ adActivationUserThreshold: next });
-                }}
-                className="w-28 rounded-lg border border-line-2 bg-void/60 px-2.5 py-1.5 text-right font-mono text-[12.5px] outline-none focus:border-ion/50"
-              />
-            </div>
           </div>
           <div className="flex items-center justify-between border-t border-line px-5 py-3">
             <Button

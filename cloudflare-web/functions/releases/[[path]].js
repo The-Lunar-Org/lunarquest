@@ -3,6 +3,8 @@
  * A real installer is multi-megabyte and never begins with `<`; the SPA fallback is a small
  * HTML document. The manifest is a legitimate small text file and is allowed through.
  */
+import { withInstallerHeaders } from "../lib/release-media.js";
+
 const INSTALLER = /\.(dmg|exe|msi|deb|rpm|appimage|zip)$/i;
 const MIN_INSTALLER_BYTES = 100_000;
 
@@ -127,5 +129,5 @@ export async function onRequest(context) {
     // If the body cannot be inspected, let the static response through.
   }
 
-  return response;
+  return withInstallerHeaders(response, url.pathname);
 }

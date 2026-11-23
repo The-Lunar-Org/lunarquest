@@ -247,7 +247,15 @@ export async function verifyEd25519(publicKeyHex, message, signatureHex) {
   }
 }
 
-/** Read the live release policy table, falling back to conservative defaults. */
+/**
+ * Read the live release policy table, falling back to conservative defaults.
+ *
+ * Dual-channel model: `stable` and `beta` are rollout channels over one signed binary
+ * stream. A beta build is a *higher* plain-SemVer patch that the beta feed advertises
+ * first; promotion moves that same, already-signature-verified manifest into the
+ * stable feed. Beta is never encoded as `x.y.z-beta.N` because the Tauri updater and
+ * `check-version.mjs` both require strict `x.y.z`.
+ */
 export async function readReleaseConfig(db) {
   const defaults = {
     requireSignatures: false,
@@ -259,11 +267,21 @@ export async function readReleaseConfig(db) {
     passkeyAuthEnabled: true,
     steamAuthEnabled: true,
     googleAuthEnabled: true,
+    betaVersion: "",
+    betaPublishedAt: "",
+    betaRolloutPct: 0,
+    betaGateSha: "",
+    stableVersion: "",
+    stableRolloutPct: 100,
   };
   if (!db) return defaults;
   try {
     const rows = await db.prepare("SELECT key, value FROM release_config").all();
     const map = Object.fromEntries((rows.results || []).map((row) => [row.key, row.value]));
+    const pct = (value, fallback) => {
+      const parsed = Number(value);
+      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 100 ? parsed : fallback;
+    };
     return {
       requireSignatures: map.require_signatures === "1",
       signatureRequiredVersion: map.signature_required_version || defaults.signatureRequiredVersion,
@@ -274,9 +292,53 @@ export async function readReleaseConfig(db) {
       passkeyAuthEnabled: map.passkey_auth_enabled !== "0",
       steamAuthEnabled: map.steam_auth_enabled !== "0",
       googleAuthEnabled: map.google_auth_enabled !== "0",
+      betaVersion: /^\d+\.\d+\.\d+$/.test(map.beta_version || "") ? map.beta_version : "",
+      betaPublishedAt: map.beta_published_at || "",
+      betaRolloutPct: pct(map.beta_rollout_pct, defaults.betaRolloutPct),
+      betaGateSha: /^[0-9a-f]{64}$/i.test(map.beta_gate_sha || "") ? map.beta_gate_sha.toLowerCase() : "",
+      stableVersion: /^\d+\.\d+\.\d+$/.test(map.stable_version || "") ? map.stable_version : "",
+      stableRolloutPct: pct(map.stable_rollout_pct, defaults.stableRolloutPct),
     };
   } catch {
     return defaults;
+  }
+}
+
+/**
+ * Deterministic per-device rollout bucket in `[0, 100)`.
+ *
+ * The device key is already a client-side SHA-256 prefix (never a raw id). Peppering it
+ * server-side keeps the bucket unguessable and keeps a single device stable across
+ * deploys. A missing key yields `100` so an unidentified caller only ever receives a
+ * 100% rollout — never a partial one.
+ */
+export async function rolloutBucket(deviceKey, pepper) {
+  const key = String(deviceKey || "").trim().toLowerCase();
+  if (!/^[0-9a-f]{8,64}$/.test(key)) return 100;
+  const digest = await sha256Hex(`rollout:${key}:${pepper || ""}`);
+  return parseInt(digest.slice(0, 8), 16) % 100;
+}
+
+/**
+ * Aggregate updater check counter. One upsert per call, no identifiers: the row only says
+ * "this channel produced this outcome today". Failures are swallowed so telemetry can never
+ * break update delivery.
+ */
+export async function recordUpdateCheck(db, channel, outcome) {
+  if (!db) return;
+  const safeChannel = channel === "beta" ? "beta" : "stable";
+  const safeOutcome = ["served", "current", "held", "halted"].includes(outcome) ? outcome : "current";
+  const day = new Date().toISOString().slice(0, 10);
+  try {
+    await db
+      .prepare(
+        `INSERT INTO update_check_stats (day, channel, outcome, count) VALUES (?, ?, ?, 1)
+         ON CONFLICT(day, channel, outcome) DO UPDATE SET count = count + 1`
+      )
+      .bind(day, safeChannel, safeOutcome)
+      .run();
+  } catch {
+    /* metrics are best-effort */
   }
 }
 

@@ -859,6 +859,14 @@ pub fn spawn_game_emulation(
 /// kept alive for the lifetime of the app, so if LunarQuest exits or crashes the OS closes the
 /// handle and terminates the runner — no orphaned emulated-game processes.
 #[cfg(windows)]
+/// Owned runner job objects, keyed by the PID we spawned. `terminate_pid` uses these handles to
+/// tear down the whole process tree with `TerminateJobObject`: no external process-kill utility, no PID
+/// reuse race, and no PATH lookup.
+#[cfg(windows)]
+static JOB_HANDLES: once_cell::sync::Lazy<Mutex<Vec<(u32, isize)>>> =
+    once_cell::sync::Lazy::new(|| Mutex::new(Vec::new()));
+
+#[cfg(windows)]
 fn attach_kill_on_close_job(child: &mut std::process::Child) -> Result<(), String> {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::System::JobObjects::{
@@ -867,11 +875,8 @@ fn attach_kill_on_close_job(child: &mut std::process::Child) -> Result<(), Strin
         JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     };
 
-    static JOB_HANDLES: once_cell::sync::Lazy<Mutex<Vec<isize>>> =
-        once_cell::sync::Lazy::new(|| Mutex::new(Vec::new()));
-
     // If any step fails, the child must not survive unmanaged: kill and reap it, close the job
-    // handle, and report the failure. A silently leaked child is an orphaned fake game process.
+    // handle, and report the failure. A silently leaked child is an orphaned runner process.
     fn abort_spawn(child: &mut std::process::Child, job: isize, message: &str) -> Result<(), String> {
         unsafe {
             windows_sys::Win32::Foundation::CloseHandle(job);
@@ -907,7 +912,7 @@ fn attach_kill_on_close_job(child: &mut std::process::Child) -> Result<(), Strin
         JOB_HANDLES
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .push(job);
+            .push((child.id(), job));
     }
     Ok(())
 }
@@ -948,16 +953,29 @@ fn terminate_pid(pid: u32) {
 
     #[cfg(windows)]
     {
-        // Never resolve `taskkill` through PATH: use the absolute System32 binary so a shim in a
-        // user-writable directory cannot be executed instead. The PID is numeric, so no argument
-        // injection is possible.
-        let system_root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".to_string());
-        let taskkill = std::path::Path::new(&system_root)
-            .join("System32")
-            .join("taskkill.exe");
-        let _ = std::process::Command::new(taskkill)
-            .args(["/F", "/PID", &pid.to_string()])
-            .output();
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::JobObjects::TerminateJobObject;
+
+        // The runner was launched into a KILL_ON_JOB_CLOSE job that this process owns. Terminating
+        // the job takes down the whole tree without spawning a system utility and without reopening a
+        // process by PID (which is vulnerable to PID reuse). If the PID is unknown — a stale
+        // record from a previous instance — the OS already closed the job handle on exit, which
+        // killed the child at that time.
+        let owned_job = {
+            let mut handles = JOB_HANDLES
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            handles
+                .iter()
+                .position(|(owned_pid, _)| *owned_pid == pid)
+                .map(|index| handles.swap_remove(index).1)
+        };
+        if let Some(job) = owned_job {
+            unsafe {
+                let _ = TerminateJobObject(job, 1);
+                let _ = CloseHandle(job);
+            }
+        }
     }
 }
 
@@ -1110,7 +1128,7 @@ pub fn stop_game_emulation(exec_name: &str) -> Result<(), String> {
     let (_, clean_filename) = parse_executable_path(exec_name);
 
     // 1. Collect matching sessions first — never run terminate_pid (SIGTERM+grace
-    // period+SIGKILL on Unix, taskkill on Windows) while holding the sessions lock,
+    // period+SIGKILL on Unix, TerminateJobObject on Windows) while holding the sessions lock,
     // or every other session command stalls behind the kill window.
     let (matching_sandboxes, matching_pids): (Vec<PathBuf>, Vec<u32>) = {
         let lock = active_games_lock();

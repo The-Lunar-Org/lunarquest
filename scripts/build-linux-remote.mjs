@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { writeReleaseSums } from "./release-sums.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const HOST = process.env.LQ_BUILD_HOST || "thera@100.100.177.34";
+const HOST = process.env.LQ_BUILD_HOST || "thera@100.70.0.24";
 const WSL_DISTRO = process.env.LQ_WSL_DISTRO || "";
 const WIN_HOME = process.env.LQ_WIN_HOME || "C:/Users/thera";
 const WIN_HOME_WSL = process.env.LQ_WIN_HOME_WSL || `/mnt/c/Users/thera`;

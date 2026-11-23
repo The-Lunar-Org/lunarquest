@@ -1434,7 +1434,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
         {/* LEFT: 4-card consumer composer */}
         <div className="space-y-4 xl:col-span-7">
-          {/* CARD 1 — Game & platform spoofer */}
+          {/* CARD 1 — Game & platform presets */}
           <section className="step-card p-4">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
               <div className="flex items-center gap-2.5">
@@ -1444,7 +1444,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                 </span>
               </div>
               <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
-                Spoofer
+                Presets
               </span>
             </div>
 
@@ -2383,8 +2383,8 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                   )}
 
                   <p className="text-[9px] leading-4 text-[var(--text-tertiary)]">
-                    Buttons are disabled automatically on PS5, Xbox, and PS4 presets so console spoofs stay
-                    100% authentic — turn them on here only if you want them.
+                    Buttons are disabled automatically on PS5, Xbox, and PS4 presets so console cards stay
+                    consistent — turn them on here only if you want them.
                   </p>
                 </div>
               )}

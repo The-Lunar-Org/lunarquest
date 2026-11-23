@@ -14,6 +14,8 @@ fn hash_file(path: &Path) -> Option<String> {
 
 fn main() {
     println!("cargo:rerun-if-changed=resources");
+    // The asInvoker manifest embeds PE trust/privilege metadata into the Windows binary.
+    println!("cargo:rerun-if-changed=windows-manifest.xml");
 
     let manifest_dir =
         PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR is set"));

@@ -144,8 +144,16 @@
             <a class="text-link" href="/releases/SHA256SUMS.txt">Open SHA256SUMS.txt <span aria-hidden="true">↗</span></a>
           </div>
           <div class="checksum-box">
-            <div class="checksum-label">macOS installer</div>
-            <code>Download SHA256SUMS.txt and compare every file before opening it.</code>
+            <div class="checksum-label">Local SHA-256 verifier</div>
+            <p class="verify-copy">Select a downloaded installer. The hash is computed in this tab with Web Crypto; the file never leaves your device.</p>
+            <label class="verify-picker" for="verify-file">
+              <span>Select installer</span>
+              <input id="verify-file" type="file" accept=".dmg,.exe,.msi,.deb,.rpm,.AppImage,.tar.gz" />
+            </label>
+            <div class="verify-result" id="verify-result" data-state="idle" role="status" aria-live="polite">
+              <span class="verify-state">Idle</span>
+              <code id="verify-hash">No file selected</code>
+            </div>
             <div class="verify-command"><span>$</span> shasum -a 256 -c SHA256SUMS.txt</div>
           </div>
         </div>

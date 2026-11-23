@@ -85,7 +85,7 @@ export async function onRequest(context) {
         "Access-Control-Allow-Origin": allowed,
         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
         "Access-Control-Allow-Headers":
-          "Content-Type, X-CSRF-Token, X-Admin-CSRF, X-LQ-Pubkey, X-LQ-Timestamp, X-LQ-Nonce, X-LQ-Signature, X-LQ-Session, X-LQ-Handoff",
+          "Content-Type, X-CSRF-Token, X-Admin-CSRF, X-LQ-Pubkey, X-LQ-Timestamp, X-LQ-Nonce, X-LQ-Signature, X-LQ-Session, X-LQ-Handoff, X-LQ-Channel, X-LQ-Device",
         "Access-Control-Expose-Headers": "X-LQ-Handoff, X-Admin-CSRF, X-CSRF-Token",
         "Access-Control-Max-Age": "86400",
         Vary: "Origin",
@@ -230,7 +230,9 @@ export async function onRequest(context) {
   /* ---------------- public surface ---------------- */
 
   try {
-    const shield = await shieldBody(request, 16384);
+    // Support reports may carry up to three base64 screenshots (hard-capped server-side at
+    // 4.5 MB decoded). Every other public endpoint stays on the 16 KB shield.
+    const shield = await shieldBody(request, path === "reports" ? 7_000_000 : 16384);
     if (shield.error) {
       return jsonResponse({ success: false, error: shield.error }, shield.status, origin);
     }

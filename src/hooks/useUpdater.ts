@@ -27,8 +27,18 @@ export type UpdatePhase =
   | { phase: "install-mismatch"; version: string; currentVersion: string }
   | { phase: "error"; message: string; retryable: boolean };
 
+export type ReleaseChannel = "stable" | "beta";
+
+export interface UseUpdaterOptions {
+  /** Update feed selected in Settings → About. Defaults to stable. */
+  channel?: ReleaseChannel;
+  /** Local device id. Only a SHA-256 prefix ever leaves the machine, for rollout bucketing. */
+  deviceId?: string | null;
+}
+
 export interface UseUpdaterReturn {
   state: UpdatePhase;
+  channel: ReleaseChannel;
   checkForUpdates: () => Promise<void>;
   downloadAndInstall: () => Promise<void>;
   relaunchApp: () => Promise<void>;
@@ -65,6 +75,28 @@ export function isSemverGreater(a: string, b: string): boolean {
     if (left[i] !== right[i]) return left[i] > right[i];
   }
   return false;
+}
+
+/**
+ * Non-reversible rollout key for the edge. The raw device id never leaves the machine:
+ * we send a truncated SHA-256 of a namespaced value, which is only useful for stable
+ * bucketing, never for identification.
+ */
+async function rolloutDeviceKey(deviceId: string | null | undefined): Promise<string> {
+  const raw = String(deviceId || "").trim();
+  if (!raw) return "";
+  try {
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(`lunarquest-rollout:${raw}`)
+    );
+    return [...new Uint8Array(digest)]
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("")
+      .slice(0, 32);
+  } catch {
+    return "";
+  }
 }
 
 /** True when a >= b numerically. Unparseable versions fall back to string equality. */
@@ -158,11 +190,14 @@ function formatError(err: unknown): string {
 
 // Hook
 
-export function useUpdater(): UseUpdaterReturn {
+export function useUpdater(options: UseUpdaterOptions = {}): UseUpdaterReturn {
   const [state, setState] = useState<UpdatePhase>({ phase: "idle" });
+  const channel: ReleaseChannel = options.channel === "beta" ? "beta" : "stable";
+  const deviceId = options.deviceId ?? null;
 
   const pendingUpdate = useRef<Update | null>(null);
   const downloadingRef = useRef(false);
+  const headersRef = useRef<Record<string, string>>({ "X-LQ-Channel": channel });
   const isDev = !isPackaged();
 
   // checkForUpdates
@@ -180,7 +215,14 @@ export function useUpdater(): UseUpdaterReturn {
     setState({ phase: "checking" });
 
     try {
-      const update = await tauriCheck();
+      // The edge selects the feed from this header and buckets a partial rollout from the
+      // hashed device key. Both are stable for the lifetime of the hook.
+      const headers: Record<string, string> = { "X-LQ-Channel": channel };
+      const deviceKey = await rolloutDeviceKey(deviceId);
+      if (deviceKey) headers["X-LQ-Device"] = deviceKey;
+      headersRef.current = headers;
+
+      const update = await tauriCheck({ headers });
       const currentVersion = update?.currentVersion || CURRENT_VERSION;
 
       if (!update?.available) {
@@ -229,7 +271,7 @@ export function useUpdater(): UseUpdaterReturn {
         retryable: true,
       });
     }
-  }, []);
+  }, [channel, deviceId]);
 
   // downloadAndInstall
   const downloadAndInstall = useCallback(async (): Promise<void> => {
@@ -315,7 +357,7 @@ export function useUpdater(): UseUpdaterReturn {
             break;
           }
         }
-      });
+      }, { headers: headersRef.current });
 
       if (!attemptRecorded) {
         writeUpdateAttempt(downloadedVersion);
@@ -368,6 +410,12 @@ export function useUpdater(): UseUpdaterReturn {
     setState(phase);
   }, []);
 
+  // A channel switch invalidates any manifest from the other feed.
+  useEffect(() => {
+    pendingUpdate.current = null;
+    setState({ phase: "idle" });
+  }, [channel]);
+
   // Startup auto-check (5s delay) + periodic 4-hour check
   useEffect(() => {
     if (!isPackaged()) return;
@@ -388,6 +436,7 @@ export function useUpdater(): UseUpdaterReturn {
 
   return {
     state,
+    channel,
     checkForUpdates,
     downloadAndInstall,
     relaunchApp,

@@ -170,6 +170,8 @@ export interface AppSettings {
   onboardingAccepted?: boolean;
   /** Static legal-policy version, independent of the application version. */
   onboardingPolicyVersion?: string | null;
+  /** Update feed: stable (default) or public beta. Both consume the same signed binaries. */
+  releaseChannel?: "stable" | "beta";
 }
 
 export interface CustomGameRecord {

@@ -43,6 +43,7 @@ const passkeyAuth = await import(new URL("../functions/api/auth/passkey.js", imp
 const steamAuth = await import(new URL("../functions/api/auth/steam.js", import.meta.url).href);
 const googleAuth = await import(new URL("../functions/api/auth/google.js", import.meta.url).href);
 const handoffAuth = await import(new URL("../functions/api/auth/handoff.js", import.meta.url).href);
+const supportMedia = await import(new URL("../functions/lib/support-media.js", import.meta.url).href);
 
 const PEPPER = "test-pepper";
 const ENV = { HASH_PEPPER: PEPPER };
@@ -2390,3 +2391,485 @@ test("recovery portal enforces zero emojis, strict Swiss monochrome styling, and
 
 
 
+
+/* ------------------------------------------------------------------ */
+/* Release channels + zero-trust support media                         */
+/* ------------------------------------------------------------------ */
+
+test("updater channel routing defaults to stable and requires an exact beta token", () => {
+  const stableUrl = new URL("https://lunarquest.pages.dev/api/update");
+  const unknown = new Request("https://lunarquest.pages.dev/api/update", {
+    headers: { "x-lq-channel": "beta-evil" },
+  });
+  assert.equal(updater.resolveChannel(stableUrl, unknown), "stable");
+  assert.equal(updater.channelFeedUrl("https://lunarquest.pages.dev", "stable"), "https://lunarquest.pages.dev/releases/latest.json");
+
+  const beta = new Request("https://lunarquest.pages.dev/api/update", { headers: { "x-lq-channel": "beta" } });
+  assert.equal(updater.resolveChannel(stableUrl, beta), "beta");
+  assert.equal(updater.channelFeedUrl("https://lunarquest.pages.dev", "beta"), "https://lunarquest.pages.dev/releases/beta/latest.json");
+
+  // A query parameter is accepted, but an unknown value still collapses to stable.
+  const queryBeta = new URL("https://lunarquest.pages.dev/api/update?channel=beta");
+  assert.equal(updater.resolveChannel(queryBeta, new Request(queryBeta)), "beta");
+  const queryJunk = new URL("https://lunarquest.pages.dev/api/update?channel=canary");
+  assert.equal(updater.resolveChannel(queryJunk, new Request(queryJunk)), "stable");
+});
+
+test("rollout buckets are deterministic, ranged, and fail closed without a device key", async () => {
+  const key = "0123456789abcdef0123456789abcdef";
+  const first = await core.rolloutBucket(key, PEPPER);
+  assert.equal(first, await core.rolloutBucket(key, PEPPER));
+  assert.ok(first >= 0 && first < 100);
+
+  // Different devices must not all land in the same bucket.
+  const buckets = new Set();
+  for (let i = 0; i < 40; i += 1) {
+    buckets.add(await core.rolloutBucket(`${i.toString(16).padStart(8, "0")}${key.slice(8)}`, PEPPER));
+  }
+  assert.ok(buckets.size > 5, "rollout bucketing must spread devices");
+
+  // No key (or a malformed one) is never admitted to a partial rollout.
+  assert.equal(await core.rolloutBucket("", PEPPER), 100);
+  assert.equal(await core.rolloutBucket("not-a-hash", PEPPER), 100);
+});
+
+test("promotion fails closed unless the beta gate report is pinned by SHA-256", () => {
+  const source = fs.readFileSync(path.resolve("cloudflare-web/functions/lib/admin-api.js"), "utf8");
+  assert.ok(source.includes('path === "admin/release/promote"'));
+  assert.ok(source.includes("Beta release has no passing gate report."));
+  assert.ok(source.includes("release.betaGateSha"));
+  assert.ok(source.includes("confirm !== version"));
+  assert.ok(source.includes('path === "admin/release/halt"'));
+  assert.ok(source.includes('setReleaseConfig(`${channel}_rollout_pct`, "0")'));
+});
+
+test("support media sniffs magic bytes and rejects anything that is not PNG/JPEG/WebP", () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
+  const gif = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0, 0, 0, 0, 0, 0]);
+  const svg = new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'></svg>");
+
+  assert.equal(supportMedia.sniffImageType(png), "image/png");
+  assert.equal(supportMedia.sniffImageType(jpeg), "image/jpeg");
+  assert.equal(supportMedia.sniffImageType(webp), "image/webp");
+  assert.equal(supportMedia.sniffImageType(gif), null);
+  assert.equal(supportMedia.sniffImageType(svg), null);
+  assert.equal(supportMedia.sniffImageType(new Uint8Array(0)), null);
+});
+
+test("support media enforces byte ceilings and strict base64", () => {
+  assert.equal(supportMedia.MAX_ATTACHMENT_BYTES, 1_500_000);
+  assert.equal(supportMedia.MAX_ATTACHMENTS_PER_TICKET, 3);
+  assert.equal(supportMedia.MAX_TOTAL_ATTACHMENT_BYTES, 4_500_000);
+  assert.equal(supportMedia.ATTACHMENT_UPLOAD_LIMIT_PER_HOUR, 5);
+
+  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const encoded = pngBytes.toString("base64");
+  const decoded = supportMedia.decodeBase64Strict(encoded, 1024);
+  assert.ok(!decoded.error);
+  assert.equal(decoded.length, pngBytes.length);
+  assert.deepEqual([...decoded.bytes], [...pngBytes]);
+
+  assert.equal(supportMedia.decodeBase64Strict("not base64!", 1024).error, "invalid base64");
+  assert.equal(supportMedia.decodeBase64Strict("", 1024).error, "missing data");
+  assert.equal(supportMedia.decodeBase64Strict("A".repeat(16), 3).error, "attachment too large");
+});
+
+test("diagnostics are rebuilt from a whitelist and scrubbed of paths, IPs, and emails", () => {
+  const sanitized = JSON.parse(
+    supportMedia.sanitizeDiagnostics({
+      os: "macos",
+      arch: "aarch64",
+      version: "2.0.1",
+      channel: "beta",
+      // Unknown keys must never reach D1, no matter how they are named.
+      deviceId: "device-0123456789abcdef",
+      token: "hunter2",
+      nested: { secret: "/Users/raj/private" },
+      errors: [
+        "panic at /Users/raj/Documents/Project/app.rs:42",
+        "connection from 203.0.113.9 failed",
+        "contact someone@example.com password=hunter2",
+      ],
+    })
+  );
+
+  assert.equal(sanitized.os, "macos");
+  assert.equal(sanitized.arch, "aarch64");
+  assert.equal(sanitized.channel, "beta");
+  assert.equal(sanitized.deviceId, undefined);
+  assert.equal(sanitized.token, undefined);
+  assert.equal(sanitized.nested, undefined);
+  assert.equal(sanitized.errors.length, 3);
+  const serialized = JSON.stringify(sanitized);
+  assert.ok(!serialized.includes("/Users/raj"));
+  assert.ok(!serialized.includes("203.0.113.9"));
+  assert.ok(!serialized.includes("someone@example.com"));
+  assert.ok(!serialized.includes("hunter2"));
+  assert.ok(serialized.includes("<ip>"));
+  assert.ok(serialized.includes("<email>"));
+});
+
+test("attachment names cannot traverse paths or smuggle control characters", () => {
+  assert.equal(supportMedia.sanitizeAttachmentName("../../etc/passwd", "image/png"), "passwd.png");
+  assert.equal(supportMedia.sanitizeAttachmentName("C:\\Users\\raj\\shot.webp", "image/webp"), "shot.webp");
+  assert.equal(supportMedia.sanitizeAttachmentName("", "image/webp"), "screenshot.webp");
+  assert.ok(!supportMedia.sanitizeAttachmentName("a\u202eb.webp", "image/webp").includes("\u202e"));
+  assert.ok(supportMedia.isSafeAttachmentId("att_123e4567-e89b-12d3-a456-426614174000"));
+  assert.ok(!supportMedia.isSafeAttachmentId("../../admin"));
+});
+
+test("Google multi-OS linking enforces strict 3-device limit and replaces temporary username with established handle", async () => {
+  const origin = "https://lunarquest.pages.dev";
+  const clientId = "lunarquest-google-client-id";
+  const rsaKeys = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const jwk = rsaKeys.publicKey.export({ format: "jwk" });
+  jwk.kid = "test-google-kid-multi";
+  jwk.alg = "RS256";
+  const jwks = { keys: [jwk] };
+
+  const identityLinks = new Map();
+  const members = new Map();
+  const challenges = new Map();
+  const deviceKeys = new Map();
+
+  const db = fakeDb((sql, binds, mode) => {
+    if (sql.includes("FROM release_config")) return [{ key: "google_auth_enabled", value: "1" }];
+    if (sql.includes("FROM rate_limits")) return { count: 1 };
+    if (sql.includes("INSERT INTO rate_limits")) return { count: 1 };
+
+    if (sql.includes("INSERT INTO auth_challenges")) {
+      const expiresAt = binds[3] ?? binds[4] ?? Math.floor(Date.now() / 1000) + 300;
+      challenges.set(binds[0], {
+        id: binds[0],
+        device_hash: binds[1],
+        payload_json: typeof binds[2] === "string" ? binds[2] : (binds[3] || "{}"),
+        expires_at: expiresAt,
+        consumed: 0,
+      });
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("SELECT * FROM auth_challenges WHERE id = ?")) {
+      const row = challenges.get(binds[0]);
+      if (row && row.consumed === 0 && row.expires_at >= (binds[1] || 0)) {
+        return row;
+      }
+      return null;
+    }
+    if (sql.includes("UPDATE auth_challenges SET consumed = 1 WHERE id = ?")) {
+      const row = challenges.get(binds[0]);
+      if (row) row.consumed = 1;
+      return { meta: { changes: 1 } };
+    }
+
+    if (sql.includes("SELECT * FROM identity_links WHERE provider = 'google' AND subject_hash = ?") ||
+        sql.includes("SELECT device_hash FROM identity_links WHERE provider = 'google' AND subject_hash = ?")) {
+      const results = [];
+      for (const row of identityLinks.values()) {
+        if (row.provider === "google" && row.subject_hash === binds[0]) {
+          results.push(row);
+        }
+      }
+      if (mode === "first") return results[0] || null;
+      return results;
+    }
+
+    if (sql.includes("SELECT provider, subject_hash FROM identity_links") ||
+        sql.includes("SELECT provider FROM identity_links")) {
+      const results = [];
+      for (const l of identityLinks.values()) {
+        if (l.device_hash === binds[0] || (binds[1] && l.device_hash === binds[1])) {
+          results.push(l);
+        }
+      }
+      if (mode === "first") return results[0] || null;
+      return results;
+    }
+
+    if (sql.includes("SELECT device_hash FROM identity_links WHERE provider = ? AND subject_hash = ? AND device_hash <> ?")) {
+      const results = [];
+      for (const l of identityLinks.values()) {
+        if (l.provider === binds[0] && l.subject_hash === binds[1] && l.device_hash !== binds[2]) {
+          results.push(l);
+        }
+      }
+      return results;
+    }
+
+    if (sql.includes("FROM identity_links l1") && sql.includes("JOIN identity_links l2")) {
+      const dev1 = binds[0];
+      const dev2 = binds[1];
+      for (const r1 of identityLinks.values()) {
+        if (r1.device_hash === dev1) {
+          for (const r2 of identityLinks.values()) {
+            if (r2.device_hash === dev2 && r1.provider === r2.provider && r1.subject_hash === r2.subject_hash) {
+              return { 1: 1 };
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    if (sql.includes("INSERT INTO identity_links")) {
+      const key = `${binds[1]}_google`;
+      identityLinks.set(key, {
+        id: binds[0],
+        device_hash: binds[1],
+        provider: "google",
+        subject_hash: binds[2],
+      });
+      return { meta: { changes: 1 } };
+    }
+
+    if (sql.includes("DELETE FROM identity_links WHERE")) {
+      for (const [key, l] of identityLinks.entries()) {
+        if (l.device_hash === binds[0] && l.provider === binds[3]) {
+          identityLinks.delete(key);
+        }
+      }
+      return { meta: { changes: 1 } };
+    }
+
+    if (sql.includes("FROM members WHERE handle = ? COLLATE NOCASE")) {
+      const targetHandle = binds[0];
+      for (const m of members.values()) {
+        if (m.handle && m.handle.toLowerCase() === targetHandle.toLowerCase()) {
+          return { id: m.id, device_hash: m.device_hash };
+        }
+      }
+      return null;
+    }
+
+    if (sql.includes("SELECT handle, display_name FROM members WHERE device_hash = ?") ||
+        sql.includes("SELECT id, handle, display_name FROM members WHERE device_hash = ?") ||
+        sql.includes("SELECT id, handle FROM members WHERE device_hash = ?") ||
+        sql.includes("SELECT * FROM members WHERE device_hash = ?")) {
+      return members.get(binds[0]) || null;
+    }
+
+    if (sql.includes("UPDATE members SET handle = ?, display_name = ?")) {
+      const dev = binds[3];
+      const m = members.get(dev);
+      if (m) {
+        m.handle = binds[0];
+        m.display_name = binds[1];
+      }
+      return { meta: { changes: 1 } };
+    }
+
+    if (sql.includes("INSERT INTO members")) {
+      const dev = binds[1];
+      members.set(dev, {
+        id: binds[0],
+        device_hash: dev,
+        handle: binds[3],
+        display_name: binds[4],
+      });
+      return { meta: { changes: 1 } };
+    }
+
+    if (sql.includes("INSERT INTO device_keys")) {
+      deviceKeys.set(binds[0], { device_hash: binds[0], public_key: binds[1] });
+      return { meta: { changes: 1 } };
+    }
+
+    if (sql.includes("FROM bans")) return null;
+
+    return null;
+  });
+
+  const RAW_SUB = "google-sub-shared-multi-os-9988";
+  const now = Math.floor(Date.now() / 1000);
+
+  function makeTestIdToken(nonce) {
+    const header = { alg: "RS256", kid: "test-google-kid-multi", typ: "JWT" };
+    const h64 = core.bytesToBase64Url(new TextEncoder().encode(JSON.stringify(header)));
+    const payload = { iss: "https://accounts.google.com", aud: clientId, sub: RAW_SUB, nonce, exp: now + 300 };
+    const p64 = core.bytesToBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+    const sig = sign("sha256", Buffer.from(`${h64}.${p64}`), rsaKeys.privateKey);
+    const s64 = core.bytesToBase64Url(new Uint8Array(sig));
+    return `${h64}.${p64}.${s64}`;
+  }
+
+  // Set up 64-character hex device hashes
+  const DEV_1 = "11".repeat(32);
+  const DEV_2 = "22".repeat(32);
+  const DEV_3 = "33".repeat(32);
+  const DEV_4 = "44".repeat(32);
+
+  // Device 1 (Mac) has established handle "1tslunar"
+  members.set(DEV_1, { id: "usr_mac_1", device_hash: DEV_1, handle: "1tslunar", display_name: "1tslunar" });
+  members.set(DEV_2, { id: "usr_win_2", device_hash: DEV_2, handle: "lunar-3f8a", display_name: "lunar-3f8a" });
+  members.set(DEV_3, { id: "usr_linux_3", device_hash: DEV_3, handle: "lunar-7c2d", display_name: "lunar-7c2d" });
+  members.set(DEV_4, { id: "usr_fourth_4", device_hash: DEV_4, handle: "lunar-9999", display_name: "lunar-9999" });
+
+  const originalFetch = globalThis.fetch;
+  try {
+    // 1. Device 1 links Google account
+    const state1 = "state_dev_1";
+    challenges.set(state1, {
+      id: state1,
+      kind: "google_state",
+      device_hash: DEV_1,
+      payload_json: JSON.stringify({ mode: "link", deviceHash: DEV_1, nonce: "nonce_1", codeVerifier: "cv_1" }),
+      expires_at: now + 300,
+      consumed: 0,
+    });
+    globalThis.fetch = async (reqUrl) => {
+      if (reqUrl.includes("/token")) {
+        return new Response(JSON.stringify({ id_token: makeTestIdToken("nonce_1") }), {
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("ok");
+    };
+
+    const res1 = await googleAuth.handleGoogleAuth({
+      path: "auth/google/callback",
+      request: new Request(`https://lunarquest.pages.dev/api/auth/google/callback?state=${state1}&code=code_1`),
+      url: new URL(`https://lunarquest.pages.dev/api/auth/google/callback?state=${state1}&code=code_1`),
+      db,
+      env: { ...ENV, GOOGLE_CLIENT_ID: clientId },
+      origin,
+      ipHash: "ip-1",
+      jwksOverride: jwks,
+    });
+    assert.equal(res1.status, 302);
+    const loc1 = res1.headers.get("Location");
+    assert.ok(loc1.includes("linked=google"));
+    assert.ok(loc1.includes("handoff="));
+    assert.ok(loc1.includes("handle=1tslunar"));
+
+    // 2. Device 2 (Windows) links same Google account
+    const state2 = "state_dev_2";
+    challenges.set(state2, {
+      id: state2,
+      kind: "google_state",
+      device_hash: DEV_2,
+      payload_json: JSON.stringify({ mode: "link", deviceHash: DEV_2, nonce: "nonce_2", codeVerifier: "cv_2" }),
+      expires_at: now + 300,
+      consumed: 0,
+    });
+    globalThis.fetch = async (reqUrl) => {
+      if (reqUrl.includes("/token")) {
+        return new Response(JSON.stringify({ id_token: makeTestIdToken("nonce_2") }), {
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("ok");
+    };
+
+    const res2 = await googleAuth.handleGoogleAuth({
+      path: "auth/google/callback",
+      request: new Request(`https://lunarquest.pages.dev/api/auth/google/callback?state=${state2}&code=code_2`),
+      url: new URL(`https://lunarquest.pages.dev/api/auth/google/callback?state=${state2}&code=code_2`),
+      db,
+      env: { ...ENV, GOOGLE_CLIENT_ID: clientId },
+      origin,
+      ipHash: "ip-1",
+      jwksOverride: jwks,
+    });
+    assert.equal(res2.status, 302);
+    const loc2 = res2.headers.get("Location");
+    assert.ok(loc2.includes("linked=google"));
+    assert.ok(loc2.includes("handle=1tslunar"));
+    // INVARIANT CHECK: Device 2's temporary username "lunar-3f8a" must be replaced with "1tslunar" on edge ledger
+    assert.equal(members.get(DEV_2).handle, "1tslunar", "Device 2 username must be replaced with Google account's established handle");
+
+    // 3. Device 3 (Linux) links same Google account (3rd device)
+    const state3 = "state_dev_3";
+    challenges.set(state3, {
+      id: state3,
+      kind: "google_state",
+      device_hash: DEV_3,
+      payload_json: JSON.stringify({ mode: "link", deviceHash: DEV_3, nonce: "nonce_3", codeVerifier: "cv_3" }),
+      expires_at: now + 300,
+      consumed: 0,
+    });
+    globalThis.fetch = async (reqUrl) => {
+      if (reqUrl.includes("/token")) {
+        return new Response(JSON.stringify({ id_token: makeTestIdToken("nonce_3") }), {
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("ok");
+    };
+
+    const res3 = await googleAuth.handleGoogleAuth({
+      path: "auth/google/callback",
+      request: new Request(`https://lunarquest.pages.dev/api/auth/google/callback?state=${state3}&code=code_3`),
+      url: new URL(`https://lunarquest.pages.dev/api/auth/google/callback?state=${state3}&code=code_3`),
+      db,
+      env: { ...ENV, GOOGLE_CLIENT_ID: clientId },
+      origin,
+      ipHash: "ip-1",
+      jwksOverride: jwks,
+    });
+    assert.equal(res3.status, 302);
+    assert.equal(members.get(DEV_3).handle, "1tslunar");
+
+    // 4. Device 4 attempts to link -> STRICT LIMIT REACHED (3 max devices)
+    const state4 = "state_dev_4";
+    challenges.set(state4, {
+      id: state4,
+      kind: "google_state",
+      device_hash: DEV_4,
+      payload_json: JSON.stringify({ mode: "link", deviceHash: DEV_4, nonce: "nonce_4", codeVerifier: "cv_4" }),
+      expires_at: now + 300,
+      consumed: 0,
+    });
+    globalThis.fetch = async (reqUrl) => {
+      if (reqUrl.includes("/token")) {
+        return new Response(JSON.stringify({ id_token: makeTestIdToken("nonce_4") }), {
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("ok");
+    };
+
+    const res4 = await googleAuth.handleGoogleAuth({
+      path: "auth/google/callback",
+      request: new Request(`https://lunarquest.pages.dev/api/auth/google/callback?state=${state4}&code=code_4`),
+      url: new URL(`https://lunarquest.pages.dev/api/auth/google/callback?state=${state4}&code=code_4`),
+      db,
+      env: { ...ENV, GOOGLE_CLIENT_ID: clientId },
+      origin,
+      ipHash: "ip-1",
+      jwksOverride: jwks,
+    });
+    assert.equal(res4.status, 302);
+    const loc4 = decodeURIComponent(res4.headers.get("Location"));
+    assert.ok(loc4.includes("Device limit reached (maximum 3 devices per account)"), "4th device must be rejected with device limit message");
+
+    // 5. Test auth/status endpoint returns established handle
+    const statusRes = await handoffAuth.handleHandoffAuth({
+      path: "auth/status",
+      request: new Request(`https://lunarquest.pages.dev/api/auth/status?deviceHash=${DEV_2}`),
+      url: new URL(`https://lunarquest.pages.dev/api/auth/status?deviceHash=${DEV_2}`),
+      db,
+      env: ENV,
+      origin,
+      ipHash: "ip-1",
+    });
+    assert.equal(statusRes.status, 200);
+    const statusData = await statusRes.json();
+    assert.equal(statusData.google, true);
+    assert.equal(statusData.handle, "1tslunar");
+
+    // 6. Test multi-device handle collision bypass: linked sibling device can use established handle,
+    // whereas an unrelated unlinked device is blocked with HTTP 409
+    const siblingShared = await db.prepare(
+      `SELECT 1 FROM identity_links l1 JOIN identity_links l2 ON l1.provider = l2.provider AND l1.subject_hash = l2.subject_hash WHERE l1.device_hash = ? AND l2.device_hash = ?`
+    ).bind(DEV_2, DEV_1).first();
+    assert.ok(siblingShared, "Device 2 and Device 1 must share the Google identity link");
+
+    const unrelatedShared = await db.prepare(
+      `SELECT 1 FROM identity_links l1 JOIN identity_links l2 ON l1.provider = l2.provider AND l1.subject_hash = l2.subject_hash WHERE l1.device_hash = ? AND l2.device_hash = ?`
+    ).bind(DEV_4, DEV_1).first();
+    assert.equal(unrelatedShared, null, "Unlinked Device 4 must not share the Google identity link");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

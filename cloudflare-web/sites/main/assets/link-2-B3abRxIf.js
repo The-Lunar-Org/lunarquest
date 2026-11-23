@@ -1,4 +1,4 @@
-import{y as n}from"./changelog-BRFh8NZ_.js";/**
+import{y as n}from"./changelog-ynZhUYSK.js";/**
  * @license lucide-react v1.73.0 - ISC
  *
  * This source code is licensed under the ISC license.

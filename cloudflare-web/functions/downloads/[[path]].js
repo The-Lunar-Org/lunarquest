@@ -5,6 +5,8 @@
  * Content-Type can be overridden by _headers, so the body is also inspected. A real installer
  * is multi-megabyte and never begins with `<`; the SPA fallback is a small HTML document.
  */
+import { withInstallerHeaders } from "../lib/release-media.js";
+
 const BINARY = /\.(dmg|exe|msi|deb|rpm|appimage|zip|tar\.gz)$/i;
 const MIN_INSTALLER_BYTES = 100_000;
 
@@ -46,5 +48,5 @@ export async function onRequest(context) {
     // If the body cannot be inspected, let the static response through.
   }
 
-  return response;
+  return withInstallerHeaders(response, url.pathname);
 }

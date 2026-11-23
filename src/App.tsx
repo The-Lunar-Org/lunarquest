@@ -26,7 +26,15 @@ import { QuestCatalog, type QueueState } from "./components/QuestCatalog";
 import { AppShell } from "./components/shell/AppShell";
 import type { SettingsSection } from "./components/shell/SettingsDialog";
 import { ToastViewport, useToasts } from "./components/ui/Toast";
-import { isLeaderboardOptedIn, sendTelemetryHeartbeat } from "./lib/telemetry";
+import {
+  isLeaderboardOptedIn,
+  sendTelemetryHeartbeat,
+  getMachineUsername,
+  setMachineUsername,
+  getDeviceId,
+  getErasureToken,
+} from "./lib/telemetry";
+import { fetchIdentityStatus } from "./lib/recoveryApi";
 
 // Secondary views and heavy dialogs are split into their own chunks and fetched on demand.
 const ActiveQuestBar = lazy(() =>
@@ -77,6 +85,7 @@ import { useUpdater } from "./hooks/useUpdater";
 import { getAppVersion, useAppVersion } from "./lib/appVersion";
 import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
 import { toErrorMessage } from "./lib/errors";
+import { buildSupportDiagnostics } from "./lib/supportDiagnostics";
 import { normalizePlatform, resolveLaunch } from "./lib/executables";
 import { subscribeToMenuCommands, subscribeToVideoCompletions } from "./platform/nativeWindow";
 import { usePlatform } from "./platform/PlatformProvider";
@@ -120,6 +129,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   customRegistryUrl: null,
   autoSyncRegistry: true,
   safePace: true,
+  releaseChannel: "stable",
 };
 
 const EMPTY_USER_STATE: UserState = {
@@ -240,7 +250,6 @@ export const App: React.FC = () => {
 
   const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
-  const updater = useUpdater();
   const appVersion = useAppVersion();
   const [isDiscordModalOpen, setIsDiscordModalOpen] = useState(false);
   const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
@@ -274,6 +283,12 @@ export const App: React.FC = () => {
   const [queue, setQueue] = useState<QueueState | null>(null);
   const [forceParallel, setForceParallelState] = useState<boolean>(loadForceParallel);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  // The updater follows the persisted channel: switching Stable ↔ Beta re-routes the feed
+  // immediately (and the startup/periodic checks re-arm for the new channel).
+  const updater = useUpdater({
+    channel: settings.releaseChannel === "beta" ? "beta" : "stable",
+    deviceId: settings.deviceId ?? null,
+  });
   const [userState, setUserState] = useState<UserState>(EMPTY_USER_STATE);
   const queueControl = useRef<QueueControl | null>(null);
   const audioEnabled = questAudio.isEnabled();
@@ -860,12 +875,45 @@ export const App: React.FC = () => {
     refreshConflicts,
   ]);
 
+  const syncEstablishedIdentity = useCallback(async () => {
+    try {
+      const status = await fetchIdentityStatus();
+      if (status.handle && !status.handle.startsWith("lunar-")) {
+        const current = getMachineUsername();
+        if (!current || current.startsWith("lunar-") || current !== status.handle) {
+          setMachineUsername(status.handle);
+          await handleSaveSettings({
+            ...settings,
+            machineUsername: status.handle,
+          }).catch(() => {});
+          const deviceId = getDeviceId();
+          const erasureToken = getErasureToken();
+          await invoke("rebind_identity_vault", {
+            deviceId,
+            erasureToken,
+            machineUsername: status.handle,
+          }).catch(() => {});
+          await refreshUserState().catch(() => {});
+        }
+      }
+    } catch {}
+  }, [settings, handleSaveSettings, refreshUserState]);
+
   // Global listener for desktop deep link handoffs (lunarquest://auth/claim?code=...)
   useEffect(() => {
+    // Check if current username is temporary and sync established identity from linked providers
+    const currentUsername = getMachineUsername();
+    if (!currentUsername || currentUsername.startsWith("lunar-")) {
+      void syncEstablishedIdentity();
+    }
+
     // Check if cold-boot launched with pending claim code
     invoke<string | null>("get_pending_claim_code")
-      .then((code) => {
+      .then(async (code) => {
         if (code) {
+          if (code === "LINKED") {
+            await syncEstablishedIdentity();
+          }
           setPendingClaimCode(code);
           setSettingsSection("identity");
           setIsSettingsOpen(true);
@@ -874,9 +922,13 @@ export const App: React.FC = () => {
       .catch(() => undefined);
 
     let unlisten: (() => void) | undefined;
-    listen<{ code: string }>("auth://claim", (event) => {
-      if (event.payload?.code) {
-        setPendingClaimCode(event.payload.code);
+    listen<{ code: string }>("auth://claim", async (event) => {
+      const code = event.payload?.code;
+      if (code) {
+        if (code === "LINKED") {
+          await syncEstablishedIdentity();
+        }
+        setPendingClaimCode(code);
         setSettingsSection("identity");
         setIsSettingsOpen(true);
       }
@@ -889,7 +941,7 @@ export const App: React.FC = () => {
     return () => {
       if (unlisten) unlisten();
     };
-  }, []);
+  }, [syncEstablishedIdentity]);
 
   // Adaptive polling: fast only while a quest is running, slow when idle, fully paused when the
   // window is hidden or minimized. No timers fire while the app is in the background. Process
@@ -1866,6 +1918,7 @@ export const App: React.FC = () => {
             ? updater.state.version
             : null
         }
+        releaseChannel={updater.channel}
         activeCount={activeGames.length + (ipcFallback ? 1 : 0)}
         activeSessionLabel={
           activeGames.length > 0 ? activeGames[0].game_name : ipcFallback?.game_name ?? null
@@ -2004,6 +2057,15 @@ export const App: React.FC = () => {
               navigate("catalog");
               setAddGameOpen(true);
             }}
+            diagnostics={buildSupportDiagnostics({
+              systemInfo,
+              clientReport,
+              ipcStatus,
+              settings,
+              runtime: platform.runtime,
+              activeGames: activeGames.length,
+              uptimeSeconds: Math.round(performance.now() / 1000),
+            })}
           />
         </Suspense>
       )}

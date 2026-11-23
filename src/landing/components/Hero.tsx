@@ -80,6 +80,8 @@ export const HeroStage: React.FC<HeroStageProps> = ({ onExploreClick, isScrolled
 
   return (
     <section id="hero-stage" className="lq-hero-fullscreen">
+      <div className="lq-hero-sky" aria-hidden="true" />
+      <div className="lq-hero-atmosphere" aria-hidden="true" />
       <div className="lq-hero-fullscreen-horizon" aria-hidden="true" />
       <div className="lq-hero-top-spacer" aria-hidden="true" />
 

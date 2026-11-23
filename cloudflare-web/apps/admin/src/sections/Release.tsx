@@ -15,12 +15,19 @@ export default function Release() {
   const [appVersion, setAppVersion] = useState("");
   const [installerVersion, setInstallerVersion] = useState("");
   const [channel, setChannel] = useState<"stable" | "beta">("stable");
+  const [betaRollout, setBetaRollout] = useState<"10" | "25" | "50" | "100">("10");
+  const [stableRollout, setStableRollout] = useState<"10" | "25" | "50" | "100">("100");
+  const [pendingPromote, setPendingPromote] = useState<string | null>(null);
 
   useEffect(() => {
     if (release.data) {
       setAppVersion(release.data.appVersion);
       setInstallerVersion(release.data.installerVersion);
       setChannel(release.data.channel === "beta" ? "beta" : "stable");
+      const stablePct = release.data.channels?.stable.rolloutPct ?? 100;
+      const betaPct = release.data.channels?.beta.rolloutPct ?? 10;
+      setStableRollout(String(stablePct) as "10" | "25" | "50" | "100");
+      setBetaRollout(String(betaPct) as "10" | "25" | "50" | "100");
     }
   }, [release.data]);
 
@@ -34,8 +41,63 @@ export default function Release() {
     onError: (error) => toast(error instanceof Error ? error.message : "Release config update failed.", "danger"),
   });
 
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ["release"] });
+    void queryClient.invalidateQueries({ queryKey: ["overview"] });
+  };
+
+  const rollout = useMutation({
+    mutationFn: ({ target, pct }: { target: "stable" | "beta"; pct: number }) =>
+      post("/api/admin/release/rollout", { channel: target, pct }),
+    onSuccess: (_payload, variables) => {
+      toast(`${variables.target} rollout set to ${variables.pct}%.`, "ok");
+      invalidate();
+    },
+    onError: (error) => toast(error instanceof Error ? error.message : "Rollout update failed.", "danger"),
+  });
+
+  const halt = useMutation({
+    mutationFn: (target: "stable" | "beta") => post("/api/admin/release/halt", { channel: target }),
+    onSuccess: (_payload, target) => {
+      toast(`${target} rollout halted at 0%.`, "ok");
+      setPendingPromote(null);
+      invalidate();
+    },
+    onError: (error) => toast(error instanceof Error ? error.message : "Halt failed.", "danger"),
+  });
+
+  const promote = useMutation({
+    mutationFn: ({ version, pct }: { version: string; pct: number }) =>
+      post<{ version?: string }>("/api/admin/release/promote", { version, confirm: version, rollout: pct }),
+    onSuccess: (payload) => {
+      toast(`v${payload?.version ?? "release"} promoted to the stable feed.`, "ok");
+      setPendingPromote(null);
+      invalidate();
+    },
+    onError: (error) => toast(error instanceof Error ? error.message : "Promotion failed.", "danger"),
+  });
+
   const versionPattern = /^\d+\.\d+\.\d+$/;
   const valid = versionPattern.test(appVersion) && versionPattern.test(installerVersion);
+  const stableChannel = release.data?.channels?.stable;
+  const betaChannel = release.data?.channels?.beta;
+  const updateStats = release.data?.updateStats ?? [];
+  const sumStats = (target: string, outcome: string) =>
+    updateStats
+      .filter((row) => row.channel === target && row.outcome === outcome)
+      .reduce((total, row) => total + Number(row.count || 0), 0);
+  const ratio = (target: string) => {
+    const served = sumStats(target, "served");
+    const missed = sumStats(target, "current") + sumStats(target, "held") + sumStats(target, "halted");
+    const total = served + missed;
+    return total === 0 ? "—" : `${Math.round((served / total) * 100)}%`;
+  };
+  const rolloutOptions = [
+    { value: "10" as const, label: "10%" },
+    { value: "25" as const, label: "25%" },
+    { value: "50" as const, label: "50%" },
+    { value: "100" as const, label: "100%" },
+  ];
 
   return (
     <SectionState query={release}>
@@ -110,7 +172,6 @@ export default function Release() {
                 ["Leaderboard ingestion", config.data?.config.pauseIngestion, "ok"],
                 ["Support submissions", config.data?.config.pauseSupport, "ok"],
                 ["Strict auto-shadowban", config.data?.config.strictAutoShadowban, "warn"],
-                ["Sponsored ad slot", config.data?.config.adsEnabled, "info"],
               ].map(([label, value]) => (
                 <div key={label as string} className="flex items-center justify-between px-5 py-2.5 text-[12.5px]">
                   <span className="text-ink-2">{label as string}</span>
@@ -121,6 +182,78 @@ export default function Release() {
           </Panel>
         </div>
       </div>
+
+      <Panel className="mt-3" label="Rollout Control" title="Public Beta → Stable">
+        <div className="grid gap-px bg-line sm:grid-cols-2">
+          <div className="bg-panel px-5 py-4">
+            <div className="flex items-center justify-between">
+              <div className="micro-label">Stable feed</div>
+              {stableChannel?.rolloutPct === 0 ? <Pill tone="danger">halted</Pill> : <Pill tone="ok">{stableChannel?.rolloutPct ?? 100}%</Pill>}
+            </div>
+            <div className="mt-2 font-mono text-[20px] font-semibold">{stableChannel?.version ? `v${stableChannel.version}` : "—"}</div>
+            <div className="mt-1 font-mono text-[10.5px] text-faint">update success (7d) {ratio("stable")}</div>
+          </div>
+          <div className="bg-panel px-5 py-4">
+            <div className="flex items-center justify-between">
+              <div className="micro-label">Public beta feed</div>
+              {betaChannel?.rolloutPct === 0 ? <Pill tone="danger">halted</Pill> : <Pill tone="info">{betaChannel?.rolloutPct ?? 0}%</Pill>}
+            </div>
+            <div className="mt-2 font-mono text-[20px] font-semibold">{betaChannel?.version ? `v${betaChannel.version}` : "no beta"}</div>
+            <div className="mt-1 font-mono text-[10.5px] text-faint">
+              {betaChannel?.deviceCount ?? 0} device{(betaChannel?.deviceCount ?? 0) === 1 ? "" : "s"} · {betaChannel?.openBugs ?? 0} open bug{(betaChannel?.openBugs ?? 0) === 1 ? "" : "s"} · success {ratio("beta")}
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-4 border-t border-line p-5">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="micro-label w-28">Stable rollout</span>
+            <Segmented size="sm" value={stableRollout} onChange={(value) => { setStableRollout(value); rollout.mutate({ target: "stable", pct: Number(value) }); }} options={rolloutOptions} />
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="micro-label w-28">Beta rollout</span>
+            <Segmented size="sm" value={betaRollout} onChange={(value) => { setBetaRollout(value); rollout.mutate({ target: "beta", pct: Number(value) }); }} options={rolloutOptions} />
+            {betaChannel?.rolloutPct === 0 && betaChannel?.version && (
+              <span className="font-mono text-[10.5px] text-warn">Beta is halted at 0%. Raising it re-opens the feed to the selected cohort.</span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+            {betaChannel?.version ? (
+              pendingPromote === betaChannel.version ? (
+                <>
+                  <Button
+                    variant="primary"
+                    disabled={promote.isPending}
+                    onClick={() =>
+                      promote.mutate({
+                        version: betaChannel.version,
+                        pct: [10, 25, 50, 100].includes(Number(stableRollout)) ? Number(stableRollout) : 10,
+                      })
+                    }
+                  >
+                    Confirm promote v{betaChannel.version} → stable
+                  </Button>
+                  <Button variant="ghost" onClick={() => setPendingPromote(null)}>Cancel</Button>
+                </>
+              ) : (
+                <Button variant="primary" onClick={() => setPendingPromote(betaChannel.version)}>
+                  Promote v{betaChannel.version} to stable
+                </Button>
+              )
+            ) : (
+              <span className="text-[11.5px] text-mute">No public beta is published. Publish one with the release pipeline first.</span>
+            )}
+            <Button variant="danger-ghost" disabled={halt.isPending} onClick={() => halt.mutate("beta")}>Halt Beta (0%)</Button>
+            <Button variant="danger-ghost" disabled={halt.isPending} onClick={() => halt.mutate("stable")}>Halt Stable (0%)</Button>
+          </div>
+
+          <div className="grid gap-2 border-t border-line pt-4 font-mono text-[10.5px] text-faint sm:grid-cols-2">
+            <span>beta published {betaChannel?.publishedAt ? new Date(betaChannel.publishedAt).toLocaleString() : "—"}</span>
+            <span className="truncate">gate {betaChannel?.gateSha ? `${betaChannel.gateSha.slice(0, 16)}…` : "—"}</span>
+          </div>
+        </div>
+      </Panel>
     </SectionState>
   );
 }
