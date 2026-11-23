@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Runner Overlay Preview — LunarQuest</title>
+    <style>
+      /* ============================================================
+         Design tokens. Edit these to retune the whole preview.
+         They mirror the native runner's GDI/GDI+ palette.
+         ============================================================ */
+      :root {
+        --canvas: #050507;
+        --surface: #0b0b0e;
+        --surface-2: #0c0c10;
+        --surface-3: #121317;
+        --border: rgba(255, 255, 255, 0.1);
+        --border-strong: rgba(255, 255, 255, 0.22);
+        --text: #fafafa;
+        --text-2: #a1a1aa;
+        --text-3: #6b6b73;
+        --track: #27272a;
+        --success: #34d399;
+        --warn: #fbbf24;
+
+        --radius: 8px;
+        --hud-radius: 8px;
+        --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, ui-monospace, monospace;
+
+        --hud-w: 380px;
+        --hud-h: 175px;
+        --zoom: 1.5;
+        --art: url("demo-art.svg");
+        --progress: 0.18;
+        --pulse: 1;
+        --shimmer: 0;
+        --ring: 64.6deg;
+        --desktop: checker;
+      }
+
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(1200px 600px at 70% -10%, rgba(255, 255, 255, 0.04), transparent 60%),
+          var(--canvas);
+        color: var(--text);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .app {
+        display: grid;
+        grid-template-columns: 320px minmax(0, 1fr);
+        min-height: 100vh;
+      }
+
+      /* ---------------- control rail ---------------- */
+      .rail {
+        border-right: 1px solid var(--border);
+        background: rgba(8, 8, 10, 0.72);
+        backdrop-filter: blur(10px);
+        padding: 20px;
+        overflow-y: auto;
+        max-height: 100vh;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--text-3);
+      }
+      .brand b { color: var(--text); font-weight: 600; letter-spacing: 0.12em; }
+      .rail h1 {
+        font-size: 18px;
+        letter-spacing: -0.02em;
+        margin: 10px 0 2px;
+      }
+      .rail .sub {
+        font-size: 11px;
+        line-height: 1.6;
+        color: var(--text-3);
+        margin: 0 0 18px;
+      }
+      .group { margin-bottom: 18px; }
+      .label {
+        font-family: var(--font-mono);
+        font-size: 9px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--text-3);
+        margin-bottom: 7px;
+      }
+      .seg {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 3px;
+        padding: 4px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+      }
+      .seg button {
+        appearance: none;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text-3);
+        font-family: var(--font-mono);
+        font-size: 9px;
+        letter-spacing: 0.02em;
+        padding: 7px 2px;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+      .seg button:hover { color: var(--text-2); }
+      .seg button[aria-pressed="true"] {
+        color: var(--text);
+        border-color: var(--border-strong);
+        background: var(--surface-3);
+      }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .field { display: block; }
+      .field span {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 9px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--text-3);
+        margin-bottom: 5px;
+      }
+      input[type="text"], input[type="number"], input[type="url"], select {
+        width: 100%;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        padding: 8px 9px;
+        outline: none;
+      }
+      input:focus, select:focus { border-color: var(--border-strong); }
+      input[type="range"] {
+        width: 100%;
+        accent-color: #fafafa;
+      }
+      .slider-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .slider-row output {
+        min-width: 44px;
+        text-align: right;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--text-2);
+      }
+      .btn {
+        appearance: none;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text-2);
+        border-radius: 6px;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        padding: 8px 10px;
+        cursor: pointer;
+        width: 100%;
+      }
+      .btn:hover { border-color: var(--border-strong); color: var(--text); }
+      .btn.primary { background: var(--text); color: #08080a; border-color: var(--text); font-weight: 600; }
+      .hint { font-size: 10px; line-height: 1.6; color: var(--text-3); margin: 6px 0 0; }
+      .divider { height: 1px; background: var(--border); margin: 18px 0; }
+      .file-btn {
+        display: block;
+        text-align: center;
+        border: 1px dashed var(--border);
+        border-radius: 6px;
+        padding: 10px;
+        color: var(--text-3);
+        font-family: var(--font-mono);
+        font-size: 10px;
+        cursor: pointer;
+      }
+      .file-btn:hover { border-color: var(--border-strong); color: var(--text-2); }
+      .file-btn input { display: none; }
+
+      /* ---------------- stage ---------------- */
+      .stage-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        padding: 40px 24px;
+        min-height: 100vh;
+      }
+      .stage-meta {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-family: var(--font-mono);
+        font-size: 9.5px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--text-3);
+      }
+      .stage-meta .chip {
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 3px 8px;
+        color: var(--text-2);
+      }
+
+      body.is-minimized .window { opacity: 0; pointer-events: none; transform: translate(-50%, -46%) scale(0.92); }
+      body.is-minimized .viewport { opacity: 0.35; }
+
+      .viewport {
+        width: calc((var(--hud-w) + 48px) * var(--zoom));
+        height: calc((var(--hud-h) + 48px) * var(--zoom));
+        position: relative;
+      }
+
+      .desktop {
+        position: absolute;
+        inset: 0;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        background-color: #17171a;
+        background-image:
+          linear-gradient(45deg, #1d1d21 25%, transparent 25%),
+          linear-gradient(-45deg, #1d1d21 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #1d1d21 75%),
+          linear-gradient(-45deg, transparent 75%, #1d1d21 75%);
+        background-size: 20px 20px;
+        background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+      }
+      .desktop[data-desktop="dark"] {
+        background-color: #101014;
+        background-image: radial-gradient(600px 300px at 30% 0%, rgba(255, 255, 255, 0.06), transparent 60%);
+      }
+      .desktop[data-desktop="art"] {
+        background-color: #0d0d10;
+        background-image: var(--art);
+        background-size: cover;
+        background-position: center;
+      }
+      .desktop[data-desktop="art"]::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.55);
+        backdrop-filter: blur(6px);
+      }
+
+      .window {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: var(--hud-w);
+        height: var(--hud-h);
+        transform: translate(-50%, -50%) scale(var(--zoom));
+        transform-origin: center;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: var(--hud-radius);
+        background: #09090b;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      }
+
+      /* Windows-style title bar (minimal / themed / animated) */
+      .titlebar {
+        height: 30px;
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-left: 10px;
+        background: #1b1b1e;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        user-select: none;
+      }
+      .tb-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+      .tb-icon {
+        width: 14px; height: 14px;
+        display: grid; place-items: center;
+      }
+      .tb-icon svg { width: 13px; height: 13px; display: block; }
+      .tb-title {
+        font-size: 11px;
+        color: #e7e7ea;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tb-controls { display: flex; align-self: stretch; }
+      .tb-btn {
+        width: 42px;
+        display: grid;
+        place-items: center;
+        color: #cfcfd4;
+        cursor: pointer;
+        appearance: none;
+        border: 0;
+        background: transparent;
+        padding: 0;
+      }
+      .tb-btn:hover { background: rgba(255, 255, 255, 0.08); }
+      .tb-btn.close:hover { background: #c42b1c; }
+      .tb-btn svg { width: 10px; height: 10px; stroke: currentColor; stroke-width: 1; fill: none; }
+
+      /* The HUD itself */
+      .hud {
+        position: relative;
+        flex: 1;
+        overflow: hidden;
+        background: #09090b;
+      }
+      .art, .scrim, .scrim-left {
+        position: absolute;
+        inset: 0;
+      }
+      .art {
+        background-image: var(--art);
+        background-size: cover;
+        background-position: center;
+        display: none;
+      }
+      .scrim { background: rgba(5, 5, 7, 0.6); display: none; }
+      .scrim-left { background: rgba(5, 5, 7, 0.3); display: none; }
+
+      .card {
+        position: absolute;
+        inset: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 6px;
+        background: #0c0c0e;
+        overflow: hidden;
+      }
+      .card::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 1px;
+        background: rgba(255, 255, 255, 0.16);
+      }
+
+      .content {
+        position: relative;
+        z-index: 2;
+        height: 100%;
+        padding: 12px 14px 10px;
+        display: flex;
+        flex-direction: column;
+      }
+      .topline {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+      }
+      .wordmark {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-family: var(--font-mono);
+        font-size: 9px;
+        letter-spacing: 0.14em;
+        color: var(--text-3);
+        text-transform: uppercase;
+      }
+      .dot {
+        width: 5px; height: 5px;
+        border-radius: 50%;
+        background: #e7e7e7;
+        box-shadow: 0 0 0 rgba(231, 231, 231, 0);
+      }
+      .signal {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-family: var(--font-mono);
+        font-size: 9px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--text-2);
+      }
+      .signal .dot {
+        background: var(--success);
+        box-shadow: 0 0 8px rgba(52, 211, 153, 0.35);
+      }
+      .title {
+        font-size: 18px;
+        line-height: 1.15;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+      }
+      .meta {
+        margin-top: 3px;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--text-2);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .progress-block { margin-top: auto; }
+      .bar {
+        height: 4px;
+        border-radius: 2px;
+        background: var(--track);
+        overflow: hidden;
+        position: relative;
+      }
+      .bar-fill {
+        height: 100%;
+        width: calc(var(--progress) * 100%);
+        background: var(--text);
+        border-radius: 2px;
+      }
+      .bar-fill.done { background: var(--success); }
+      .shimmer {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: rgba(255, 255, 255, 0.55);
+        left: calc(var(--shimmer) * 1%);
+        opacity: 0;
+      }
+      .numbers {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 6px;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--text);
+      }
+      .numbers .pct { color: var(--text-2); }
+      .footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        margin-top: 7px;
+        padding-top: 6px;
+        font-size: 9px;
+        color: var(--text-3);
+      }
+      .footer .mini {
+        font-family: var(--font-mono);
+        font-size: 9px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--text-2);
+      }
+
+      /* Right-side circular art (card mode) */
+      .orb {
+        position: absolute;
+        right: 22px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 92px;
+        height: 92px;
+        display: none;
+        z-index: 3;
+      }
+      .orb .disc {
+        position: absolute;
+        inset: 6px;
+        border-radius: 50%;
+        background-image: var(--art);
+        background-size: cover;
+        background-position: center;
+        background-color: #17171b;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+      }
+      .orb svg {
+        position: absolute;
+        inset: 0;
+        transform: rotate(-90deg);
+      }
+      .orb .ring-track { stroke: #2a2a2e; }
+      .orb .ring-fill {
+        stroke: var(--text);
+        stroke-dasharray: 283;
+      }
+      .orb .mark {
+        position: absolute;
+        inset: 6px;
+        border-radius: 50%;
+        display: none;
+        place-items: center;
+        background: #101014;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+      }
+
+      /* ---------------- mode: minimal ---------------- */
+      .hud[data-mode="minimal"] .art,
+      .hud[data-mode="minimal"] .scrim,
+      .hud[data-mode="minimal"] .scrim-left { display: none; }
+      .hud[data-mode="minimal"] .card { background: #0c0c0e; }
+
+      /* ---------------- mode: themed / animated ---------------- */
+      .hud[data-mode="themed"] .art,
+      .hud[data-mode="animated"] .art,
+      .hud[data-mode="themed"] .scrim,
+      .hud[data-mode="animated"] .scrim,
+      .hud[data-mode="themed"] .scrim-left,
+      .hud[data-mode="animated"] .scrim-left { display: block; }
+      .hud[data-mode="themed"] .card,
+      .hud[data-mode="animated"] .card {
+        background: rgba(12, 12, 16, 0.18);
+        backdrop-filter: blur(2px);
+      }
+      .hud[data-mode="animated"] .signal .dot {
+        opacity: calc(0.55 + var(--pulse) * 0.45);
+      }
+      .hud[data-mode="animated"] .shimmer { opacity: calc(var(--pulse) * 0.9); }
+
+      /* ---------------- mode: card (frameless) ---------------- */
+      .window[data-mode="card"] .titlebar { display: none; }
+      .window[data-mode="card"] {
+        background: transparent;
+        border-color: transparent;
+        box-shadow: none;
+        overflow: visible;
+      }
+      .hud[data-mode="card"] {
+        background: #0c0c10;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 26px 70px rgba(0, 0, 0, 0.65);
+      }
+      .hud[data-mode="card"] .art,
+      .hud[data-mode="card"] .scrim,
+      .hud[data-mode="card"] .scrim-left { display: block; }
+      .hud[data-mode="card"] .card {
+        inset: 0;
+        border-radius: 16px;
+        background: transparent;
+        box-shadow: none;
+        border-color: rgba(255, 255, 255, 0.16);
+      }
+      .hud[data-mode="card"] .content {
+        padding: 12px 16px 10px;
+        width: calc(100% - 118px);
+      }
+      .hud[data-mode="card"] .orb { display: block; }
+      .hud[data-mode="card"] .art { opacity: 1; }
+      .hud[data-mode="card"] .scrim { background: rgba(5, 5, 7, 0.78); }
+      .hud[data-mode="card"] .scrim-left { background: rgba(5, 5, 7, 0.9); width: 50%; }
+      .hud[data-mode="card"] .footer { display: none; }
+      .hud[data-mode="card"] .content { padding-bottom: 48px; }
+      .chips {
+        display: none;
+        gap: 6px;
+        position: absolute;
+        right: 16px;
+        bottom: 12px;
+        z-index: 4;
+      }
+      .hud[data-mode="card"] .chips { display: flex; }
+      .chip-btn {
+        font-family: var(--font-mono);
+        font-size: 8.5px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        padding: 6px 9px;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.07);
+        cursor: pointer;
+      }
+      .chip-btn.muted {
+        border-color: rgba(255, 255, 255, 0.18);
+        color: var(--text-2);
+        background: rgba(255, 255, 255, 0.04);
+      }
+      .chip-btn:hover { border-color: rgba(255, 255, 255, 0.7); }
+
+      /* transparency guide for card mode */
+      .desktop[data-desktop="checker"] { }
+      .desktop[data-desktop="checker"]::after { display: none; }
+
+      @media (max-width: 860px) {
+        .app { grid-template-columns: 1fr; }
+        .rail { border-right: 0; border-bottom: 1px solid var(--border); max-height: none; }
+        .stage-wrap { padding: 28px 12px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="rail">
+        <div class="brand"><b>LUNARQUEST</b><span>RUNNER PREVIEW</span></div>
+        <h1>Overlay studio</h1>
+        <p class="sub">
+          A browser rendering of the native Windows runner HUD. Edit the CSS tokens and markup,
+          save, and refresh to compare against the real runner.
+        </p>
+
+        <div class="group">
+          <div class="label">Mode</div>
+          <div class="seg" role="group" aria-label="Overlay mode">
+            <button type="button" data-mode="auto" aria-pressed="true">Auto</button>
+            <button type="button" data-mode="minimal" aria-pressed="false">Minimal</button>
+            <button type="button" data-mode="themed" aria-pressed="false">Themed</button>
+            <button type="button" data-mode="animated" aria-pressed="false">Animated</button>
+            <button type="button" data-mode="card" aria-pressed="false">Card</button>
+          </div>
+          <p class="hint" id="modeHint">Auto resolves to Animated on this machine.</p>
+        </div>
+
+        <div class="group">
+          <div class="label">Session</div>
+          <div class="row">
+            <label class="field"><span>Game title</span><input id="title" type="text" value="Where Winds Meet" /></label>
+            <label class="field"><span>Executable</span><input id="exec" type="text" value="wmw.exe" /></label>
+          </div>
+          <div class="row" style="margin-top: 8px">
+            <label class="field"><span>PID</span><input id="pid" type="number" value="1656" min="1" /></label>
+            <label class="field"><span>Total (mm:ss)</span><input id="total" type="text" value="15:06" /></label>
+          </div>
+          <div class="slider-row" style="margin-top: 10px">
+            <input id="progress" type="range" min="0" max="100" value="18" />
+            <output id="progressOut">18%</output>
+          </div>
+          <div class="row" style="margin-top: 8px">
+            <button class="btn" id="toggleClock" type="button">Pause clock</button>
+            <button class="btn" id="reset" type="button">Reset 02:45</button>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="label">Game art</div>
+          <input id="artUrl" type="text" value="demo-art.svg" placeholder="https://cdn.discordapp.com/app-icons/..." />
+          <div class="row" style="margin-top: 8px">
+            <label class="file-btn">Upload image<input id="artFile" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+            <button class="btn" id="clearArt" type="button">Clear art</button>
+          </div>
+          <p class="hint">Used as the background and the circular crop in Card mode. Relative paths load from this folder; the native runner receives a validated local file.</p>
+        </div>
+
+        <div class="group">
+          <div class="label">Stage</div>
+          <div class="row">
+            <label class="field">
+              <span>Backdrop</span>
+              <select id="backdrop">
+                <option value="checker">Checker</option>
+                <option value="dark">Dark desktop</option>
+                <option value="art">Art desktop</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Zoom</span>
+              <select id="zoom">
+                <option value="1">1x</option>
+                <option value="1.5" selected>1.5x</option>
+                <option value="2">2x</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <p class="hint">
+          Native reference: 380x175 px, card radius 16, GDI+ GDI text, 30 fps animation.
+          Auto requires 8+ cores on AC power and a 12 ms frame budget.
+        </p>
+      </aside>
+
+      <main class="stage-wrap">
+        <div class="stage-meta">
+          <span class="chip" id="stageMode">AUTO · ANIMATED</span>
+          <span id="stageSize">570 × 262</span>
+          <span id="stageFps">30 fps</span>
+        </div>
+
+        <div class="viewport">
+          <div class="desktop" id="desktop" data-desktop="checker">
+            <div class="window" id="window">
+              <div class="titlebar">
+                <div class="tb-left">
+                  <span class="tb-icon">
+                    <svg viewBox="0 0 1024 1024" aria-hidden="true">
+                      <g transform="translate(172 172) scale(6.8)" fill="#E7E7EA">
+                        <path d="M 46 14 A 36 36 0 1 0 46 86 A 38 42 0 0 1 46 14 Z" />
+                        <path d="M 54 34 L 78 50 L 54 66 L 61 50 Z" fill="#1B1B1E" fill-opacity="0.9" />
+                        <path d="M 76 20 C 76 24 74 26 70 26 C 74 26 76 28 76 32 C 76 28 78 26 82 26 C 78 26 76 24 76 20 Z" />
+                      </g>
+                    </svg>
+                  </span>
+                  <span class="tb-title" id="tbTitle">Where Winds Meet</span>
+                </div>
+                <div class="tb-controls">
+                  <button type="button" class="tb-btn" aria-label="Minimize preview" onclick="minimizePreview()">
+                    <svg viewBox="0 0 10 10"><path d="M2 5h6" /></svg>
+                  </button>
+                  <button type="button" class="tb-btn" aria-label="Maximize preview">
+                    <svg viewBox="0 0 10 10"><rect x="2" y="2" width="6" height="6" /></svg>
+                  </button>
+                  <button type="button" class="tb-btn close" aria-label="Close preview"
+                    onclick="alert('The native runner asks for confirmation before closing while the quest is in progress.')">
+                    <svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6" /></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="hud" id="hud" data-mode="animated">
+                <div class="art" id="artLayer"></div>
+                <div class="scrim"></div>
+                <div class="scrim-left"></div>
+
+                <div class="orb" aria-hidden="true">
+                  <div class="disc"></div>
+                  <div class="mark" id="orbMark">
+                    <svg width="46" height="46" viewBox="0 0 1024 1024" aria-hidden="true">
+                      <g transform="translate(172 172) scale(6.8)" fill="#FAFAFA">
+                        <path d="M 46 14 A 36 36 0 1 0 46 86 A 38 42 0 0 1 46 14 Z" />
+                        <path d="M 54 34 L 78 50 L 54 66 L 61 50 Z" fill="#08080a" fill-opacity="0.88" />
+                        <path d="M 76 20 C 76 24 74 26 70 26 C 74 26 76 28 76 32 C 76 28 78 26 82 26 C 78 26 76 24 76 20 Z" />
+                      </g>
+                    </svg>
+                  </div>
+                  <svg viewBox="0 0 92 92">
+                    <circle class="ring-track" cx="46" cy="46" r="45" fill="none" stroke-width="3" />
+                    <circle class="ring-fill" cx="46" cy="46" r="45" fill="none" stroke-width="3" stroke-linecap="round" />
+                  </svg>
+                </div>
+
+                <div class="card">
+                  <div class="content">
+                    <div class="topline">
+                      <div class="wordmark"><span class="dot"></span>LUNARQUEST RUNNER</div>
+                      <div class="signal"><span class="dot"></span>SIGNAL ACTIVE</div>
+                    </div>
+                    <div class="title" id="hudTitle">Where Winds Meet</div>
+                    <div class="meta" id="hudMeta">wmw.exe / PID 1656</div>
+
+                    <div class="progress-block">
+                      <div class="bar">
+                        <div class="bar-fill" id="barFill"></div>
+                        <div class="shimmer" id="shimmer"></div>
+                      </div>
+                      <div class="numbers">
+                        <span id="hudTimer">02:45 / 15:06</span>
+                        <span class="pct" id="hudPct">18%</span>
+                      </div>
+                      <div class="footer">
+                        <span>Safe to minimize / closing stops quest progress</span>
+                        <span class="mini">Minimize</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chips">
+                  <button class="chip-btn muted" type="button" onclick="minimizePreview()">Minimize</button>
+                  <button class="chip-btn" type="button" onclick="alert('Closing the real runner asks for confirmation while the quest is in progress.')">End session</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="btn primary" id="restoreBtn" hidden style="max-width: 220px">Restore runner</button>
+
+        <p class="hint" style="max-width: 460px; text-align: center">
+          Card mode is frameless and per-pixel-alpha in the native runner: the transparency grid shows
+          the area outside the rounded card.
+        </p>
+      </main>
+    </div>
+
+    <script>
+      "use strict";
+      // -----------------------------------------------------------------
+      // Preview state. The native runner gets all of this from spawn args.
+      // -----------------------------------------------------------------
+      const state = {
+        requested: "auto",
+        effective: "animated",
+        elapsed: 165,
+        total: 906,
+        playing: true,
+        last: performance.now(),
+        artUrl: "demo-art.svg",
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const hud = $("hud");
+      const win = $("window");
+      const desktop = $("desktop");
+      const modeButtons = Array.from(document.querySelectorAll("[data-mode]"));
+
+      function clock(seconds) {
+        const s = Math.max(0, Math.round(seconds));
+        return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+      }
+
+      function parseClock(value) {
+        const match = String(value).match(/^(\d+):([0-5]\d)$/);
+        if (!match) return null;
+        return Number(match[1]) * 60 + Number(match[2]);
+      }
+
+      function resolveMode() {
+        if (state.requested === "auto") return "animated";
+        return state.requested;
+      }
+
+      function applyMode() {
+        state.effective = resolveMode();
+        hud.dataset.mode = state.effective;
+        win.dataset.mode = state.effective;
+        const label = state.requested === "auto" ? `AUTO · ${state.effective.toUpperCase()}` : state.effective.toUpperCase();
+        $("stageMode").textContent = label;
+        $("modeHint").textContent =
+          state.requested === "auto"
+            ? "Auto resolves to Animated when the machine passes the capability gate; otherwise Themed or Minimal."
+            : "Explicit mode. The runner still downgrades if GDI+ or the frame budget fails.";
+        modeButtons.forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.mode === state.requested)));
+      }
+
+      function applyArt() {
+        const value = state.artUrl ? `url("${state.artUrl.replace(/"/g, '\\"')}")` : "none";
+        document.documentElement.style.setProperty("--art", value);
+        $("orbMark").style.display = state.artUrl ? "none" : "grid";
+      }
+
+      function render() {
+        const progress = state.total > 0 ? Math.min(1, state.elapsed / state.total) : 0;
+        document.documentElement.style.setProperty("--progress", progress.toFixed(4));
+        const done = state.total > 0 && state.elapsed >= state.total;
+        $("barFill").classList.toggle("done", done);
+        $("hudPct").textContent = state.total > 0 ? `${Math.round(progress * 100)}%` : "MANUAL";
+        $("hudTimer").textContent = state.total > 0
+          ? `${clock(Math.min(state.elapsed, state.total))} / ${clock(state.total)}`
+          : `${clock(state.elapsed)} / continuous`;
+        const ring = document.querySelector(".ring-fill");
+        if (ring) ring.style.strokeDashoffset = String(283 - 283 * progress);
+        $("progress").value = String(Math.round(progress * 100));
+        $("progressOut").textContent = `${Math.round(progress * 100)}%`;
+      }
+
+      function tick(now) {
+        const delta = Math.min(0.5, (now - state.last) / 1000);
+        state.last = now;
+        if (state.playing && state.total > 0 && state.elapsed < state.total) {
+          state.elapsed = Math.min(state.total, state.elapsed + delta);
+          render();
+        }
+        if (state.effective === "animated" || state.effective === "card") {
+          const phase = now / 1000;
+          document.documentElement.style.setProperty("--pulse", (0.5 + 0.5 * Math.sin(phase * 3.2)).toFixed(3));
+          document.documentElement.style.setProperty("--shimmer", (((phase * 38) % 100)).toFixed(2));
+        } else {
+          document.documentElement.style.setProperty("--pulse", "1");
+          document.documentElement.style.setProperty("--shimmer", "0");
+        }
+        requestAnimationFrame(tick);
+      }
+
+      modeButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.requested = btn.dataset.mode;
+          applyMode();
+        });
+      });
+
+      $("title").addEventListener("input", (event) => {
+        $("hudTitle").textContent = event.target.value || "Game";
+        $("tbTitle").textContent = event.target.value || "Game";
+      });
+      $("exec").addEventListener("input", (event) => {
+        $("hudMeta").textContent = `${event.target.value || "runner.exe"} / PID ${$("pid").value || "0"}`;
+      });
+      $("pid").addEventListener("input", (event) => {
+        $("hudMeta").textContent = `${$("exec").value || "runner.exe"} / PID ${event.target.value || "0"}`;
+      });
+      $("total").addEventListener("change", (event) => {
+        const parsed = parseClock(event.target.value);
+        if (parsed !== null) {
+          state.total = parsed;
+          render();
+        } else {
+          event.target.value = clock(state.total);
+        }
+      });
+      $("progress").addEventListener("input", (event) => {
+        const pct = Number(event.target.value) / 100;
+        state.elapsed = state.total * pct;
+        render();
+      });
+      $("toggleClock").addEventListener("click", () => {
+        state.playing = !state.playing;
+        $("toggleClock").textContent = state.playing ? "Pause clock" : "Resume clock";
+      });
+      $("reset").addEventListener("click", () => {
+        state.elapsed = 165;
+        render();
+      });
+      $("artUrl").addEventListener("change", (event) => {
+        state.artUrl = event.target.value.trim();
+        applyArt();
+      });
+      $("artFile").addEventListener("change", (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        if (state.artUrl.startsWith("blob:")) URL.revokeObjectURL(state.artUrl);
+        state.artUrl = URL.createObjectURL(file);
+        $("artUrl").value = "";
+        applyArt();
+      });
+      $("clearArt").addEventListener("click", () => {
+        if (state.artUrl.startsWith("blob:")) URL.revokeObjectURL(state.artUrl);
+        state.artUrl = "";
+        $("artUrl").value = "";
+        applyArt();
+      });
+      $("backdrop").addEventListener("change", (event) => {
+        desktop.dataset.desktop = event.target.value;
+      });
+      $("zoom").addEventListener("change", (event) => {
+        document.documentElement.style.setProperty("--zoom", event.target.value);
+        $("stageSize").textContent = `${Math.round(380 * Number(event.target.value))} × ${Math.round(175 * Number(event.target.value))}`;
+      });
+
+      function minimizePreview() {
+        document.body.classList.add("is-minimized");
+        $("restoreBtn").hidden = false;
+      }
+      function restorePreview() {
+        document.body.classList.remove("is-minimized");
+        $("restoreBtn").hidden = true;
+      }
+      $("restoreBtn").addEventListener("click", restorePreview);
+
+      applyMode();
+      applyArt();
+      render();
+      requestAnimationFrame(tick);
+    </script>
+  </body>
+</html>

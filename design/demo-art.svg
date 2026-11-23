@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420">
+  <defs>
+    <radialGradient id="glow" cx="72%" cy="20%" r="68%">
+      <stop offset="0%" stop-color="#8b8b98" stop-opacity="0.55" />
+      <stop offset="45%" stop-color="#3a3a44" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#101014" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ridge-a" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5c5c68" />
+      <stop offset="100%" stop-color="#202027" />
+    </linearGradient>
+    <linearGradient id="ridge-b" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2e2e38" />
+      <stop offset="100%" stop-color="#0d0d11" />
+    </linearGradient>
+    <linearGradient id="mist" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.04" />
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.03" />
+    </linearGradient>
+  </defs>
+
+  <rect width="760" height="420" fill="#121216" />
+  <rect width="760" height="420" fill="url(#glow)" />
+
+  <!-- moon -->
+  <circle cx="680" cy="214" r="62" fill="#f4f4f8" />
+  <path d="M 702 154 A 62 62 0 1 0 702 274 A 70 76 0 0 1 702 154 Z" fill="#121216" opacity="0.96" />
+
+  <!-- distant ridgeline -->
+  <g opacity="0.5" stroke="#ffffff" stroke-width="1.2">
+    <path d="M0 296 L104 206 L188 266 L286 176 L392 264 L500 186 L620 266 L760 196" fill="none" />
+  </g>
+
+  <!-- snow ridge -->
+  <path d="M0 320 L120 218 L214 292 L320 190 L432 300 L550 208 L668 296 L760 230 L760 420 L0 420 Z" fill="url(#ridge-a)" />
+  <path d="M120 218 L156 252 L120 262 L96 244 Z" fill="#d9d9e2" opacity="0.7" />
+  <path d="M320 190 L364 234 L318 244 L288 220 Z" fill="#d9d9e2" opacity="0.75" />
+  <path d="M550 208 L588 246 L548 254 L522 232 Z" fill="#d9d9e2" opacity="0.65" />
+
+  <!-- foreground ridge -->
+  <path d="M0 366 L96 306 L206 356 L318 290 L452 362 L588 304 L690 356 L760 324 L760 420 L0 420 Z" fill="url(#ridge-b)" />
+
+  <rect y="330" width="760" height="90" fill="url(#mist)" opacity="0.85" />
+
+  <!-- emblem -->
+  <g transform="translate(52 40) scale(0.07)" fill="#ffffff" opacity="0.92">
+    <path d="M 46 14 A 36 36 0 1 0 46 86 A 38 42 0 0 1 46 14 Z" />
+    <path d="M 54 34 L 78 50 L 54 66 L 61 50 Z" fill="#121216" fill-opacity="0.9" />
+    <path d="M 76 20 C 76 24 74 26 70 26 C 74 26 76 28 76 32 C 76 28 78 26 82 26 C 78 26 76 24 76 20 Z" />
+  </g>
+</svg>

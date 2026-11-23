@@ -43,8 +43,8 @@ const TEXT_MUTED: u32 = 0xFF6B6B73;
 const TRACK: u32 = 0xFF27272A;
 const WHITE: u32 = 0xFFFFFFFF;
 const SUCCESS: u32 = 0xFF34D399;
-const SCRIM_STRONG: u32 = 0xD9050507;
-const SCRIM_SOFT: u32 = 0x66050507;
+const SCRIM_STRONG: u32 = 0xA0050507;
+const SCRIM_SOFT: u32 = 0x40050507;
 
 pub struct Gdi {
     token: usize,
@@ -220,7 +220,7 @@ impl Scene {
             self.image_cover(graphics, art, 0, 0, width, height);
             self.solid(graphics, SCRIM_STRONG, 0, 0, width, height);
             self.solid(graphics, SCRIM_SOFT, 0, 0, width / 2, height);
-            self.solid(graphics, 0x450C0C10, card_x, card_y, card_w, card_h);
+            self.solid(graphics, 0x300C0C10, card_x, card_y, card_w, card_h);
         } else {
             self.solid(graphics, 0xFF0B0909, 0, 0, width, height);
             self.solid(graphics, CARD_SOLID, card_x, card_y, card_w, card_h);
@@ -380,8 +380,8 @@ impl Scene {
 
         if let Some(art) = art {
             self.image_cover(graphics, art, x, y, w, h);
-            self.solid(graphics, 0x8C050507, x, y, w, h);
-            self.solid(graphics, 0xD9050507, x, y, w / 2, h);
+            self.solid(graphics, 0xC6050507, x, y, w, h);
+            self.solid(graphics, 0xEB050507, x, y, w / 2, h);
         }
 
         self.dot(graphics, 0xFFE7E7E7, (x + 17) as f32, (y + 18) as f32, 3.0);
