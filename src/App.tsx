@@ -87,6 +87,7 @@ import { UpdateToast } from "./components/UpdateToast";
 import { useUpdater } from "./hooks/useUpdater";
 import { getAppVersion, useAppVersion } from "./lib/appVersion";
 import { POPULAR_QUEST_GAMES } from "./data/popularQuests";
+import { BROWSER_PRESENCE_PROFILES } from "./data/browserProfiles";
 import { toErrorMessage } from "./lib/errors";
 import { buildSupportDiagnostics } from "./lib/supportDiagnostics";
 import { normalizePlatform, resolveLaunch } from "./lib/executables";
@@ -234,7 +235,10 @@ type QueueSession = { kind: "native"; execName: string } | { kind: "ipc" };
 export const App: React.FC = () => {
   const platform = usePlatform();
   const [activeView, setActiveView] = useState<ViewId>(loadLastView);
-  const [games, setGames] = useState<GameEntry[]>(POPULAR_QUEST_GAMES);
+  const [games, setGames] = useState<GameEntry[]>(() => [
+    ...POPULAR_QUEST_GAMES,
+    ...BROWSER_PRESENCE_PROFILES,
+  ]);
   const [activeQuests, setActiveQuests] = useState<GameEntry[]>(() =>
     POPULAR_QUEST_GAMES.filter((game) => game.isLiveQuest)
   );
@@ -567,11 +571,17 @@ export const App: React.FC = () => {
   }, []);
 
   const blockedKey = compliance.blockedAppIds.join(",");
-  const visibleGames = useMemo(
-    () => games.filter((game) => !isAppBlocked(game.id)),
+  const visibleGames = useMemo(() => {
+    // Browser presence profiles are not part of Discord's detectable-game feed, and a full
+    // catalog import replaces `games`. Re-attach them on every render so they stay searchable.
+    const present = new Set(games.map((game) => game.id));
+    const merged = [
+      ...games,
+      ...BROWSER_PRESENCE_PROFILES.filter((profile) => !present.has(profile.id)),
+    ];
+    return merged.filter((game) => !isAppBlocked(game.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [games, blockedKey]
-  );
+  }, [games, blockedKey]);
   const visibleActiveQuests = useMemo(
     () => activeQuests.filter((quest) => !isAppBlocked(quest.id)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1076,18 +1086,20 @@ export const App: React.FC = () => {
 
     // Anti-cheat safety check: if a live protected game session is currently active,
     // gracefully route to Direct IPC mode without spawning binaries.
-    try {
-      const activeAc = await invoke<string | null>("check_anti_cheat_status");
-      if (activeAc) {
-        showToast(
-          `Active game session detected (${activeAc}) — running quest via Direct IPC to prevent conflicts.`,
-          "info"
-        );
-        await handleStartIpcFallback(game);
-        return;
+    if (!game.processOnly) {
+      try {
+        const activeAc = await invoke<string | null>("check_anti_cheat_status");
+        if (activeAc) {
+          showToast(
+            `Active game session detected (${activeAc}) — running quest via Direct IPC to prevent conflicts.`,
+            "info"
+          );
+          await handleStartIpcFallback(game);
+          return;
+        }
+      } catch {
+        // Backend probe fallback
       }
-    } catch {
-      // Backend probe fallback
     }
 
     try {
@@ -1110,7 +1122,7 @@ export const App: React.FC = () => {
       // On Windows Discord Quests use native process-table detection. Sending SET_ACTIVITY over
       // discord-ipc-0 without a game SDK handshake can override/block that native quest heartbeat,
       // so native Windows launches stay pure-process. IPC-only is an explicit user choice.
-      if (hostPlatform !== "win32") {
+      if (!game.processOnly && hostPlatform !== "win32") {
         try {
           await invoke<string>("connect_discord_ipc", {
             clientId: game.id,
@@ -1257,7 +1269,7 @@ export const App: React.FC = () => {
       overlayStyle: settings.runnerOverlay ?? "auto",
       artUrl: resolveGameIcon(game) ?? null,
     });
-    if (hostPlatform !== "win32") {
+    if (!game.processOnly && hostPlatform !== "win32") {
       try {
         await invoke<string>("connect_discord_ipc", {
           clientId: game.id,
@@ -1275,27 +1287,29 @@ export const App: React.FC = () => {
   };
 
   const launchQueueSlot = async (game: GameEntry, durationSeconds: number): Promise<QueueSession> => {
-    // Check if live anti-cheat session is active
-    try {
-      const activeAc = await invoke<string | null>("check_anti_cheat_status");
-      if (activeAc) {
-        showToast(
-          `Active anti-cheat session detected (${activeAc}) — using Direct IPC mode only to prevent conflicts`,
-          "info"
-        );
-        const record = await invoke<IpcFallbackRecord>("start_ipc_fallback", {
-          appId: game.id,
-          gameName: game.name,
-          durationSeconds,
-          socketSlot: preferredSocketSlot ?? undefined,
-        });
-        await refreshIpcStatus();
-        await refreshIpcFallback();
-        setIpcFallback(record);
-        return { kind: "ipc" };
+    // Browser profiles are not protected games; spawn their process regardless of anti-cheat state.
+    if (!game.processOnly) {
+      try {
+        const activeAc = await invoke<string | null>("check_anti_cheat_status");
+        if (activeAc) {
+          showToast(
+            `Active anti-cheat session detected (${activeAc}) — using Direct IPC mode only to prevent conflicts`,
+            "info"
+          );
+          const record = await invoke<IpcFallbackRecord>("start_ipc_fallback", {
+            appId: game.id,
+            gameName: game.name,
+            durationSeconds,
+            socketSlot: preferredSocketSlot ?? undefined,
+          });
+          await refreshIpcStatus();
+          await refreshIpcFallback();
+          setIpcFallback(record);
+          return { kind: "ipc" };
+        }
+      } catch {
+        // Backend check fallback
       }
-    } catch {
-      // Backend check fallback
     }
 
     const strategy = resolveLaunch(game, hostPlatform);

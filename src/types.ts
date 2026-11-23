@@ -79,6 +79,8 @@ export interface GameEntry {
   source?: "discordquest" | "community" | "builtin";
   communityVerified?: boolean;
   iconHash?: string | null;
+  /** Presence-only profile (browsers). Never opens a Discord IPC activity. */
+  processOnly?: boolean;
 }
 
 export interface ActiveGameRecord {

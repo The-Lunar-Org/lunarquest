@@ -1238,6 +1238,11 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                         onClick={() =>
                           isCurrentlyActive ? void onStopGame?.(targetExec) : void onLaunchGame(game, targetExec)
                         }
+                        title={
+                          game.processOnly
+                            ? "Process presence only. Discord may require actual browser usage to credit this quest."
+                            : undefined
+                        }
                       >
                         {isCurrentlyActive ? "Stop session" : "Start quest"}
                       </Button>
@@ -1275,13 +1280,15 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     >
                       <Layers className="h-3.5 w-3.5" />
                     </IconButton>
-                    <IconButton
-                      label={`Open in LARP Studio`}
-                      tooltip="LARP Studio"
-                      onClick={() => onSelectForIpc(game)}
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                    </IconButton>
+                    {!game.processOnly && (
+                      <IconButton
+                        label={`Open in LARP Studio`}
+                        tooltip="LARP Studio"
+                        onClick={() => onSelectForIpc(game)}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                      </IconButton>
+                    )}
                   </div>
                 </div>
 
