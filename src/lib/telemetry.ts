@@ -192,7 +192,8 @@ export async function checkUsernameAvailability(
     const data = await res.json();
     return { available: Boolean(data.available), reason: data.reason };
   } catch (err: unknown) {
-    return { available: false, reason: err instanceof Error ? err.message : "Network error" };
+    const msg = err instanceof Error ? err.message : "Network error";
+    return { available: false, reason: msg === "Failed to fetch" ? "Network error" : msg };
   }
 }
 
@@ -223,7 +224,8 @@ export async function updateMachineUsername(
     setMachineUsername(clean);
     return { success: true };
   } catch (err: unknown) {
-    return { success: false, error: err instanceof Error ? err.message : "Failed to update username." };
+    const msg = err instanceof Error ? err.message : "Failed to update username.";
+    return { success: false, error: msg === "Failed to fetch" ? "Network error: unable to reach edge ledger." : msg };
   }
 }
 

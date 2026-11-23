@@ -88,6 +88,7 @@ export async function onRequest(context) {
           "Content-Type, X-CSRF-Token, X-Admin-CSRF, X-LQ-Pubkey, X-LQ-Timestamp, X-LQ-Nonce, X-LQ-Signature, X-LQ-Session, X-LQ-Handoff, X-LQ-Channel, X-LQ-Device",
         "Access-Control-Expose-Headers": "X-LQ-Handoff, X-Admin-CSRF, X-CSRF-Token",
         "Access-Control-Max-Age": "86400",
+        "Cross-Origin-Resource-Policy": "cross-origin",
         Vary: "Origin",
       });
     }

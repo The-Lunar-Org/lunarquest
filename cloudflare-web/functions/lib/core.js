@@ -18,6 +18,7 @@ export const ALLOWED_ORIGINS = [
   "http://tauri.localhost",
   "http://ipc.localhost",
   "https://ipc.localhost",
+  "app://localhost",
 ];
 
 export const MAX_JSON_DEPTH = 16;
@@ -405,24 +406,37 @@ export async function hashUa(request, env) {
 /* ------------------------------------------------------------------ */
 
 function corsHeaders(origin) {
-  if (!origin || !ALLOWED_ORIGINS.includes(origin)) return {};
+  const allowed = getAllowedOrigin(origin);
+  if (!allowed) return {};
   return {
-    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers":
-      "Content-Type, X-CSRF-Token, X-Admin-CSRF, X-LQ-Pubkey, X-LQ-Timestamp, X-LQ-Nonce, X-LQ-Signature, X-LQ-Session, X-LQ-Handoff",
+      "Content-Type, X-CSRF-Token, X-Admin-CSRF, X-LQ-Pubkey, X-LQ-Timestamp, X-LQ-Nonce, X-LQ-Signature, X-LQ-Session, X-LQ-Handoff, X-LQ-Channel, X-LQ-Device",
     "Access-Control-Expose-Headers": "X-LQ-Handoff, X-Admin-CSRF, X-CSRF-Token",
     "Access-Control-Max-Age": "86400",
+    "Cross-Origin-Resource-Policy": "cross-origin",
     Vary: "Origin",
   };
 }
 
 export function getAllowedOrigin(origin) {
   if (!origin) return null;
-  return ALLOWED_ORIGINS.includes(origin) ? origin : null;
+  if (ALLOWED_ORIGINS.includes(origin)) return origin;
+  try {
+    const url = new URL(origin);
+    if (
+      (url.protocol === "http:" || url.protocol === "https:" || url.protocol === "tauri:" || url.protocol === "app:") &&
+      (url.hostname === "tauri.localhost" || url.hostname === "ipc.localhost" || url.hostname === "localhost")
+    ) {
+      return origin;
+    }
+  } catch {}
+  return null;
 }
 
 export function jsonResponse(payload, status, origin, extraHeaders = {}) {
+  const isAllowedCors = Boolean(getAllowedOrigin(origin));
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store, max-age=0",
@@ -432,8 +446,7 @@ export function jsonResponse(payload, status, origin, extraHeaders = {}) {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
-    "Cross-Origin-Opener-Policy": "same-origin",
-    "Cross-Origin-Resource-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": isAllowedCors ? "cross-origin" : "same-origin",
     ...corsHeaders(origin),
   });
   for (const [key, value] of Object.entries(extraHeaders)) {

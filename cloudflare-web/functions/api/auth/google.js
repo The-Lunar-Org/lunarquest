@@ -344,14 +344,11 @@ export async function handleGoogleAuth({ path, request, url, db, env, origin, ip
       const now = nowIso();
 
       // If an established username exists, replace the current machine's username on the edge ledger
-      // only if the current machine has a default/temporary username or no username
       if (establishedHandle) {
         if (currentMember) {
-          if (!currentMember.handle || currentMember.handle.startsWith("lunar-")) {
-            await db.prepare(
-              "UPDATE members SET handle = ?, display_name = ?, last_active_at = ? WHERE device_hash = ?"
-            ).bind(establishedHandle, establishedDisplayName || establishedHandle, now, statePayload.deviceHash).run();
-          }
+          await db.prepare(
+            "UPDATE members SET handle = ?, display_name = ?, last_active_at = ? WHERE device_hash = ?"
+          ).bind(establishedHandle, establishedDisplayName || establishedHandle, now, statePayload.deviceHash).run();
         } else {
           const publicId = `usr_${statePayload.deviceHash.slice(0, 24)}`;
           await db.prepare(

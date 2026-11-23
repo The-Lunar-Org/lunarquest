@@ -106,29 +106,28 @@ export async function handleHandoffAuth({ path, request, url, db, env, origin, i
     let accountHandle = member?.handle || "";
     let accountDisplayName = member?.display_name || "";
 
-    // If current machine has a default/temporary handle (e.g. starts with lunar- or empty),
-    // check if any linked identity provider has an established handle from another linked device
-    if (!accountHandle || accountHandle.startsWith("lunar-")) {
-      for (const link of links.results || []) {
-        if (link.subject_hash) {
-          const siblingLinks = await db.prepare(
-            "SELECT device_hash FROM identity_links WHERE provider = ? AND subject_hash = ? AND device_hash <> ?"
-          ).bind(link.provider, link.subject_hash, deviceHash).all();
-          for (const sib of siblingLinks.results || []) {
-            const sibMember = await db.prepare(
-              "SELECT handle, display_name FROM members WHERE device_hash = ?"
-            ).bind(sib.device_hash).first();
-            if (sibMember?.handle && !sibMember.handle.startsWith("lunar-")) {
+    // Check if any linked identity provider has an established handle from another linked device
+    for (const link of links.results || []) {
+      if (link.subject_hash) {
+        const siblingLinks = await db.prepare(
+          "SELECT device_hash FROM identity_links WHERE provider = ? AND subject_hash = ? AND device_hash <> ?"
+        ).bind(link.provider, link.subject_hash, deviceHash).all();
+        for (const sib of siblingLinks.results || []) {
+          const sibMember = await db.prepare(
+            "SELECT handle, display_name FROM members WHERE device_hash = ?"
+          ).bind(sib.device_hash).first();
+          if (sibMember?.handle && !sibMember.handle.startsWith("lunar-")) {
+            if (!accountHandle || accountHandle.startsWith("lunar-") || (accountHandle !== sibMember.handle && link.provider === "google")) {
               accountHandle = sibMember.handle;
               accountDisplayName = sibMember.display_name || sibMember.handle;
               await db.prepare(
                 "UPDATE members SET handle = ?, display_name = ? WHERE device_hash = ?"
               ).bind(accountHandle, accountDisplayName, deviceHash).run();
-              break;
             }
+            break;
           }
-          if (accountHandle && !accountHandle.startsWith("lunar-")) break;
         }
+        if (accountHandle && !accountHandle.startsWith("lunar-")) break;
       }
     }
 

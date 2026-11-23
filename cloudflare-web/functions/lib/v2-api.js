@@ -690,9 +690,16 @@ async function identity(db, body, request, env, origin, url, rawBody = "") {
       return jsonResponse({ success: false, error: "Identity could not be verified." }, 403, origin);
     }
 
-    const collision = await db.prepare("SELECT id FROM members WHERE handle = ? COLLATE NOCASE").bind(candidate).first();
+    const collision = await db.prepare("SELECT id, device_hash FROM members WHERE handle = ? COLLATE NOCASE").bind(candidate).first();
     if (collision && (!existingDevice || collision.id !== existingDevice.id)) {
-      return jsonResponse({ success: false, error: "Username is already taken by another runner." }, 409, origin);
+      const sharedLink = await db.prepare(
+        `SELECT 1 FROM identity_links l1
+         JOIN identity_links l2 ON l1.provider = l2.provider AND l1.subject_hash = l2.subject_hash
+         WHERE l1.device_hash = ? AND l2.device_hash = ?`
+      ).bind(deviceHash, collision.device_hash).first();
+      if (!sharedLink) {
+        return jsonResponse({ success: false, error: "Username is already taken by another runner." }, 409, origin);
+      }
     }
 
     const now = nowIso();

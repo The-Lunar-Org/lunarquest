@@ -1304,7 +1304,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     <span className="text-[var(--danger)]">{usernameAvailability.reason || "Invalid handle"}</span>
                   )}
                   {usernameSaveStatus && (
-                    <span className={usernameSaveStatus.includes("saved") ? "text-[var(--success)]" : "text-[var(--danger)]"}>
+                    <span className={usernameSaveStatus.toLowerCase().includes("updated") || usernameSaveStatus.toLowerCase().includes("saved") ? "text-[var(--success)]" : "text-[var(--danger)]"}>
                       {usernameSaveStatus}
                     </span>
                   )}
