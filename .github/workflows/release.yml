@@ -1,9 +1,7 @@
 name: "Release & Multi-Platform Build"
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
 
 # A newer tag must cancel any older in-flight release build/deploy. Without this, a superseded
 # tag can finish later and overwrite the newest installers on Cloudflare Pages.

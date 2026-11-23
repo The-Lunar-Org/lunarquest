@@ -1,21 +1,6 @@
 name: Deploy Cloudflare Sites
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/deploy-sites.yml"
-      - "cloudflare-web/landing.html"
-      - "src/**"
-      - "docs/legal/**"
-      - "LICENSE"
-      - "public/**"
-      - "cloudflare-web/**"
-      - "scripts/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "vite.config.ts"
   workflow_dispatch:
 
 permissions:
