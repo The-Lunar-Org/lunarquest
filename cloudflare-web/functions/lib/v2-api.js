@@ -238,7 +238,7 @@ async function readLeaderboard(db, url) {
 
 async function consent(db, body, request, env, origin, rawBody = "") {
   const ipHash = await hashClientIp(request, env);
-  if (!(await checkWeightedLimit(db, ipHash, "v2_consent", 1, 1, 300))) {
+  if (!(await checkWeightedLimit(db, ipHash, "v2_consent", 1, 5, 300))) {
     return jsonResponse({ success: false, error: "Rate limit exceeded." }, 429, origin);
   }
   const payload = body;
@@ -503,7 +503,16 @@ async function ingestEvent(db, body, request, env, origin, rawBody = "") {
            VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
            ON CONFLICT(device_hash) DO UPDATE SET
              erasure_hash = CASE WHEN members.erasure_hash = '' THEN excluded.erasure_hash ELSE members.erasure_hash END,
-             handle = CASE WHEN excluded.handle <> '' THEN excluded.handle ELSE members.handle END,
+             handle = CASE
+               WHEN excluded.handle <> '' AND excluded.handle NOT LIKE 'lunar-%' THEN excluded.handle
+               WHEN members.handle <> '' THEN members.handle
+               ELSE excluded.handle
+             END,
+             display_name = CASE
+               WHEN excluded.display_name <> '' AND excluded.display_name NOT LIKE 'lunar-%' THEN excluded.display_name
+               WHEN members.display_name <> '' THEN members.display_name
+               ELSE excluded.display_name
+             END,
              platform = excluded.platform,
              client_version = excluded.client_version,
              last_active_at = excluded.last_active_at`
@@ -771,10 +780,16 @@ async function recoverIdentity(db, body, request, env, origin, rawBody = "") {
     return jsonResponse({ success: false, error: "Device is banned." }, 403, origin);
   }
 
+  const oldDeviceHash = (await db.prepare("SELECT device_hash FROM members WHERE id = ?").bind(existing.id).first())?.device_hash;
+
   await db
     .prepare("UPDATE members SET device_hash = ?, erasure_hash = ?, last_active_at = ?, status = 'active' WHERE id = ?")
     .bind(newDeviceHash, newErasureHash, now, existing.id)
     .run();
+
+  if (oldDeviceHash && oldDeviceHash !== newDeviceHash) {
+    await db.prepare("UPDATE identity_links SET device_hash = ?, last_used_at = ? WHERE device_hash = ?").bind(newDeviceHash, now, oldDeviceHash).run();
+  }
   await recordUserAudit(db, { actor: "user", action: "identity.recover", target: existing.id, detail: "device rebound by recovery key" });
 
   return jsonResponse({ success: true, userId: existing.id, username: candidate }, 200, origin);
@@ -804,11 +819,22 @@ async function erase(db, body, request, env, origin, rawBody = "") {
     .prepare("SELECT id FROM members WHERE device_hash = ? AND erasure_hash = ?")
     .bind(deviceHash, erasureHash)
     .first();
-  if (!member) {
+
+  const linksCount = (await db.prepare("SELECT COUNT(*) AS count FROM identity_links WHERE device_hash = ?").bind(deviceHash).first())?.count || 0;
+
+  if (!member && linksCount === 0) {
     return jsonResponse({ success: false, error: "No public record found matching that identifier." }, 404, origin);
   }
-  await eraseMember(db, member.id);
-  await recordUserAudit(db, { actor: "user", action: "erase", target: member.id, detail: "v2 self-service erasure" });
+
+  if (member) {
+    await eraseMember(db, member.id, deviceHash);
+    await recordUserAudit(db, { actor: "user", action: "erase", target: member.id, detail: "v2 self-service erasure" });
+  } else {
+    await db.batch([
+      db.prepare("DELETE FROM identity_links WHERE device_hash = ?").bind(deviceHash),
+      db.prepare("DELETE FROM device_keys WHERE device_hash = ?").bind(deviceHash),
+    ]);
+  }
   return jsonResponse({ success: true, deleted: true, message: "Public record erased." }, 200, origin);
 }
 

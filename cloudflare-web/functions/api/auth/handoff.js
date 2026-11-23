@@ -193,12 +193,34 @@ export async function handleHandoffAuth({ path, request, url, db, env, origin, i
     }
 
     // Lookup original account profile
-    const originalMember = await db.prepare(
+    let originalMember = await db.prepare(
       "SELECT * FROM members WHERE device_hash = ?"
     ).bind(targetDeviceHash).first();
 
     if (!originalMember) {
-      return jsonResponse({ success: false, error: "Account profile associated with identity was not found." }, 404, allowed);
+      // Check if identity_links exist for targetDeviceHash
+      const hasLinks = await db.prepare(
+        "SELECT id FROM identity_links WHERE device_hash = ?"
+      ).bind(targetDeviceHash).first();
+
+      if (!hasLinks) {
+        return jsonResponse({ success: false, error: "Account profile associated with identity was not found." }, 404, allowed);
+      }
+
+      // Provision member row for the recovered account
+      const publicId = `usr_${targetDeviceHash.slice(0, 24)}`;
+      const defaultHandle = `lunar-${targetDeviceHash.slice(0, 4)}`;
+      const now = nowIso();
+      await db.prepare(
+        `INSERT INTO members (id, device_hash, erasure_hash, handle, display_name, platform, client_version, status, opt_in_at, last_active_at, created_at)
+         VALUES (?, ?, '', ?, ?, 'Desktop', 'unknown', 'active', ?, ?, ?)
+         ON CONFLICT(device_hash) DO NOTHING`
+      ).bind(publicId, targetDeviceHash, defaultHandle, defaultHandle, now, now, now).run();
+
+      originalMember = await db.prepare("SELECT * FROM members WHERE device_hash = ?").bind(targetDeviceHash).first();
+      if (!originalMember) {
+        originalMember = { id: publicId, device_hash: targetDeviceHash, handle: defaultHandle, display_name: defaultHandle };
+      }
     }
 
     // BAN INHERITANCE: If recovered account has active PERM, TEMP, HWID, or SHADOW sanction,

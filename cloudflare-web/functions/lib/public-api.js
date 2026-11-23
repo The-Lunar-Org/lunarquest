@@ -215,8 +215,16 @@ export async function insertMember(db, { userId, deviceHash, erasureHash, handle
        VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
        ON CONFLICT(device_hash) DO UPDATE SET
          erasure_hash = CASE WHEN members.erasure_hash = '' THEN excluded.erasure_hash ELSE members.erasure_hash END,
-         handle = excluded.handle,
-         display_name = excluded.display_name,
+         handle = CASE
+           WHEN excluded.handle <> '' AND excluded.handle NOT LIKE 'lunar-%' THEN excluded.handle
+           WHEN members.handle <> '' THEN members.handle
+           ELSE excluded.handle
+         END,
+         display_name = CASE
+           WHEN excluded.display_name <> '' AND excluded.display_name NOT LIKE 'lunar-%' THEN excluded.display_name
+           WHEN members.display_name <> '' THEN members.display_name
+           ELSE excluded.display_name
+         END,
          platform = excluded.platform,
          client_version = excluded.client_version,
          last_active_at = excluded.last_active_at`

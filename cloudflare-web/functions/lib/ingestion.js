@@ -529,15 +529,20 @@ export async function recomputeMemberStats(db, memberId) {
 }
 
 /** Full GDPR-style purge of one member. Ban hashes are retained only when sanctioned. */
-export async function eraseMember(db, memberId) {
-  await db.batch([
+export async function eraseMember(db, memberId, deviceHash = "") {
+  const ops = [
     db.prepare("DELETE FROM events WHERE member_id = ?").bind(memberId),
     db.prepare("DELETE FROM member_stats WHERE member_id = ?").bind(memberId),
     db.prepare("DELETE FROM telemetry WHERE member_id = ?").bind(memberId),
     db.prepare("DELETE FROM moderation WHERE member_id = ?").bind(memberId),
     db.prepare("DELETE FROM abuse_flags WHERE member_id = ? OR user_id = ?").bind(memberId, memberId),
     db.prepare("DELETE FROM members WHERE id = ?").bind(memberId),
-  ]);
+  ];
+  if (deviceHash) {
+    ops.push(db.prepare("DELETE FROM identity_links WHERE device_hash = ?").bind(deviceHash));
+    ops.push(db.prepare("DELETE FROM device_keys WHERE device_hash = ?").bind(deviceHash));
+  }
+  await db.batch(ops);
 }
 
 export { TEMP_HOURS };

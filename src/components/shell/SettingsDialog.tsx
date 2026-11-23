@@ -481,6 +481,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         });
         if (res.handle) {
           setMachineUsernameState(res.handle);
+          onSaveSettings({
+            ...settings,
+            machineUsername: res.handle,
+          }).catch(() => {});
         }
         refreshIdentity();
         onRefreshUserState().catch(() => {});

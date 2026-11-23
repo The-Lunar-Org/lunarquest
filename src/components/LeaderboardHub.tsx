@@ -33,6 +33,7 @@ import {
   type LeaderboardWindow,
 } from "../lib/leaderboardApi";
 import {
+  getDeviceId,
   getErasureToken,
   getMachineUsername,
   isLeaderboardOptedIn,
@@ -239,6 +240,13 @@ export const LeaderboardHub: React.FC = () => {
       setHandle(recovered);
       setRecoveryHandle(recovered);
       setMachineUsername(recovered);
+      try {
+        await invoke("rebind_identity_vault", {
+          deviceId: getDeviceId(),
+          erasureToken: getErasureToken(),
+          machineUsername: recovered,
+        });
+      } catch {}
       setRecoveryMessage(`Recovered @${recovered}. Opt in to publish future sessions.`);
       void loadCommunity({ reset: true });
     } catch (error) {
