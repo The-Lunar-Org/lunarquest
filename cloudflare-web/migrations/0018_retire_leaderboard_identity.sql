@@ -14,3 +14,8 @@ INSERT OR IGNORE INTO system_state (key, value) VALUES
   ('leaderboard_status', 'in_build'),
   ('pause_leaderboard_ingestion', '0'),
   ('pause_telemetry_ingestion', '0');
+
+-- Advance the public-cache epoch once so every previously cached leaderboard projection key is
+-- unreachable. This avoids a database lookup on the unauthenticated 410 path.
+INSERT INTO system_state (key, value) VALUES ('lb_cache_epoch', '1')
+ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT);

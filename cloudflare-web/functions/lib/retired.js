@@ -7,7 +7,6 @@
  * an older installed client can keep sending legacy telemetry without tripping a D1 error.
  */
 
-import { getCacheEpoch } from "./fortress.js";
 import { jsonResponse } from "./core.js";
 
 const RETIRED_EXACT = new Set([
@@ -48,7 +47,7 @@ export function retiredResponse(origin) {
  * the request origin, so purge both the bare URL and the live key. Failures are best-effort: a
  * cache miss must never turn a 410 into a 500.
  */
-export async function purgeRetiredCache(db, url, origin) {
+export async function purgeRetiredCache(url) {
   if (typeof caches === "undefined" || !caches.default) return;
   try {
     const bare = new URL(url.toString());
@@ -57,14 +56,6 @@ export async function purgeRetiredCache(db, url, origin) {
   } catch {
     // Cache API unavailable in this runtime.
   }
-  if (!db) return;
-  try {
-    const epoch = await getCacheEpoch(db);
-    const keyUrl = new URL(url.toString());
-    keyUrl.searchParams.set("__lq_e", epoch);
-    keyUrl.searchParams.set("__lq_o", origin || "");
-    await caches.default.delete(new Request(keyUrl.toString(), { method: "GET" }));
-  } catch {
-    // The epoch lookup is best-effort; the response is already uncacheable.
-  }
+  // The salted epoch is advanced once by migration 0018, which invalidates every previously
+  // cached projection key without adding a database read to this unauthenticated path.
 }

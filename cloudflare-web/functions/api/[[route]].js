@@ -102,7 +102,7 @@ export async function onRequest(context) {
   // before the pepper/D1 gates so a retired route always answers 410 even when the database or
   // signing secret is unavailable. Tables stay intact for old clients' telemetry payloads.
   if (isRetiredApiPath(path)) {
-    await purgeRetiredCache(db, url, origin);
+    await purgeRetiredCache(url);
     return retiredResponse(origin);
   }
 
