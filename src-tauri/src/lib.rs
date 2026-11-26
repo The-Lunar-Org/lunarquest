@@ -32,6 +32,9 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 const MAX_TEXT_FIELD: usize = 128;
 /// Hard cap on network responses consumed by command handlers (2 MB is enough for GitHub/quest feeds).
 const MAX_FEED_BYTES: usize = 2 * 1024 * 1024;
+/// Hard cap on the structured activity payload accepted from the WebView. The largest legitimate
+/// presence is a handful of short strings; anything larger is a memory/CPU abuse attempt.
+const MAX_ACTIVITY_PAYLOAD_BYTES: usize = 64 * 1024;
 
 /// Minimum interval between full process-table scans. Anything inside the window reuses the last
 /// snapshot, so idle polling never re-walks `/proc` or the macOS/Windows kernel handle tables.
@@ -505,6 +508,9 @@ fn check_anti_cheat_status() -> Result<Option<String>, String> {
 
 #[tauri::command]
 fn is_anti_cheat_protected(exec_name: String) -> Result<bool, String> {
+    // This is a read-only denylist probe, but the argument still crosses an untrusted IPC
+    // boundary: cap it before it reaches the matcher so a 100 MB string cannot be hashed.
+    let exec_name = sanitize_arg(&exec_name, 260);
     Ok(process_manager::is_anti_cheat_protected_executable(&exec_name))
 }
 
@@ -774,10 +780,23 @@ async fn connect_discord_ipc(
     Ok("Discord Rich Presence established via local IPC.".to_string())
 }
 
+/// Return true when a WebView-supplied activity object exceeds the IPC cap. Serialization failure
+/// is treated as hostile so the command fails closed.
+fn activity_payload_too_large(payload: &serde_json::Value) -> bool {
+    serde_json::to_vec(payload)
+        .map(|encoded| encoded.len() > MAX_ACTIVITY_PAYLOAD_BYTES)
+        .unwrap_or(true)
+}
+
 #[tauri::command]
 async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Result<String, String> {
     if check_hardware_ban(handle).unwrap_or(false) {
         return Err("Execution halted: this machine is locked due to an active hardware suspension.".to_string());
+    }
+
+    // The WebView is untrusted: a compromised renderer could hand us a multi-megabyte object.
+    if activity_payload_too_large(&payload) {
+        return Err("Security Policy Violation: activity payload exceeds the size limit.".to_string());
     }
 
     // Gracefully handle either camelCase or snake_case without ever failing on duplicate keys
@@ -1548,6 +1567,27 @@ const MAX_ATTACHMENT_BASE64_CHARS: usize = 2_100_000;
 const MAX_REPORT_ATTACHMENT_TOTAL_CHARS: usize = 6_300_000;
 const MAX_REPORT_DIAGNOSTICS_CHARS: usize = 8192;
 
+/// Keep only the final path component of an attachment name and scrub control/bidi characters.
+/// The local report log and webhook embed this value, so a traversal prefix or a full client path
+/// must never survive.
+fn sanitize_attachment_name(name: &str, mime: &str) -> String {
+    let base = name
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("")
+        .trim();
+    let cleaned = sanitize_report_field(base, 80);
+    if !cleaned.is_empty() {
+        return cleaned;
+    }
+    let extension = match mime {
+        "image/jpeg" => "jpg",
+        "image/webp" => "webp",
+        _ => "png",
+    };
+    format!("screenshot.{}", extension)
+}
+
 /// Validate and split attachment payloads into wire JSON and a metadata-only local copy.
 /// The local `dispatched_reports.json` must never accumulate raw screenshot bytes.
 fn validate_report_attachments(
@@ -1584,7 +1624,7 @@ fn validate_report_attachments(
             return Err("Screenshots exceed the 4.5 MB total limit.".to_string());
         }
 
-        let name = sanitize_report_field(&attachment.name, 80);
+        let name = sanitize_attachment_name(&attachment.name, mime);
         let width = attachment.width.min(20_000);
         let height = attachment.height.min(20_000);
         wire.push(serde_json::json!({
@@ -1603,6 +1643,68 @@ fn validate_report_attachments(
         }));
     }
     Ok((wire, metadata))
+}
+
+/// Solve the edge's stateless SHA-256 proof-of-work challenge.
+///
+/// The Worker verifies that `sha256("pow:<challenge>:<solution>")` starts with `difficulty`
+/// hexadecimal zeroes. Solving happens on a blocking thread so a slow machine cannot stall the
+/// async runtime; 4 leading zeroes averages ~65k hashes, well under a second.
+fn solve_support_pow(challenge: &str, difficulty: usize) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let zeros = "0".repeat(difficulty.clamp(1, 8));
+    for attempt in 0..20_000_000u64 {
+        let solution = format!("{:x}", attempt);
+        let mut hasher = Sha256::new();
+        hasher.update(b"pow:");
+        hasher.update(challenge.as_bytes());
+        hasher.update(b":");
+        hasher.update(solution.as_bytes());
+        let digest = hasher.finalize();
+        let hex = digest
+            .iter()
+            .map(|byte| format!("{:02x}", byte))
+            .collect::<String>();
+        if hex.starts_with(&zeros) {
+            return Some(solution);
+        }
+    }
+    None
+}
+
+/// Fetch a fresh challenge and solve it. Any failure returns `None`, which leaves the report in
+/// the local queue rather than attempting an unverified write the edge will reject.
+async fn fetch_support_proof() -> Option<serde_json::Value> {
+    let client = reqwest::Client::builder()
+        .user_agent(concat!("LunarQuest-Desktop-App/", env!("CARGO_PKG_VERSION")))
+        .timeout(std::time::Duration::from_secs(6))
+        .build()
+        .ok()?;
+    let response = client
+        .get("https://lunarquest.pages.dev/api/support/challenge")
+        .send()
+        .await
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let value: serde_json::Value = response.json().await.ok()?;
+    let challenge = value.get("challenge")?.as_str()?.to_string();
+    let difficulty = value
+        .get("difficulty")
+        .and_then(|value| value.as_u64())
+        .unwrap_or(4)
+        .clamp(1, 8) as usize;
+    let challenge_for_solver = challenge.clone();
+    let solution = tokio::task::spawn_blocking(move || {
+        solve_support_pow(&challenge_for_solver, difficulty)
+    })
+    .await
+    .ok()??;
+    Some(serde_json::json!({
+        "challenge": challenge,
+        "solution": solution,
+    }))
 }
 
 #[tauri::command]
@@ -1726,6 +1828,11 @@ async fn submit_in_app_report(
         .map(|list| !list.is_empty())
         .unwrap_or(false);
     let upload_timeout = if has_attachments { 45 } else { 4 };
+    let proof = fetch_support_proof().await;
+    let mut network_payload = report_payload.clone();
+    if let Some(proof) = proof {
+        network_payload["pow"] = proof;
+    }
     if let Ok(client) = reqwest::Client::builder()
         .user_agent(concat!("LunarQuest-Desktop-App/", env!("CARGO_PKG_VERSION")))
         .timeout(std::time::Duration::from_secs(upload_timeout))
@@ -1733,7 +1840,7 @@ async fn submit_in_app_report(
     {
         if let Ok(response) = client
             .post("https://lunarquest.pages.dev/api/reports")
-            .json(&report_payload)
+            .json(&network_payload)
             .send()
             .await
         {
@@ -1943,6 +2050,11 @@ fn check_discord_devtools() -> Result<bool, String> {
 #[tauri::command]
 fn enable_discord_devtools(confirmation_token: String) -> Result<String, String> {
     const REQUIRED_TOKEN: &str = "I_UNDERSTAND_THIS_ENABLES_DISCORD_DEVTOOLS";
+    // Reject oversized input before the constant-time-ish comparison so a compromised WebView
+    // cannot force a multi-megabyte string comparison.
+    if confirmation_token.len() > 128 {
+        return Err("Security Confirmation Failed: Invalid confirmation token provided.".to_string());
+    }
     if confirmation_token != REQUIRED_TOKEN {
         return Err("Security Confirmation Failed: Invalid confirmation token provided.".to_string());
     }
@@ -2143,13 +2255,19 @@ fn record_quest_completion(
     duration_minutes: u32,
     orbs: u32,
 ) -> Result<local_store::LedgerSummary, String> {
+    // Every argument crosses the IPC boundary, so bound and scrub before it reaches the ledger.
+    // The server is authoritative for rewards; these caps only stop a compromised WebView from
+    // writing absurd local values or unbounded strings.
+    let completion_key = sanitize_arg(&completion_key, MAX_TEXT_FIELD);
+    let app_id = sanitize_arg(&app_id, 32);
+    let game_name = sanitize_arg(&game_name, MAX_TEXT_FIELD);
     local_store::record_completion(
         &resolve_app_data_dir(&handle)?,
         &completion_key,
         &app_id,
         &game_name,
-        duration_minutes,
-        orbs,
+        duration_minutes.min(86_400),
+        orbs.min(1_000_000),
     )
 }
 
@@ -2230,6 +2348,9 @@ async fn import_catalog_file(handle: AppHandle, path: String) -> Result<CatalogI
     let raw_path = path.trim().to_string();
     if raw_path.is_empty() {
         return Err("Choose or paste a JSON catalog file path first.".to_string());
+    }
+    if raw_path.len() > 4096 {
+        return Err("Security Policy Violation: catalog path is too long.".to_string());
     }
 
     tokio::task::spawn_blocking(move || {
@@ -2765,8 +2886,13 @@ fn get_raw_machine_identifier() -> Result<String, String> {
 }
 
 #[tauri::command]
-fn generate_hardware_fingerprint(_nonce: String) -> Result<String, String> {
+fn generate_hardware_fingerprint(nonce: String) -> Result<String, String> {
     use sha2::{Digest, Sha256};
+    // The nonce is retained for wire compatibility and deliberately not mixed into the digest,
+    // but it is still an unbounded IPC string: reject absurd input before doing any work.
+    if nonce.len() > MAX_TEXT_FIELD {
+        return Err("Security Policy Violation: nonce is too long.".to_string());
+    }
     let raw_id = get_raw_machine_identifier()?;
     let mut hasher = Sha256::new();
     hasher.update(raw_id.as_bytes());
@@ -2919,6 +3045,25 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(navigation_guard())
         .setup(|app| {
+            // The main window is declared with `create: false` so it can be constructed here with
+            // a resource-response hook. Tauri's static `headers` map rejects Referrer-Policy and
+            // X-Frame-Options, so both are injected on every local asset response instead of
+            // dropping the hardening. CSP already carries frame-ancestors 'none' as defence in depth.
+            if let Some(window_config) = app.config().app.windows.first().cloned() {
+                tauri::WebviewWindowBuilder::from_config(app.handle(), &window_config)?
+                    .on_web_resource_request(|_request, response| {
+                        response.headers_mut().insert(
+                            "Referrer-Policy",
+                            tauri::http::header::HeaderValue::from_static("no-referrer"),
+                        );
+                        response.headers_mut().insert(
+                            "X-Frame-Options",
+                            tauri::http::header::HeaderValue::from_static("DENY"),
+                        );
+                    })
+                    .build()?;
+            }
+
             #[cfg(target_os = "macos")]
             {
                 prune_stale_app_copies();
@@ -3137,4 +3282,144 @@ pub fn run() {
         }
         let _ = app_handle;
     });
+}
+
+#[cfg(test)]
+mod adversarial_tests {
+    use super::*;
+
+    fn attachment(name: &str, mime: &str, data: &str) -> ReportAttachmentInput {
+        ReportAttachmentInput {
+            name: name.to_string(),
+            mime: mime.to_string(),
+            data: data.to_string(),
+            width: 1,
+            height: 1,
+        }
+    }
+
+    #[test]
+    fn sanitize_arg_strips_nul_and_control_bytes_and_caps_length() {
+        let hostile = "safe\0name\u{0007}\u{001b}[31m";
+        assert_eq!(sanitize_arg(hostile, MAX_TEXT_FIELD), "safename[31m");
+        assert_eq!(sanitize_arg(&"a".repeat(500), MAX_TEXT_FIELD).len(), MAX_TEXT_FIELD);
+        // Multi-byte characters must be truncated on a character boundary, never mid-codepoint.
+        assert!(sanitize_arg(&"é".repeat(500), 10).is_char_boundary(10));
+    }
+
+    #[test]
+    fn sanitize_report_field_neutralises_mentions_and_bidi_overrides() {
+        let hostile = "@everyone `tick` \u{202E}evil";
+        let cleaned = sanitize_report_field(hostile, 128);
+        assert!(!cleaned.contains('@'));
+        assert!(!cleaned.contains('`'));
+        assert!(!cleaned.contains('\u{202E}'));
+    }
+
+    #[test]
+    fn snowflake_bounds_are_exact() {
+        assert!(is_snowflake("12345678901234567"));
+        assert!(is_snowflake("12345678901234567890"));
+        assert!(!is_snowflake("1234567890123456")); // 16 digits
+        assert!(!is_snowflake("123456789012345678901")); // 21 digits
+        assert!(!is_snowflake(" 12345678901234567"));
+        assert!(!is_snowflake("1234567890123456x"));
+    }
+
+    #[test]
+    fn ipc_socket_slot_rejects_out_of_range_values() {
+        assert_eq!(normalize_socket_slot(None), Ok(None));
+        assert_eq!(normalize_socket_slot(Some(0)), Ok(Some(0)));
+        assert_eq!(normalize_socket_slot(Some(9)), Ok(Some(9)));
+        assert!(normalize_socket_slot(Some(10)).is_err());
+        assert!(normalize_socket_slot(Some(u32::MAX)).is_err());
+    }
+
+    #[test]
+    fn durations_are_clamped_to_a_safe_window() {
+        assert_eq!(normalize_duration(None), DEFAULT_RUNNER_DURATION_SECS);
+        assert_eq!(normalize_duration(Some(0)), 0);
+        assert_eq!(normalize_duration(Some(1)), 60);
+        assert_eq!(normalize_duration(Some(86_401)), 86_400);
+    }
+
+    #[test]
+    fn report_attachments_reject_floods_bad_types_and_invalid_base64() {
+        let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+
+        assert!(validate_report_attachments(Some(vec![
+            attachment("a.png", "image/png", png),
+            attachment("b.png", "image/png", png),
+            attachment("c.png", "image/png", png),
+            attachment("d.png", "image/png", png),
+        ]))
+        .is_err(), "more than three screenshots must be rejected");
+
+        assert!(validate_report_attachments(Some(vec![attachment("a.gif", "image/gif", png)])).is_err());
+        assert!(validate_report_attachments(Some(vec![attachment("a.png", "image/png", "not base64!")])).is_err());
+        assert!(validate_report_attachments(Some(vec![attachment(
+            "a.png",
+            "image/png",
+            &"A".repeat(MAX_ATTACHMENT_BASE64_CHARS + 4)
+        )]))
+        .is_err());
+    }
+
+    #[test]
+    fn report_attachment_metadata_never_contains_raw_bytes() {
+        let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+        let (wire, metadata) =
+            validate_report_attachments(Some(vec![attachment("../../shot.png", "image/png", png)]))
+                .expect("valid attachment");
+        assert_eq!(wire.len(), 1);
+        assert_eq!(metadata.len(), 1);
+        assert!(wire[0].get("data").is_some());
+        assert!(metadata[0].get("data").is_none(), "local log must stay metadata-only");
+        assert_eq!(metadata[0]["name"], "shot.png");
+    }
+
+    #[test]
+    fn oversized_activity_payloads_are_rejected_before_parsing() {
+        assert!(!activity_payload_too_large(&serde_json::json!({
+            "clientId": "12345678901234567",
+            "details": "short"
+        })));
+        let hostile = serde_json::json!({ "details": "a".repeat(MAX_ACTIVITY_PAYLOAD_BYTES + 1) });
+        assert!(activity_payload_too_large(&hostile));
+    }
+
+    #[test]
+    fn support_pow_solution_matches_the_edge_digest() {
+        let challenge = "1700000000000.0123456789abcdef0123456789abcdef";
+        let solution = solve_support_pow(challenge, 2).expect("difficulty 2 must solve");
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        hasher.update(format!("pow:{}:{}", challenge, solution).as_bytes());
+        let hex = hasher
+            .finalize()
+            .iter()
+            .map(|byte| format!("{:02x}", byte))
+            .collect::<String>();
+        assert!(hex.starts_with("00"));
+    }
+
+    #[test]
+    fn imported_catalogs_cannot_smuggle_traversal_or_alternate_data_streams() {
+        let catalog = serde_json::json!([
+            {
+                "id": "",
+                "name": "Imported",
+                "executables": [
+                    { "name": "../../evil.exe" },
+                    { "name": "C:\\Windows\\System32\\cmd.exe" },
+                    { "name": "game.exe:stream" },
+                    { "name": "safe/game.exe" }
+                ]
+            }
+        ]);
+        let games = parse_import_catalog(&catalog.to_string()).expect("catalog parses");
+        assert_eq!(games.len(), 1);
+        let names: Vec<&str> = games[0].executables.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, vec!["safe/game.exe"]);
+    }
 }

@@ -121,6 +121,7 @@ export interface CampaignRow {
 export interface ConfigShape {
   pauseIngestion: boolean;
   pauseSupport: boolean;
+  disableSupportUploads: boolean;
   strictAutoShadowban: boolean;
   appVersion: string;
   installerVersion: string;

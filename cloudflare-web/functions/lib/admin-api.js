@@ -449,6 +449,7 @@ export async function handleAdminApi(ctx) {
     const body = ctx.body;
     if (typeof body.pauseIngestion === "boolean") await setState(db, "pause_telemetry_ingestion", body.pauseIngestion ? "1" : "0");
     if (typeof body.pauseSupport === "boolean") await setState(db, "pause_support_submissions", body.pauseSupport ? "1" : "0");
+    if (typeof body.disableSupportUploads === "boolean") await setState(db, "disable_support_uploads", body.disableSupportUploads ? "1" : "0");
     if (typeof body.strictAutoShadowban === "boolean") await setState(db, "strict_auto_shadowban", body.strictAutoShadowban ? "1" : "0");
     if (typeof body.emergencyIpcOverride === "boolean") await setState(db, "emergency_ipc_override", body.emergencyIpcOverride ? "1" : "0");
     let complianceChanged = false;
@@ -473,6 +474,7 @@ export async function handleAdminApi(ctx) {
       JSON.stringify({
         pauseIngestion: body.pauseIngestion ?? undefined,
         pauseSupport: body.pauseSupport ?? undefined,
+        disableSupportUploads: body.disableSupportUploads ?? undefined,
         strictAutoShadowban: body.strictAutoShadowban ?? undefined,
         emergencyIpcOverride: body.emergencyIpcOverride ?? undefined,
         blockedAppIds: body.blockedAppIds ?? undefined,
@@ -971,7 +973,7 @@ export async function handleAdminApi(ctx) {
       return jsonResponse({ success: true, purged: true }, 200, origin);
     }
     if (action === "export") {
-      const events = await db.prepare("SELECT * FROM events WHERE member_id = ? ORDER BY completed_at DESC").bind(memberId).all();
+      const events = await db.prepare("SELECT * FROM events WHERE member_id = ? ORDER BY completed_at DESC LIMIT 5000").bind(memberId).all();
       await audit("member.export", memberId, "member JSON exported");
       return jsonResponse({ success: true, member, events: events.results || [] }, 200, origin);
     }
@@ -1266,7 +1268,7 @@ export async function handleAdminApi(ctx) {
   /* ---------------- catalog ---------------- */
 
   if (path === "admin/catalog" && method === "GET") {
-    const campaigns = await db.prepare("SELECT * FROM catalog_campaigns ORDER BY name").all();
+    const campaigns = await db.prepare("SELECT * FROM catalog_campaigns ORDER BY name LIMIT 5000").all();
     const flags = await getSystemFlags(db);
     const now = Date.now();
     const shaped = (campaigns.results || []).map((c) => {
@@ -1350,7 +1352,7 @@ export async function handleAdminApi(ctx) {
       );
       await audit("catalog.seed", "catalog_campaigns", `${quests.length} campaigns seeded from edge snapshot`);
     }
-    const campaigns = await db.prepare("SELECT * FROM catalog_campaigns ORDER BY name").all();
+    const campaigns = await db.prepare("SELECT * FROM catalog_campaigns ORDER BY name LIMIT 5000").all();
     return jsonResponse({ success: true, activeQuests: (campaigns.results || []).length, campaigns: campaigns.results || [] }, 200, origin);
   }
 

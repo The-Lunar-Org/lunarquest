@@ -17,7 +17,7 @@
  *   - updater semver anti-rollback, extension least privilege, security headers.
  */
 import assert from "node:assert/strict";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -37,10 +37,12 @@ const routerModule = await import(
   new URL("../functions/api/[[route]].js", import.meta.url).href
 );
 const { __securityInternals: edge } = routerModule;
-const { __securityInternals: updater } = await import(
+const updateModule = await import(
   new URL("../functions/api/update.js", import.meta.url).href
 );
+const { __securityInternals: updater } = updateModule;
 const supportMedia = await import(new URL("../functions/lib/support-media.js", import.meta.url).href);
+const supportPow = await import(new URL("../functions/lib/support-pow.js", import.meta.url).href);
 
 const PEPPER = "test-pepper";
 const ENV = { HASH_PEPPER: PEPPER };
@@ -925,7 +927,11 @@ test("updater semver gate blocks downgrades and malformed versions", () => {
   const hostile = new Request("https://lunarquest.pages.dev/api/update", {
     headers: { Origin: "https://evil.pages.dev" },
   });
-  assert.equal(corsHeaders(hostile)["Access-Control-Allow-Origin"], "*");
+  assert.equal(
+    corsHeaders(hostile)["Access-Control-Allow-Origin"],
+    undefined,
+    "an unknown origin must never receive a wildcard or echoed CORS grant"
+  );
 });
 
 test("browser extension is least-privilege and never touches credentials", () => {
@@ -1339,4 +1345,396 @@ test("admin overview and members never query retired username, identity, or lead
   assert.ok(!/m\.handle/i.test(sql), "handle column must not be queried");
   assert.ok(!/m\.display_name/i.test(sql), "display name column must not be queried");
   assert.ok(!/leaderboard/i.test(sql), "leaderboard fields must not be queried");
+});
+
+/* ------------------------------------------------------------------ */
+/* Adversarial support / R2 cost guard                                 */
+/* ------------------------------------------------------------------ */
+
+function solvePowSync(challenge, difficulty) {
+  const target = "0".repeat(difficulty);
+  for (let i = 0; i < 20_000_000; i += 1) {
+    const solution = i.toString(36);
+    const digest = createHash("sha256").update(`pow:${challenge}:${solution}`).digest("hex");
+    if (digest.startsWith(target)) return solution;
+  }
+  throw new Error("proof-of-work could not be solved");
+}
+
+let cachedProof = null;
+async function validProof() {
+  if (cachedProof) return cachedProof;
+  const issued = await supportPow.issuePowChallenge(PEPPER);
+  cachedProof = {
+    challenge: issued.challenge,
+    solution: solvePowSync(issued.challenge, issued.difficulty),
+  };
+  return cachedProof;
+}
+
+function supportDb({ flags = {}, counts = {} } = {}) {
+  const writes = { supportRequests: 0, supportAttachments: 0 };
+  const db = fakeDb((sql, binds, mode) => {
+    if (sql.includes("FROM system_state")) {
+      return Object.entries(flags).map(([key, value]) => ({ key, value }));
+    }
+    if (sql.includes("FROM release_config")) return [];
+    if (sql.includes("FROM bans")) return null;
+    if (sql.includes("FROM content_filters")) return [];
+    if (sql.includes("INSERT INTO rate_limits")) {
+      const key = String(binds[0] || "");
+      for (const [needle, count] of Object.entries(counts)) {
+        if (key.includes(needle)) return { count };
+      }
+      return { count: 1 };
+    }
+    if (sql.includes("INSERT INTO support_requests")) {
+      writes.supportRequests += 1;
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("INSERT INTO support_attachments")) {
+      writes.supportAttachments += 1;
+      return { meta: { changes: 1 } };
+    }
+    return mode === "all" ? [] : null;
+  });
+  db.writes = writes;
+  return db;
+}
+
+function recordingBucket() {
+  const bucket = {
+    puts: [],
+    deletes: [],
+    async put(key, bytes, options) {
+      this.puts.push({ key, bytes, options });
+    },
+    async delete(key) {
+      this.deletes.push(key);
+    },
+  };
+  return bucket;
+}
+
+async function submitReport({ db, bucket, body }) {
+  const request = new Request("https://lunarquest.pages.dev/api/reports", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "cf-connecting-ip": "203.0.113.9",
+    },
+    body: JSON.stringify(body),
+  });
+  return publicApi.handlePublicApi({
+    path: "reports",
+    request,
+    url: new URL(request.url),
+    db,
+    env: { HASH_PEPPER: PEPPER, SUPPORT_MEDIA: bucket },
+    origin: "https://lunarquest.pages.dev",
+    ipHash: "ip-hash-support",
+    body,
+  });
+}
+
+const PNG_BASE64 = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+]).toString("base64");
+const GIF_BASE64 = Buffer.from("GIF89a-not-an-image").toString("base64");
+
+test("support proof-of-work accepts a solved challenge and rejects every forgery", async () => {
+  const proof = await validProof();
+  assert.equal(await supportPow.verifyPow(PEPPER, proof.challenge, proof.solution), true);
+  assert.equal(await supportPow.verifyPow(PEPPER, proof.challenge, "nope"), false);
+  assert.equal(await supportPow.verifyPow("different-pepper", proof.challenge, proof.solution), false);
+  assert.equal(await supportPow.verifyPow(PEPPER, `${proof.challenge}x`, proof.solution), false);
+
+  const expired = await supportPow.issuePowChallenge(PEPPER, Date.now() - supportPow.POW_TTL_MS - 60_000);
+  assert.equal(
+    await supportPow.verifyPow(PEPPER, expired.challenge, solvePowSync(expired.challenge, expired.difficulty)),
+    false,
+    "an expired challenge must fail closed"
+  );
+});
+
+test("support tickets require a proof and cannot be flooded without one", async () => {
+  const db = supportDb();
+  const bucket = recordingBucket();
+  const response = await submitReport({
+    db,
+    bucket,
+    body: { title: "No proof", description: "flood me" },
+  });
+  assert.equal(response.status, 403);
+  assert.equal(db.writes.supportRequests, 0);
+  assert.equal(bucket.puts.length, 0);
+});
+
+test("a solved text ticket is accepted without touching R2", async () => {
+  const db = supportDb();
+  const bucket = recordingBucket();
+  const response = await submitReport({
+    db,
+    bucket,
+    body: { title: "Queue drain", description: "real report", pow: await validProof() },
+  });
+  assert.equal(response.status, 202);
+  assert.equal(db.writes.supportRequests, 1);
+  assert.equal(db.writes.supportAttachments, 0);
+  assert.equal(bucket.puts.length, 0);
+});
+
+test("a solved screenshot ticket writes one R2 object and one attachment row", async () => {
+  const db = supportDb();
+  const bucket = recordingBucket();
+  const response = await submitReport({
+    db,
+    bucket,
+    body: {
+      title: "Screenshot",
+      description: "with image",
+      pow: await validProof(),
+      attachments: [{ name: "../../shot.png", mime: "image/png", data: PNG_BASE64, width: 1, height: 1 }],
+    },
+  });
+  assert.equal(response.status, 202);
+  assert.equal(db.writes.supportRequests, 1);
+  assert.equal(db.writes.supportAttachments, 1);
+  assert.equal(bucket.puts.length, 1);
+  assert.ok(bucket.puts[0].key.includes("att_"));
+  assert.equal(bucket.puts[0].options.httpMetadata.contentType, "image/png");
+});
+
+test("the deployment-wide daily upload cap returns 503 before any R2 write", async () => {
+  const db = supportDb({ counts: { support_media_uploads: 10_000 } });
+  const bucket = recordingBucket();
+  const response = await submitReport({
+    db,
+    bucket,
+    body: {
+      title: "Flood",
+      description: "distributed",
+      pow: await validProof(),
+      attachments: [{ name: "shot.png", mime: "image/png", data: PNG_BASE64, width: 1, height: 1 }],
+    },
+  });
+  assert.equal(response.status, 503);
+  assert.equal(db.writes.supportRequests, 0);
+  assert.equal(db.writes.supportAttachments, 0);
+  assert.equal(bucket.puts.length, 0);
+});
+
+test("the per-IP hourly upload cap returns 429 before any R2 write", async () => {
+  const db = supportDb({ counts: { support_attachments: 999 } });
+  const bucket = recordingBucket();
+  const response = await submitReport({
+    db,
+    bucket,
+    body: {
+      title: "Per-IP flood",
+      description: "single caller",
+      pow: await validProof(),
+      attachments: [{ name: "shot.png", mime: "image/png", data: PNG_BASE64, width: 1, height: 1 }],
+    },
+  });
+  assert.equal(response.status, 429);
+  assert.equal(db.writes.supportRequests, 0);
+  assert.equal(bucket.puts.length, 0);
+});
+
+test("disabling support uploads keeps text tickets flowing but rejects screenshots", async () => {
+  const db = supportDb({ flags: { disable_support_uploads: "1" } });
+  const bucket = recordingBucket();
+  const response = await submitReport({
+    db,
+    bucket,
+    body: {
+      title: "Breaker",
+      description: "no images",
+      pow: await validProof(),
+      attachments: [{ name: "shot.png", mime: "image/png", data: PNG_BASE64, width: 1, height: 1 }],
+    },
+  });
+  assert.equal(response.status, 503);
+  assert.equal(bucket.puts.length, 0);
+
+  const textDb = supportDb({ flags: { disable_support_uploads: "1" } });
+  const textResponse = await submitReport({
+    db: textDb,
+    bucket,
+    body: { title: "Text still works", description: "breaker", pow: await validProof() },
+  });
+  assert.equal(textResponse.status, 202);
+  assert.equal(textDb.writes.supportRequests, 1);
+});
+
+test("invalid magic bytes are rejected before R2 and before the D1 attachment row", async () => {
+  const db = supportDb();
+  const bucket = recordingBucket();
+  const response = await submitReport({
+    db,
+    bucket,
+    body: {
+      title: "Fake image",
+      description: "gif disguised as png",
+      pow: await validProof(),
+      attachments: [{ name: "shot.png", mime: "image/png", data: GIF_BASE64, width: 1, height: 1 }],
+    },
+  });
+  assert.equal(response.status, 400);
+  assert.equal(db.writes.supportRequests, 0);
+  assert.equal(db.writes.supportAttachments, 0);
+  assert.equal(bucket.puts.length, 0);
+});
+
+test("oversized and deeply nested report bodies fail before parsing or allocation", async () => {
+  const declared = new Request("https://lunarquest.pages.dev/api/reports", {
+    method: "POST",
+    headers: { "content-type": "application/json", "content-length": "7000001" },
+    body: "{}",
+  });
+  const declaredShield = await edge.readShieldedJson(declared, 7_000_000);
+  assert.equal(declaredShield.status, 413);
+
+  const oversized = new Request("https://lunarquest.pages.dev/api/reports", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ blob: "a".repeat(128) }),
+  });
+  const oversizedShield = await edge.readShieldedJson(oversized, 64);
+  assert.equal(oversizedShield.status, 413);
+
+  let deep = { leaf: true };
+  for (let i = 0; i < 20; i += 1) deep = { nested: deep };
+  const nested = new Request("https://lunarquest.pages.dev/api/reports", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(deep),
+  });
+  const nestedShield = await edge.readShieldedJson(nested, 16384);
+  assert.equal(nestedShield.status, 400);
+  assert.match(nestedShield.error, /nesting/i);
+});
+
+/* ------------------------------------------------------------------ */
+/* Adversarial updater: rollback, stripped signatures, channel spoof   */
+/* ------------------------------------------------------------------ */
+
+function updateDb(config = {}) {
+  return fakeDb((sql) => {
+    if (sql.includes("FROM release_config")) {
+      return Object.entries(config).map(([key, value]) => ({ key, value }));
+    }
+    return null;
+  });
+}
+
+function updateManifest(version, overrides = {}) {
+  return {
+    version,
+    pub_date: new Date().toISOString(),
+    platforms: {
+      "darwin-aarch64": {
+        url: `https://lunarquest.pages.dev/releases/LunarQuest_${version}_aarch64.app.tar.gz`,
+        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZQo=",
+        ...overrides,
+      },
+    },
+  };
+}
+
+async function callUpdate({ channel = "", version = "2.0.5", manifest, config, target = "darwin-aarch64" }) {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify(manifest), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  try {
+    const headers = channel ? { "x-lq-channel": channel } : {};
+    const request = new Request(
+      `https://lunarquest.pages.dev/api/update?platform=${encodeURIComponent(target)}&version=${encodeURIComponent(version)}`,
+      { headers }
+    );
+    return await updateModule.onRequestGet({
+      request,
+      env: { DB: updateDb(config), HASH_PEPPER: PEPPER },
+      waitUntil: () => undefined,
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+test("updater refuses downgrades, stripped signatures, and platform mismatches", async () => {
+  const downgrade = await callUpdate({
+    manifest: updateManifest("2.0.4"),
+    config: { stable_version: "2.0.4", stable_rollout_pct: "100" },
+    version: "2.0.5",
+  });
+  assert.equal(downgrade.status, 204);
+
+  const stripped = await callUpdate({
+    manifest: updateManifest("2.0.6", { signature: "   " }),
+    config: { stable_version: "2.0.6", stable_rollout_pct: "100" },
+  });
+  assert.equal(stripped.status, 204, "an entry without a signature must never be served");
+
+  const wrongPlatform = await callUpdate({
+    manifest: updateManifest("2.0.6"),
+    config: { stable_version: "2.0.6", stable_rollout_pct: "100" },
+    target: "windows-x86_64",
+  });
+  assert.equal(wrongPlatform.status, 204, "a requested target must be present and signed");
+
+  const upgrade = await callUpdate({
+    manifest: updateManifest("2.0.6"),
+    config: { stable_version: "2.0.6", stable_rollout_pct: "100" },
+  });
+  assert.equal(upgrade.status, 200);
+  const served = await upgrade.json();
+  assert.equal(served.version, "2.0.6");
+  assert.equal(served.platforms["darwin-aarch64"].signature.length > 0, true);
+});
+
+test("beta cannot be selected by a spoofed or fuzzy channel token", async () => {
+  assert.equal(updater.resolveChannel(new URL("https://x/api/update"), new Request("https://x", { headers: { "x-lq-channel": "beta" } })), "beta");
+  assert.equal(updater.resolveChannel(new URL("https://x/api/update"), new Request("https://x", { headers: { "x-lq-channel": "Beta " } })), "beta");
+  for (const token of ["betafoo", "preview", "stable-ish", "beta stable"]) {
+    assert.equal(
+      updater.resolveChannel(new URL("https://x/api/update"), new Request("https://x", { headers: { "x-lq-channel": token } })),
+      "stable",
+      `${token} must fall back to stable`
+    );
+  }
+  assert.equal(updater.channelFeedUrl("https://lunarquest.pages.dev", "stable"), "https://lunarquest.pages.dev/releases/latest.json");
+  assert.equal(updater.channelFeedUrl("https://lunarquest.pages.dev", "beta"), "https://lunarquest.pages.dev/releases/beta/latest.json");
+
+  const haltedBeta = await callUpdate({
+    channel: "beta",
+    manifest: updateManifest("2.0.7"),
+    config: { beta_version: "2.0.7", beta_rollout_pct: "0", stable_version: "2.0.6", stable_rollout_pct: "100" },
+  });
+  assert.equal(haltedBeta.status, 204, "a halted beta must never serve its manifest");
+
+  const stable = await callUpdate({
+    manifest: updateManifest("2.0.6"),
+    config: { beta_version: "2.0.7", beta_rollout_pct: "100", stable_version: "2.0.6", stable_rollout_pct: "100" },
+  });
+  assert.equal(stable.status, 200);
+  assert.equal((await stable.json()).version, "2.0.6", "stable must never leak the beta version");
+});
+
+test("updater CORS never falls back to a wildcard origin", () => {
+  const allowed = updater.corsHeaders(new Request("https://x", { headers: { origin: "https://lunarquest.pages.dev" } }));
+  assert.equal(allowed["Access-Control-Allow-Origin"], "https://lunarquest.pages.dev");
+
+  const unknown = updater.corsHeaders(new Request("https://x", { headers: { origin: "https://evil.example" } }));
+  assert.equal(unknown["Access-Control-Allow-Origin"], undefined);
+
+  const native = updater.corsHeaders(new Request("https://x"));
+  assert.equal(native["Access-Control-Allow-Origin"], undefined);
+
+  const source = fs.readFileSync(path.join(functionsDir, "api", "update.js"), "utf8");
+  assert.ok(!source.includes('"Access-Control-Allow-Origin": "*"'));
 });

@@ -13,6 +13,7 @@
  * `cargo test` in src-tauri and runners/*.
  */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -546,4 +547,244 @@ test("installer downloads carry explicit media types and a local verifier", () =
   assert.ok(page.includes('id="verify-file"'), "downloads page must offer a local verifier");
   assert.ok(page.includes("Web Crypto"), "the verifier must state that hashing is local");
   assert.ok(read("cloudflare-web/sites/main/downloads/downloads.js").includes("crypto.subtle.digest"));
+});
+
+/* ------------------------------------------------------------------ */
+/* Full-spectrum hardening gates                                      */
+/* ------------------------------------------------------------------ */
+
+test("CSP forbids data:/blob: scripts and keeps every WebView switch hardened", () => {
+  const config = readJson("src-tauri/tauri.conf.json");
+  const security = config.app.security;
+
+  for (const csp of [security.csp, security.devCsp]) {
+    const directives = Object.fromEntries(
+      csp
+        .split(";")
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .map((part) => {
+          const [name, ...values] = part.split(/\s+/);
+          return [name, values];
+        })
+    );
+    const scriptSrc = directives["script-src"] || [];
+    assert.ok(scriptSrc.includes("'self'"), "script-src must allow the bundled bundle only");
+    assert.ok(!scriptSrc.includes("'unsafe-eval'"), "script-src must never allow eval");
+    assert.ok(!scriptSrc.includes("'unsafe-inline'"), "script-src must never allow inline scripts");
+    assert.ok(
+      !scriptSrc.some((value) => value.startsWith("data:") || value.startsWith("blob:")),
+      "script-src must never allow data:/blob: (CVE-2026-95626)"
+    );
+    assert.deepEqual(directives["object-src"], ["'none'"]);
+    assert.deepEqual(directives["base-uri"], ["'none'"]);
+    assert.deepEqual(directives["frame-ancestors"], ["'none'"]);
+    assert.deepEqual(directives["form-action"], ["'none'"]);
+  }
+
+  assert.equal(config.app.withGlobalTauri, false);
+  assert.equal(security.freezePrototype, true);
+  assert.equal(security.dangerousDisableAssetCspModification, false);
+  assert.equal(security.assetProtocol.enable, false);
+  assert.deepEqual(security.assetProtocol.scope, []);
+  assert.deepEqual(security.capabilities, ["default"]);
+
+  const headers = security.headers;
+  assert.equal(headers["X-Content-Type-Options"], "nosniff");
+  assert.equal(headers["Cross-Origin-Opener-Policy"], "same-origin");
+  assert.match(headers["Permissions-Policy"], /camera=\(\)/);
+
+  // Tauri's static header map cannot express Referrer-Policy/X-Frame-Options, so the window is
+  // created programmatically with a response hook that injects them on every asset response.
+  assert.equal(config.app.windows[0].create, false);
+  const lib = read("src-tauri/src/lib.rs");
+  assert.ok(lib.includes("WebviewWindowBuilder::from_config"));
+  assert.ok(lib.includes('"Referrer-Policy"'));
+  assert.ok(lib.includes('"no-referrer"'));
+  assert.ok(lib.includes('"X-Frame-Options"'));
+
+  // DevTools must never be compiled into a release profile.
+  const cargo = read("src-tauri/Cargo.toml");
+  assert.ok(!/^\s*tauri\s*=.*\bdevtools\b/m.test(cargo), "the tauri crate must not enable the devtools feature");
+});
+
+test("the only window capability is minimal and never grants broad opener/filesystem authority", () => {
+  const capability = readJson("src-tauri/capabilities/default.json");
+  assert.deepEqual(capability.windows, ["main"]);
+  const identifiers = capability.permissions.map((entry) =>
+    typeof entry === "string" ? entry : entry.identifier
+  );
+
+  for (const forbidden of [
+    "opener:default",
+    "opener:allow-open-path",
+    "opener:allow-default-urls",
+    "fs:default",
+    "shell:default",
+    "shell:allow-execute",
+    "deep-link:default",
+    "process:default",
+  ]) {
+    assert.ok(!identifiers.includes(forbidden), `capability must not grant ${forbidden}`);
+  }
+
+  const openUrl = capability.permissions.find(
+    (entry) => entry && entry.identifier === "opener:allow-open-url"
+  );
+  assert.ok(openUrl, "opener:allow-open-url must be present for the download links");
+  assert.ok(openUrl.allow.length > 0);
+  for (const entry of openUrl.allow) {
+    assert.match(entry.url, /^https:\/\//, "only https URLs may be opened");
+    assert.notEqual(entry.url, "https://*", "the opener scope must name explicit hosts");
+  }
+
+  const reveal = capability.permissions.find(
+    (entry) => entry && entry.identifier === "opener:allow-reveal-item-in-dir"
+  );
+  assert.ok(reveal, "reveal-item-in-dir must be scoped to the extension export directory");
+  assert.ok(reveal.allow.every((entry) => entry.path.startsWith("$DOWNLOAD/")));
+});
+
+test("no private keys, bot tokens, or cloud credentials are tracked in the repository", () => {
+  const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
+    .split("\0")
+    .filter(Boolean);
+  const needles = [
+    new RegExp(["-----BEGIN", "PRIVATE KEY-----"].join(" ")),
+    /\bgh[pousr]_[A-Za-z0-9]{36}\b/,
+    /\bAKIA[0-9A-Z]{16}\b/,
+    /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/,
+    /\bsk_live_[A-Za-z0-9]{20,}\b/,
+    /\b[MNO][A-Za-z\d_-]{23,25}\.[A-Za-z\d_-]{6}\.[A-Za-z\d_-]{27,}\b/,
+  ];
+
+  const offenders = [];
+  for (const relative of files) {
+    const absolute = path.join(root, relative);
+    let stat;
+    try {
+      stat = fs.statSync(absolute);
+    } catch {
+      continue;
+    }
+    if (!stat.isFile() || stat.size > 2_000_000) continue;
+    const buffer = fs.readFileSync(absolute);
+    if (buffer.includes(0)) continue; // binary asset
+    const text = buffer.toString("utf8");
+    for (const needle of needles) {
+      if (needle.test(text)) offenders.push(`${relative} matched ${needle}`);
+    }
+  }
+  assert.deepEqual(offenders, [], `tracked secrets found:\n${offenders.join("\n")}`);
+});
+
+test("D1 hot paths have composite indexes and public reads are bounded", () => {
+  const schema = read("cloudflare-web/schema.sql");
+  const migrations = walk("cloudflare-web/migrations")
+    .filter((file) => file.endsWith(".sql"))
+    .map(read)
+    .join("\n");
+  const ddl = `${schema}\n${migrations}`;
+
+  for (const [index, table] of [
+    ["idx_members_client_version", "members(client_version)"],
+    ["idx_support_release_status", "support_requests(release_channel, status)"],
+    ["idx_catalog_live_name", "catalog_campaigns(is_live, name)"],
+  ]) {
+    assert.ok(ddl.includes(index), `missing index ${index}`);
+    assert.ok(ddl.includes(table), `missing column coverage for ${table}`);
+  }
+
+  const publicApi = read("cloudflare-web/functions/lib/public-api.js");
+  assert.ok(!/SELECT\s+\*/i.test(publicApi), "public API must select explicit columns");
+  assert.ok(publicApi.includes("FROM catalog_campaigns WHERE is_live = 1 ORDER BY name LIMIT 500"));
+
+  // Every `.all()` on a public route must carry a hard row cap in the statement just before it.
+  const chunks = publicApi.split(".all()");
+  for (const chunk of chunks.slice(0, -1)) {
+    const tail = chunk.slice(-1200);
+    assert.match(tail, /\bLIMIT\s+\d+/i, "unbounded public SELECT ending in .all()");
+  }
+});
+
+test("global R2 circuit breakers and independent admin switches exist", () => {
+  const media = read("cloudflare-web/functions/lib/support-media.js");
+  assert.ok(media.includes("GLOBAL_ATTACHMENT_BYTES_PER_DAY = 250_000_000"));
+  assert.ok(media.includes("GLOBAL_ATTACHMENT_UPLOADS_PER_DAY = 200"));
+  assert.ok(media.includes("ATTACHMENT_UPLOAD_LIMIT_PER_HOUR = 5"));
+
+  const api = read("cloudflare-web/functions/lib/public-api.js");
+  assert.ok(api.includes('"global"'));
+  assert.ok(api.includes("support_media_uploads"));
+  assert.ok(api.includes("support_media_bytes"));
+  assert.ok(api.includes("disableSupportUploads"));
+
+  const state = read("cloudflare-web/functions/lib/state.js");
+  for (const key of [
+    "pause_telemetry_ingestion",
+    "pause_support_submissions",
+    "disable_support_uploads",
+  ]) {
+    assert.ok(state.includes(key), `missing kill-switch ${key}`);
+  }
+
+  const admin = read("cloudflare-web/functions/lib/admin-api.js");
+  const adminAuth = read("cloudflare-web/functions/lib/admin-auth.js");
+  assert.ok(adminAuth.includes("admin/sessions/revoke-all"));
+  assert.ok(admin.includes("admin/release/halt"));
+  assert.ok(admin.includes('setState(db, "disable_support_uploads"'));
+});
+
+test("release pipeline refuses dirty trees, drifted lockfiles, and unsigned manifests", () => {
+  const pipeline = read("scripts/release-pipeline.mjs");
+  assert.ok(pipeline.includes("assertLockfilesFresh"));
+  assert.ok(pipeline.includes('"--frozen-lockfile"'));
+  assert.ok(pipeline.includes('["metadata", "--locked", "--format-version", "1"]'));
+  assert.ok(pipeline.includes("gitDirty"));
+  assert.ok(pipeline.includes("verifyMinisignSignatureText"));
+  assert.ok(pipeline.includes("Refusing to promote"));
+  assert.ok(pipeline.includes("signature does not cover"));
+});
+
+test("every GitHub Action is pinned to a 40-character commit SHA", () => {
+  const workflows = walk(".github/workflows").filter((file) => /\.ya?ml$/.test(file));
+  assert.ok(workflows.length >= 3);
+  for (const file of workflows) {
+    for (const line of read(file).split("\n")) {
+      const match = line.match(/^\s*(?:-\s*)?uses:\s*(\S+)/);
+      if (!match) continue;
+      const reference = match[1];
+      const at = reference.lastIndexOf("@");
+      assert.ok(at > 0, `${file}: malformed action reference ${reference}`);
+      const pinned = reference.slice(at + 1);
+      assert.match(pinned, /^[0-9a-f]{40}$/, `${file}: ${reference} is not pinned to a commit SHA`);
+    }
+  }
+});
+
+test("IPC commands cap untrusted inputs before hashing or allocation", () => {
+  const identity = read("src-tauri/src/device_identity.rs");
+  assert.ok(identity.includes("MAX_SIGNED_BODY_BYTES"));
+  assert.ok(identity.includes("request body exceeds the signing limit"));
+
+  const lib = read("src-tauri/src/lib.rs");
+  assert.ok(/fn is_anti_cheat_protected\([^)]*\)/.test(lib));
+  assert.ok(lib.includes("sanitize_arg(&exec_name, 260)"));
+  assert.ok(lib.includes("if nonce.len() > MAX_TEXT_FIELD"));
+  assert.ok(lib.includes("MAX_ACTIVITY_PAYLOAD_BYTES"));
+  assert.ok(lib.includes("activity payload exceeds the size limit"));
+  assert.ok(lib.includes("sanitize_arg(&completion_key, MAX_TEXT_FIELD)"));
+  assert.ok(lib.includes("/api/support/challenge"));
+  assert.ok(lib.includes('network_payload["pow"]'));
+  assert.ok(lib.includes("mod adversarial_tests"));
+});
+
+test("updater manifest is no-store, per-IP rate-limited, and never wildcard-CORS", () => {
+  const route = read("cloudflare-web/functions/releases/[[path]].js");
+  assert.ok(route.includes("manifestRateLimited"));
+  assert.ok(route.includes('"Retry-After": "60"'));
+  assert.ok(route.includes('"Cache-Control": "no-store, max-age=0, must-revalidate"'));
+  assert.ok(route.includes('"Referrer-Policy": "no-referrer"'));
+  assert.ok(route.includes("cf-connecting-ip"));
+  assert.ok(!route.includes('"Access-Control-Allow-Origin": "*"'));
 });

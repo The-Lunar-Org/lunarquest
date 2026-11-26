@@ -34,6 +34,8 @@ import { syncToSupabase } from "../api/supabase.js";
 import { authorizeSignedRequest, publiclyVisibleClause, resolveCatalogEntry } from "./fortress.js";
 import {
   ATTACHMENT_UPLOAD_LIMIT_PER_HOUR,
+  GLOBAL_ATTACHMENT_BYTES_PER_DAY,
+  GLOBAL_ATTACHMENT_UPLOADS_PER_DAY,
   MAX_ATTACHMENTS_PER_TICKET,
   MAX_ATTACHMENT_BYTES,
   MAX_TOTAL_ATTACHMENT_BYTES,
@@ -43,6 +45,7 @@ import {
   sanitizeDiagnostics,
   sniffImageType,
 } from "./support-media.js";
+import { issuePowChallenge, verifyPow, verifyTurnstile } from "./support-pow.js";
 
 async function sha256Bytes(bytes) {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -95,7 +98,16 @@ function campaignToQuest(row) {
 
 export async function loadCatalog(db) {
   try {
-    const rows = await db.prepare("SELECT * FROM catalog_campaigns WHERE is_live = 1 ORDER BY name").all();
+    // Explicit columns and a hard row cap: the public catalog must never let a compromised or
+    // runaway table force an unbounded result set through the edge.
+    const rows = await db
+      .prepare(
+        `SELECT id, name, category, quest_title, quest_duration_minutes, quest_reward,
+                executables_json AS executables, icon_url, icon_hash, is_popular, is_live,
+                task_type, starts_at, ends_at
+         FROM catalog_campaigns WHERE is_live = 1 ORDER BY name LIMIT 500`
+      )
+      .all();
     if ((rows.results || []).length > 0) {
       return rows.results.map(campaignToQuest).filter(Boolean);
     }
@@ -759,6 +771,15 @@ export async function handlePublicApi(ctx) {
     );
   }
 
+  if (path === "support/challenge" && method === "GET") {
+    const ipHash = ctx.ipHash;
+    if (!(await checkRateLimit(db, ipHash, "support_challenge", 30, 3600))) {
+      return jsonResponse({ success: false, error: "Rate limit exceeded." }, 429, origin);
+    }
+    const challenge = await issuePowChallenge(env.HASH_PEPPER);
+    return jsonResponse({ success: true, ...challenge }, 200, origin);
+  }
+
   if (path === "reports" && method === "POST") {
     const ipHash = ctx.ipHash;
     if (!(await checkRateLimit(db, ipHash, "reports", 5, 3600))) {
@@ -778,6 +799,36 @@ export async function handlePublicApi(ctx) {
     }
 
     const payload = ctx.body;
+    const requestedAttachments = Array.isArray(payload?.attachments) ? payload.attachments : [];
+    const uploadsRequested = requestedAttachments.length > 0;
+
+    // Independent breaker: text tickets keep flowing while screenshot storage is halted.
+    if (uploadsRequested && supportFlags.disableSupportUploads) {
+      return jsonResponse(
+        { success: false, error: "Screenshot uploads are temporarily disabled. Submit the report without images." },
+        503,
+        origin
+      );
+    }
+
+    // Unauthenticated write gate. Every support ticket — text or with screenshots — must carry
+    // either a Turnstile token (when the deployment configures a secret) or a solved SHA-256
+    // proof-of-work challenge. This is what stops a distributed flood from turning the report
+    // queue into a D1/R2 bill; it fails closed when neither proof is present.
+    let verified = false;
+    if (env.TURNSTILE_SECRET) {
+      verified = await verifyTurnstile(env.TURNSTILE_SECRET, payload?.turnstileToken, getClientIp(request));
+    } else if (payload?.pow && typeof payload.pow === "object") {
+      verified = await verifyPow(env.HASH_PEPPER, payload.pow.challenge, payload.pow.solution);
+    }
+    if (!verified) {
+      return jsonResponse(
+        { success: false, error: "Proof-of-work verification failed. Refresh and try again." },
+        403,
+        origin
+      );
+    }
+
     const now = nowIso();
     const id = `sup_${crypto.randomUUID()}`;
     const ticketId = `LQ-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
@@ -805,7 +856,7 @@ export async function handlePublicApi(ctx) {
     }
 
     // ---- zero-trust attachment validation (before any write) ----
-    const rawAttachments = Array.isArray(payload?.attachments) ? payload.attachments : [];
+    const rawAttachments = requestedAttachments;
     if (rawAttachments.length > MAX_ATTACHMENTS_PER_TICKET) {
       return jsonResponse(
         { success: false, error: `At most ${MAX_ATTACHMENTS_PER_TICKET} screenshots per ticket.` },
@@ -845,6 +896,31 @@ export async function handlePublicApi(ctx) {
       });
     }
     if (prepared.length > 0) {
+      // Deployment-wide breakers run first: a distributed flood must be stopped before any
+      // R2 object or attachment row exists, not after the bill has already been incurred.
+      const withinGlobalCount = await checkWeightedLimit(
+        db,
+        "global",
+        "support_media_uploads",
+        prepared.length,
+        GLOBAL_ATTACHMENT_UPLOADS_PER_DAY,
+        86400
+      );
+      const withinGlobalBytes = await checkWeightedLimit(
+        db,
+        "global",
+        "support_media_bytes",
+        totalBytes,
+        GLOBAL_ATTACHMENT_BYTES_PER_DAY,
+        86400
+      );
+      if (!withinGlobalCount || !withinGlobalBytes) {
+        return jsonResponse(
+          { success: false, error: "Screenshot storage is at capacity. Submit the report without images." },
+          503,
+          origin
+        );
+      }
       const withinUploadBudget = await checkWeightedLimit(
         db,
         ipHash,

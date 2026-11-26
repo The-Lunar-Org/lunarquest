@@ -171,6 +171,7 @@ export default function Release() {
               {[
                 ["Telemetry ingestion", config.data?.config.pauseIngestion, "ok"],
                 ["Support submissions", config.data?.config.pauseSupport, "ok"],
+                ["Support uploads", config.data?.config.disableSupportUploads, "ok"],
                 ["Strict auto-shadowban", config.data?.config.strictAutoShadowban, "warn"],
               ].map(([label, value]) => (
                 <div key={label as string} className="flex items-center justify-between px-5 py-2.5 text-[12.5px]">

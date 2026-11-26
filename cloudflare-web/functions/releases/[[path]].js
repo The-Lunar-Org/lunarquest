@@ -8,6 +8,41 @@ import { withInstallerHeaders } from "../lib/release-media.js";
 const INSTALLER = /\.(dmg|exe|msi|deb|rpm|appimage|zip)$/i;
 const MIN_INSTALLER_BYTES = 100_000;
 
+/**
+ * Best-effort per-isolate rate limit for the updater manifest. Every desktop client checks the
+ * feed, so this is deliberately generous (30 checks/minute/IP) while still stopping a scripted
+ * loop from turning the manifest into a bandwidth amplifier. The authoritative global limit is a
+ * Cloudflare Rate Limiting rule on /releases/<channel>/latest.json; this keeps a single isolate
+ * honest when that rule is not yet provisioned.
+ */
+const MANIFEST_WINDOW_MS = 60_000;
+const MANIFEST_MAX_PER_WINDOW = 30;
+const MANIFEST_MAX_KEYS = 10_000;
+const manifestHits = new Map();
+
+function manifestRateLimited(request) {
+  const ip = request.headers.get("cf-connecting-ip") || "";
+  if (!ip) return false;
+  const now = Date.now();
+  if (manifestHits.size > MANIFEST_MAX_KEYS) manifestHits.clear();
+  const entry = manifestHits.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    manifestHits.set(ip, { count: 1, resetAt: now + MANIFEST_WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > MANIFEST_MAX_PER_WINDOW;
+}
+
+function manifestHeaders() {
+  return {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store, max-age=0, must-revalidate",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+  };
+}
+
 function semverGt(a, b) {
   const parse = (value) => {
     const match = String(value ?? "").trim().replace(/^v/i, "").match(/^(\d+)\.(\d+)\.(\d+)$/);
@@ -75,6 +110,19 @@ export async function onRequest(context) {
   const url = new URL(context.request.url);
   const isManifest = url.pathname.endsWith("/latest.json") || url.pathname.endsWith("/manifest.json");
 
+  if (isManifest && manifestRateLimited(context.request)) {
+    return new Response("Too many update checks.\n", {
+      status: 429,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store, max-age=0, must-revalidate",
+        "Retry-After": "60",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
+  }
+
   const response = await context.next();
 
   if (isManifest) {
@@ -83,11 +131,7 @@ export async function onRequest(context) {
     if (response.status === 200 && !isHtml) {
       return new Response(response.body, {
         status: 200,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "no-store, max-age=0, must-revalidate",
-          "Access-Control-Allow-Origin": "*",
-        },
+        headers: manifestHeaders(),
       });
     }
 
@@ -95,11 +139,7 @@ export async function onRequest(context) {
     const manifest = await synthesizeManifest(url.origin);
     return new Response(JSON.stringify(manifest), {
       status: 200,
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "no-store, max-age=0, must-revalidate",
-        "Access-Control-Allow-Origin": "*",
-      },
+      headers: manifestHeaders(),
     });
   }
 

@@ -154,6 +154,12 @@ export default function Overview({ onNavigate }: { onNavigate: (section: "member
               onChange={(value) => config.mutate({ pauseSupport: value })}
             />
             <SwitchRow
+              label="Disable support uploads"
+              description="Keep text tickets flowing while rejecting every screenshot upload, protecting R2 spend independently of the report queue."
+              checked={Boolean(cfg?.disableSupportUploads)}
+              onChange={(value) => config.mutate({ disableSupportUploads: value })}
+            />
+            <SwitchRow
               label="Strict auto-shadowban"
               description="Silently discard anomalous or high-risk telemetry with synthetic 200 OK."
               checked={Boolean(cfg?.strictAutoShadowban)}

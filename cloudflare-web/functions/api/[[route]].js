@@ -118,13 +118,14 @@ export async function onRequest(context) {
     path === "user/delete" ||
     path === "user/logs" ||
     path === "reports" ||
+    path === "support/challenge" ||
     path.startsWith("v2/") ||
     path.startsWith("auth/");
   if (needsPepper && !env.HASH_PEPPER) {
     return jsonResponse({ success: false, error: "Service unavailable." }, 503, origin);
   }
   const needsDatabase =
-    ["stats", "leaderboard", "username/check", "username/update", "telemetry/quest-complete", "telemetry/heartbeat", "telemetry/register", "telemetry/hwid-ack", "telemetry/check-ban", "user/delete", "user/logs", "reports"].includes(path) ||
+    ["stats", "leaderboard", "username/check", "username/update", "telemetry/quest-complete", "telemetry/heartbeat", "telemetry/register", "telemetry/hwid-ack", "telemetry/check-ban", "user/delete", "user/logs", "reports", "support/challenge"].includes(path) ||
     path.startsWith("v2/") ||
     path.startsWith("auth/") ||
     path.startsWith("admin/");

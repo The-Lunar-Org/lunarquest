@@ -16,6 +16,15 @@ export const MAX_TOTAL_ATTACHMENT_BYTES = 4_500_000;
 export const ATTACHMENT_UPLOAD_LIMIT_PER_HOUR = 5;
 export const MAX_DIAGNOSTICS_BYTES = 8192;
 
+/**
+ * Deployment-wide R2 circuit breakers. Per-IP limits stop one caller; these stop a distributed
+ * flood that would otherwise turn support screenshots into an unbounded storage bill.
+ * Both counters live in the D1 `rate_limits` table under a fixed `global:` key, so they are
+ * shared by every isolate and need no new table.
+ */
+export const GLOBAL_ATTACHMENT_BYTES_PER_DAY = 250_000_000;
+export const GLOBAL_ATTACHMENT_UPLOADS_PER_DAY = 200;
+
 const ALLOWED_MIME = new Set(["image/png", "image/jpeg", "image/webp"]);
 
 function startsWith(bytes, signature, offset = 0) {

@@ -231,9 +231,8 @@ async function handleUpdate(context, channel) {
 function corsHeaders(request) {
   const origin = request.headers.get("Origin") ?? "";
   if (!origin) {
-    return {
-      "Access-Control-Allow-Origin": "*",
-    };
+    // Native updater/CLI callers are not browsers; no CORS grant is needed or issued.
+    return { Vary: "Origin" };
   }
   // Exact origins only. A suffix match on ".pages.dev" or a substring match on "localhost"
   // would let any unrelated tenant read the updater feed as an allowlisted origin.
@@ -254,9 +253,9 @@ function corsHeaders(request) {
       "Vary": "Origin",
     };
   }
-  return {
-    "Access-Control-Allow-Origin": "*",
-  };
+  // Unknown origins receive no allow-origin header at all: the response is readable by the
+  // native updater but never by an arbitrary web page.
+  return { Vary: "Origin" };
 }
 
 /** Exported for the updater security regression suite only. */

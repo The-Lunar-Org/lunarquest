@@ -75,7 +75,7 @@ function fail(message) {
 }
 
 function info(message) {
-  console.log(`\n▸ ${message}`);
+  console.log(`\n> ${message}`);
 }
 
 function parseTargetVersion() {
@@ -112,7 +112,7 @@ function run(label, command, args, { env = process.env, allowFailure = false } =
   }
   const ok = result.status === 0;
   if (!ok && !allowFailure) {
-    console.error(`\n✗ ${label} failed (exit ${result.status ?? result.signal}).`);
+    console.error(`\nx ${label} failed (exit ${result.status ?? result.signal}).`);
     process.exit(1);
   }
   return { ok, durationMs, status: result.status };
@@ -151,6 +151,41 @@ function gitDirty() {
   } catch {
     return true;
   }
+}
+
+/**
+ * Lockfiles are part of the supply-chain contract. A release built from a manifest whose lockfile
+ * has drifted can silently resolve a different dependency graph than the one that was audited, so
+ * both ecosystems are verified with their own frozen/locked modes before anything is compiled.
+ */
+function assertLockfilesFresh() {
+  const pnpmLock = path.join(root, "pnpm-lock.yaml");
+  const cargoLock = path.join(root, "src-tauri", "Cargo.lock");
+  for (const file of [pnpmLock, cargoLock]) {
+    if (!fs.existsSync(file)) fail(`Missing lockfile: ${path.relative(root, file)}.`);
+  }
+
+  const pnpmBin = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+  const pnpmCheck = spawnSync(
+    pnpmBin,
+    ["install", "--frozen-lockfile", "--lockfile-only", "--ignore-scripts"],
+    { cwd: root, stdio: "inherit" }
+  );
+  if (pnpmCheck.error) fail(`pnpm lockfile check could not start: ${pnpmCheck.error.message}`);
+  if (pnpmCheck.status !== 0) {
+    fail("pnpm-lock.yaml is out of sync with package.json. Run `pnpm install` and commit the lockfile.");
+  }
+
+  const cargoCheck = spawnSync("cargo", ["metadata", "--locked", "--format-version", "1"], {
+    cwd: path.join(root, "src-tauri"),
+    stdio: "ignore",
+  });
+  if (cargoCheck.error) fail(`cargo lockfile check could not start: ${cargoCheck.error.message}`);
+  if (cargoCheck.status !== 0) {
+    fail("src-tauri/Cargo.lock is out of sync with Cargo.toml. Run `cargo update` and commit the lockfile.");
+  }
+
+  console.log("Lockfiles verified: pnpm-lock.yaml and src-tauri/Cargo.lock are in sync.");
 }
 
 /**
@@ -321,6 +356,8 @@ function deployFeed() {
 function buildStage({ bare, label }) {
   info(`Build stage for v${bare}${label ? ` (label ${label})` : ""}`);
 
+  assertLockfilesFresh();
+
   if (gitDirty()) {
     const remoteBuild = !has("skip-remote");
     if (has("require-clean") || (remoteBuild && !has("allow-dirty"))) {
@@ -329,7 +366,7 @@ function buildStage({ bare, label }) {
           "missing from the Windows/Linux binaries. Commit first, or pass --allow-dirty for a rehearsal."
       );
     }
-    console.warn("\n⚠ Working tree is dirty; local artifacts include it, remote artifacts will not.");
+    console.warn("\n! Working tree is dirty; local artifacts include it, remote artifacts will not.");
   }
 
   fs.mkdirSync(workDir, { recursive: true });
@@ -413,7 +450,7 @@ function buildStage({ bare, label }) {
     fail(`SHA256SUMS.txt does not describe the staged directory:\n- ${sums.join("\n- ")}`);
   }
 
-  console.log(`\n✓ Build stage complete: ${artifacts.length} artifact(s) parked in .release/pending-manifest.json`);
+  console.log(`\n+ Build stage complete: ${artifacts.length} artifact(s) parked in .release/pending-manifest.json`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -422,6 +459,7 @@ function buildStage({ bare, label }) {
 
 function testStage({ bare }) {
   info(`Fail-closed test gate for v${bare}`);
+  assertLockfilesFresh();
   fs.mkdirSync(workDir, { recursive: true });
 
   if (!fs.existsSync(pendingManifestFile)) {
@@ -496,10 +534,10 @@ function testStage({ bare }) {
 
   if (!pass) {
     const failed = checks.filter((check) => !check.ok).map((check) => check.name);
-    console.error(`\n✗ Gate FAILED (${failed.join(", ")}). Nothing will be published.`);
+    console.error(`\nx Gate FAILED (${failed.join(", ")}). Nothing will be published.`);
     process.exit(1);
   }
-  console.log("\n✓ Gate passed. Result is recorded and pinned by SHA-256.");
+  console.log("\n+ Gate passed. Result is recorded and pinned by SHA-256.");
 }
 
 /* ------------------------------------------------------------------ */
@@ -545,7 +583,7 @@ function publishBetaStage({ bare }) {
 
   deployFeed();
 
-  console.log(`\n✓ Beta v${bare} published at ${rollout}% (gate ${sha.slice(0, 12)}…, ${report.checks.length} checks).`);
+  console.log(`\n+ Beta v${bare} published at ${rollout}% (gate ${sha.slice(0, 12)}…, ${report.checks.length} checks).`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -584,7 +622,7 @@ function promoteStableStage({ bare }) {
 
   deployFeed();
 
-  console.log(`\n✓ Stable v${bare} live at ${rollout}% (previous stable v${current}, gate ${sha.slice(0, 12)}…).`);
+  console.log(`\n+ Stable v${bare} live at ${rollout}% (previous stable v${current}, gate ${sha.slice(0, 12)}…).`);
 }
 
 /* ------------------------------------------------------------------ */

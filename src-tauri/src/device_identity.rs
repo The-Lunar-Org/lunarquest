@@ -15,6 +15,11 @@ use tauri::{AppHandle, Manager};
 
 const KEY_FILE: &str = "device_ed25519.key";
 
+/// Hard ceiling on a body handed to `sign_request`. The largest legitimate request is a support
+/// report with three 1.5 MB screenshots (~6.3 MB of base64), so 8 MB is generous while still
+/// preventing a compromised webview from forcing unbounded hashing/allocation.
+const MAX_SIGNED_BODY_BYTES: usize = 8 * 1024 * 1024;
+
 pub const KEYRING_SERVICE: &str = "lunarquest";
 pub const VAULT_KEY_ED25519: &str = "device_ed25519";
 pub const VAULT_KEY_ERASURE: &str = "erasure_token";
@@ -166,6 +171,9 @@ fn sign_body(signing_key: &SigningKey, body: &str) -> SignedRequest {
 /// Sign the exact JSON body the caller is about to send. The private key stays in Rust.
 #[tauri::command]
 pub fn sign_request(handle: AppHandle, body: String) -> Result<SignedRequest, String> {
+    if body.len() > MAX_SIGNED_BODY_BYTES {
+        return Err("Security Policy Violation: request body exceeds the signing limit.".to_string());
+    }
     let app_data_dir = handle
         .path()
         .app_data_dir()
