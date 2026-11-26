@@ -12,6 +12,7 @@ import { normalizeBlockedAppIds, normalizeDisabledFeatures } from "./compliance-
 export const CONFIG_KEYS = [
   "leaderboard_status",
   "pause_leaderboard_ingestion",
+  "pause_telemetry_ingestion",
   "pause_support_submissions",
   "strict_auto_shadowban",
   "emergency_ipc_override",
@@ -45,7 +46,7 @@ export async function getSystemFlags(db) {
   for (const key of CONFIG_KEYS) flags[key] = map[key] ?? "";
   return {
     leaderboardStatus: flags.leaderboard_status === "live" ? "live" : "in_build",
-    pauseIngestion: flags.pause_leaderboard_ingestion === "1",
+    pauseIngestion: flags.pause_telemetry_ingestion === "1" || flags.pause_leaderboard_ingestion === "1",
     pauseSupport: flags.pause_support_submissions === "1",
     strictAutoShadowban: flags.strict_auto_shadowban === "1",
     emergencyIpcOverride: flags.emergency_ipc_override === "1",

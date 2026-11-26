@@ -18,13 +18,12 @@ import { usePlatform } from "../platform/PlatformProvider";
 import { toErrorMessage } from "../lib/errors";
 import { Button } from "./ui/Button";
 import {
-  isLeaderboardOptedIn,
   sendTelemetryHeartbeat,
   getTelemetryLogs,
   clearTelemetryLogs,
   subscribeTelemetryLogs,
   type TelemetryLogEntry,
-  LEADERBOARD_API_ORIGIN,
+  EDGE_API_ORIGIN,
 } from "../lib/telemetry";
 
 interface SystemDiagnosticsProps {
@@ -672,19 +671,15 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
           </div>
           <div className="flex items-center gap-2">
             <span
-              className={`rounded border px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] ${
-                isLeaderboardOptedIn()
-                  ? "border-[color-mix(in_srgb,var(--success)_35%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_10%,transparent)] text-[var(--success)]"
-                  : "border-[var(--border-subtle)] text-[var(--text-tertiary)]"
-              }`}
+              className="rounded border border-[color-mix(in_srgb,var(--success)_35%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_10%,transparent)] px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] text-[var(--success)]"
             >
-              {isLeaderboardOptedIn() ? "Opted in · Ingestion active" : "Local only · Ingestion dormant"}
+              Anonymous · Ingestion active
             </span>
             <Button
               variant="secondary"
               compact
               onClick={handlePingTelemetry}
-              disabled={isPingingTelemetry || !isLeaderboardOptedIn()}
+              disabled={isPingingTelemetry}
               className="h-6 gap-1 px-2 text-[9px]"
             >
               <RefreshCw className={`h-2.5 w-2.5 ${isPingingTelemetry ? "animate-spin" : ""}`} />
@@ -712,7 +707,7 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
 
         <div className="divide-y divide-[var(--border-subtle)]">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 font-mono text-[9px] text-[var(--text-tertiary)]">
-            <span>Origin: <span className="text-[var(--text-secondary)]">{LEADERBOARD_API_ORIGIN}</span></span>
+            <span>Origin: <span className="text-[var(--text-secondary)]">{EDGE_API_ORIGIN}</span></span>
             <span>Buffered logs: <span className="text-[var(--text-secondary)]">{telemetryLogs.length}</span></span>
           </div>
 
@@ -768,7 +763,7 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
             ["Sandbox directory", sandboxPath(systemInfo?.os ?? actualOs)],
             ["Host architecture", architectureLabel(systemInfo?.os ?? actualOs, systemInfo?.arch)],
             ["Application version", systemInfo?.app_version ?? "unknown"],
-            ["Network telemetry", "None unless leaderboard consent is enabled"],
+            ["Network telemetry", "Anonymous device metrics only · no username or handle"],
             ["Credential access", "None; tokens and sessions are never read"],
           ].map(([label, value]) => (
             <div

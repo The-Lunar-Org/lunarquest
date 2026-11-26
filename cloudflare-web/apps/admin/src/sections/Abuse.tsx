@@ -4,7 +4,7 @@ import { api, post } from "@/api/client";
 import { SectionHeader, SectionState } from "@/components/shell";
 import { Button, Empty, Panel, Pill, type Tone } from "@/components/ui";
 import { useApp } from "@/hooks/useApp";
-import type { AbuseFlagRow, BanRow, ContentFilterRow } from "@/api/types";
+import type { AbuseFlagRow, BanRow } from "@/api/types";
 
 const shortDate = (value: string | undefined) =>
   !value ? "—" : new Date(value).toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -18,11 +18,9 @@ export default function Abuse() {
   const [mode, setMode] = useState("TEMP");
   const [duration, setDuration] = useState("24h");
   const [reason, setReason] = useState("");
-  const [filterPattern, setFilterPattern] = useState("");
 
   const bans = useQuery({ queryKey: ["bans"], queryFn: () => api<{ bans: BanRow[] }>("/api/admin/bans") });
   const flags = useQuery({ queryKey: ["flags"], queryFn: () => api<{ flags: AbuseFlagRow[] }>("/api/admin/abuse/flags") });
-  const filters = useQuery({ queryKey: ["filters"], queryFn: () => api<{ filters: ContentFilterRow[] }>("/api/admin/filters") });
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["bans"] });
@@ -60,25 +58,6 @@ export default function Abuse() {
     onError: (error) => toast(error instanceof Error ? error.message : "Unable to resolve flag.", "danger"),
   });
 
-  const addFilter = useMutation({
-    mutationFn: (body: { pattern: string; kind: string }) => post<{ filters: ContentFilterRow[] }>("/api/admin/filters", body),
-    onSuccess: (payload) => {
-      toast("Content filter added.", "ok");
-      setFilterPattern("");
-      queryClient.setQueryData(["filters"], payload);
-    },
-    onError: (error) => toast(error instanceof Error ? error.message : "Filter add failed.", "danger"),
-  });
-
-  const removeFilter = useMutation({
-    mutationFn: (id: string) => post("/api/admin/filters/delete", { id }),
-    onSuccess: () => {
-      toast("Filter removed.", "ok");
-      void queryClient.invalidateQueries({ queryKey: ["filters"] });
-    },
-    onError: (error) => toast(error instanceof Error ? error.message : "Filter removal failed.", "danger"),
-  });
-
   const submitBan = (event: React.FormEvent) => {
     event.preventDefault();
     if (!target.trim() || reason.trim().length < 3) {
@@ -97,7 +76,7 @@ export default function Abuse() {
       <SectionHeader
         kicker="Abuse & Enforcement"
         title="Bans & Protection"
-        description="Permanent, timed, and silent shadow bans plus handle filters. Timed bans lift automatically."
+        description="Permanent, timed, and silent shadow bans. Timed bans lift automatically."
       >
         <Button small variant="ghost" onClick={() => bans.refetch()}>↻ Refresh</Button>
       </SectionHeader>
@@ -187,7 +166,7 @@ export default function Abuse() {
             {flagList.map((flag) => (
               <div key={flag.id} className="flex items-center gap-3 px-5 py-2.5 text-[12.5px]">
                 <span className="rounded border border-line-2 px-1.5 py-0.5 font-mono text-[10px] text-mute">{flag.kind}</span>
-                <span className="font-mono text-[11px] text-ink-2">{flag.member_handle || (flag.member_id ? `${flag.member_id.slice(0, 16)}…` : "—")}</span>
+                <span className="font-mono text-[11px] text-ink-2">{flag.member_id ? `${flag.member_id.slice(0, 16)}…` : flag.device_hash ? `${flag.device_hash.slice(0, 16)}…` : "—"}</span>
                 <span className="min-w-0 flex-1 truncate text-mute">{flag.detail}</span>
                 <span className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${Number(flag.risk_score) >= 70 ? "bg-danger/15 text-danger" : Number(flag.risk_score) >= 40 ? "bg-warn/15 text-warn" : "bg-ok/10 text-ok"}`}>{flag.risk_score}</span>
                 <span className="font-mono text-[10.5px] text-faint">{shortDate(flag.created_at)}</span>
@@ -198,37 +177,6 @@ export default function Abuse() {
         )}
       </Panel>
 
-      <Panel label="Content Protection" title="Handle & Spam Filters">
-        <p className="px-5 pt-4 text-[12.5px] text-mute">
-          Substring-matched patterns applied to every registration, rename, and submission at the edge. Changes take effect within 60 seconds.
-        </p>
-        <form
-          className="flex gap-2 px-5 py-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (filterPattern.trim().length >= 2) addFilter.mutate({ pattern: filterPattern.trim().toLowerCase(), kind: "handle" });
-          }}
-        >
-          <input
-            value={filterPattern}
-            onChange={(event) => setFilterPattern(event.target.value)}
-            placeholder="Add restricted pattern (e.g. airdrop, staff)"
-            className="flex-1 rounded-lg border border-line-2 bg-void/60 px-3 py-2 font-mono text-[12px] outline-none placeholder:text-faint focus:border-ion/50"
-          />
-          <Button type="submit" small variant="primary" disabled={addFilter.isPending}>+ Add filter</Button>
-        </form>
-        <div className="flex flex-wrap gap-2 px-5 pb-4">
-          {(filters.data?.filters ?? []).map((filter) => (
-            <span key={filter.id} className="inline-flex items-center gap-1.5 rounded-full border border-line-2 bg-panel-2/70 py-1 pl-2.5 pr-1.5 font-mono text-[11px] text-ink-2">
-              <span className={`size-1.5 rounded-full ${filter.kind === "spam" ? "bg-warn" : "bg-ion"}`} />
-              {filter.pattern}
-              <button type="button" onClick={() => confirm({ title: "Remove filter", body: `Remove the "${filter.pattern}" pattern from edge enforcement?`, actionLabel: "Remove", run: () => removeFilter.mutate(filter.id) })} className="rounded-full p-0.5 text-faint transition-colors hover:bg-danger/15 hover:text-danger" aria-label={`Remove ${filter.pattern}`}>
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="m5 5 14 14M19 5 5 19" /></svg>
-              </button>
-            </span>
-          ))}
-        </div>
-      </Panel>
     </SectionState>
   );
 }

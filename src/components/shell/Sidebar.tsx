@@ -41,7 +41,6 @@ interface SidebarProps {
 const VIEW_FEATURE: Partial<Record<ViewId, ComplianceFeature>> = {
   video: "video_quests",
   larp: "larp_studio",
-  leaderboard: "leaderboard",
   runners: "runners",
   diagnostics: "diagnostics",
 };

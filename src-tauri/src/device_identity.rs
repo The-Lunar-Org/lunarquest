@@ -19,7 +19,6 @@ pub const KEYRING_SERVICE: &str = "lunarquest";
 pub const VAULT_KEY_ED25519: &str = "device_ed25519";
 pub const VAULT_KEY_ERASURE: &str = "erasure_token";
 pub const VAULT_KEY_DEVICE_ID: &str = "device_id";
-pub const VAULT_KEY_USERNAME: &str = "machine_username";
 
 pub fn read_vault_secret(key: &str) -> Option<String> {
     let entry = keyring::Entry::new(KEYRING_SERVICE, key).ok()?;
@@ -37,23 +36,6 @@ pub fn delete_vault_secret(key: &str) -> Result<(), String> {
         let _ = entry.delete_credential();
     }
     Ok(())
-}
-
-pub fn is_os_vault_available() -> bool {
-    match keyring::Entry::new(KEYRING_SERVICE, "vault_probe") {
-        Ok(entry) => match entry.get_password() {
-            Ok(_) => true,
-            Err(keyring::Error::NoEntry) => true,
-            Err(_) => match entry.set_password("1") {
-                Ok(_) => {
-                    let _ = entry.delete_credential();
-                    true
-                }
-                Err(_) => false,
-            },
-        },
-        Err(_) => false,
-    }
 }
 
 #[derive(Serialize)]

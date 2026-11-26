@@ -73,25 +73,20 @@ test("v2 erasure removes the canonical member record", () => {
   assert.ok(ingestion.includes("DELETE FROM members WHERE id = ?"));
 });
 
-test("desktop, public, telemetry, and admin surfaces target the canonical ledger", () => {
-  const client = read("src/lib/leaderboardApi.ts");
+test("retired leaderboard surfaces are absent while anonymous telemetry keeps the canonical ledger", () => {
   const telemetry = read("src/lib/telemetry.ts");
-  const publicApp = read("cloudflare-web/sites/leaderboard/app.js");
+  const router = read("cloudflare-web/functions/api/[[route]].js");
+  const retired = read("cloudflare-web/functions/lib/retired.js");
   const admin = read("cloudflare-web/functions/lib/admin-api.js");
-  const v2 = read("cloudflare-web/functions/lib/v2-api.js");
-  assert.ok(client.includes("/api/v2/leaderboard"));
-  assert.ok(client.includes("/api/v2/stats"));
-  assert.ok(client.includes("/api/v2/events"));
-  assert.ok(client.includes("/api/v2/identity"));
-  assert.ok(client.includes("/api/v2/erase"));
-  assert.ok(client.includes("/api/v2/identity/recover"));
-  assert.ok(publicApp.includes("/api/v2/leaderboard"));
-  assert.ok(publicApp.includes("/api/v2/stats"));
+  assert.equal(fs.existsSync(path.join(root, "src/lib/leaderboardApi.ts")), false);
+  assert.equal(fs.existsSync(path.join(root, "src/components/LeaderboardHub.tsx")), false);
+  assert.equal(fs.existsSync(path.join(root, "cloudflare-web/sites/leaderboard/app.js")), false);
   assert.ok(telemetry.includes("/api/v2/consent"));
   assert.ok(telemetry.includes("/api/v2/quest-events"));
-  assert.ok(telemetry.includes("/api/v2/identity"));
   assert.ok(telemetry.includes("/api/v2/erase"));
+  assert.ok(!telemetry.includes("/api/v2/identity"));
+  assert.ok(retired.includes('"v2/leaderboard"'));
+  assert.ok(router.includes("isRetiredApiPath"));
   assert.ok(admin.includes("recomputeMemberStats"));
   assert.ok(admin.includes("DELETE FROM events"));
-  assert.ok(admin.includes("UPDATE members SET status"));
 });

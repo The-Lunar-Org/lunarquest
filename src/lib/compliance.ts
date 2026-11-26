@@ -7,7 +7,7 @@
  * identifier, handle, erasure token, or network address hash is sent.
  */
 import { useSyncExternalStore } from "react";
-import { LEADERBOARD_API_ORIGIN } from "./telemetry";
+import { EDGE_API_ORIGIN } from "./telemetry";
 
 export type ComplianceFeature =
   | "quest_runner"
@@ -175,7 +175,7 @@ async function fetchManifest(): Promise<ComplianceManifest> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const response = await fetch(`${LEADERBOARD_API_ORIGIN}/api/v2/compliance`, {
+    const response = await fetch(`${EDGE_API_ORIGIN}/api/v2/compliance`, {
       method: "GET",
       headers: { Accept: "application/json" },
       cache: "no-store",

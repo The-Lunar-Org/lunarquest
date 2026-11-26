@@ -11,7 +11,6 @@ import MembersSection from "@/sections/Members";
 import AbuseSection from "@/sections/Abuse";
 import AuditSection from "@/sections/Audit";
 import SupportSection from "@/sections/Support";
-import ModerationSection from "@/sections/Moderation";
 import CatalogSection from "@/sections/Catalog";
 import ReleaseSection from "@/sections/Release";
 
@@ -31,7 +30,6 @@ const MembersIcon = () => icon(<><circle cx="9" cy="8" r="3" /><path d="M3 20c0-
 const BanIcon = () => icon(<><circle cx="12" cy="12" r="9" /><path d="m5.6 5.6 12.8 12.8" /></>);
 const AuditIcon = () => icon(<><path d="M6 3h9l4 4v14H6z" /><path d="M15 3v4h4M9 12h7M9 16h7M9 8h2" /></>);
 const SupportIcon = () => icon(<><path d="M4 5h16v12H7l-3 3V5Z" /><path d="M8 9h8M8 13h5" /></>);
-const ShieldIcon = () => icon(<><path d="M12 3 20 6v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6l8-3Z" /><path d="m8.5 12 2.2 2.2 4.8-4.8" /></>);
 const GridIcon = () => icon(<><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></>);
 const ReleaseIcon = () => icon(<><path d="M12 3v12m0 0 4-4m-4 4-4-4" /><path d="M4 17v3h16v-3" /></>);
 const RefreshIcon = () => icon(<><path d="M20 11a8 8 0 0 0-14.8-4M4 4v5h5M4 13a8 8 0 0 0 14.8 4M20 20v-5h-5" /></>);
@@ -40,7 +38,7 @@ const CommandIcon = () => icon(<path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3
 const DownloadIcon = () => icon(<><path d="M12 3v12m0 0 4-4m-4 4-4-4" /><path d="M4 17v3h16v-3" /></>);
 
 
-type SectionId = "overview" | "members" | "abuse" | "audit" | "support" | "moderation" | "catalog" | "release";
+type SectionId = "overview" | "members" | "abuse" | "audit" | "support" | "catalog" | "release";
 
 const SECTIONS: { id: SectionId; label: string; kicker: string; icon: React.ReactNode; kbd: string }[] = [
   { id: "overview", label: "Overview", kicker: "Mission Overview", icon: <OverviewIcon />, kbd: "⌘1" },
@@ -48,9 +46,8 @@ const SECTIONS: { id: SectionId; label: string; kicker: string; icon: React.Reac
   { id: "abuse", label: "Abuse & Bans", kicker: "Bans & Protection", icon: <BanIcon />, kbd: "⌘3" },
   { id: "audit", label: "Audit Log", kicker: "Immutable Audit Trail", icon: <AuditIcon />, kbd: "⌘4" },
   { id: "support", label: "Support & Requests", kicker: "Triage Queue", icon: <SupportIcon />, kbd: "⌘5" },
-  { id: "moderation", label: "Leaderboard Moderation", kicker: "Moderation Ledger", icon: <ShieldIcon />, kbd: "⌘6" },
-  { id: "catalog", label: "Detectable Catalog", kicker: "Edge Mirror Verification", icon: <GridIcon />, kbd: "⌘7" },
-  { id: "release", label: "Release Config", kicker: "Version Surfaces", icon: <ReleaseIcon />, kbd: "⌘8" },
+  { id: "catalog", label: "Detectable Catalog", kicker: "Edge Mirror Verification", icon: <GridIcon />, kbd: "⌘6" },
+  { id: "release", label: "Release Config", kicker: "Version Surfaces", icon: <ReleaseIcon />, kbd: "⌘7" },
 ];
 
 /* ---------------------------------------------------------------- */
@@ -211,7 +208,7 @@ function Dashboard({ onSessionLost }: { onSessionLost: (message: string) => void
       if (modifier && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setPaletteOpen(true);
-      } else if (modifier && /^[1-8]$/.test(event.key)) {
+      } else if (modifier && /^[1-7]$/.test(event.key)) {
         event.preventDefault();
         setSection(SECTIONS[Number(event.key) - 1].id);
       } else if (event.key === "Escape") {
@@ -307,7 +304,6 @@ function Dashboard({ onSessionLost }: { onSessionLost: (message: string) => void
           {section === "abuse" && <AbuseSection />}
           {section === "audit" && <AuditSection />}
           {section === "support" && <SupportSection />}
-          {section === "moderation" && <ModerationSection />}
           {section === "catalog" && <CatalogSection />}
           {section === "release" && <ReleaseSection />}
         </main>

@@ -182,7 +182,7 @@ export default function Members() {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search handle, user ID, or device hash…"
+              placeholder="Search user ID or device hash…"
               className="w-full rounded-lg border border-line-2 bg-void/50 py-2 pl-9 pr-3 text-[13px] outline-none transition-colors placeholder:text-faint focus:border-ion/50"
             />
           </div>
@@ -333,11 +333,11 @@ function MemberRowEl({
   return (
     <tr className={`cursor-pointer transition-colors hover:bg-white/[0.025] ${selected ? "bg-ion-2/[0.06]" : ""}`} onClick={onOpen}>
       <td className="px-4 py-2.5" onClick={(event) => event.stopPropagation()}>
-        <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Select ${member.displayName}`} className="accent-[#6e5bff]" />
+        <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Select ${member.deviceLabel}`} className="accent-[#6e5bff]" />
       </td>
       <td className="px-3 py-2.5"><Pill tone={status.tone}>{status.label}</Pill></td>
       <td className="px-3 py-2.5">
-        <div className="font-medium">{member.displayName || "Runner"}</div>
+        <div className="font-medium">{member.deviceLabel || "Anonymous device"}</div>
         <div className="font-mono text-[10.5px] text-faint">{member.deviceHash ? `${member.deviceHash.slice(0, 14)}…` : member.id}</div>
       </td>
       <td className="px-3 py-2.5">
@@ -389,7 +389,7 @@ function MemberDrawer({
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-panel/95 px-5 py-3.5 backdrop-blur">
         <div>
           <div className="micro-label text-ion">Member 360</div>
-          <div className="text-[15px] font-semibold">{member.displayName || "Runner"}</div>
+          <div className="text-[15px] font-semibold">{member.deviceLabel || "Anonymous device"}</div>
         </div>
         <button type="button" onClick={onClose} className="rounded p-1.5 text-mute transition-colors hover:bg-white/5 hover:text-ink" aria-label="Close member panel">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 5 14 14M19 5 5 19" /></svg>
@@ -405,14 +405,12 @@ function MemberDrawer({
         </div>
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[12px]">
-          <Field label="Handle" value={member.handle || "—"} mono />
           <Field label="Member ID" value={member.id} mono />
           <Field label="Device hash" value={member.deviceHash ? `${member.deviceHash.slice(0, 20)}…` : "—"} mono />
           <Field label="Network hash" value={member.networkHash ? `${member.networkHash.slice(0, 20)}…` : "not recorded"} mono />
           <Field label="OS / client" value={`${member.platform || "Desktop"} · ${member.clientVersion || "unknown"}`} />
           <Field label="Risk score" value={`${detail.telemetry.riskScore} / 100`} mono />
           <Field label="Quests / day" value={detail.questsPerDay} mono />
-          <Field label="First opt-in" value={shortDate(member.optInAt)} mono />
           <Field label="Total orbs" value={fmt(member.totalOrbs)} mono />
           <Field label="Emulated" value={emulated(member.totalMinutes)} mono />
           <Field label="Quests completed" value={fmt(member.totalQuests)} mono />
@@ -472,7 +470,6 @@ function MemberDrawer({
 
         <div className="grid grid-cols-2 gap-2 border-t border-line pt-4">
           <Button small variant="danger" disabled={busy} onClick={() => onAction("hwid_ban", "Hardware ban issued by administrator.")}>Issue Hardware Ban</Button>
-          <Button small disabled={busy} onClick={() => onAction("sanitize")}>Sanitize Handle</Button>
           <Button small disabled={busy} onClick={() => onAction("reset")}>Reset Stats to 0</Button>
           <Button small disabled={busy} onClick={() => onAction("recalculate")}>Recalculate Totals</Button>
           <Button small disabled={busy} onClick={onExport}>Export JSON</Button>

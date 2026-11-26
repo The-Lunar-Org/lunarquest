@@ -30,7 +30,7 @@ import {
   evaluateSignatureHeaders,
   hashSubnetPrefix,
 } from "../lib/core.js";
-import { getLeaderboardStatus, matchesHandleFilter, matchContentFilter } from "../lib/state.js";
+import { matchesHandleFilter, matchContentFilter } from "../lib/state.js";
 import {
   evaluateIngestion,
   findActiveBan,
@@ -50,13 +50,10 @@ import {
   verifyAdminSessionForRequest,
 } from "../lib/admin-auth.js";
 import { handleAdminApi } from "../lib/admin-api.js";
-import { handlePublicApi, publicLeaderboardRow, projectLeaderboard, resolveCampaignKey } from "../lib/public-api.js";
+import { handlePublicApi, resolveCampaignKey } from "../lib/public-api.js";
 import { handleLeaderboardV2 } from "../lib/v2-api.js";
-import { handlePasskeyAuth } from "./auth/passkey.js";
-import { handleSteamAuth } from "./auth/steam.js";
-import { handleGoogleAuth } from "./auth/google.js";
-import { handleHandoffAuth, reclaimInactiveHandles, pruneExpiredChallenges } from "./auth/handoff.js";
-import { resolveCatalogEntry, publiclyVisibleClause, verifySessionToken, cachedJson } from "../lib/fortress.js";
+import { isRetiredApiPath, retiredResponse, purgeRetiredCache } from "../lib/retired.js";
+import { resolveCatalogEntry, publiclyVisibleClause, verifySessionToken } from "../lib/fortress.js";
 import { isSupabaseConfigured, syncToSupabase } from "./supabase.js";
 
 function getCookie(request, name) {
@@ -101,6 +98,14 @@ export async function onRequest(context) {
 
   const db = env.DB;
 
+  // Retired surface: leaderboard, usernames/handles, and OAuth/passkey recovery. This guard runs
+  // before the pepper/D1 gates so a retired route always answers 410 even when the database or
+  // signing secret is unavailable. Tables stay intact for old clients' telemetry payloads.
+  if (isRetiredApiPath(path)) {
+    await purgeRetiredCache(db, url, origin);
+    return retiredResponse(origin);
+  }
+
   const needsPepper =
     path === "admin/login" ||
     path === "telemetry/quest-complete" ||
@@ -124,7 +129,7 @@ export async function onRequest(context) {
     path.startsWith("auth/") ||
     path.startsWith("admin/");
   if (needsDatabase && !db) {
-    return jsonResponse({ success: false, error: "Leaderboard database is not configured." }, 503, origin);
+    return jsonResponse({ success: false, error: "Telemetry database is not configured." }, 503, origin);
   }
 
   if (isAdminHost(url.hostname, env) && !path.startsWith("admin/")) {
@@ -142,37 +147,6 @@ export async function onRequest(context) {
     }
     const v2Response = await handleLeaderboardV2({ path, request, url, db, env, origin, body: shield.payload, rawBody: shield.text });
     return v2Response || jsonResponse({ success: false, error: "Endpoint not found." }, 404, origin);
-  }
-
-  /* ---------------- auth & identity surface ---------------- */
-
-  if (path.startsWith("auth/")) {
-    await pruneExpiredChallenges(db);
-    const shield = await shieldBody(request, 16384);
-    if (shield.error) {
-      return jsonResponse({ success: false, error: shield.error }, shield.status, origin);
-    }
-    const authContext = {
-      path,
-      request,
-      url,
-      db,
-      env,
-      origin,
-      ipHash,
-      body: shield.payload,
-      rawBody: shield.text,
-    };
-    if (path.startsWith("auth/passkey/")) {
-      return handlePasskeyAuth(authContext);
-    }
-    if (path.startsWith("auth/steam/")) {
-      return handleSteamAuth(authContext);
-    }
-    if (path.startsWith("auth/google/")) {
-      return handleGoogleAuth(authContext);
-    }
-    return handleHandoffAuth(authContext);
   }
 
   /* ---------------- admin surface (admin host only) ---------------- */
@@ -238,10 +212,7 @@ export async function onRequest(context) {
       return jsonResponse({ success: false, error: shield.error }, shield.status, origin);
     }
     const publicContext = { path, request, url, db, env, origin, ipHash, body: shield.payload, rawBody: shield.text };
-    const publicResponse =
-      (path === "leaderboard" || path === "stats") && request.method === "GET"
-        ? await cachedJson({ db, url, origin, ttl: 30, build: () => handlePublicApi(publicContext) })
-        : await handlePublicApi(publicContext);
+    const publicResponse = await handlePublicApi(publicContext);
     return publicResponse || jsonResponse({ success: false, error: "Endpoint not found." }, 404, origin);
   } catch {
     return jsonResponse({ success: false, error: "Edge request failed." }, 500, origin);
@@ -294,9 +265,6 @@ export const __securityInternals = {
   commitTelemetry,
   recomputeMemberStats,
   timingSafeEqual,
-  getLeaderboardStatus,
-  publicLeaderboardRow,
-  projectLeaderboard,
   matchesHandleFilter,
   matchContentFilter,
   resolveCampaignKey,
@@ -307,10 +275,6 @@ export const __securityInternals = {
   versionAtLeast,
   evaluateSignatureHeaders,
   hashSubnetPrefix,
-  handlePasskeyAuth,
-  handleSteamAuth,
-  handleGoogleAuth,
-  handleHandoffAuth,
-  reclaimInactiveHandles,
-  pruneExpiredChallenges,
+  isRetiredApiPath,
+  retiredResponse,
 };

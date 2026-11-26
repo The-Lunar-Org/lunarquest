@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="What stays local, what the opt-in leaderboard receives, and how erasure works.">
+<meta name="description" content="What stays local, what anonymous device telemetry receives, and how erasure works.">
 <title>Privacy Policy — LunarQuest</title>
 <link rel="icon" href="/lunar-mark.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -22,14 +22,13 @@
     <a href="/">Main site</a>
     <a href="/legal/">All documents</a>
     <a href="/#faq">FAQ</a>
-    <a href="https://lunarquest-leaderboard.pages.dev">Leaderboard</a>
   </nav>
 </header>
 <main class="legal-shell">
   <aside class="legal-sidebar">
     <div class="legal-kicker">Legal / 02</div>
     <h1>Privacy Policy</h1>
-    <p>What stays local, what the opt-in leaderboard receives, and how erasure works.</p>
+    <p>What stays local, what anonymous device telemetry receives, and how erasure works.</p>
     <div class="legal-meta"><span>Source updated</span><span>November 23, 2026</span></div>
     <nav aria-label="Legal documents"><a href="/legal/terms/"><span>01</span>Terms</a><a href="/legal/privacy/" aria-current="page"><span>02</span>Privacy</a><a href="/legal/eula/"><span>03</span>EULA</a><a href="/legal/disclaimer/"><span>04</span>Disclaimer</a><a href="/dmca/"><span>05</span>DMCA</a><a href="/legal/data/"><span>06</span>Data</a><a href="/legal/license/"><span>07</span>License</a><a href="/legal/accessibility/"><span>08</span>A11Y</a><a href="/legal/notices/"><span>09</span>Notices</a></nav>
   </aside>
@@ -44,8 +43,8 @@
 <h3>1. SUMMARY OF PRIVACY COMMITMENTS</h3>
 <ul>
 <li><strong>Zero Account Credentials Ingested:</strong> We do NOT ask for, read, inspect, store, or transmit your Discord credentials, user authentication tokens, email addresses, passwords, or Multi-Factor Authentication (MFA) secrets.</li>
-<li><strong>Zero Remote Telemetry &amp; Tracking by Default:</strong> We do NOT incorporate tracking cookies, advertising beacons, third-party analytics, crash collectors, or fingerprinting scripts. The only network calls are the optional leaderboard you explicitly enable and a minimal, identifier-free compliance-manifest check described in Section 2.8.</li>
-<li><strong>No Centralized Account Database:</strong> Project Lunar operates no account system and no data brokering network. The only remote surface is the optional, opt-in community leaderboard described in Section 7, which is strictly disabled until you explicitly enable it.</li>
+<li><strong>Zero Account Identity by Default:</strong> We do NOT incorporate tracking cookies, advertising beacons, third-party analytics, crash collectors, or fingerprinting scripts. There is no leaderboard, no username or machine handle, and no external sign-in. The only network calls are anonymous device telemetry (a salted device hash and quest health fields) and a minimal, identifier-free compliance-manifest check described in Section 2.8.</li>
+<li><strong>No Centralized Account Database:</strong> Project Lunar operates no account system, no username registry, and no data brokering network. There is no community leaderboard, no handle store, and no Google, Steam, or passkey sign-in. Anonymous device telemetry is described in Section 7.</li>
 <li><strong>100% Local Processing:</strong> Window generation, process orchestration, LARP Studio match simulation, and IPC socket communications occur strictly on your physical machine.</li>
 <li><strong>Auditable &amp; Transparent Architecture:</strong> All process managers, lockfile readers, and network interfaces are fully documented for user transparency and verification.</li>
 </ul>
@@ -90,9 +89,9 @@
 </ul>
 <h4>2.7 Local Privacy Controls</h4>
 <ul>
-<li><strong>Nature of Variable:</strong> Leaderboard opt-in flag, machine handle, random installation identifier (<code>deviceId</code>), and random erasure token.</li>
-<li><strong>Purpose &amp; Scope:</strong> To keep leaderboard participation strictly opt-in and to let you access or erase your public record without an account.</li>
-<li><strong>Storage &amp; Transmission:</strong> The identifiers and token are stored locally. If, and only if, you enable the leaderboard, the edge stores only salted one-way hashes of the identifier and token. Neither value is stored in plaintext.</li>
+<li><strong>Nature of Variable:</strong> Random installation identifier (<code>deviceId</code>) and random erasure token.</li>
+<li><strong>Purpose &amp; Scope:</strong> To keep anonymous device metrics distinct and to let you access or erase your own telemetry without an account.</li>
+<li><strong>Storage &amp; Transmission:</strong> The identifiers and token are stored locally. The edge stores only salted one-way hashes of the identifier and token. Neither value is stored in plaintext.</li>
 </ul>
 <h4>2.8 Signed Compliance Manifest (Rights-Holder Kill-Switch)</h4>
 <ul>
@@ -110,132 +109,10 @@
 <ul>
 <li><strong>Nature of Variable:</strong> A high-entropy Ed25519 cryptographic keypair generated locally on your workstation.</li>
 <li><strong>Purpose &amp; Scope:</strong> Used exclusively to cryptographically sign telemetry assertions, authenticate self-service erasure operations, and establish client authenticity without static passwords.</li>
-<li><strong>Storage &amp; Transmission:</strong> The private key is persisted securely in your operating system&#39;s native hardware-backed credential vault (macOS Keychain, Windows Credential Manager, Linux Secret Service). <strong>The private key NEVER leaves your physical workstation and is NEVER transmitted over any network.</strong> Only the corresponding public key is registered with the edge database if, and only if, you opt into leaderboard participation or account recovery.</li>
+<li><strong>Storage &amp; Transmission:</strong> The private key is persisted securely in your operating system&#39;s native hardware-backed credential vault (macOS Keychain, Windows Credential Manager, Linux Secret Service). <strong>The private key NEVER leaves your physical workstation and is NEVER transmitted over any network.</strong> Only the corresponding public key is registered with the edge database to authenticate telemetry requests. It is never used for a username, handle, or external sign-in.</li>
 </ul>
-<h4>2.11 Optional Account Recovery &amp; Identity Linking Credentials</h4>
-<ul>
-<li><strong>Nature of Variable:</strong> Optional cryptographic assertions and non-reversible hashed identifiers used exclusively to recover a user handle across reinstalls or link multiple personal devices:<ol>
-<li><em>FIDO2 / WebAuthn Passkeys:</em> Public credential ID, raw public key bytes, and signature counter.</li>
-<li><em>Steam OpenID 2.0:</em> Non-reversible HMAC-SHA256 hash of the authenticated SteamID64 (<code>steam:&lt;pepper-hash&gt;</code>).</li>
-<li><em>Google Identity OAuth (PKCE):</em> Non-reversible HMAC-SHA256 hash of the OpenID subject identifier (<code>google:&lt;pepper-hash&gt;</code>).</li>
-<li><em>Device Handoff Codes:</em> Ephemeral 6-digit numeric pairing code with a 5-minute time-to-live.</li>
-</ol>
-</li>
-<li><strong>Purpose &amp; Scope:</strong> Provided solely at the user&#39;s voluntary option to protect user handles, Orbs, and rank achievements against machine loss without requiring traditional passwords or email tracking.</li>
-<li><strong>Storage &amp; Transmission:</strong> Transmitted strictly over encrypted TLS 1.3 to the Cloudflare edge. Stored in encrypted D1 tables. <strong>Zero biometric information (Touch ID, Face ID, Windows Hello) ever leaves your device hardware. Zero Steam passwords or sessions are accessed. Zero Google tokens, profiles, or emails are retained.</strong></li>
-</ul>
-<h4>2.12 Data Inventory, Lawful Basis, and Retention</h4>
-<div class="legal-table"><table>
-<thead>
-<tr>
-<th>Data point</th>
-<th>Where it lives</th>
-<th>Purpose</th>
-<th>Lawful basis</th>
-<th>Retention</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>Theme, density, duration, safe-pace, sound, pinned games</td>
-<td>Local device only</td>
-<td>Remember your settings</td>
-<td>Not applicable (local processing)</td>
-<td>Until you change or delete it</td>
-</tr>
-<tr>
-<td>Custom games, LARP profiles, local ledger</td>
-<td>Local device only</td>
-<td>Local library and achievements</td>
-<td>Not applicable (local processing)</td>
-<td>Until you delete it or wipe local data</td>
-</tr>
-<tr>
-<td>Device Ed25519 private key</td>
-<td>Local OS Keyring (Keychain / Credential Manager)</td>
-<td>Cryptographic request signing</td>
-<td>Not applicable (local processing)</td>
-<td>Until you wipe local data or reset keys</td>
-</tr>
-<tr>
-<td>Machine handle, <code>deviceId</code>, erasure token</td>
-<td>Local device; salted hash at the edge only if opted in</td>
-<td>Pseudonymous leaderboard identity and self-serve erasure</td>
-<td>Consent (GDPR Art. 6(1)(a))</td>
-<td>Until you erase the record or withdraw consent</td>
-</tr>
-<tr>
-<td>Handle, platform category, client version, quest counts, minutes, orbs, completion timestamps</td>
-<td>Encrypted Edge Database (opt-in only)</td>
-<td>Public leaderboard and aggregate totals</td>
-<td>Consent</td>
-<td>Until you erase the record; aggregate counters contain no identifier</td>
-</tr>
-<tr>
-<td>WebAuthn / Passkey public key &amp; credential ID</td>
-<td>Encrypted Edge Database (opt-in only)</td>
-<td>Passwordless account recovery</td>
-<td>Consent</td>
-<td>Until you unlink the passkey or erase your record; zero biometrics stored</td>
-</tr>
-<tr>
-<td>Hashed Steam/Google identifier (<code>steam:</code>, <code>google:</code>)</td>
-<td>Encrypted Edge Database (opt-in only)</td>
-<td>Cross-device account recovery</td>
-<td>Consent</td>
-<td>Until you unlink the provider or erase your record; zero passwords or profiles stored</td>
-</tr>
-<tr>
-<td>Ephemeral device handoff pairing code</td>
-<td>Encrypted Edge Database (opt-in only)</td>
-<td>Secure cross-device account transfer</td>
-<td>Consent</td>
-<td>Maximum 5 minutes; expunged immediately upon claim</td>
-</tr>
-<tr>
-<td>Daily-rotating rate-limit IP hash</td>
-<td>Encrypted Edge Database</td>
-<td>Throttle abuse and flooding</td>
-<td>Legitimate interests (security)</td>
-<td>Two days, then deleted by the rate-limit sweeper</td>
-</tr>
-<tr>
-<td>Persistent network-ban hash (<code>net:</code>)</td>
-<td>Encrypted Edge Database</td>
-<td>Keep a network-level abuse ban effective</td>
-<td>Legitimate interests (security)</td>
-<td>While the ban is active and for a short review period afterward; no plaintext IP is stored</td>
-</tr>
-<tr>
-<td>On-demand hardware hash (<code>hwid_hash</code>)</td>
-<td>Encrypted Edge Database</td>
-<td>Enforce a hardware ban after severe abuse</td>
-<td>Legitimate interests (security)</td>
-<td>While the ban is active; never collected during normal use</td>
-</tr>
-<tr>
-<td>Moderation, abuse, and admin audit records</td>
-<td>Encrypted Edge Database</td>
-<td>Investigate abuse and defend legal claims</td>
-<td>Legitimate interests / legal obligation</td>
-<td>Up to 24 months unless a legal hold applies</td>
-</tr>
-<tr>
-<td>Support request content you submit</td>
-<td>Encrypted Edge Database</td>
-<td>Respond to your report</td>
-<td>Consent / legitimate interests</td>
-<td>Up to 12 months after the ticket closes</td>
-</tr>
-<tr>
-<td>Signed compliance manifest</td>
-<td>Cloudflare Pages / local cache</td>
-<td>Apply rights-holder removals</td>
-<td>Legitimate interests / legal compliance</td>
-<td>Response cached for minutes; no personal data</td>
-</tr>
-</tbody></table></div>
-<p>We do not sell personal information, do not use it for cross-context behavioural advertising, and do not build advertising profiles.</p>
-<hr>
+<h4>2.11 Retired Identity Features (Not Present)</h4>
+<p>The community leaderboard, usernames/machine handles, WebAuthn passkeys, Steam OpenID, Google Sign-In, the <code>/recover</code> portal, and the <code>lunarquest://auth/claim</code> desktop handoff have been permanently retired. The application no longer requests, stores, or transmits any of those credentials. Any legacy rows that still exist in the database are unreachable from the public API and are ignored by the current client.</p>
 <h3>3. EXCLUSION OF THIRD-PARTY TRACKING AND TELEMETRY LIBRARIES</h3>
 <p>The Software does NOT integrate, bundle, or invoke any commercial software development kits (SDKs), advertising libraries, or telemetry instrumentation tools, including but not limited to:</p>
 <ul>
@@ -249,7 +126,7 @@
 <h3>4. LOCAL PERSISTENCE AND ARTIFACT LIFECYCLE</h3>
 <p><strong>4.1 Local User Preferences:</strong> Any configuration settings (such as UI theme selections, LARP vault loadouts, recently activated quest profiles, or favorite game templates) are stored exclusively in local user application storage (e.g., <code>localStorage</code> or local JSON configuration files within the operating system&#39;s designated app support directory).</p>
 <p><strong>4.2 Ephemeral Dummy Executable Storage:</strong> When the application generates dummy runner binaries or dummy application bundles to simulate games, these files are written into a dedicated local sandboxed workspace directory. Users maintain absolute control over these files and may delete them manually or utilize the in-app cleanup controls at any time.</p>
-<p><strong>4.3 Total Deletion &amp; Removal:</strong> Complete erasure of the Application and its generated local files can be accomplished at any moment simply by quitting the system tray daemon, removing the application bundle (<code>LunarQuest.app</code>) from <code>/Applications</code> or deleting the application directory and associated local app data folders. This removes all local state, including your stored leaderboard opt-in. It does <strong>not</strong> remove a public leaderboard record you previously chose to publish; that record is erased through the self-serve controls described in Section 7.5.</p>
+<p><strong>4.3 Total Deletion &amp; Removal:</strong> Complete erasure of the Application and its generated local files can be accomplished at any moment simply by quitting the system tray daemon, removing the application bundle (<code>LunarQuest.app</code>) from <code>/Applications</code> or deleting the application directory and associated local app data folders. This removes all local state. It does <strong>not</strong> remove the anonymous edge telemetry row; that record is erased through the self-serve control described in Section 7.4.</p>
 <hr>
 <h3>5. CHILDREN’S PRIVACY AND STATUTORY COMPLIANCE</h3>
 <p><strong>5.1 Age Eligibility (13+):</strong> LunarQuest is not directed to children under thirteen (13). We do not knowingly collect, harvest, solicit, or store personal information from children under thirteen (13), or under the applicable age of digital consent in the user&#39;s jurisdiction if that age is higher (for example, sixteen (16) in some EU member states). Where local law requires parental consent for a minor, the minor may use the Software only with that consent.</p>
@@ -260,7 +137,7 @@
 <ul>
 <li>Under default operation, Project Lunar acts neither as a &quot;Data Controller&quot; nor as a &quot;Data Processor&quot; regarding end-user operational data, because no personal data is collected, stored, processed, or transmitted to any server controlled by Project Lunar.</li>
 <li>All operational data remains in the continuous custody and sovereign control of the user on their personal hardware.</li>
-<li>Where a user voluntarily chooses to participate in the public Community Leaderboard (Section 7), Project Lunar processes strictly non-sensitive telemetry pursuant to explicit opt-in consent under GDPR Article 6(1)(a).</li>
+<li>Anonymous device telemetry (Section 7) is processed under the legitimate interest of keeping the service operational and abuse-resistant. It contains no username, handle, email, or account identity.</li>
 </ul>
 <p><strong>6.2 California Consumer Privacy Act (CCPA) / California Privacy Rights Act (CPRA):</strong></p>
 <ul>
@@ -269,75 +146,39 @@
 </ul>
 <p><strong>6.3 India Digital Personal Data Protection Act, 2023 (DPDP Act) &amp; Global Statutory Rights:</strong></p>
 <ul>
-<li>Where the DPDP Act 2023 applies, Project Lunar acts as a Data Fiduciary only for the optional leaderboard data you explicitly consent to publish, and processes it solely for the purpose described in Section 7. Consent is free, specific, informed, unconditional, and revocable at any time under Section 6 of the DPDP Act 2023.</li>
+<li>Where the DPDP Act 2023 applies, Project Lunar processes anonymous device telemetry solely for the operational purposes described in Section 7. No account identity is collected.</li>
 <li>You may exercise rights of access, correction, erasure, grievance redressal, and nomination through the self-serve controls in Section 7.8 or by contacting <code>contact.theraj01@gmail.com</code>.</li>
 <li><strong>How to exercise access, correction, and erasure:</strong> Open <strong>Settings → Privacy &amp; Data</strong> and choose <strong>Export My Data (JSON)</strong> for a portable copy of your local settings, ledger, and any opted-in cloud record, or <strong>Delete All Cloud &amp; Local Data</strong> to erase the public record and local identifiers. You may also email <code>contact.theraj01@gmail.com</code>; we will verify the request using the device identifier and erasure token so a third party cannot erase or enumerate your record.</li>
 <li><strong>Consumer Statutory Rights Savings Clause:</strong> Nothing in this Policy limits any non-waivable right you hold under applicable consumer-protection, accessibility, or data-protection law in your country of residence, including the DPDP Act 2023 (India), GDPR (EU/EEA), UK GDPR, CCPA/CPRA (California), and the Australian Privacy Principles.</li>
 </ul>
 <hr>
-<h3>7. PUBLIC GAMEPLAY TELEMETRY &amp; COMMUNITY LEADERBOARD (CLOUDFLARE EDGE SERVICE)</h3>
-<p><strong>7.1 Default State — Strictly Disabled (100% Offline):</strong>
-Community Leaderboard telemetry is <strong>STRICTLY DISABLED BY DEFAULT</strong>. On a fresh installation LunarQuest operates in a <strong>100% offline, zero-telemetry state</strong> and transmits <strong>ZERO data</strong> — no request is ever sent to the leaderboard endpoint — unless and until you explicitly opt in from <strong>Settings → Privacy</strong> (or the Leaderboard screen).</p>
-<p>Opt-in requires an affirmative, informed act: enabling the <strong>Community leaderboard</strong> control after confirming the consent statement <em>&quot;I agree to share my public alias, platform, and completed quest statistics on the public LunarQuest leaderboard.&quot;</em> This matches the lawful basis in the Terms of Service (§5.2 and §5.4(a)) and the Data Collection Charter (§4) under <strong>GDPR Article 6(1)(a)</strong>.</p>
-<p>Consent is revocable at any time: disabling the toggle stops all future transmission immediately, and the self-serve erasure controls in Section 7.8 remove any record already published. <strong>No sensitive credentials, passwords, tokens, or personal communications are ever transmitted.</strong></p>
-<p>If you never opt in, no leaderboard record is ever created and the Software never contacts the community ledger.</p>
-<p><strong>7.2 Permitted Telemetry Categories (Strictly Public &amp; Non-Sensitive):</strong>
-Pursuant to the principle of <strong>Data Minimization (GDPR Article 5(1)(c))</strong>, only the following non-sensitive attributes are collected when the user voluntarily submits quest activity:</p>
+<h3>7. ANONYMOUS DEVICE TELEMETRY (CLOUDFLARE EDGE SERVICE)</h3>
+<p><strong>7.1 No Account, No Leaderboard:</strong> There is no community leaderboard, public profile, username, machine handle, rank, or standings page. LunarQuest does not operate Google, Steam, or passkey sign-in and does not expose a recovery portal.</p>
+<p><strong>7.2 Permitted Telemetry Categories (Strictly Anonymous):</strong>
+Pursuant to <strong>Data Minimization (GDPR Article 5(1)(c))</strong>, the edge receives only:</p>
 <ol>
-<li><strong>Unique Machine Username / Handle:</strong> A unique lowercase alphanumeric pseudonym (e.g., <code>lunar-a4f2</code>) generated per installation and registered with a unique constraint in our edge infrastructure to prevent collisions. Users may customize their handle from Settings subject to real-time availability validation.</li>
-<li><strong>Operating System Platform:</strong> High-level platform architecture classification (e.g., <code>macOS arm64</code>, <code>Windows x64</code>, <code>Linux ELF</code>) for compatibility analytics.</li>
-<li><strong>Quest Completion Statistics:</strong> The Discord Application ID, game title (e.g., <code>Delta Force</code>), quest campaign name, emulated duration in minutes, and estimated Orbs earned.</li>
-<li><strong>Cumulative Counters:</strong> Total count of completed quests, total minutes emulated, and ISO 8601 timestamps of quest completions.</li>
-<li><strong>Client Version:</strong> Semantic application version string (e.g., <code>1.8.5</code>).</li>
-<li><strong>One-Way Salted Device Identifier Hash:</strong> A client-generated random UUID v4 stored only as a one-way salted hash so you can access and erase your record without an account.</li>
-<li><strong>Client Erasure Token:</strong> A client-generated random secret stored only as a one-way salted hash to authenticate erasure requests.</li>
+<li>A one-way salted hash of the locally generated installation identifier (<code>deviceId</code>). The raw identifier never leaves the device.</li>
+<li>High-level operating-system category and client version.</li>
+<li>Quest names, durations, and timestamps needed for anonymous device and quest health metrics.</li>
+<li>A one-way salted hash of the erasure token, so you can access or erase your own row without an account.
+No username, handle, display name, email, Discord account, or external identity is accepted. Legacy clients that still send <code>username</code>, <code>leaderboardOptIn</code>, or <code>orbsEarned</code> are accepted for compatibility, and those fields are silently ignored.</li>
 </ol>
-<p><strong>7.3 Strictly Prohibited &amp; Protected Secrets (NEVER COLLECTED / ZERO SURVEILLANCE):</strong>
-Under NO circumstance does Project Lunar, LunarQuest, or the Cloudflare API request, intercept, inspect, ingest, or store:</p>
+<p><strong>7.3 Strictly Prohibited &amp; Protected Secrets (NEVER COLLECTED):</strong></p>
 <ul>
-<li><strong>Zero Discord Authentication Credentials:</strong> No user tokens, bot tokens, session cookies, OAuth tokens, or passwords.</li>
-<li><strong>Zero Discord Account Messages or Private Graphs:</strong> No direct messages (DMs), guild/server memberships, chat histories, friend lists, or email addresses.</li>
-<li><strong>Zero Discord Snowflake Identifiers:</strong> Account snowflakes are never requested or stored.</li>
-<li><strong>Zero Personally Identifiable Information (PII):</strong> No real legal names, physical addresses, telephone numbers, or financial details.</li>
-<li><strong>Zero Persistent Plaintext IP Addresses:</strong> Cloudflare edge nodes hash client network addresses using one-way SHA-256 algorithms. Plaintext IP addresses are never written to any database table. Two distinct hashed representations are used: (1) a daily-rotating rate-limit hash (<code>hashClientIp</code>) that rotates at midnight UTC and cannot be linked across days, and (2) a persistent network ban hash (<code>net:&lt;ip&gt;:&lt;pepper&gt;</code>) used exclusively to enforce network-level bans without ever storing or revealing your raw IP address.</li>
-<li><strong>Zero LARP Studio Presence or Riot Match Records:</strong> Simulated ranks, custom status text, round progression, and local Riot match readings stay 100% on your local machine and are never transmitted to the leaderboard.</li>
+<li>Zero Discord tokens, session cookies, OAuth tokens, or passwords.</li>
+<li>Zero Discord messages, guild memberships, friend lists, or email addresses.</li>
+<li>Zero Discord snowflake identifiers.</li>
+<li>Zero real names, physical addresses, telephone numbers, or financial details.</li>
+<li>Zero plaintext IP addresses. Cloudflare edge nodes use one-way SHA-256 hashes for rate limiting and network bans.</li>
+<li>Zero LARP Studio presence or Riot match records.</li>
 </ul>
-<p><strong>7.4 On-Demand Hardware Identifier Challenges (Anti-Abuse Enforcement):</strong>
-During normal application usage and standard telemetry heartbeats, hardware identifiers (such as Motherboard serial numbers, CPU identifiers, disk volume serials, or OS machine GUIDs) are <strong>NEVER scanned, collected, hashed, or transmitted</strong>.
-Only in the event of severe platform abuse, rate flooding, or administrative sanctions does the edge server issue a signed cryptographic hardware challenge (<code>hwid_challenge</code>). Upon receiving this challenge, the local Rust engine computes a one-way salted SHA-256 hardware hash (<code>hwid_hash</code>) strictly to enforce machine-level suspension and immediately lock client execution.</p>
-<p><strong>7.5 Admin-Only Telemetry Profiles (Zero Public Leakage):</strong>
-Diagnostic telemetry records (such as client IP network hash, OS platform/version, linked Discord account counts, and total playtime) are strictly segregated behind authenticated administrator credentials (<code>/api/admin/*</code>). The public leaderboard API (<code>/api/leaderboard</code>) strictly exposes only public handles, rank numbers, quest counts, and total orbs.</p>
-<p><strong>7.6 Low-Resource Feature-Flagged In-App Sponsorships:</strong>
-The application may display feature-flagged, non-intrusive, strictly muted sponsorship cards during active quest emulation. Such containers are lazy-loaded exclusively while a quest is running, contain zero unmuted audio, spawn zero background WebViews, and unmount immediately when the quest stops.</p>
-<p><strong>7.7 Administrative Moderation &amp; Network Abuse Mitigation:</strong>
-To safeguard the community network against DDoS attacks, automated scraping, bot spamming, and fraudulent quest submissions, Cloudflare edge nodes enforce velocity checks. Two distinct hashed identifiers are derived from client network addresses at the Cloudflare edge: (1) an ephemeral daily-rotating rate-limit hash that expires at midnight UTC and cannot be linked across days, used exclusively for request throttling; and (2) an isolated persistent network ban hash (prefixed <code>net:</code>) that does not rotate, used exclusively when a network-level ban must remain enforced across days. Both are one-way SHA-256 hashes; your plaintext IP address is never stored or exposed. Project Lunar administrators reserve the right to enforce administrative actions against abusive traffic, including:</p>
-<ul>
-<li>Immediate disqualification and removal from the public community leaderboard;</li>
-<li>Non-reversible, anonymous salted ban hashes (prefixed <code>net:</code>) to prevent ban-evasion re-registration without retaining plaintext IP addresses;</li>
-<li>Discarding synthetic or fraudulent quest submissions.</li>
-</ul>
-<p><strong>7.8 Data Retention and Right to be Forgotten (GDPR Article 17 / CCPA / DPDP §12):</strong>
-Any user may exercise their <strong>Right to Erasure</strong> at any time:</p>
-<ul>
-<li>Users may submit a self-service purge request via <strong>Settings → Privacy &amp; Data → Delete All Cloud &amp; Local Data</strong> or the automated endpoint <code>POST /api/user/delete</code>.</li>
-<li>Upon receipt of the request authenticated by the device erasure token, every per-user row across all five database tables is permanently expunged from the edge database: user profile (<code>users</code>), statistics (<code>user_stats</code>), telemetry records (<code>user_telemetry</code>), linked authentication identities (<code>user_identities</code>), and active WebAuthn challenges (<code>webauthn_challenges</code>). The operation completes within sixty (60) seconds. Network-level ban hashes are not linked to your public record and are retained only while an abuse ban remains necessary.</li>
-<li><strong>Export before erasure:</strong> use <strong>Export My Data (JSON)</strong> to download your local settings, ledger, and any opted-in cloud record. The export is generated locally and is not uploaded to Project Lunar.</li>
-</ul>
-<p><strong>7.9 Optional Account Recovery &amp; Cross-Device Identity Linking:</strong>
-To allow users to preserve their pseudonym, Orbs, and achievements across desktop re-installations or multiple devices without adopting invasive email databases or passwords, LunarQuest provides an optional self-service Account Recovery portal (<code>/recover.html</code>):</p>
-<ol>
-<li><strong>FIDO2 / WebAuthn Passkeys:</strong> Modern asymmetric public-key authentication. The user&#39;s device generates a dedicated keypair inside the hardware security module (Touch ID, Face ID, Windows Hello, or physical security key). Only the public credential ID, raw public key bytes, and signature counter are registered on the edge database. <strong>Zero biometric information ever leaves the device.</strong></li>
-<li><strong>Steam OpenID 2.0:</strong> Secure cryptographic assertion proving ownership of a Steam community account. The authenticated 64-bit Steam ID is salted and hashed with a secret cryptographic pepper into a non-reversible HMAC string (<code>steam:&lt;hash&gt;</code>). <strong>Zero Steam passwords, session tokens, or profile data are accessed or stored.</strong></li>
-<li><strong>Google Identity OAuth (PKCE):</strong> Standardized OpenID Connect with Proof Key for Code Exchange (PKCE) requesting strictly minimal identity scope (<code>openid</code>). The Google subject identifier (<code>sub</code>) is hashed with a secret cryptographic pepper (<code>google:&lt;hash&gt;</code>). <strong>Zero Google passwords, OAuth access tokens, refresh tokens, profiles, or emails are stored.</strong></li>
-<li><strong>Device Handoff Codes:</strong> An ephemeral 6-digit numeric pairing code with a strict five-minute time-to-live. Users on an existing authenticated machine can generate a handoff code to bind a secondary installation via deep link (<code>lunarquest://claim?code=...</code>) without typing credentials. The pairing code is consumed and immediately expunged upon claim.</li>
-</ol>
-<p><strong>7.10 60-Day Dormant Account Reclamation Policy:</strong>
-To prevent malicious handle squatting and preserve available pseudonyms for active community members:</p>
-<ul>
-<li>Any account that has bound at least one recovery identity (Passkey, Steam, or Google) is <strong>permanently protected</strong> against handle reclamation.</li>
-<li>Any unlinked account that has recorded active quest activity within the preceding sixty (60) days is <strong>fully protected</strong> against handle reclamation.</li>
-<li>Unlinked accounts with zero quest activity for more than sixty (60) consecutive days may have their public handle released back to the community pool. No personal data or private records are disclosed during handle reclamation.</li>
-</ul>
+<p><strong>7.4 Data Retention and Erasure (GDPR Article 17 / CCPA / DPDP §12):</strong>
+You may erase your anonymous telemetry row at any time with <strong>Settings → Privacy &amp; Data → Reset / Clear Local Data</strong> or <code>POST /api/v2/erase</code>, authenticated by the locally stored erasure token. The per-device telemetry row, quest events, and statistics are removed. Non-reversible salted ban hashes are retained only while an abuse ban remains necessary.</p>
+<p><strong>7.5 Admin-Only Operational Profiles (Zero Public Leakage):</strong>
+The admin console shows only anonymized device labels, OS/version, quest health, risk, and support state behind authenticated <code>/api/admin/*</code> endpoints. It does not query usernames, handles, identity links, or leaderboard fields.</p>
+<p><strong>7.6 On-Demand Hardware Identifier Challenges (Anti-Abuse Enforcement):</strong>
+Hardware identifiers are never scanned during normal use. Only after a severe abuse event does the edge issue a signed challenge that computes a one-way salted hardware hash to enforce a machine ban.</p>
+<p><strong>7.7 Administrative Abuse Mitigation:</strong> Edge nodes enforce velocity checks and may discard fraudulent submissions. Administrative actions use non-reversible salted device, network, or hardware hashes and never require a plaintext IP address.</p>
 <hr>
 <h3>8. SECURITY ARCHITECTURE &amp; LOCAL INTEGRITY</h3>
 <p>While LunarQuest transmits no operational data by default, the security of the local machine remains of paramount importance:</p>

@@ -3,7 +3,7 @@
 **Published and Maintained by The Lunar Org (https://github.com/The-Lunar-Org)**
 **Last Revised:** November 23, 2026
 **Effective Date:** November 23, 2026
-**Applies to:** LunarQuest desktop application (v2.0.0+), website, community leaderboard, admin console, and the LunarQuest Video Shield browser extension.
+**Applies to:** LunarQuest desktop application (v2.0.0+), website, admin console, and the LunarQuest Video Shield browser extension.
 
 ---
 
@@ -44,7 +44,7 @@ Every interactive control can be reached and operated without a pointing device.
 | `⌘K` / `Ctrl+K` | Open the in-app command palette and search jumps. |
 | `⌘⇧B` / `Ctrl+Shift+B` | Show the browser bookmarks bar (used by the Video Shield setup). |
 
-A **Skip to main content** link is the first focusable element on the website, the leaderboard, the admin console, and the desktop application.
+A **Skip to main content** link is the first focusable element on the website, the admin console, and the desktop application.
 
 ---
 
@@ -87,4 +87,4 @@ We are auditing and remediating these items in subsequent patch releases.
 - **Report an accessibility barrier or request an accommodation:** email `contact.theraj01@gmail.com` with the page or screen, the assistive technology you use, and what you expected.
 - **In-app:** **Settings → Support and report desk** delivers the report directly to our triage queue.
 - **Response commitment:** we acknowledge accessibility feedback and accommodation requests within **forty-eight (48) hours**, and prioritise verified barriers in the next patch release.
-- **Data controls:** opt in or out of the community leaderboard at any time in Settings → Privacy, and erase your public record self-serve from Settings → Privacy or the leaderboard website. No email is required.
+- **Data controls:** export local settings or reset local data at any time in Settings → Privacy & Data, and erase the anonymous telemetry row self-serve. No email is required.

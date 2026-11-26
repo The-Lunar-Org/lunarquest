@@ -3,7 +3,6 @@ export type ViewId =
   | "video"
   | "larp"
   | "runners"
-  | "leaderboard"
   | "diagnostics"
   | "guide";
 
@@ -162,8 +161,6 @@ export interface AppSettings {
   autoSyncRegistry: boolean;
   /** Safe Pace Mode (default on): one active session, natural jitter, and queue cooldowns. */
   safePace: boolean;
-  machineUsername?: string | null;
-  leaderboardOptIn?: boolean;
   soundEnabled?: boolean;
   theme?: string;
   density?: string;
@@ -234,23 +231,3 @@ export interface DetectableGame {
 
 export type LegalDocType = "tos" | "privacy" | "charter" | "eula" | "disclaimer" | "license";
 
-export interface LeaderboardUser {
-  id: string;
-  displayName: string;
-  totalQuests: number;
-  totalMinutes: number;
-  totalOrbs: number;
-  platform: "Desktop" | "Extension";
-  favoriteGame: string;
-  rank?: number;
-}
-
-export interface CommunityLeaderboardStats {
-  totalUsers: number;
-  desktopRunners: number;
-  extensionUsers: number;
-  totalQuests: number;
-  totalHours: number;
-  totalOrbs: number;
-  activeNow: number;
-}

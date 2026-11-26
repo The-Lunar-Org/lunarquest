@@ -352,7 +352,7 @@ pub fn load_settings(app_data_dir: &Path) -> AppSettings {
         .normalize()
         .unwrap_or_default();
 
-    // Auto-restore identity from OS vault if running on fresh install or app-data was reset
+    // Auto-restore the anonymous device identifiers from the OS vault after a reinstall.
     let mut restored = false;
     if settings.device_id.is_none() {
         if let Some(val) = crate::device_identity::read_vault_secret(crate::device_identity::VAULT_KEY_DEVICE_ID) {
@@ -363,12 +363,6 @@ pub fn load_settings(app_data_dir: &Path) -> AppSettings {
     if settings.erasure_token.is_none() {
         if let Some(val) = crate::device_identity::read_vault_secret(crate::device_identity::VAULT_KEY_ERASURE) {
             settings.erasure_token = Some(val);
-            restored = true;
-        }
-    }
-    if settings.machine_username.is_none() {
-        if let Some(val) = crate::device_identity::read_vault_secret(crate::device_identity::VAULT_KEY_USERNAME) {
-            settings.machine_username = Some(val);
             restored = true;
         }
     }
@@ -386,15 +380,12 @@ pub fn save_settings(app_data_dir: &Path, settings: AppSettings) -> Result<AppSe
         .map_err(|error| format!("Failed to create app data directory: {}", error))?;
     write_json(&settings_path(app_data_dir), &normalized)?;
 
-    // Persist identity into OS vault
+    // Persist anonymous device identifiers into the OS vault.
     if let Some(ref dev_id) = normalized.device_id {
         let _ = crate::device_identity::write_vault_secret(crate::device_identity::VAULT_KEY_DEVICE_ID, dev_id);
     }
     if let Some(ref tok) = normalized.erasure_token {
         let _ = crate::device_identity::write_vault_secret(crate::device_identity::VAULT_KEY_ERASURE, tok);
-    }
-    if let Some(ref uname) = normalized.machine_username {
-        let _ = crate::device_identity::write_vault_secret(crate::device_identity::VAULT_KEY_USERNAME, uname);
     }
 
     Ok(normalized)
@@ -559,6 +550,30 @@ mod tests {
         .expect("settings parse");
         let bumped_normalized = bumped.normalize().expect("normalizes");
         assert!(!bumped_normalized.onboarding_accepted);
+    }
+
+    #[test]
+    fn legacy_user_state_fields_deserialize_without_panicking() {
+        let dir = temp_dir("legacy-identity");
+        std::fs::create_dir_all(&dir).expect("create dir");
+        std::fs::write(
+            user_state_path(&dir),
+            r#"{
+                "schemaVersion": 1,
+                "pinnedGameIds": ["123"],
+                "customGames": [],
+                "ledger": [],
+                "username": "retired-handle",
+                "machineUsername": "retired-handle",
+                "leaderboardOptIn": true,
+                "leaderboard_opt_in": true
+            }"#,
+        )
+        .expect("write legacy user_state.json");
+        let state = load_user_state(&dir);
+        assert_eq!(state.pinned_game_ids, vec!["123".to_string()]);
+        assert_eq!(state.schema_version, 1);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

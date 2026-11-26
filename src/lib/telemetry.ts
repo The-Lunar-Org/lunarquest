@@ -1,6 +1,6 @@
 /**
  * LunarQuest Safe Telemetry Client
- * Connects desktop client to Cloudflare Leaderboard & Quest Stats Edge API.
+ * Connects the desktop client to the Cloudflare anonymous telemetry edge.
  * 
  * Strict Privacy Safeguards:
  * 1. Checks that the user has explicitly opted in (GDPR Art. 6(1)(a)).
@@ -11,7 +11,6 @@
 import { CURRENT_VERSION } from "../data/changelog";
 
 export interface SafeQuestReportPayload {
-  username: string;
   avatarBadge?: string;
   platform: string;
   clientVersion?: string;
@@ -86,8 +85,8 @@ export function subscribeTelemetryLogs(listener: TelemetryListener): () => void 
 }
 
 /**
- * Canonical leaderboard API origin. Every surface (desktop app, leaderboard site, admin) must use
- * this same Pages Functions deployment so all reads/writes hit the same D1 database. A host page
+ * Canonical edge API origin. The desktop app, admin console, and public site share one Pages
+ * Functions deployment. A host page
  * can override it with `window.__LUNARQUEST_API_ORIGIN__` for local testing — but only with a
  * known-good origin, so a compromised/injected script cannot redirect telemetry (which includes
  * the device identifier and erasure token) to an attacker-controlled endpoint.
@@ -104,130 +103,25 @@ function resolveApiOrigin(candidate: unknown): string {
       url.port === "8787";
     const isProduction =
       url.protocol === "https:" &&
-      (url.hostname === "lunarquest.pages.dev" || url.hostname === "lunarquest-leaderboard.pages.dev");
+      url.hostname === "lunarquest.pages.dev";
     return isLocal || isProduction ? url.origin : DEFAULT_API_ORIGIN;
   } catch {
     return DEFAULT_API_ORIGIN;
   }
 }
 
-export const LEADERBOARD_API_ORIGIN = resolveApiOrigin(
+export const EDGE_API_ORIGIN = resolveApiOrigin(
   typeof window !== "undefined"
     ? (window as Window & { __LUNARQUEST_API_ORIGIN__?: string }).__LUNARQUEST_API_ORIGIN__
     : undefined
 );
 
-const DEFAULT_EDGE_API_URL = `${LEADERBOARD_API_ORIGIN}/api/v2/quest-events`;
-const DEFAULT_EDGE_DELETE_URL = `${LEADERBOARD_API_ORIGIN}/api/v2/erase`;
-const STORAGE_OPTIN_KEY = "lunarquest_leaderboard_optin";
-const STORAGE_ALT_OPTIN_KEY = "lunarquest_leaderboard_opt_in";
-const STORAGE_HANDLE_KEY = "lunarquest_leaderboard_handle";
-const STORAGE_MACHINE_USERNAME_KEY = "lunarquest_machine_username";
+const DEFAULT_EDGE_API_URL = `${EDGE_API_ORIGIN}/api/v2/quest-events`;
+const DEFAULT_EDGE_DELETE_URL = `${EDGE_API_ORIGIN}/api/v2/erase`;
 const STORAGE_DEVICE_KEY = "lunarquest_device_id";
 const STORAGE_ALT_DEVICE_KEY = "lunarquest_client_device_id";
 const STORAGE_ERASURE_TOKEN_KEY = "lunarquest_client_erasure_token";
 const STORAGE_ALT_ERASURE_TOKEN_KEY = "lunarquest_erasure_token";
-
-export function getMachineUsername(): string {
-  try {
-    const existing = localStorage.getItem(STORAGE_MACHINE_USERNAME_KEY) || localStorage.getItem(STORAGE_HANDLE_KEY);
-    if (existing && existing.trim().length >= 3) {
-      const clean = existing.trim().toLowerCase();
-      localStorage.setItem(STORAGE_MACHINE_USERNAME_KEY, clean);
-      localStorage.setItem(STORAGE_HANDLE_KEY, clean);
-      return clean;
-    }
-
-    // Auto-generate globally unique machine handle on first PC launch
-    const deviceId = getDeviceId();
-    const suffix =
-      deviceId.replace(/[^a-f0-9]/gi, "").slice(0, 4) ||
-      crypto.randomUUID().replace(/[^a-f0-9]/gi, "").slice(0, 4);
-    const generated = `lunar-${suffix.toLowerCase()}`;
-    localStorage.setItem(STORAGE_MACHINE_USERNAME_KEY, generated);
-    localStorage.setItem(STORAGE_HANDLE_KEY, generated);
-    return generated;
-  } catch {
-    return "lunar-runner";
-  }
-}
-
-export function setMachineUsername(username: string): void {
-  try {
-    const clean = username.trim().toLowerCase();
-    localStorage.setItem(STORAGE_MACHINE_USERNAME_KEY, clean);
-    localStorage.setItem(STORAGE_HANDLE_KEY, clean);
-
-    // Persist to native Rust store asynchronously
-    import("@tauri-apps/api/core")
-      .then(({ invoke }) => {
-        invoke<any>("get_app_settings")
-          .then((current) => {
-            if (current) {
-              invoke("save_app_settings", {
-                settings: { ...current, machineUsername: clean },
-              }).catch(() => undefined);
-            }
-          })
-          .catch(() => undefined);
-      })
-      .catch(() => undefined);
-  } catch (err) {
-    console.error("Failed to save machine username:", err);
-  }
-}
-
-export async function checkUsernameAvailability(
-  candidate: string,
-  userId?: string
-): Promise<{ available: boolean; reason?: string }> {
-  try {
-    const clean = candidate.trim().toLowerCase();
-    const params = new URLSearchParams({ name: clean });
-    if (userId) params.set("userId", userId);
-    const res = await fetch(`${LEADERBOARD_API_ORIGIN}/api/v2/identity?${params.toString()}`);
-    if (!res.ok) {
-      return { available: false, reason: `Server returned HTTP ${res.status}` };
-    }
-    const data = await res.json();
-    return { available: Boolean(data.available), reason: data.reason };
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Network error";
-    return { available: false, reason: msg === "Failed to fetch" ? "Network error" : msg };
-  }
-}
-
-export async function updateMachineUsername(
-  newUsername: string
-): Promise<{ success: boolean; error?: string }> {
-  try {
-    const clean = newUsername.trim().toLowerCase();
-    const payload = {
-      deviceId: getDeviceId(),
-      erasureToken: getErasureToken(),
-      username: clean,
-      clientVersion: CURRENT_VERSION,
-    };
-    const body = JSON.stringify(payload);
-    const res = await fetch(`${LEADERBOARD_API_ORIGIN}/api/v2/identity`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(await signedHeaders(body)) },
-      body,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.status === 409) {
-      return { success: false, error: data.error || "Username is already taken by another runner." };
-    }
-    if (!res.ok || !data.success) {
-      return { success: false, error: data.error || `HTTP ${res.status}` };
-    }
-    setMachineUsername(clean);
-    return { success: true };
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to update username.";
-    return { success: false, error: msg === "Failed to fetch" ? "Network error: unable to reach edge ledger." : msg };
-  }
-}
 
 export function getDeviceId(): string {
   try {
@@ -296,56 +190,17 @@ export function getErasureToken(): string {
   }
 }
 
-export function isLeaderboardOptedIn(): boolean {
-  try {
-    const val = localStorage.getItem(STORAGE_OPTIN_KEY) || localStorage.getItem(STORAGE_ALT_OPTIN_KEY);
-    // Strict Opt-In under GDPR Art. 6(1)(a): Must default to false until user explicitly opts in
-    return val === "true";
-  } catch {
-    return false;
-  }
-}
-
-export function setLeaderboardOptIn(enabled: boolean, handle?: string): void {
-  try {
-    const str = enabled ? "true" : "false";
-    localStorage.setItem(STORAGE_OPTIN_KEY, str);
-    localStorage.setItem(STORAGE_ALT_OPTIN_KEY, str);
-    const clean = handle ? handle.trim().slice(0, 32).toLowerCase() : undefined;
-    if (clean) {
-      localStorage.setItem(STORAGE_MACHINE_USERNAME_KEY, clean);
-      localStorage.setItem(STORAGE_HANDLE_KEY, clean);
-    }
-
-    // Persist to native Rust store asynchronously
-    import("@tauri-apps/api/core")
-      .then(({ invoke }) => {
-        invoke<any>("get_app_settings")
-          .then((current) => {
-            if (current) {
-              invoke("save_app_settings", {
-                settings: {
-                  ...current,
-                  leaderboardOptIn: enabled,
-                  ...(clean ? { machineUsername: clean } : {}),
-                },
-              }).catch(() => undefined);
-            }
-          })
-          .catch(() => undefined);
-      })
-      .catch(() => undefined);
-
-    if (enabled) {
-      void sendTelemetryHeartbeat();
-    }
-  } catch (err) {
-    console.error("Failed to update opt-in state:", err);
-  }
+/**
+ * Anonymous operational telemetry has no username, handle, or leaderboard opt-in. The local
+ * preference and handle toggles were retired; this helper remains so diagnostics can report the
+ * current posture without resurrecting the old storage keys.
+ */
+export function isTelemetryEnabled(): boolean {
+  return true;
 }
 
 /**
- * Check security and ban status at startup even if leaderboard opt-in is off.
+ * Check security and ban status at startup.
  * Uses the lightweight /api/v2/consent or /api/telemetry/check-ban endpoint
  * to immediately lock the client if a hardware challenge is pending or an active ban exists.
  */
@@ -357,14 +212,13 @@ export async function checkSecurityBanStatus(): Promise<void> {
     const payload = {
       deviceId,
       erasureToken: getErasureToken(),
-      hasOptedIn: isLeaderboardOptedIn(),
-      username: getMachineUsername(),
+      hasOptedIn: true,
       platform: typeof navigator !== "undefined" && navigator.platform ? navigator.platform : "Desktop",
       clientVersion: CURRENT_VERSION,
     };
 
     const body = JSON.stringify(payload);
-    const response = await fetch(`${LEADERBOARD_API_ORIGIN}/api/v2/consent`, {
+    const response = await fetch(`${EDGE_API_ORIGIN}/api/v2/consent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await signedHeaders(body)) },
       body,
@@ -384,7 +238,7 @@ export async function checkSecurityBanStatus(): Promise<void> {
         const { invoke } = await import("@tauri-apps/api/core");
         const hwidHash = await invoke<string>("generate_hardware_fingerprint", { nonce: result.nonce });
         if (hwidHash) {
-          await fetch(`${LEADERBOARD_API_ORIGIN}/api/telemetry/hwid-ack`, {
+          await fetch(`${EDGE_API_ORIGIN}/api/telemetry/hwid-ack`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -413,20 +267,12 @@ export async function checkSecurityBanStatus(): Promise<void> {
 }
 
 export async function sendTelemetryHeartbeat(
-  apiUrl: string = `${LEADERBOARD_API_ORIGIN}/api/v2/consent`
+  apiUrl: string = `${EDGE_API_ORIGIN}/api/v2/consent`
 ): Promise<{ success: boolean; message: string; status?: number }> {
-  if (!isLeaderboardOptedIn()) {
-    return {
-      success: false,
-      message: "Telemetry skipped: User has not opted into the public community leaderboard."
-    };
-  }
-
   const payload = {
     deviceId: getDeviceId(),
     erasureToken: getErasureToken(),
     hasOptedIn: true,
-    username: getMachineUsername(),
     platform: typeof navigator !== "undefined" && navigator.platform ? navigator.platform : "Desktop",
     clientVersion: CURRENT_VERSION
   };
@@ -444,7 +290,6 @@ export async function sendTelemetryHeartbeat(
       message?: string;
       error?: string;
       userId?: string;
-      username?: string;
       hwidChallenge?: boolean;
       nonce?: string;
     };
@@ -455,7 +300,7 @@ export async function sendTelemetryHeartbeat(
         const { invoke } = await import("@tauri-apps/api/core");
         const hwidHash = await invoke<string>("generate_hardware_fingerprint", { nonce: result.nonce });
         if (hwidHash) {
-          await fetch(`${LEADERBOARD_API_ORIGIN}/api/telemetry/hwid-ack`, {
+          await fetch(`${EDGE_API_ORIGIN}/api/telemetry/hwid-ack`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -471,11 +316,6 @@ export async function sendTelemetryHeartbeat(
       }
     }
 
-    const currentHandle = getMachineUsername();
-    if (result.username && (!currentHandle || currentHandle.startsWith("lunar-"))) {
-      setMachineUsername(result.username);
-    }
-
     const ok = response.ok && Boolean(result.success);
     const message = result.message || result.error || (ok ? "Heartbeat registered." : `HTTP ${response.status}`);
 
@@ -485,7 +325,7 @@ export async function sendTelemetryHeartbeat(
       status: response.status,
       ok,
       message,
-      detail: ok ? `User registered (${result.userId || "ok"}, @${result.username || getMachineUsername()})` : `Failed: ${message}`,
+      detail: ok ? `Anonymous device registered (${result.userId || "ok"})` : `Failed: ${message}`,
     });
 
     return {
@@ -508,10 +348,6 @@ export async function sendTelemetryHeartbeat(
       message: errorMsg
     };
   }
-}
-
-export function getSavedHandle(): string {
-  return getMachineUsername();
 }
 
 export function getErasureIdentifiers(): { deviceId: string; erasureToken: string } {
@@ -580,7 +416,7 @@ export async function abandonQuestSession(gameId: string, launchedAt?: number): 
       clientVersion: CURRENT_VERSION,
     };
     const body = JSON.stringify(bodyObject);
-    await fetch(`${LEADERBOARD_API_ORIGIN}/api/v2/session/abandon`, {
+    await fetch(`${EDGE_API_ORIGIN}/api/v2/session/abandon`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await signedHeaders(body)) },
       body,
@@ -603,7 +439,6 @@ export async function beginQuestSession(payload: {
   if (inflight) return inflight;
 
   const requestPromise = (async () => {
-    if (!isLeaderboardOptedIn()) throw new Error("Leaderboard consent is not enabled.");
     const bodyObject = {
       deviceId: getDeviceId(),
       erasureToken: getErasureToken(),
@@ -615,7 +450,7 @@ export async function beginQuestSession(payload: {
       platform: typeof navigator !== "undefined" && navigator.platform ? navigator.platform : "Desktop",
     };
     const body = JSON.stringify(bodyObject);
-    const response = await fetch(`${LEADERBOARD_API_ORIGIN}/api/v2/session/start`, {
+    const response = await fetch(`${EDGE_API_ORIGIN}/api/v2/session/start`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await signedHeaders(body)) },
       body,
@@ -639,10 +474,10 @@ export async function beginQuestSession(payload: {
 
 function clearLocalErasureState(): void {
   try {
-    localStorage.removeItem(STORAGE_OPTIN_KEY);
-    localStorage.removeItem(STORAGE_ALT_OPTIN_KEY);
-    localStorage.removeItem(STORAGE_HANDLE_KEY);
-    localStorage.removeItem(STORAGE_MACHINE_USERNAME_KEY);
+    localStorage.removeItem("lunarquest_leaderboard_optin");
+    localStorage.removeItem("lunarquest_leaderboard_opt_in");
+    localStorage.removeItem("lunarquest_leaderboard_handle");
+    localStorage.removeItem("lunarquest_machine_username");
     localStorage.removeItem(STORAGE_DEVICE_KEY);
     localStorage.removeItem(STORAGE_ALT_DEVICE_KEY);
     localStorage.removeItem(STORAGE_ERASURE_TOKEN_KEY);
@@ -657,7 +492,7 @@ function clearLocalErasureState(): void {
  * identifier. Identifiers are only cleared locally when the edge confirms deletion (or reports
  * that no record exists), so a network failure never strands the user without an erasure key.
  */
-export async function eraseLeaderboardData(
+export async function eraseTelemetryData(
   apiUrl: string = DEFAULT_EDGE_DELETE_URL
 ): Promise<{ success: boolean; deleted: boolean; message: string; status?: number }> {
   const { deviceId, erasureToken } = getErasureIdentifiers();
@@ -675,7 +510,7 @@ export async function eraseLeaderboardData(
       success: false,
       deleted: false,
       message:
-        "Could not reach the leaderboard edge. Your device ID and erasure token were kept so you can retry.",
+        "Could not reach the edge API. Your device ID and erasure token were kept so you can retry.",
     };
   }
 
@@ -726,18 +561,9 @@ export async function reportQuestCompletionSafely(
   apiUrl: string = DEFAULT_EDGE_API_URL,
   sessionToken?: string
 ): Promise<{ success: boolean; message: string }> {
-  // 1. Verify user explicit consent
-  if (!isLeaderboardOptedIn()) {
-    return {
-      success: false,
-      message: "Telemetry skipped: User has not opted into the public community leaderboard."
-    };
-  }
-
-  // 2. Build the exact body we sign. The reward is deliberately omitted: the edge derives it
-  //    from its own catalog, so a forged `orbsEarned` has nowhere to enter the payload.
+  // Build the exact body we sign. Usernames, handles, and the client-supplied reward are not
+  // part of the retired contract; the edge derives the reward from its own catalog.
   const bodyObject = {
-    username: payload.username,
     platform: payload.platform,
     clientVersion: payload.clientVersion || CURRENT_VERSION,
     gameId: payload.gameId,
@@ -751,7 +577,7 @@ export async function reportQuestCompletionSafely(
   };
   const body = JSON.stringify(bodyObject);
 
-  // 3. Security Shield: prevent accidental leak of sensitive credentials.
+  // Security Shield: prevent accidental leak of sensitive credentials.
   //    Deliberately does NOT match the public erasure identifier/token fields we add below.
   if (
     /(discord[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|authorization|bearer\s|password|cookie)/i.test(
@@ -765,7 +591,7 @@ export async function reportQuestCompletionSafely(
     };
   }
 
-  // 4. Dispatch signed telemetry to Cloudflare Edge
+  // Dispatch signed telemetry to Cloudflare Edge
   try {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",

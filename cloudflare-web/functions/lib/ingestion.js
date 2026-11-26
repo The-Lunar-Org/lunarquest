@@ -6,7 +6,7 @@
  */
 
 import { cleanText, nowIso, nowMs } from "./core.js";
-import { getSystemFlags, matchContentFilter } from "./state.js";
+import { getSystemFlags } from "./state.js";
 
 const TEMP_HOURS = { "1h": 1, "24h": 24, "7d": 168, "30d": 720 };
 export const BAN_MODES = new Set(["PERM", "TEMP", "SHADOW"]);
@@ -330,12 +330,6 @@ export async function evaluateIngestion(db, {
       return { action: "shadow", risk: 100, reasons: ["shadow-ban"], ban };
     }
     return { action: "reject", risk: 100, reasons: [`${String(ban.mode).toLowerCase()}-ban`], ban };
-  }
-
-  const filterHit = await matchContentFilter(db, handle);
-  if (filterHit) {
-    await addAbuseFlag(db, { userId, deviceHash, networkHash, kind: "filter", detail: `handle matched "${filterHit}"`, risk: 80 });
-    return { action: "reject", risk: 80, reasons: ["filtered-handle"], ban: null };
   }
 
   const reasons = new Set(normalizeRiskCodes(riskCodes));

@@ -79,28 +79,25 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 ### 5. PRIVACY, TELEMETRY, AND DATA PROCESSING
 **5.1 Local Execution Standard:** The Software is architected as an offline-first, local-workstation desktop application. All process emulation, window attribute management, IPC communications, LARP match progression, and activity structures are orchestrated exclusively within the memory and network stack of User's local machine.
 
-**5.2 Zero Remote Telemetry by Default:** Licensor maintains no compulsory centralized tracking infrastructure. The Software operates in a completely offline, zero-telemetry state unless User voluntarily elects to engage the community leaderboard features described in Section 5.4.
+**5.2 No Account or Leaderboard:** Licensor operates no leaderboard, username registry, machine-handle store, or external sign-in. The Software sends only anonymized device telemetry (a salted device hash and quest health fields) to keep the service operational and abuse-resistant. There is no public profile, ranking, or handle to claim.
 
 **5.3 Full Privacy Terms Incorporated:** The handling, processing, and boundaries of data are governed in comprehensive detail by the [LunarQuest Privacy Policy](PRIVACY_POLICY.md), which is incorporated herein by reference as an integral component of these Terms.
 
-**5.4 Optional Public Community Leaderboard & Telemetry:**
-- (a) **Voluntary Participation:** User may voluntarily elect to publish non-sensitive quest statistics to the LunarQuest Community Leaderboard (hosted on Cloudflare edge infrastructure). Enabling this feature requires affirmative opt-in consent under GDPR Article 6(1)(a).
-- (b) **Submitted Data Standards:** User warrants that any public handle or pseudonym submitted shall not be defamatory, obscene, harassing, hateful, or infringing upon any third-party intellectual property or trademark rights.
-- (c) **License to Public Metrics:** By opting into leaderboard reporting, User grants Project Lunar a royalty-free, worldwide, non-exclusive license to format, aggregate, and publicly display User's submitted alias, OS category, quest completion counts, and game statistics on the public website.
-- (d) **Right of Erasure & Access:** User retains the right to withdraw from the public leaderboard and permanently expunge User's submitted metrics at any time pursuant to GDPR Article 17 and the India DPDP Act 2023 via the self-serve controls in Settings → Privacy, the leaderboard website, or the automated endpoints `POST /api/user/delete` and `GET /api/user/logs`. Erasure and access require the device identifier and the client-generated erasure token, so third parties cannot delete or enumerate another user's record.
-- (e) **No Snowflake Identifiers:** Discord account snowflake identifiers are never requested, accepted in a leaderboard payload, or stored. Only the public alias and the platform category are published.
-- (f) **Absolute Administrative Moderation Rights:** Project Lunar may, at its sole administrative discretion and without prior notice or liability, automatically flag or risk-score submissions; reset, recalculate, or zero leaderboard totals; revoke individual quest events; sanitize or reject offensive, impersonating, or spam handles; temporarily suspend; permanently ban by non-reversible salted device or network integrity hash; or silently shadow-restrict any leaderboard record or handle.
-- (g) **Unique Machine Handles:** To ensure leaderboard integrity and prevent identity collisions, each client installation is assigned a globally unique machine handle (e.g., `lunar-xxxx`). Users may modify their handle within Settings subject to real-time edge availability checks and uniqueness constraints.
-- (h) **On-Demand Hardware Challenges:** To combat malicious automation, repeated ban evasion, and platform abuse, the service reserves the right to issue cryptographic hardware challenges. Hardware identifiers are not gathered during normal telemetry; only upon an active challenge flag does the local client compute a one-way salted SHA-256 hardware hash to enforce machine-level suspension.
+**5.4 Retired Leaderboard, Usernames, and External Recovery:**
+- (a) **No Public Standings:** The community leaderboard, public profiles, ranks, and stat cards are permanently retired. No username, alias, machine handle, or display name is accepted, stored, or displayed.
+- (b) **No External Sign-In:** WebAuthn passkeys, Steam OpenID, Google Sign-In, the `/recover` portal, and the `lunarquest://auth/claim` desktop handoff are permanently retired. LunarQuest does not request or store passwords, biometrics, OAuth tokens, or third-party profiles.
+- (c) **Anonymous Telemetry Only:** The edge stores a salted device hash and anonymous quest health fields solely for operational metrics and abuse prevention. Legacy clients that still send `username`, `leaderboardOptIn`, or `orbsEarned` are accepted for compatibility and those fields are ignored.
+- (d) **Right of Erasure & Access:** User may erase the anonymous telemetry row at any time via Settings → Privacy & Data, or `POST /api/v2/erase`, authenticated by the locally generated erasure token.
+- (e) **No Snowflake Identifiers:** Discord account snowflake identifiers are never requested, accepted in a telemetry payload, or stored.
+- (f) **Administrative Integrity Rights:** Project Lunar may automatically flag or risk-score submissions, revoke individual quest events, temporarily suspend, or permanently ban by non-reversible salted device, network, or hardware hash.
+- (g) **On-Demand Hardware Challenges:** Hardware identifiers are never gathered during normal telemetry; only an active abuse challenge computes a one-way salted hardware hash to enforce a machine-level suspension.
 
 **5.5 In-App Sponsorships, Notices & Feature Modification:**
 Project Lunar reserves the right to introduce, configure, modify, or remove features, operational parameters, and non-intrusive, strictly muted in-app sponsorships or informational containers during active quest emulation. Any such containers are strictly feature-flagged, contain zero unmuted audio, spawn zero background WebViews or high-resource decoders, and unmount immediately upon quest completion or cancellation.
 
-**5.6 Optional Account Recovery, Identity Linking & 60-Day Handle Policy:**
-- (a) **Voluntary Security Binding:** Users may voluntarily link asymmetric FIDO2/WebAuthn Passkeys, Steam OpenID, or Google OAuth (PKCE) via `/recover.html` to recover their public handle and achievements across workstation re-installs. No passwords or biometrics are ever processed or stored by Project Lunar.
-- (b) **Device Handoff:** Ephemeral 6-digit claim codes are strictly time-limited to five (5) minutes and allow secure workstation-to-workstation account delegation via deep links (`lunarquest://claim`).
-- (c) **60-Day Dormant Handle Reclamation:** Handles linked to a verified recovery identity or demonstrating active quest completions within sixty (60) days are permanently protected. Unlinked handles with zero activity for over sixty (60) consecutive days are subject to release and reclamation for community availability.
-- (d) **Comprehensive Right to Erasure:** Initiating data deletion from Settings or the API permanently purges all five edge database tables (`users`, `user_stats`, `user_telemetry`, `user_identities`, and `webauthn_challenges`) within sixty (60) seconds.
+**5.6 Retired Recovery and Handle Policy:**
+- (a) **No Account Recovery:** Passkeys, Steam OpenID, Google OAuth, device handoff codes, and the 60-day handle reclamation policy are retired with the username system. There is no handle to recover, reclaim, or protect.
+- (b) **Comprehensive Erasure:** Initiating data deletion from Settings or the erasure API permanently purges the per-device telemetry row, quest events, and statistics. Non-reversible salted ban hashes may be retained only while an abuse ban remains necessary.
 
 ---
 

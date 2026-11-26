@@ -35,25 +35,6 @@ import {
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { listen } from "@tauri-apps/api/event";
 import { useAppVersion } from "../../lib/appVersion";
-import {
-  isLeaderboardOptedIn,
-  getMachineUsername,
-  setMachineUsername,
-  getErasureToken,
-  updateMachineUsername,
-  checkUsernameAvailability,
-  getDeviceId,
-  LEADERBOARD_API_ORIGIN,
-} from "../../lib/telemetry";
-import {
-  fetchIdentityStatus,
-  unlinkIdentityProvider,
-  claimRecoveryHandoff,
-  startPasskeyRegistration,
-  getSteamLinkUrl,
-  getGoogleLinkUrl,
-  type LinkedProvidersStatus,
-} from "../../lib/recoveryApi";
 import { toErrorMessage } from "../../lib/errors";
 import { LEGAL_CONTACT_EMAIL, NON_AFFILIATION_NOTICE } from "../../data/legalNotice";
 import { formatDuration } from "../../lib/games";
@@ -62,8 +43,6 @@ import { usePlatform } from "../../platform/PlatformProvider";
 import type { OSProfile, ThemePreference } from "../../platform/types";
 import type { AppSettings, CatalogImportReport } from "../../types";
 import { questAudio } from "../../utils/audioChime";
-import { ErasurePanel } from "../ErasurePanel";
-import { fetchMyCloudRecord } from "../../lib/leaderboardApi";
 import { Button } from "../ui/Button";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Input } from "../ui/Input";
@@ -74,7 +53,6 @@ export type SettingsSection =
   | "appearance"
   | "general"
   | "privacy"
-  | "identity"
   | "updates"
   | "advanced"
   | "about";
@@ -83,9 +61,6 @@ interface SettingsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialSection?: SettingsSection;
-  initialClaimCode?: string;
-  onClaimCodeConsumed?: () => void;
-  onOpenLeaderboard: () => void;
   onOpenChangelog: () => void;
   onOpenUpdate: () => void;
   onOpenSupport: () => void;
@@ -106,7 +81,6 @@ const SECTIONS: Array<{
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "general", label: "General", icon: SlidersHorizontal },
   { id: "privacy", label: "Privacy & Data", icon: Shield },
-  { id: "identity", label: "Identity & Recovery", icon: Key },
   { id: "updates", label: "Updates", icon: Download },
   { id: "advanced", label: "Advanced", icon: Globe },
   { id: "about", label: "About", icon: Info },
@@ -287,9 +261,6 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   open,
   onOpenChange,
   initialSection = "appearance",
-  initialClaimCode,
-  onClaimCodeConsumed,
-  onOpenLeaderboard,
   onOpenChangelog,
   onOpenUpdate,
   onOpenSupport,
@@ -309,7 +280,6 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const navRef = useRef<HTMLElement>(null);
   const navIndicator = useSlidingIndicator(navRef, open ? section : "closed");
   const [audioEnabled, setAudioEnabled] = useState(() => questAudio.isEnabled());
-  const [telemetryEnabled, setTelemetryEnabled] = useState(() => isLeaderboardOptedIn());
   const [settingsError, setSettingsError] = useState("");
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [registryUrl, setRegistryUrl] = useState(settings.customRegistryUrl ?? "");
@@ -321,268 +291,15 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const [advancedStatus, setAdvancedStatus] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
-  const [machineUsername, setMachineUsernameState] = useState(() => getMachineUsername());
-  const [usernameAvailability, setUsernameAvailability] = useState<{
-    checking: boolean;
-    available?: boolean;
-    reason?: string;
-  }>({ checking: false });
-  const [usernameSaveStatus, setUsernameSaveStatus] = useState<string | null>(null);
-  const [isSavingUsername, setIsSavingUsername] = useState(false);
-
   // Uninstall & Wipe Local Data state (two-step confirmation)
   const [wipeStep, setWipeStep] = useState<0 | 1 | 2>(0);
   const [isWiping, setIsWiping] = useState(false);
   const [wipeStatus, setWipeStatus] = useState<string | null>(null);
 
-  // Identity & Recovery state
-  const [isVaultActive, setIsVaultActive] = useState<boolean>(true);
-  const [identityStatus, setIdentityStatus] = useState<LinkedProvidersStatus>({
-    passkey: false,
-    steam: false,
-    google: false,
-    count: 0,
-  });
-  const [identityLoading, setIdentityLoading] = useState<boolean>(false);
-  const [identityError, setIdentityError] = useState<string | null>(null);
-  const [confirmUnlink, setConfirmUnlink] = useState<"passkey" | "steam" | "google" | null>(null);
-  const [restoreModalOpen, setRestoreModalOpen] = useState<boolean>(false);
-  const [handoffInput, setHandoffInput] = useState<string>("");
-  const [claimStatus, setClaimStatus] = useState<{ loading: boolean; error?: string; success?: string }>({
-    loading: false,
-  });
-
-  const refreshIdentity = () => {
-    invoke<boolean>("is_vault_active")
-      .then((active) => setIsVaultActive(Boolean(active)))
-      .catch(() => setIsVaultActive(false));
-    fetchIdentityStatus()
-      .then((status) => {
-        setIdentityStatus(status);
-        if (status.handle && !status.handle.startsWith("lunar-")) {
-          const current = getMachineUsername();
-          if (current !== status.handle) {
-            setMachineUsername(status.handle);
-            setMachineUsernameState(status.handle);
-            void onSaveSettings({
-              ...settings,
-              machineUsername: status.handle,
-            });
-            const deviceId = getDeviceId();
-            const erasureToken = getErasureToken();
-            invoke("rebind_identity_vault", {
-              deviceId,
-              erasureToken,
-              machineUsername: status.handle,
-            }).catch(() => {});
-            onRefreshUserState().catch(() => {});
-          }
-        }
-      })
-      .catch(() => {});
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    refreshIdentity();
-
-    // Auto-refresh when returning from browser or periodically while open
-    const pollTimer = window.setInterval(refreshIdentity, 2000);
-    const handleFocus = () => refreshIdentity();
-    window.addEventListener("focus", handleFocus);
-
-    return () => {
-      window.clearInterval(pollTimer);
-      window.removeEventListener("focus", handleFocus);
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open || !initialClaimCode) return;
-    if (initialClaimCode === "LINKED") {
-      refreshIdentity();
-    } else {
-      setHandoffInput(initialClaimCode);
-      setSection("identity");
-      setRestoreModalOpen(true);
-      void handleClaimHandoff(initialClaimCode);
-    }
-    onClaimCodeConsumed?.();
-  }, [open, initialClaimCode, onClaimCodeConsumed]);
-
-  const handleUnlink = async (provider: "passkey" | "steam" | "google") => {
-    if (identityStatus.count <= 1 && confirmUnlink !== provider) {
-      setConfirmUnlink(provider);
-      return;
-    }
-    setIdentityLoading(true);
-    setIdentityError(null);
-    try {
-      const res = await unlinkIdentityProvider(provider);
-      if (!res.success) {
-        setIdentityError(res.error || "Failed to unlink provider.");
-      } else {
-        setConfirmUnlink(null);
-        refreshIdentity();
-      }
-    } catch (err: unknown) {
-      setIdentityError(err instanceof Error ? err.message : "Unlink failed.");
-    } finally {
-      setIdentityLoading(false);
-    }
-  };
-
-  const handleLinkPasskey = async () => {
-    setIdentityLoading(true);
-    setIdentityError(null);
-    try {
-      const res = await startPasskeyRegistration();
-      if (!res.success || !res.challenge) {
-        setIdentityError(res.error || "Failed to start passkey registration.");
-        return;
-      }
-      const url = `${LEADERBOARD_API_ORIGIN}/recover.html?mode=register&challenge=${encodeURIComponent(res.challenge)}`;
-      openUrl(url).catch(() => {});
-    } catch (err: unknown) {
-      setIdentityError(err instanceof Error ? err.message : "Failed to start passkey registration.");
-    } finally {
-      setIdentityLoading(false);
-    }
-  };
-
-  const handleLinkSteam = async () => {
-    setIdentityLoading(true);
-    setIdentityError(null);
-    try {
-      const res = await getSteamLinkUrl();
-      if (!res.success || !res.url) {
-        setIdentityError(res.error || "Failed to start Steam linking.");
-        return;
-      }
-      openUrl(res.url).catch(() => {});
-    } catch (err: unknown) {
-      setIdentityError(err instanceof Error ? err.message : "Failed to start Steam linking.");
-    } finally {
-      setIdentityLoading(false);
-    }
-  };
-
-  const handleLinkGoogle = async () => {
-    setIdentityLoading(true);
-    setIdentityError(null);
-    try {
-      const res = await getGoogleLinkUrl();
-      if (!res.success || !res.url) {
-        setIdentityError(res.error || "Failed to start Google linking.");
-        return;
-      }
-      openUrl(res.url).catch(() => {});
-    } catch (err: unknown) {
-      setIdentityError(err instanceof Error ? err.message : "Failed to start Google linking.");
-    } finally {
-      setIdentityLoading(false);
-    }
-  };
-
-  const handleClaimHandoff = async (overrideCode?: string | React.MouseEvent) => {
-    const code = (typeof overrideCode === "string" ? overrideCode : handoffInput).trim().toUpperCase();
-    if (!code) return;
-    setClaimStatus({ loading: true });
-    try {
-      const res = await claimRecoveryHandoff(code);
-      if (!res.success) {
-        setClaimStatus({ loading: false, error: res.error || "Handoff claim failed." });
-      } else {
-        setClaimStatus({
-          loading: false,
-          success: `Handle "${res.handle || "Restored"}" successfully bound to this installation!`,
-        });
-        if (res.handle) {
-          setMachineUsername(res.handle);
-          setMachineUsernameState(res.handle);
-          await onSaveSettings({
-            ...settings,
-            machineUsername: res.handle,
-          }).catch(() => {});
-          const deviceId = getDeviceId();
-          const erasureToken = getErasureToken();
-          invoke("rebind_identity_vault", {
-            deviceId,
-            erasureToken,
-            machineUsername: res.handle,
-          }).catch(() => {});
-        }
-        refreshIdentity();
-        onRefreshUserState().catch(() => {});
-        onClaimCodeConsumed?.();
-      }
-    } catch (err: unknown) {
-      setClaimStatus({ loading: false, error: err instanceof Error ? err.message : "Claim failed." });
-    }
-  };
-
-  useEffect(() => {
-    if (!open || section !== "privacy") return;
-    const clean = machineUsername.trim().toLowerCase();
-    if (clean.length < 3 || clean.length > 24 || !/^[a-z0-9_-]+$/.test(clean)) {
-      setUsernameAvailability({
-        checking: false,
-        available: false,
-        reason: "Must be 3-24 characters (lowercase alphanumeric, hyphens, underscores).",
-      });
-      return;
-    }
-    // The server authorizes the write with the device and erasure token. Keeping the current
-    // handle is always allowed, even though the availability lookup cannot see ownership.
-    if (clean === getMachineUsername().trim().toLowerCase()) {
-      setUsernameAvailability({ checking: false, available: true });
-      return;
-    }
-    let active = true;
-    setUsernameAvailability({ checking: true });
-    const timer = window.setTimeout(async () => {
-      const res = await checkUsernameAvailability(clean);
-      if (active) {
-        setUsernameAvailability({
-          checking: false,
-          available: res.available,
-          reason: res.reason,
-        });
-      }
-    }, 400);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [machineUsername, open, section]);
-
-  const handleSaveUsername = async () => {
-    setUsernameSaveStatus(null);
-    setIsSavingUsername(true);
-    try {
-      const clean = machineUsername.trim().toLowerCase();
-      const res = await updateMachineUsername(clean);
-      if (res.success) {
-        setUsernameSaveStatus("Username updated.");
-        await onSaveSettings({
-          ...settings,
-          machineUsername: clean,
-        });
-        window.setTimeout(() => setUsernameSaveStatus(null), 3000);
-      } else {
-        setUsernameSaveStatus(res.error || "Update failed");
-      }
-    } finally {
-      setIsSavingUsername(false);
-    }
-  };
-
   useEffect(() => {
     if (!open) return;
     setSection(initialSection);
     setAudioEnabled(questAudio.isEnabled());
-    setTelemetryEnabled(isLeaderboardOptedIn());
-    setMachineUsernameState(getMachineUsername());
     setRegistryUrl(settings.customRegistryUrl ?? "");
     setCustomMinutes(String(Math.max(1, Math.round((settings.questDurationSeconds || 900) / 60))));
     setTimerMode(
@@ -671,10 +388,6 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         invoke<Record<string, unknown>>("get_app_settings"),
         invoke<Record<string, unknown>>("get_user_state"),
       ]);
-      // The cloud record is fetched only when the user opted in. Erasure identifiers remain local.
-      const cloud = isLeaderboardOptedIn()
-        ? await fetchMyCloudRecord().catch(() => null)
-        : null;
       const payload = {
         schemaVersion: 1,
         exportedAt: new Date().toISOString(),
@@ -683,9 +396,18 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           settings: settingsSnapshot,
           userState,
         },
-        cloudRecord: cloud,
       };
       return `Personal data saved to ${await invoke<string>("export_personal_data", { payload })}`;
+    });
+
+  const clearLocalData = () =>
+    runAdvanced("clear-local", async () => {
+      if (!window.confirm("Reset all local LunarQuest settings, library, ledger, and cached state? This cannot be undone.")) {
+        return "Reset cancelled.";
+      }
+      const result = await invoke<string>("wipe_local_application_data");
+      window.setTimeout(() => window.location.reload(), 1200);
+      return result || "Local data cleared.";
     });
 
   const toggleAudio = (enabled: boolean) => {
@@ -1244,7 +966,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               <header>
                 <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Privacy &amp; Data</h3>
                 <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
-                  LunarQuest keeps quest presence local. Only the optional community leaderboard uses network telemetry.
+                  Quest presence stays local. Anonymous device metrics carry no username, handle, or
+                  external sign-in identity.
                 </p>
               </header>
 
@@ -1252,70 +975,20 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 <Shield className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success)]" />
                 <div className="min-w-0 flex-1">
                   <div className="text-[11px] font-medium text-[var(--text-primary)]">
-                    Community leaderboard: {telemetryEnabled ? "opted in" : "off"}
+                    Anonymous telemetry · no account identity
                   </div>
                   <p className="mt-1 text-[10.5px] leading-5 text-[var(--text-secondary)]">
-                    Discord tokens, credentials, cookies, messages, and filesystem contents are never read or transmitted.
+                    Discord tokens, credentials, cookies, messages, filesystem contents, usernames, and
+                    machine handles are never read or transmitted.
                   </p>
-                </div>
-                <Button compact onClick={() => runAndClose(onOpenLeaderboard)}>
-                  Manage
-                </Button>
-              </div>
-
-              <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="text-[11px] font-medium text-[var(--text-primary)]">
-                    Machine Identity &amp; Unique Handle
-                  </div>
-                  <span className="font-mono text-[9px] uppercase tracking-wider text-[var(--text-tertiary)]">
-                    Edge Registered
-                  </span>
-                </div>
-                <p className="text-[10px] leading-relaxed text-[var(--text-secondary)]">
-                  Each machine installation is assigned a globally unique pseudonym on the community ledger. You can customize your handle below.
-                </p>
-                <div className="flex gap-2">
-                  <Input
-                    value={machineUsername}
-                    onChange={(e) => {
-                      setMachineUsernameState(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""));
-                      setUsernameSaveStatus(null);
-                    }}
-                    maxLength={24}
-                    className="font-mono text-[11px]"
-                    placeholder="lunar-xxxx"
-                    aria-label="Machine username"
-                  />
-                  <Button
-                    compact
-                    disabled={isSavingUsername || usernameAvailability.checking || !usernameAvailability.available}
-                    onClick={() => void handleSaveUsername()}
-                  >
-                    {isSavingUsername ? "Saving…" : "Save Identity"}
-                  </Button>
-                </div>
-                <div className="flex items-center justify-between text-[9px] font-mono">
-                  {usernameAvailability.checking ? (
-                    <span className="text-[var(--text-tertiary)]">Checking availability…</span>
-                  ) : usernameAvailability.available ? (
-                    <span className="text-[var(--success)]">Handle available &amp; valid</span>
-                  ) : (
-                    <span className="text-[var(--danger)]">{usernameAvailability.reason || "Invalid handle"}</span>
-                  )}
-                  {usernameSaveStatus && (
-                    <span className={usernameSaveStatus.toLowerCase().includes("updated") || usernameSaveStatus.toLowerCase().includes("saved") ? "text-[var(--success)]" : "text-[var(--danger)]"}>
-                      {usernameSaveStatus}
-                    </span>
-                  )}
                 </div>
               </div>
 
               <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5 space-y-2.5">
                 <div className="text-[11px] font-medium text-[var(--text-primary)]">Your data, in your hands</div>
                 <p className="text-[10px] leading-5 text-[var(--text-secondary)]">
-                  Export a portable JSON copy of your local settings, library, ledger, and any opted-in
-                  cloud record. Nothing is uploaded to Project Lunar.
+                  Export a portable JSON copy of your local settings, library, and ledger. Nothing is
+                  uploaded to Project Lunar.
                 </p>
                 <Button
                   compact
@@ -1323,7 +996,16 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   disabled={busyAction !== null}
                   onClick={() => void exportMyData()}
                 >
-                  {busyAction === "export-my-data" ? "Preparing export…" : "Export My Data (JSON)"}
+                  {busyAction === "export-my-data" ? "Preparing export…" : "Export Local Settings (JSON)"}
+                </Button>
+                <Button
+                  compact
+                  variant="danger"
+                  icon={<Trash2 className="h-3.5 w-3.5" />}
+                  disabled={busyAction !== null}
+                  onClick={() => void clearLocalData()}
+                >
+                  {busyAction === "clear-local" ? "Clearing…" : "Reset / Clear Local Data"}
                 </Button>
                 {(advancedStatus || settingsError) && (
                   <p role="status" className={`break-words text-[9.5px] leading-4 ${settingsError ? "text-[var(--warning)]" : "text-[var(--success)]"}`}>
@@ -1332,291 +1014,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 )}
               </div>
 
-              <ErasurePanel onErased={() => setTelemetryEnabled(false)} />
-
               <Button variant="ghost" className="justify-start" icon={<Scale className="h-4 w-4" />} onClick={() => runAndClose(onOpenLegal)}>
                 Open legal, EULA, and data charter
               </Button>
-            </div>
-          )}
-
-          {section === "identity" && (
-            <div className="space-y-6">
-              <header className="flex items-start justify-between gap-4">
-                <div>
-                  <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Identity &amp; Recovery</h3>
-                  <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
-                    Unified zero-PII identity recovery. Bind external providers to retain and restore your handle and leaderboard ranking across installations.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Button
-                    compact
-                    variant="ghost"
-                    icon={<RefreshCw className={`h-3 w-3 ${identityLoading ? "animate-spin" : ""}`} />}
-                    onClick={refreshIdentity}
-                    title="Refresh link status"
-                  >
-                    Refresh
-                  </Button>
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider tabular-nums ${
-                      isVaultActive
-                        ? "border-white/20 bg-white/10 text-white"
-                        : "border-white/10 bg-white/5 text-[var(--text-tertiary)]"
-                    }`}
-                  >
-                    <ShieldCheck className="h-3 w-3" />
-                    {isVaultActive ? "OS VAULT PROTECTED" : "LOCAL KEY FILE"}
-                  </span>
-                </div>
-              </header>
-
-              {identityError && (
-                <div className="rounded border border-red-500/30 bg-red-500/10 p-3 text-[11px] text-red-300">
-                  {identityError}
-                </div>
-              )}
-
-              {confirmUnlink && (
-                <div className="rounded border border-white/20 bg-[var(--surface-sunken)] p-3.5 space-y-2">
-                  <div className="text-[11px] font-semibold text-white">
-                    Unlink Last Recovery Method?
-                  </div>
-                  <p className="text-[10.5px] leading-relaxed text-[var(--text-secondary)]">
-                    Unlinking your only recovery provider means your handle and leaderboard rank cannot be recovered if this local installation is lost or reinstalled.
-                  </p>
-                  <div className="flex gap-2 pt-1">
-                    <Button
-                      compact
-                      variant="danger"
-                      disabled={identityLoading}
-                      onClick={() => handleUnlink(confirmUnlink)}
-                    >
-                      Confirm Unlink
-                    </Button>
-                    <Button
-                      compact
-                      variant="ghost"
-                      onClick={() => setConfirmUnlink(null)}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-2.5">
-                {/* 1. Passkey */}
-                <div className="flex items-center justify-between rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5">
-                  <div className="flex items-start gap-3">
-                    <Fingerprint className="mt-0.5 h-4 w-4 shrink-0 text-white" />
-                    <div>
-                      <div className="text-[11px] font-medium text-[var(--text-primary)]">
-                        Passkey (Biometric / Hardware Key)
-                      </div>
-                      <p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">
-                        FIDO2 WebAuthn cryptographic key bound to this device identity.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded border tabular-nums ${
-                        identityStatus.passkey
-                          ? "border-white/25 bg-white/10 text-white"
-                          : "border-white/10 bg-white/5 text-[var(--text-tertiary)]"
-                      }`}
-                    >
-                      {identityStatus.passkey ? "LINKED" : "NOT LINKED"}
-                    </span>
-                    {identityStatus.passkey ? (
-                      <Button
-                        compact
-                        variant={confirmUnlink === "passkey" ? "danger" : "ghost"}
-                        disabled={identityLoading}
-                        onClick={() => handleUnlink("passkey")}
-                      >
-                        {confirmUnlink === "passkey" ? "Confirm?" : "Unlink"}
-                      </Button>
-                    ) : (
-                      <Button
-                        compact
-                        disabled={identityLoading}
-                        onClick={handleLinkPasskey}
-                      >
-                        Link
-                      </Button>
-                    )}
-                  </div>
-                </div>
-
-                {/* 2. Steam */}
-                <div className="flex items-center justify-between rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5">
-                  <div className="flex items-start gap-3">
-                    <Key className="mt-0.5 h-4 w-4 shrink-0 text-white" />
-                    <div>
-                      <div className="text-[11px] font-medium text-[var(--text-primary)]">
-                        Steam Identity (Blind-Hashed)
-                      </div>
-                      <p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">
-                        Zero-PII Steam OpenID 2.0 with HMAC pepper hashing. Never stores raw SteamID64.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded border tabular-nums ${
-                        identityStatus.steam
-                          ? "border-white/25 bg-white/10 text-white"
-                          : "border-white/10 bg-white/5 text-[var(--text-tertiary)]"
-                      }`}
-                    >
-                      {identityStatus.steam ? "LINKED" : "NOT LINKED"}
-                    </span>
-                    {identityStatus.steam ? (
-                      <Button
-                        compact
-                        variant={confirmUnlink === "steam" ? "danger" : "ghost"}
-                        disabled={identityLoading}
-                        onClick={() => handleUnlink("steam")}
-                      >
-                        {confirmUnlink === "steam" ? "Confirm?" : "Unlink"}
-                      </Button>
-                    ) : (
-                      <Button
-                        compact
-                        disabled={identityLoading}
-                        onClick={handleLinkSteam}
-                      >
-                        Link
-                      </Button>
-                    )}
-                  </div>
-                </div>
-
-                {/* 3. Google */}
-                <div className="flex items-center justify-between rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5">
-                  <div className="flex items-start gap-3">
-                    <Shield className="mt-0.5 h-4 w-4 shrink-0 text-white" />
-                    <div>
-                      <div className="text-[11px] font-medium text-[var(--text-primary)]">
-                        Google Identity (Blind-Hashed)
-                      </div>
-                      <p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">
-                        Minimal openid scope ONLY. Instant token revocation and HMAC-SHA256 subject hashing.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded border tabular-nums ${
-                        identityStatus.google
-                          ? "border-white/25 bg-white/10 text-white"
-                          : "border-white/10 bg-white/5 text-[var(--text-tertiary)]"
-                      }`}
-                    >
-                      {identityStatus.google ? "LINKED" : "NOT LINKED"}
-                    </span>
-                    {identityStatus.google ? (
-                      <Button
-                        compact
-                        variant={confirmUnlink === "google" ? "danger" : "ghost"}
-                        disabled={identityLoading}
-                        onClick={() => handleUnlink("google")}
-                      >
-                        {confirmUnlink === "google" ? "Confirm?" : "Unlink"}
-                      </Button>
-                    ) : (
-                      <Button
-                        compact
-                        disabled={identityLoading}
-                        onClick={handleLinkGoogle}
-                      >
-                        Link
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Restore Existing Handle Section */}
-              <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3.5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="text-[11px] font-medium text-[var(--text-primary)]">
-                    Restore Existing Handle
-                  </div>
-                  <span className="font-mono text-[9px] uppercase tracking-wider text-[var(--text-tertiary)]">
-                    Re-bind Installation
-                  </span>
-                </div>
-                <p className="text-[10px] leading-relaxed text-[var(--text-secondary)]">
-                  On fresh installs, authenticate via our web portal with your linked provider to generate an 8-character handoff code, or let deep-linking auto-restore your profile.
-                </p>
-
-                <div className="flex flex-col gap-2.5 sm:flex-row">
-                  <Button
-                    compact
-                    icon={<ExternalLink className="h-3 w-3" />}
-                    onClick={() => {
-                      openUrl(`${LEADERBOARD_API_ORIGIN}/recover.html`).catch(() => {});
-                    }}
-                  >
-                    Open Recovery Portal
-                  </Button>
-                  <Button
-                    compact
-                    variant="secondary"
-                    onClick={() => setRestoreModalOpen(true)}
-                  >
-                    Enter Handoff Code
-                  </Button>
-                </div>
-              </div>
-
-              {/* Restore Modal Dialog */}
-              {restoreModalOpen && (
-                <div className="rounded-[var(--control-radius)] border border-white/20 bg-[#0C0D10] p-4 space-y-3">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                    <span className="text-[12px] font-semibold text-white">Enter One-Time Handoff Code</span>
-                    <button
-                      type="button"
-                      className="text-[11px] text-[var(--text-tertiary)] hover:text-white"
-                      onClick={() => {
-                        setRestoreModalOpen(false);
-                        onClaimCodeConsumed?.();
-                      }}
-                    >
-                      Close
-                    </button>
-                  </div>
-                  <p className="text-[10.5px] text-[var(--text-secondary)]">
-                    Paste the 8-character code displayed on the recovery portal (valid for 5 minutes).
-                  </p>
-                  <div className="flex gap-2">
-                    <Input
-                      value={handoffInput}
-                      onChange={(e) => setHandoffInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8))}
-                      maxLength={8}
-                      placeholder="e.g. 7K9X2M4P"
-                      className="font-mono text-[12px] tracking-wider uppercase text-center"
-                    />
-                    <Button
-                      compact
-                      disabled={claimStatus.loading || handoffInput.trim().length < 6}
-                      onClick={handleClaimHandoff}
-                    >
-                      {claimStatus.loading ? "Claiming…" : "Claim Handle"}
-                    </Button>
-                  </div>
-                  {claimStatus.error && (
-                    <p className="text-[10px] text-red-400">{claimStatus.error}</p>
-                  )}
-                  {claimStatus.success && (
-                    <p className="text-[10px] text-green-400">{claimStatus.success}</p>
-                  )}
-                </div>
-              )}
             </div>
           )}
 

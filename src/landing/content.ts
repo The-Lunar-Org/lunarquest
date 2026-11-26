@@ -21,7 +21,6 @@ export const RELEASE = {
   email: "mailto:contact.theraj01@gmail.com",
 } as const;
 
-export const LEADERBOARD_URL = "https://lunarquest-leaderboard.pages.dev";
 export const MAIN_SITE_URL = "https://lunarquest.pages.dev";
 export const LEGAL_URL = "/legal/";
 
@@ -287,19 +286,9 @@ export const FAQ_ITEMS = [
       "LARP (Custom Rich Presence Studio) lets you broadcast any of our 25,296 indexed games or a custom activity with custom title, state, details, elapsed-time offsets, artwork/GIFs, squad counters, and clickable profile buttons with a pixel-accurate live preview.",
   },
   {
-    question: "Is the leaderboard live?",
-    answer:
-      "Yes, the community leaderboard is live with unique machine handles (lunar-xxxx) and dual-tab quest metrics. It is strictly opt-in and off by default. If you do not opt in, nothing is submitted.",
-  },
-  {
     question: "How do video quests work?",
     answer:
       "The video shield stabilizes visibility state and keeps the tab playing at 1.0x with audio muted. It does not alter Discord request payloads or timestamps.",
-  },
-  {
-    question: "How do I erase leaderboard data?",
-    answer:
-      "Leaderboard participation is opt-in. Erasure requires the anonymous device identifier used for submission, which removes the profile and all quest events instantly.",
   },
 ] as const;
 

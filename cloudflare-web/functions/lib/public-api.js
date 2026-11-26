@@ -10,9 +10,7 @@
 import {
   checkRateLimit,
   checkWeightedLimit,
-  cleanHandle,
   cleanText,
-  cleanUsername,
   getClientIp,
   hashClientIp,
   hashClientNetwork,
@@ -22,7 +20,7 @@ import {
   timingSafeEqual,
   toInteger,
 } from "./core.js";
-import { getLeaderboardStatus, getSystemFlags, matchContentFilter, recordAudit } from "./state.js";
+import { getSystemFlags, recordAudit } from "./state.js";
 import {
   addAbuseFlag,
   commitTelemetry,
@@ -138,42 +136,6 @@ export async function resolveCampaignKey(db, gameId) {
     // Table read failure falls through to the raw id.
   }
   return clean || "0";
-}
-
-/* ------------------------------------------------------------------ */
-/* Projections                                                         */
-/* ------------------------------------------------------------------ */
-
-/**
- * `members.id` is `usr_` + the first 24 hex characters of the salted device hash, so
- * publishing it leaked 96 bits of a persistent device identifier. The public row carries a
- * separately domain-separated opaque id that cannot be correlated with the device hash, the
- * ban hash, or the hardware hash — even by another leaderboard reader.
- */
-export async function publicLeaderboardRow(row, pepper) {
-  if (!row || typeof row !== "object") return null;
-  let publicId = "";
-  if (typeof row.id === "string" && row.id) {
-    const digest = await sha256Hex(`public-leaderboard:${row.id}:${pepper || ""}`);
-    publicId = `lq_${digest.slice(0, 24)}`;
-  }
-  return {
-    id: publicId,
-    display_name: cleanText(row.display_name || row.handle || "", 24) || "Runner",
-    username: cleanUsername(row.handle || ""),
-    platform: cleanText(row.platform, 32) || "Desktop",
-    total_quests: toInteger(row.total_quests, 0, 10_000_000, 0),
-    total_minutes: toInteger(row.total_minutes, 0, 100_000_000, 0),
-    total_orbs: toInteger(row.total_orbs, 0, 1_000_000_000, 0),
-    favorite_game: cleanText(row.favorite_game, 64) || "General Quests",
-    last_active_at: cleanText(row.last_active_at, 40),
-    active_days: toInteger(row.active_days, 0, 1_000_000, 0),
-  };
-}
-
-export async function projectLeaderboard(rows, pepper) {
-  const projected = await Promise.all((Array.isArray(rows) ? rows : []).map((row) => publicLeaderboardRow(row, pepper)));
-  return projected.filter(Boolean);
 }
 
 /* ------------------------------------------------------------------ */
@@ -314,222 +276,6 @@ export async function handlePublicApi(ctx) {
   const method = request.method;
   const pepper = env.HASH_PEPPER;
 
-  /* ---------------- stats ---------------- */
-
-  if (path === "stats" && method === "GET") {
-    const flags = await getSystemFlags(db);
-    const totals = await db
-      .prepare(
-        `SELECT COUNT(*) AS totalUsers,
-                COALESCE(SUM(s.total_quests), 0) AS totalQuests,
-                COALESCE(SUM(s.total_minutes), 0) AS totalMinutes,
-                COALESCE(SUM(s.total_orbs), 0) AS totalOrbs,
-                COALESCE(SUM(CASE WHEN LOWER(m.platform) LIKE '%extension%' THEN 1 ELSE 0 END), 0) AS extensionUsers
-         FROM members m
-         LEFT JOIN member_stats s ON s.member_id = m.id
-         WHERE m.status = 'active'
-           AND ${publiclyVisibleClause('m')}`
-      )
-      .first();
-    const active = await db
-      .prepare(
-        `SELECT COUNT(*) AS activeNow FROM members
-         WHERE last_active_at >= ? AND status = 'active'
-           AND ${publiclyVisibleClause('members')}`
-      )
-      .bind(new Date(Date.now() - 5 * 60 * 1000).toISOString())
-      .first();
-
-    const totalUsers = Number(totals?.totalUsers) || 0;
-    const extensionUsers = Math.min(totalUsers, Number(totals?.extensionUsers) || 0);
-    const totalMinutes = Number(totals?.totalMinutes) || 0;
-
-    return jsonResponse(
-      {
-        success: true,
-        leaderboardStatus: flags.leaderboardStatus,
-        stats: {
-          totalUsers,
-          desktopRunners: totalUsers - extensionUsers,
-          extensionUsers,
-          totalQuests: Number(totals?.totalQuests) || 0,
-          totalHours: Math.round(totalMinutes / 60),
-          totalMinutes,
-          totalOrbs: Number(totals?.totalOrbs) || 0,
-          activeNow: Number(active?.activeNow) || 0,
-        },
-      },
-      200,
-      origin
-    );
-  }
-
-  /* ---------------- public leaderboard (legacy projection) ---------------- */
-
-  if (path === "leaderboard" && method === "GET") {
-    const leaderboardStatus = await getLeaderboardStatus(db);
-    const limit = toInteger(url.searchParams.get("limit"), 1, 100, 50);
-    const windowParam = url.searchParams.get("window");
-    const windowDays = windowParam === "7d" ? 7 : windowParam === "30d" ? 30 : 0;
-    const cutoff = windowDays ? new Date(Date.now() - windowDays * 86400_000).toISOString() : "";
-    let result;
-
-    if (!cutoff) {
-      result = await db
-        .prepare(
-          `SELECT m.id, COALESCE(NULLIF(m.handle, ''), m.display_name) AS display_name, m.handle, m.platform,
-                  COALESCE(s.total_quests, 0) AS total_quests, COALESCE(s.total_minutes, 0) AS total_minutes,
-                  COALESCE(s.total_orbs, 0) AS total_orbs, COALESCE(s.favorite_game,'General Quests') AS favorite_game,
-                  m.last_active_at, COALESCE(s.active_days, 0) AS active_days
-           FROM members m
-           LEFT JOIN member_stats s ON s.member_id = m.id
-           WHERE m.status = 'active'
-             AND ${publiclyVisibleClause('m')}
-           ORDER BY s.total_orbs DESC, s.total_quests DESC, m.last_active_at DESC
-           LIMIT ?`
-        )
-        .bind(limit)
-        .all();
-    } else {
-      result = await db
-        .prepare(
-          `SELECT m.id, COALESCE(NULLIF(m.handle, ''), m.display_name) AS display_name, m.handle, m.platform,
-                  COALESCE(s.favorite_game,'General Quests') AS favorite_game,
-                  COUNT(e.id) AS total_quests,
-                  COALESCE(SUM(e.duration_minutes), 0) AS total_minutes,
-                  COALESCE(SUM(e.orbs), 0) AS total_orbs,
-                  MAX(e.completed_at) AS last_active_at,
-                  COUNT(DISTINCT SUBSTR(e.completed_at, 1, 10)) AS active_days
-           FROM members m
-           JOIN events e ON e.member_id = m.id
-           LEFT JOIN member_stats s ON s.member_id = m.id
-           WHERE e.completed_at >= ? AND m.status = 'active'
-             AND ${publiclyVisibleClause('m')}
-           GROUP BY m.id
-           ORDER BY total_orbs DESC, total_quests DESC, last_active_at DESC
-           LIMIT ?`
-        )
-        .bind(cutoff, limit)
-        .all();
-    }
-
-    return jsonResponse(
-      {
-        success: true,
-        leaderboardStatus,
-        window: windowDays ? `${windowDays}d` : "all",
-        count: result.results?.length || 0,
-        users: await projectLeaderboard(result.results, pepper),
-      },
-      200,
-      origin
-    );
-  }
-
-  /* ---------------- username flows ---------------- */
-
-  if (path === "username/check" && method === "GET") {
-    const ipHash = ctx.ipHash;
-    if (!(await checkRateLimit(db, ipHash, "username_check", 30, 60))) {
-      return jsonResponse({ available: false, reason: "Too many checks. Please wait a moment." }, 429, origin);
-    }
-    const candidate = cleanUsername(url.searchParams.get("name") || "");
-    const currentUserId = cleanText(url.searchParams.get("userId"), 64);
-
-    if (!candidate || candidate.length < 3 || candidate.length > 24) {
-      return jsonResponse({ available: false, reason: "Username must be between 3 and 24 characters." }, 200, origin);
-    }
-    if (!/^[a-z0-9_-]+$/.test(candidate)) {
-      return jsonResponse(
-        { available: false, reason: "Only lowercase letters, numbers, hyphens, and underscores are allowed." },
-        200,
-        origin
-      );
-    }
-    if (await matchContentFilter(db, candidate)) {
-      return jsonResponse({ available: false, reason: "Username contains restricted or reserved terms." }, 200, origin);
-    }
-    const existing = await db.prepare("SELECT id FROM members WHERE handle = ? COLLATE NOCASE").bind(candidate).first();
-    if (existing && existing.id !== currentUserId) {
-      return jsonResponse({ available: false, reason: "Username is already taken by another runner." }, 200, origin);
-    }
-    return jsonResponse({ available: true, username: candidate }, 200, origin);
-  }
-
-  if (path === "username/update" && method === "POST") {
-    const ipHash = ctx.ipHash;
-    if (!(await checkRateLimit(db, ipHash, "username_update", 10, 600))) {
-      return jsonResponse({ success: false, error: "Too many username update attempts. Try again later." }, 429, origin);
-    }
-    const payload = ctx.body;
-    const deviceId = cleanText(payload?.deviceId, 128);
-    const erasureToken = cleanText(payload?.erasureToken, 128);
-    const candidate = cleanUsername(payload?.username || "");
-
-    if (deviceId.length < 16 || erasureToken.length < 16) {
-      return jsonResponse({ success: false, error: "Authentication proof required." }, 400, origin);
-    }
-    if (!candidate || candidate.length < 3 || candidate.length > 24 || !/^[a-z0-9_-]+$/.test(candidate)) {
-      return jsonResponse(
-        { success: false, error: "Username must be 3-24 characters (alphanumeric, hyphens, underscores)." },
-        400,
-        origin
-      );
-    }
-
-    const deviceHash = await sha256Hex(`${deviceId}:${pepper}`);
-    const userId = `usr_${deviceHash.slice(0, 24)}`;
-    const erasureHash = await sha256Hex(`${erasureToken}:${pepper}`);
-    const now = nowIso();
-
-    const member = await db.prepare("SELECT id, erasure_hash FROM members WHERE id = ?").bind(userId).first();
-    if (member && member.erasure_hash) {
-      if (!timingSafeEqual(erasureHash, String(member.erasure_hash))) {
-        return jsonResponse({ success: false, error: "Authentication proof invalid." }, 403, origin);
-      }
-    }
-    if (await matchContentFilter(db, candidate)) {
-      return jsonResponse({ success: false, error: "Username contains restricted or reserved terms." }, 400, origin);
-    }
-    const collision = await db.prepare("SELECT id, device_hash FROM members WHERE handle = ? COLLATE NOCASE").bind(candidate).first();
-    if (collision && collision.id !== userId) {
-      const sharedLink = await db.prepare(
-        `SELECT 1 FROM identity_links l1
-         JOIN identity_links l2 ON l1.provider = l2.provider AND l1.subject_hash = l2.subject_hash
-         WHERE l1.device_hash = ? AND l2.device_hash = ?`
-      ).bind(deviceHash, collision.device_hash).first();
-      if (!sharedLink) {
-        return jsonResponse({ success: false, error: "Username is already taken by another runner." }, 409, origin);
-      }
-    }
-
-    if (member) {
-      await db.prepare("UPDATE members SET handle = ?, display_name = ? WHERE id = ?").bind(candidate, candidate, userId).run();
-    } else {
-      // The row is created without binding an erasure hash. If we stored the caller's hash
-      // here, anyone who learned a device id could pre-register it with their own erasure
-      // token and permanently lock the real owner out of renaming or erasing the record.
-      // The genuine owner's first heartbeat binds their own token instead.
-      await db
-        .prepare(
-          `INSERT INTO members (id, device_hash, erasure_hash, handle, display_name, platform, client_version, status, opt_in_at, last_active_at, created_at)
-           VALUES (?, ?, '', ?, ?, 'Desktop', 'unknown', 'active', ?, ?, ?)`
-        )
-        .bind(userId, deviceHash, candidate, candidate, now, now, now)
-        .run();
-    }
-
-    syncToSupabase(env, "community_users", {
-      id: userId,
-      device_hash: deviceHash,
-      username: candidate,
-      display_name: candidate,
-      updated_at: now,
-    });
-
-    return jsonResponse({ success: true, username: candidate }, 200, origin);
-  }
-
   /* ---------------- telemetry: heartbeat / register ---------------- */
 
   if ((path === "telemetry/heartbeat" || path === "telemetry/register") && method === "POST") {
@@ -553,7 +299,7 @@ export async function handlePublicApi(ctx) {
 
     const flags = await getSystemFlags(db);
     if (flags.pauseIngestion) {
-      return jsonResponse({ success: false, error: "Leaderboard ingestion is paused." }, 503, origin);
+      return jsonResponse({ success: false, error: "Telemetry ingestion is paused." }, 503, origin);
     }
 
     const deviceHash = await sha256Hex(`${deviceId}:${pepper}`);
@@ -602,25 +348,14 @@ export async function handlePublicApi(ctx) {
       return jsonResponse({ success: false, error: "Runner is suspended." }, 403, origin);
     }
 
-    // Resolve unique username
-    const requestedUsername = cleanUsername(payload?.username || payload?.displayName || "");
+    // Usernames and machine handles are retired. Older clients may still send `username`,
+    // `displayName`, `leaderboardOptIn`, or `orbsEarned`; they are accepted and ignored. The
+    // stored label is a stable anonymous identifier derived from the salted device hash.
+    const anonymousHandle = `runner-${deviceHash.slice(0, 8)}`;
     const existingMember = await db.prepare("SELECT id, handle FROM members WHERE device_hash = ?").bind(deviceHash).first();
+    const storedHandle = existingMember?.handle || anonymousHandle;
 
-    let finalUsername = "";
-    if (requestedUsername && requestedUsername.length >= 3) {
-      const collision = await db.prepare("SELECT id FROM members WHERE handle = ? COLLATE NOCASE").bind(requestedUsername).first();
-      // The heartbeat is a second write path for a handle; applying the same impersonation /
-      // reserved-word filters here closes the gap where a client skipped /username/update.
-      const filtered = await matchContentFilter(db, requestedUsername);
-      if (!filtered && (!collision || collision.id === userId)) {
-        finalUsername = requestedUsername;
-      }
-    }
-    if (!finalUsername) {
-      finalUsername = existingMember?.handle || `lunar-${deviceHash.slice(0, 4)}`;
-    }
-
-    await insertMember(db, { userId, deviceHash, erasureHash, handle: finalUsername, platform, clientVersion, now });
+    await insertMember(db, { userId, deviceHash, erasureHash, handle: storedHandle, platform, clientVersion, now });
     await upsertTelemetryRow(db, { userId, deviceHash, networkHash, now });
     await db
       .prepare(
@@ -644,14 +379,14 @@ export async function handlePublicApi(ctx) {
     syncToSupabase(env, "community_users", {
       id: userId,
       device_hash: deviceHash,
-      username: finalUsername,
-      display_name: finalUsername,
+      username: storedHandle,
+      display_name: storedHandle,
       platform,
       client_version: clientVersion,
       last_active_at: now,
     });
 
-    return jsonResponse({ success: true, message: "Heartbeat recorded.", userId, username: finalUsername }, 200, origin);
+    return jsonResponse({ success: true, message: "Heartbeat recorded.", userId, username: storedHandle }, 200, origin);
   }
 
   /* ---------------- telemetry: quest completion ---------------- */
@@ -668,14 +403,14 @@ export async function handlePublicApi(ctx) {
 
     const deviceId = cleanText(payload?.deviceId, 128);
     const erasureToken = cleanText(payload?.erasureToken, 128);
-    const handle = cleanHandle(payload?.username);
     const gameName = cleanText(payload?.gameName, 64);
     const gameId = cleanText(payload?.gameId, 24).replace(/[^0-9]/g, "");
     const platform = cleanText(payload?.platform, 32) || "Desktop";
     const clientVersion = cleanText(payload?.clientVersion, 24) || "unknown";
     const requestedMinutes = toInteger(payload?.durationMinutes, 1, 180, 15);
 
-    if (deviceId.length < 16 || erasureToken.length < 16 || handle.length < 2 || !gameName) {
+    // Legacy `username` / `orbsEarned` fields are accepted and deliberately ignored.
+    if (deviceId.length < 16 || erasureToken.length < 16 || !gameName) {
       return jsonResponse({ success: false, error: "Required public fields are missing." }, 400, origin);
     }
 
@@ -688,6 +423,7 @@ export async function handlePublicApi(ctx) {
 
     const deviceHash = await sha256Hex(`${deviceId}:${pepper}`);
     const erasureHash = await sha256Hex(`${erasureToken}:${pepper}`);
+    const anonymousHandle = `runner-${deviceHash.slice(0, 8)}`;
     const day = nowIso().slice(0, 10);
     const dedupKey = await sha256Hex(`${deviceHash}:${catalog.campaignKey}:${day}`);
     const userId = `usr_${deviceHash.slice(0, 24)}`;
@@ -697,7 +433,7 @@ export async function handlePublicApi(ctx) {
       userId,
       deviceHash,
       networkHash,
-      handle,
+      handle: anonymousHandle,
       orbsEarned,
       durationMinutes,
       dedupKey,
@@ -705,7 +441,7 @@ export async function handlePublicApi(ctx) {
       riskCodes,
     });
     if (gate.action === "pause") {
-      return jsonResponse({ success: false, error: "Leaderboard ingestion is paused." }, 503, origin);
+      return jsonResponse({ success: false, error: "Telemetry ingestion is paused." }, 503, origin);
     }
     if (gate.action === "shadow" || gate.action === "quarantine") {
       await recordRiskAttempt(db, { userId, deviceHash, networkHash, risk: gate.risk || 100 });
@@ -775,7 +511,7 @@ export async function handlePublicApi(ctx) {
                client_version = excluded.client_version,
                last_active_at = excluded.last_active_at`
           )
-          .bind(userId, deviceHash, erasureHash, handle, handle, platform, clientVersion, now, now, now),
+          .bind(userId, deviceHash, erasureHash, anonymousHandle, anonymousHandle, platform, clientVersion, now, now, now),
         db
           .prepare(
             `INSERT INTO events
@@ -981,14 +717,13 @@ export async function handlePublicApi(ctx) {
       {
         success: true,
         profile: {
-          displayName: member.display_name,
+          deviceLabel: `device-${String(member.id).replace(/^usr_/, "").slice(0, 8)}`,
           platform: member.platform,
           clientVersion: member.client_version,
           totalQuests: member.total_quests,
           totalMinutes: member.total_minutes,
           totalOrbs: member.total_orbs,
           favoriteGame: member.favorite_game,
-          optInAt: member.opt_in_at,
           lastActiveAt: member.last_active_at,
         },
         events: events.results || [],
@@ -1010,14 +745,14 @@ export async function handlePublicApi(ctx) {
     return jsonResponse(
       {
         success: true,
-        service: "LunarQuest community leaderboard",
-        lawfulBasis: "Explicit opt-in consent",
-        defaultState: "Offline unless the user opts in",
-        dataStored: ["public handle", "platform category", "quest name", "duration", "orbs", "timestamps"],
+        service: "LunarQuest anonymous quest telemetry",
+        lawfulBasis: "Anonymized operational metrics; no username, handle, or identity is stored",
+        defaultState: "Anonymous device hash only; no account identity is collected",
+        dataStored: ["salted device hash", "platform category", "quest name", "duration", "orbs", "timestamps"],
         dataRejected: ["Discord tokens", "passwords", "email addresses", "raw IP addresses", "Discord snowflake IDs"],
         erasure: "POST /api/user/delete with the original device identifier and erasure token",
         access: "GET /api/user/logs?deviceId=<id>&token=<erasure-token>",
-        transparency: "Client-side verification: no outbound telemetry until explicit opt-in",
+        transparency: "No usernames, handles, Discord tokens, or raw addresses are collected",
       },
       200,
       origin

@@ -35,8 +35,8 @@ const SECURITY_POINTS = [
   },
   {
     icon: Fingerprint,
-    title: "Unique machine handles",
-    detail: "Auto-assigned pseudonyms (lunar-xxxx) prevent collision with zero personal data or email requirement.",
+    title: "Anonymous device labels",
+    detail: "No username, handle, or email is collected. Only a salted device hash keeps operational metrics distinct.",
   },
   {
     icon: ShieldCheck,
@@ -51,7 +51,7 @@ const SECURITY_POINTS = [
   {
     icon: Network,
     title: "No required cloud",
-    detail: "The core emulation runs 100% locally. The Swiss monochrome leaderboard is strictly opt-in.",
+    detail: "The core emulation runs 100% locally. Anonymous device metrics are the only optional edge signal.",
   },
 ] as const;
 
@@ -176,16 +176,16 @@ export const BentoGrid: React.FC = () => {
               <div className="lq-bento-head">
                 <div>
                   <div className="lq-feature-kicker"><ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Privacy</div>
-                  <h3>Opt-in, not built in.</h3>
+                  <h3>Anonymous by design.</h3>
                 </div>
               </div>
               <div className="lq-privacy-switch" aria-hidden="true">
                 <span className="lq-privacy-switch-track"><span /></span>
-                <span>Privacy leaderboard</span>
-                <span className="lq-privacy-off">Off by default</span>
+                <span>Username &amp; handle storage</span>
+                <span className="lq-privacy-off">Not collected</span>
               </div>
               <p className="lq-privacy-copy">
-                The optional leaderboard is exactly that: optional. No dead counters, no seeded runners, and no hidden telemetry. If you never opt in, nothing leaves this machine.
+                There is no leaderboard, username, machine handle, or external sign-in. Anonymous device metrics carry no account identity, and quest presence stays on this machine.
               </p>
               <div className="lq-privacy-foot">
                 <span className="lq-status-dot" aria-hidden="true" />

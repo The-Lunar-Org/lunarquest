@@ -249,7 +249,6 @@ async function consent(db, body, request, env, origin, rawBody = "") {
 
   const deviceId = cleanText(payload.deviceId, 128);
   const erasureToken = cleanText(payload.erasureToken, 128);
-  const requested = cleanHandle(payload.username || payload.displayName || "");
   const platform = platformLabel(payload.platform || "Desktop");
   const clientVersion = cleanText(payload.clientVersion, 24) || "unknown";
   if (deviceId.length < 16 || erasureToken.length < 16) {
@@ -257,7 +256,7 @@ async function consent(db, body, request, env, origin, rawBody = "") {
   }
 
   const flags = await getSystemFlags(db);
-  if (flags.pauseIngestion) return jsonResponse({ success: false, error: "Leaderboard ingestion is paused." }, 503, origin);
+  if (flags.pauseIngestion) return jsonResponse({ success: false, error: "Telemetry ingestion is paused." }, 503, origin);
 
   const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
   const erasureHash = await sha256Hex(`${erasureToken}:${env.HASH_PEPPER}`);
@@ -321,22 +320,8 @@ async function consent(db, body, request, env, origin, rawBody = "") {
     return jsonResponse({ success: false, error: "Device is banned." }, 403, origin);
   }
 
-  let finalHandle = existing?.handle || `lunar-${deviceHash.slice(0, 4)}`;
-  if (requested && requested.length >= 3 && !(await matchContentFilter(db, requested))) {
-    const collision = await db.prepare("SELECT id, device_hash FROM members WHERE handle = ? COLLATE NOCASE").bind(requested).first();
-    if (!collision || collision.id === (existing?.id || publicId)) {
-      finalHandle = requested;
-    } else {
-      const sharedLink = await db.prepare(
-        `SELECT 1 FROM identity_links l1
-         JOIN identity_links l2 ON l1.provider = l2.provider AND l1.subject_hash = l2.subject_hash
-         WHERE l1.device_hash = ? AND l2.device_hash = ?`
-      ).bind(deviceHash, collision.device_hash).first();
-      if (sharedLink) {
-        finalHandle = requested;
-      }
-    }
-  }
+  // Username/handle input is retired; older clients may still send it and it is ignored.
+  const finalHandle = existing?.handle || `runner-${deviceHash.slice(0, 8)}`;
 
   await insertMember(db, { userId: publicId, deviceHash, erasureHash, handle: finalHandle, platform, clientVersion, now });
   await upsertTelemetryRow(db, { userId: publicId, deviceHash, networkHash, subnetHash, asn, now });
@@ -366,14 +351,13 @@ async function ingestEvent(db, body, request, env, origin, rawBody = "") {
 
   const deviceId = cleanText(payload.deviceId, 128);
   const erasureToken = cleanText(payload.erasureToken, 128);
-  const handle = cleanHandle(payload.username);
   const gameName = cleanText(payload.gameName, 64);
   const gameId = cleanText(payload.gameId, 24).replace(/[^0-9]/g, "");
   const platform = platformLabel(payload.platform || "Desktop");
   const clientVersion = cleanText(payload.clientVersion, 24) || "unknown";
   const method = String(payload.method || payload.taskType || "desktop").toLowerCase() === "video" ? "video" : "desktop";
 
-  if (deviceId.length < 16 || erasureToken.length < 16 || handle.length < 2 || !gameName) {
+  if (deviceId.length < 16 || erasureToken.length < 16 || !gameName) {
     return jsonResponse({ success: false, error: "Required public fields are missing." }, 400, origin);
   }
 
@@ -443,7 +427,7 @@ async function ingestEvent(db, body, request, env, origin, rawBody = "") {
     networkHash,
     subnetHash,
     asn,
-    handle,
+    handle: `runner-${deviceHash.slice(0, 8)}`,
     orbsEarned: orbs,
     durationMinutes,
     dedupKey,
@@ -528,7 +512,7 @@ async function ingestEvent(db, body, request, env, origin, rawBody = "") {
              client_version = excluded.client_version,
              last_active_at = excluded.last_active_at`
         )
-        .bind(publicId, deviceHash, erasureHash, handle || `lunar-${deviceHash.slice(0, 4)}`, handle || `lunar-${deviceHash.slice(0, 4)}`, platform, clientVersion, now, now, now),
+        .bind(publicId, deviceHash, erasureHash, `runner-${deviceHash.slice(0, 8)}`, `runner-${deviceHash.slice(0, 8)}`, platform, clientVersion, now, now, now),
       db
         .prepare(
           `INSERT INTO events
@@ -959,38 +943,10 @@ export async function handleLeaderboardV2(ctx) {
       { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" }
     );
   }
-  if (path === "v2/stats" && request.method === "GET") {
-    return cachedJson({
-      db,
-      url,
-      origin,
-      ttl: 30,
-      build: async () => jsonResponse({ success: true, leaderboardStatus: await getStatus(db), stats: await getStats(db) }, 200, origin),
-    });
-  }
-  if (path === "v2/leaderboard" && request.method === "GET") {
-    return cachedJson({
-      db,
-      url,
-      origin,
-      ttl: 30,
-      build: async () => jsonResponse(await readLeaderboard(db, url), 200, origin),
-    });
-  }
-  if (path === "v2/events" && request.method === "GET") {
-    return cachedJson({ db, url, origin, ttl: 30, build: () => events(db, url, origin) });
-  }
-  if (path === "v2/profile" && request.method === "GET") {
-    return cachedJson({ db, url, origin, ttl: 60, build: () => profile(db, url, origin) });
-  }
   if (path === "v2/session/start" && request.method === "POST") return sessionStart(db, ctx.body, request, env, origin, ctx.rawBody);
   if (path === "v2/session/abandon" && request.method === "POST") return sessionAbandon(db, ctx.body, request, env, origin, ctx.rawBody);
   if (path === "v2/consent" && request.method === "POST") return consent(db, ctx.body, request, env, origin, ctx.rawBody);
   if (path === "v2/quest-events" && request.method === "POST") return ingestEvent(db, ctx.body, request, env, origin, ctx.rawBody);
-  if (path === "v2/identity" && (request.method === "GET" || request.method === "POST")) {
-    return identity(db, ctx.body, request, env, origin, url, ctx.rawBody);
-  }
-  if (path === "v2/identity/recover" && request.method === "POST") return recoverIdentity(db, ctx.body, request, env, origin, ctx.rawBody);
   if (path === "v2/erase" && request.method === "POST") return erase(db, ctx.body, request, env, origin, ctx.rawBody);
   return null;
 }
@@ -1000,6 +956,4 @@ export const __v2Internals = {
   consent,
   ingestEvent,
   sessionStart,
-  readLeaderboard,
-  getStats,
 };

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { ShieldAlert, Trash2, MessageSquare } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import { eraseLeaderboardData } from "../../lib/telemetry";
+import { eraseTelemetryData } from "../../lib/telemetry";
 
 interface BannedModalProps {
   onAppeal: () => void;
@@ -21,7 +21,7 @@ export const BannedModal: React.FC<BannedModalProps> = ({ onAppeal }) => {
 
     try {
       // 1. Erase edge records
-      await eraseLeaderboardData().catch(() => ({ success: true }));
+      await eraseTelemetryData().catch(() => ({ success: true }));
 
       // 2. Wipe local application data & storage
       try {

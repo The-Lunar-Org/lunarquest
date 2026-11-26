@@ -4,7 +4,7 @@ import confetti from "canvas-confetti";
 import { ActiveGameRecord } from "../types";
 import { GameBadge } from "./GameBadge";
 import { questAudio } from "../utils/audioChime";
-import { isLeaderboardOptedIn, reportQuestCompletionSafely, getSavedHandle, beginQuestSession, getQuestSessionToken, clearQuestSession, abandonQuestSession } from "../lib/telemetry";
+import { reportQuestCompletionSafely, beginQuestSession, getQuestSessionToken, clearQuestSession, abandonQuestSession } from "../lib/telemetry";
 import { recordLocalCompletion } from "../lib/ledger";
 import { isAppBlocked } from "../lib/compliance";
 import { formatDuration } from "../lib/games";
@@ -41,7 +41,7 @@ const SingleActiveGameRow: React.FC<{
   // real elapsed time instead of trusting a completion claim. The token is cached by launch
   // time, so remounting this view cannot open a second overlapping session.
   useEffect(() => {
-    if (continuous || !isLeaderboardOptedIn()) return;
+    if (continuous) return;
     let cancelled = false;
     beginQuestSession({
       gameId: String(game.app_id),
@@ -83,9 +83,8 @@ const SingleActiveGameRow: React.FC<{
         });
         onQuestCompleted?.(String(game.app_id));
 
-        if (isLeaderboardOptedIn() && !isAppBlocked(game.app_id)) {
+        if (!isAppBlocked(game.app_id)) {
           reportQuestCompletionSafely({
-            username: getSavedHandle(),
             platform: "Desktop",
             clientVersion: CURRENT_VERSION,
             gameId: String(game.app_id),

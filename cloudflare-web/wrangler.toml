@@ -2,7 +2,7 @@ name = "lunarquest"
 compatibility_date = "2025-09-23"
 pages_build_output_dir = "./sites/main"
 
-# Canonical D1 ledger for every surface. The main, leaderboard, and admin Pages projects all
+# Canonical D1 ledger for every surface. The main and admin Pages projects both
 # deploy the same `functions/` directory from this working directory, so they share binding `DB`
 # and the identical database_id below. Do not point any project at a different database.
 [[d1_databases]]

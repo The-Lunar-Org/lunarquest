@@ -30,20 +30,19 @@ const SIDEBAR_GROUPS = [
     items: [
       { id: "catalog", label: "Quests", icon: Laptop, shortcut: 1 },
       { id: "video", label: "Video Quests", icon: Film, shortcut: 2 },
-      { id: "leaderboard", label: "Leaderboard", icon: Trophy, shortcut: 3 },
     ],
   },
   {
     label: "Discord",
     items: [
-      { id: "larp", label: "LARP Studio", icon: Sparkles, shortcut: 4 },
+      { id: "larp", label: "LARP Studio", icon: Sparkles, shortcut: 3 },
     ],
   },
   {
     label: "System",
     items: [
-      { id: "runners", label: "Runners", icon: Terminal, shortcut: 5 },
-      { id: "diagnostics", label: "Diagnostics", icon: Activity, shortcut: 6 },
+      { id: "runners", label: "Runners", icon: Terminal, shortcut: 4 },
+      { id: "diagnostics", label: "Diagnostics", icon: Activity, shortcut: 5 },
     ],
   },
 ] as const;

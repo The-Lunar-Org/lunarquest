@@ -28,7 +28,7 @@ const LEGAL_DOCS = [
     file: "docs/legal/PRIVACY_POLICY.md",
     label: "Privacy Policy",
     short: "Privacy",
-    summary: "What stays local, what the opt-in leaderboard receives, and how erasure works.",
+    summary: "What stays local, what anonymous device telemetry receives, and how erasure works.",
   },
   {
     slug: "eula",
@@ -57,7 +57,7 @@ const LEGAL_DOCS = [
     file: "docs/legal/LEGAL_DATA_COLLECTION_CHARTER.md",
     label: "Data Collection Charter",
     short: "Data",
-    summary: "The exact public fields used by the optional leaderboard and the data that is never collected.",
+    summary: "The exact anonymous fields used for operational health and the data that is never collected.",
   },
   {
     slug: "license",
@@ -175,7 +175,6 @@ function renderDocument(doc, index) {
     <a href="/">Main site</a>
     <a href="/legal/">All documents</a>
     <a href="/#faq">FAQ</a>
-    <a href="https://lunarquest-leaderboard.pages.dev">Leaderboard</a>
   </nav>
 </header>
 <main class="legal-shell">
@@ -230,13 +229,12 @@ function renderHub() {
     <a href="/">Main site</a>
     <a href="/legal/" aria-current="page">All documents</a>
     <a href="/#faq">FAQ</a>
-    <a href="https://lunarquest-leaderboard.pages.dev">Leaderboard</a>
   </nav>
 </header>
 <main class="legal-hub">
   <div class="legal-kicker"><span class="legal-dot"></span>Public documents / no account required</div>
   <h1>Legal, in<br><span>plain sight.</span></h1>
-  <p class="legal-intro">The terms that govern the app, the optional leaderboard, and this site. Every document is hosted here and has a stable URL.</p>
+  <p class="legal-intro">The terms that govern the app, anonymous device telemetry, and this site. Every document is hosted here and has a stable URL.</p>
   <div class="legal-card-list">${items}</div>
 </main>
 <footer class="legal-footer">

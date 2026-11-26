@@ -9,7 +9,7 @@ import type { OverviewResponse, SupportRow } from "@/api/types";
 const nf = new Intl.NumberFormat("en-US");
 const fmt = (value: unknown) => nf.format(Number(value) || 0);
 
-export default function Overview({ onNavigate }: { onNavigate: (section: "members" | "abuse" | "audit" | "support" | "moderation" | "catalog" | "release") => void }) {
+export default function Overview({ onNavigate }: { onNavigate: (section: "members" | "abuse" | "audit" | "support" | "catalog" | "release") => void }) {
   const { toast, confirm } = useApp();
   const overview = useQuery({
     queryKey: ["overview"],
@@ -31,16 +31,6 @@ export default function Overview({ onNavigate }: { onNavigate: (section: "member
     onError: (error) => toast(error instanceof Error ? error.message : "Config update failed.", "danger"),
   });
 
-  const setLeaderboardStatus = useMutation({
-    mutationFn: (status: "live" | "in_build") => post("/api/admin/config", { leaderboardStatus: status }),
-    onSuccess: (_payload, status) => {
-      toast(status === "live" ? "Public standings set to live." : "Public standings set to in build.", "ok");
-      overview.refetch();
-    },
-    onError: (error) => toast(error instanceof Error ? error.message : "State update failed.", "danger"),
-  });
-
-  const live = overview.data?.leaderboardStatus === "live";
   const cfg = overview.data?.config;
 
   return (
@@ -56,15 +46,15 @@ export default function Overview({ onNavigate }: { onNavigate: (section: "member
       </SectionHeader>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Stat label="Verified runners" value={fmt(overview.data?.stats.totalMembers)} sub="Opt-in public records" icon={peopleIcon()} />
+        <Stat label="Verified runners" value={fmt(overview.data?.stats.totalMembers)} sub="Anonymous devices" icon={peopleIcon()} />
         <Stat label="Quests completed" value={fmt(overview.data?.stats.totalQuests)} sub="Verified completions" icon={checkIcon()} accent="text-ok" />
-        <Stat label="Total orbs" value={fmt(overview.data?.stats.totalOrbs)} sub="Community rewards" icon={sparkIcon()} accent="text-gold" />
+        <Stat label="Total orbs" value={fmt(overview.data?.stats.totalOrbs)} sub="Logged rewards" icon={sparkIcon()} accent="text-gold" />
         <Stat label="Emulated hours" value={fmt(overview.data?.stats.totalHours)} sub={`${fmt(overview.data?.stats.activeNow)} active now`} icon={clockIcon()} accent="text-cyan" />
       </div>
 
       <div className="mt-3 grid gap-3 xl:grid-cols-[1.35fr_1fr]">
         {/* Trend charts */}
-        <Panel label="FLEET TELEMETRY / 14 DAYS" title="Quest & Orb Velocity" actions={<Pill tone={live ? "ok" : "warn"} live>{live ? "Live" : "In build"}</Pill>}>
+        <Panel label="FLEET TELEMETRY / 14 DAYS" title="Quest & Orb Velocity" actions={<Pill tone="ok" live>Anonymous</Pill>}>
           <div className="h-56 p-3 pr-5">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={overview.data?.trends ?? []} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
@@ -108,7 +98,7 @@ export default function Overview({ onNavigate }: { onNavigate: (section: "member
             {[
               ["App Version", cfg?.appVersion ? `v${cfg.appVersion}` : "—"],
               ["Installer Build", cfg?.installerVersion ? `v${cfg.installerVersion}` : "—"],
-              ["Leaderboard Visibility", live ? "Live" : "In build"],
+              ["Telemetry Mode", "Anonymous device metrics"],
               ["Catalog Campaigns", fmt(overview.data?.counts.campaigns)],
             ].map(([label, value]) => (
               <div key={label} className="bg-panel px-5 py-4">
@@ -118,10 +108,8 @@ export default function Overview({ onNavigate }: { onNavigate: (section: "member
             ))}
           </div>
           <div className="flex items-center justify-between gap-2 p-3">
-            <Pill tone={live ? "ok" : "warn"} live>{live ? "Live" : "Restricted"}</Pill>
+            <Pill tone="ok" live>Anonymous</Pill>
             <div className="flex gap-2">
-              <Button small variant={live ? "ghost" : "primary"} disabled={setLeaderboardStatus.isPending} onClick={() => setLeaderboardStatus.mutate("in_build")}>In Build</Button>
-              <Button small variant={live ? "primary" : "ghost"} disabled={setLeaderboardStatus.isPending} onClick={() => setLeaderboardStatus.mutate("live")}>Live</Button>
               <Button small variant="ghost" onClick={() => onNavigate("release")}>Configure →</Button>
             </div>
           </div>
@@ -154,7 +142,7 @@ export default function Overview({ onNavigate }: { onNavigate: (section: "member
         <Panel label="Edge Kill-Switches" title="Emergency Controls">
           <div className="divide-y divide-line">
             <SwitchRow
-              label="Pause leaderboard ingestion"
+              label="Pause telemetry ingestion"
               description="Read-only lockdown: immediately reject every new quest completion at edge."
               checked={Boolean(cfg?.pauseIngestion)}
               onChange={(value) => config.mutate({ pauseIngestion: value })}
@@ -231,7 +219,7 @@ export default function Overview({ onNavigate }: { onNavigate: (section: "member
         <Panel
           label="Anti-Cheat Watch"
           title="Integrity Flags"
-          actions={<Button small variant="ghost" onClick={() => onNavigate("moderation")}>Inspect records →</Button>}
+          actions={<Button small variant="ghost" onClick={() => onNavigate("abuse")}>Inspect records →</Button>}
         >
           {Number(overview.data?.counts.flagged) === 0 ? (
             <Empty title="No anomalous records currently flagged." />

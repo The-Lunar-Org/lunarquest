@@ -53,10 +53,19 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `2.0.2` (Windows trust hygiene, native job-object lifecycle, and installer download hardening)
 * `2.0.3` (Instant hardware ban enforcement, lockout modal, and appeal support)
 * `2.0.4` (Support desk appeal category, WebView2 cross-origin identity fix, and multi-OS Google handle synchronization)
+* `2.0.5` (Browser profiles, overlay modes, and cloud identity retirement)
 
 ---
 
-## [2.0.4] - 2026-11-24 (Current Release)
+## [2.0.5] - 2026-11-26 (Current Release)
+### Focused Runtime: Browser Profiles, Overlay Modes & Cloud Identity Retirement
+- **Retired Cloud Identity**: The leaderboard, usernames/machine handles, WebAuthn passkeys, Steam OpenID, Google Sign-In, `/recover` portal, and `lunarquest://auth/claim` handoff are permanently retired. Retired API routes return `410 Gone` with `Cache-Control: no-store`; no D1 table or column was dropped, and older clients' legacy telemetry fields are accepted and silently ignored. [SECURITY]
+- **Simplified Desktop Surface**: Removed the Leaderboard tab, identity settings, handle editing, and opt-in controls; reindexed shortcuts with no gaps; collapsed onboarding to one disclosure/terms step keyed to the existing policy version so existing users are never re-prompted. [UI]
+- **Browser Presence Profiles**: Added Firefox, Google Chrome, Microsoft Edge, and Brave to the catalog under a Browser category with per-OS executable names. These are process-presence profiles: they never open a Discord IPC activity, and browser quests may still require real browser usage. [FEAT]
+- **Runner Overlay Modes**: Added Auto, Minimal, Themed, Animated, and frameless Card modes with game art, a circular progress ring, pulse/shimmer animation, and a 30 fps frame-time governor. Auto uses 8+ cores on AC power and falls back to Themed or Minimal. [UI]
+- **Catalog Persistence**: Browser profiles stay searchable after a full Discord catalog import. The LARP Studio action is hidden for presence-only profiles. [FIX]
+
+## [2.0.4] - 2026-11-24
 ### Support Appeal Category & Cross-OS Identity Synchronization
 - **In-App Ban & Sanction Appeal Category**: Added dedicated "Appeal" tab in the in-app Support desk modal (`DiscordSupportModal`) alongside Game Request and Bug Report, allowing runners to submit administrative reviews and ban appeals directly with pre-attached diagnostics. [UI]
 - **Windows WebView2 CORS/CORP Fix**: Configured `Cross-Origin-Resource-Policy: cross-origin` on edge API responses, resolving `Failed to fetch` errors when saving unique machine identities in Windows WebView2. [NET]

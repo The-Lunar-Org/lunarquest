@@ -9,8 +9,7 @@ export type ShortcutId =
   | "view3"
   | "view4"
   | "view5"
-  | "view6"
-  | "view7";
+  | "view6";
 
 interface ShortcutDefinition {
   keys: { macos: string[]; windows: string[]; linux: string[] };
@@ -48,14 +47,10 @@ const DEFINITIONS: Record<ShortcutId, ShortcutDefinition> = {
   },
   view5: {
     keys: { macos: ["⌘", "5"], windows: ["Ctrl", "5"], linux: ["Ctrl", "5"] },
-    label: "Leaderboard",
+    label: "Diagnostics",
   },
   view6: {
     keys: { macos: ["⌘", "6"], windows: ["Ctrl", "6"], linux: ["Ctrl", "6"] },
-    label: "Diagnostics",
-  },
-  view7: {
-    keys: { macos: ["⌘", "7"], windows: ["Ctrl", "7"], linux: ["Ctrl", "7"] },
     label: "Setup guide",
   },
 };

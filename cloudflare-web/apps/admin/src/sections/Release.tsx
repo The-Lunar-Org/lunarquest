@@ -169,7 +169,7 @@ export default function Release() {
           <Panel label="Integrity Flags" title="Kill-Switch Status">
             <div className="divide-y divide-line">
               {[
-                ["Leaderboard ingestion", config.data?.config.pauseIngestion, "ok"],
+                ["Telemetry ingestion", config.data?.config.pauseIngestion, "ok"],
                 ["Support submissions", config.data?.config.pauseSupport, "ok"],
                 ["Strict auto-shadowban", config.data?.config.strictAutoShadowban, "warn"],
               ].map(([label, value]) => (

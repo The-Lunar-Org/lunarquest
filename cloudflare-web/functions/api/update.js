@@ -246,7 +246,6 @@ function corsHeaders(request) {
     "https://ipc.localhost",
     "http://localhost:1420",
     "https://lunarquest.pages.dev",
-    "https://lunarquest-leaderboard.pages.dev",
     "https://lunarquest-admin.pages.dev",
   ];
   if (allowed.includes(origin)) {

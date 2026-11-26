@@ -14,15 +14,51 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.4";
+export const CURRENT_VERSION = "2.0.5";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.5",
+    title: "Focused Runtime: Browser Profiles, Overlay Modes & Retirement",
+    date: "November 26, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Retired the leaderboard, username/handle, and external recovery surfaces while keeping every core quest, runner, diagnostics, support, and updater path intact. Added process-presence browser profiles and the native runner overlay modes.",
+    highlights: [
+      {
+        type: "security",
+        description:
+          "Retired cloud identity: leaderboard, machine handles, WebAuthn passkeys, Steam/Google sign-in, /recover, and the lunarquest://auth/claim handoff now return 410 Gone. No table or column was dropped, and legacy telemetry fields are accepted and ignored for older clients.",
+      },
+      {
+        type: "feat",
+        description:
+          "Browser presence profiles: Firefox, Chrome, Edge, and Brave are searchable in the catalog under a Browser category. They create a process-presence session only and never open a Discord IPC activity.",
+      },
+      {
+        type: "ui",
+        description:
+          "Runner overlay modes: Auto, Minimal, Themed, Animated, and frameless Card, with game art, progress ring, pulse, and a 30 fps frame-time governor.",
+      },
+      {
+        type: "ui",
+        description:
+          "Simplified navigation and onboarding: Leaderboard removed, shortcuts reindexed 1-6, Settings trimmed to working local privacy controls, and the onboarding wizard collapsed to one disclosure/terms step without re-prompting existing users.",
+      },
+      {
+        type: "arch",
+        description:
+          "Least-privilege desktop: removed the deep-link plugin, auth claim parser, identity rebind commands, and retired client API calls so the console stays free of 410 network errors.",
+      },
+    ],
+  },
   {
     version: "2.0.4",
     title: "Support Desk Appeal Category & Cross-OS Identity Synchronization",
     date: "November 24, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Added in-app Appeal option in the support modal, resolved Windows WebView2 CORS/CORP header issues for unique handles, and unified multi-OS Google account identity synchronization.",
     highlights: [

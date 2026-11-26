@@ -327,24 +327,33 @@ test("onboarding policy version is static and shared by UI and Rust", () => {
   assert.ok(onboarding.includes("lunarquest_policy_version"));
 });
 
-test("leaderboard participation defaults to off", () => {
+test("retired identity and leaderboard surfaces are absent from the desktop client", () => {
   const telemetry = read("src/lib/telemetry.ts");
-  assert.ok(telemetry.includes('return val === "true"'));
-  assert.ok(read('src-tauri/src/local_store.rs').includes('leaderboard_opt_in: false'));
+  assert.ok(!/getMachineUsername|setMachineUsername|isLeaderboardOptedIn|checkUsernameAvailability/.test(telemetry));
+  assert.ok(!telemetry.includes("/api/username/"));
+  assert.ok(!telemetry.includes("/api/public/leaderboard"));
+  const appTsx = read("src/App.tsx");
+  assert.ok(!appTsx.includes('"leaderboard"'), "Leaderboard view must be removed");
+  assert.ok(!appTsx.includes("LeaderboardHub"), "Leaderboard chunk must be removed");
+  const views = read("src/app/views.ts");
+  assert.ok(!views.includes('id: "leaderboard"'));
+  const onboarding = read("src/components/OnboardingModal.tsx");
+  assert.ok(!onboarding.includes("Machine Handle"), "Onboarding handle step must be removed");
+  assert.ok(!onboarding.includes("optInLeaderboard"), "Onboarding leaderboard opt-in must be removed");
 });
 
-test("desktop webview includes unhandled rejection shield and deep-link capabilities", () => {
+test("desktop webview keeps the rejection shield and drops retired deep-link authority", () => {
   const mainTsx = read("src/main.tsx");
   assert.ok(mainTsx.includes("unhandledrejection"), "Window must intercept unhandledrejection");
   assert.ok(mainTsx.includes("event.preventDefault()"), "Unhandled rejections must be intercepted cleanly");
 
   const tauriConf = JSON.parse(read("src-tauri/tauri.conf.json"));
-  assert.deepEqual(tauriConf.plugins?.["deep-link"]?.schemes, ["lunarquest"], "Only lunarquest URI scheme allowed");
-
-  const appTsx = read("src/App.tsx");
-  assert.ok(appTsx.includes('"get_pending_claim_code"'), "App must ingest cold-boot claim code");
-  assert.ok(appTsx.includes('"auth://claim"'), "App must listen for auth://claim deep-link events");
-  assert.ok(appTsx.includes("onClaimCodeConsumed"), "Claim code must be consumed and cleared after modal display");
+  assert.equal(tauriConf.plugins?.["deep-link"], undefined, "Deep-link plugin must be removed");
+  assert.ok(!read("src-tauri/capabilities/default.json").includes("deep-link:default"));
+  const libRs = read("src-tauri/src/lib.rs");
+  assert.ok(!libRs.includes("parse_and_validate_auth_claim"), "Auth claim parser must be removed");
+  assert.ok(!libRs.includes("rebind_identity_vault"), "Identity rebind command must be removed");
+  assert.ok(!libRs.includes("PENDING_CLAIM_CODE"), "Claim code state must be removed");
 });
 
 /* ------------------------------------------------------------------ */

@@ -5,8 +5,7 @@
 
 export interface MemberRow {
   id: string;
-  handle: string;
-  displayName: string;
+  deviceLabel: string;
   platform: string;
   clientVersion: string;
   status: string;
@@ -14,7 +13,6 @@ export interface MemberRow {
   totalMinutes: number;
   totalOrbs: number;
   favoriteGame: string;
-  optInAt: string;
   lastActiveAt: string;
   riskScore: number;
   flagged: boolean;
@@ -52,7 +50,6 @@ export interface AbuseFlagRow {
   risk_score: number;
   resolved: number;
   created_at: string;
-  member_handle?: string | null;
 }
 
 export interface AuditRow {
@@ -121,15 +118,7 @@ export interface CampaignRow {
   updated_at: string;
 }
 
-export interface ContentFilterRow {
-  id: string;
-  pattern: string;
-  kind: string;
-  created_at: string;
-}
-
 export interface ConfigShape {
-  leaderboardStatus: "live" | "in_build";
   pauseIngestion: boolean;
   pauseSupport: boolean;
   strictAutoShadowban: boolean;
@@ -151,7 +140,6 @@ export interface TrendPoint {
 export interface OverviewResponse {
   success: boolean;
   latencyMs: number;
-  leaderboardStatus: string;
   config: ConfigShape;
   stats: {
     totalMembers: number;

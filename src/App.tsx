@@ -1,6 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import {
   BookOpen,
   DownloadCloud,
@@ -26,16 +25,7 @@ import { QuestCatalog, type QueueState } from "./components/QuestCatalog";
 import { AppShell } from "./components/shell/AppShell";
 import type { SettingsSection } from "./components/shell/SettingsDialog";
 import { ToastViewport, useToasts } from "./components/ui/Toast";
-import {
-  isLeaderboardOptedIn,
-  sendTelemetryHeartbeat,
-  checkSecurityBanStatus,
-  getMachineUsername,
-  setMachineUsername,
-  getDeviceId,
-  getErasureToken,
-} from "./lib/telemetry";
-import { fetchIdentityStatus } from "./lib/recoveryApi";
+import { sendTelemetryHeartbeat } from "./lib/telemetry";
 
 import { BannedModal } from "./components/shell/BannedModal";
 
@@ -48,9 +38,6 @@ const ChangelogModal = lazy(() =>
 );
 const DiscordSupportModal = lazy(() =>
   import("./components/DiscordSupportModal").then((module) => ({ default: module.DiscordSupportModal }))
-);
-const LeaderboardHub = lazy(() =>
-  import("./components/LeaderboardHub").then((module) => ({ default: module.LeaderboardHub }))
 );
 const LarpStudio = lazy(() =>
   import("./components/LarpStudio").then((module) => ({ default: module.LarpStudio }))
@@ -267,7 +254,6 @@ export const App: React.FC = () => {
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("appearance");
-  const [pendingClaimCode, setPendingClaimCode] = useState<string | null>(null);
   const [addGameOpen, setAddGameOpen] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [isConnectingIpc, setIsConnectingIpc] = useState(false);
@@ -384,7 +370,6 @@ export const App: React.FC = () => {
   const viewFeature = (view: ViewId): Parameters<typeof isFeatureDisabled>[0] | null => {
     if (view === "video") return "video_quests";
     if (view === "larp") return "larp_studio";
-    if (view === "leaderboard") return "leaderboard";
     if (view === "runners") return "runners";
     if (view === "diagnostics") return "diagnostics";
     return null;
@@ -439,10 +424,6 @@ export const App: React.FC = () => {
       if (saved.soundEnabled !== undefined) {
         questAudio.setEnabled(saved.soundEnabled);
       }
-      if (saved.machineUsername) {
-        localStorage.setItem("lunarquest_machine_username", saved.machineUsername);
-        localStorage.setItem("lunarquest_leaderboard_handle", saved.machineUsername);
-      }
       if (saved.deviceId) {
         localStorage.setItem("lunarquest_device_id", saved.deviceId);
         localStorage.setItem("lunarquest_client_device_id", saved.deviceId);
@@ -450,11 +431,6 @@ export const App: React.FC = () => {
       if (saved.erasureToken) {
         localStorage.setItem("lunarquest_client_erasure_token", saved.erasureToken);
         localStorage.setItem("lunarquest_erasure_token", saved.erasureToken);
-      }
-      if (saved.leaderboardOptIn !== undefined) {
-        const val = saved.leaderboardOptIn ? "true" : "false";
-        localStorage.setItem("lunarquest_leaderboard_optin", val);
-        localStorage.setItem("lunarquest_leaderboard_opt_in", val);
       }
       return saved;
     },
@@ -794,27 +770,13 @@ export const App: React.FC = () => {
           localStorage.setItem("lunarquest_erasure_token", activeErasure);
         }
 
-        const localUser = localStorage.getItem("lunarquest_machine_username") || localStorage.getItem("lunarquest_leaderboard_handle");
-        const activeUser = loaded.machineUsername || localUser;
-        if (activeUser) {
-          localStorage.setItem("lunarquest_machine_username", activeUser);
-          localStorage.setItem("lunarquest_leaderboard_handle", activeUser);
-        }
-
-        if (loaded.leaderboardOptIn !== undefined) {
-          const val = loaded.leaderboardOptIn ? "true" : "false";
-          localStorage.setItem("lunarquest_leaderboard_optin", val);
-          localStorage.setItem("lunarquest_leaderboard_opt_in", val);
-        }
-
         // Backfill missing fields into native settings
-        if ((!loaded.deviceId && activeDevice) || (!loaded.erasureToken && activeErasure) || (!loaded.machineUsername && activeUser)) {
+        if ((!loaded.deviceId && activeDevice) || (!loaded.erasureToken && activeErasure)) {
           invoke("save_app_settings", {
             settings: {
               ...loaded,
               deviceId: activeDevice || undefined,
               erasureToken: activeErasure || undefined,
-              machineUsername: activeUser || undefined,
             },
           }).catch(() => undefined);
         }
@@ -853,23 +815,14 @@ export const App: React.FC = () => {
       })
       .catch(() => undefined);
 
-    if (isLeaderboardOptedIn()) {
-      void sendTelemetryHeartbeat().then(() => {
-        void invoke<boolean>("check_hardware_ban")
-          .then((banned) => {
-            if (banned) setIsBanned(true);
-          })
-          .catch(() => undefined);
-      });
-    } else {
-      void checkSecurityBanStatus().then(() => {
-        void invoke<boolean>("check_hardware_ban")
-          .then((banned) => {
-            if (banned) setIsBanned(true);
-          })
-          .catch(() => undefined);
-      });
-    }
+    // Anonymous device telemetry. No username, handle, or leaderboard consent is involved.
+    void sendTelemetryHeartbeat().then(() => {
+      void invoke<boolean>("check_hardware_ban")
+        .then((banned) => {
+          if (banned) setIsBanned(true);
+        })
+        .catch(() => undefined);
+    });
 
     invoke<boolean>("check_onboarding_accepted")
       .then((accepted) => {
@@ -911,74 +864,6 @@ export const App: React.FC = () => {
     refreshSystemInfo,
     refreshConflicts,
   ]);
-
-  const syncEstablishedIdentity = useCallback(async () => {
-    try {
-      const status = await fetchIdentityStatus();
-      if (status.handle && !status.handle.startsWith("lunar-")) {
-        const current = getMachineUsername();
-        if (!current || current.startsWith("lunar-") || current !== status.handle) {
-          setMachineUsername(status.handle);
-          await handleSaveSettings({
-            ...settings,
-            machineUsername: status.handle,
-          }).catch(() => {});
-          const deviceId = getDeviceId();
-          const erasureToken = getErasureToken();
-          await invoke("rebind_identity_vault", {
-            deviceId,
-            erasureToken,
-            machineUsername: status.handle,
-          }).catch(() => {});
-          await refreshUserState().catch(() => {});
-        }
-      }
-    } catch {}
-  }, [settings, handleSaveSettings, refreshUserState]);
-
-  // Global listener for desktop deep link handoffs (lunarquest://auth/claim?code=...)
-  useEffect(() => {
-    // Check if current username is temporary and sync established identity from linked providers
-    const currentUsername = getMachineUsername();
-    if (!currentUsername || currentUsername.startsWith("lunar-")) {
-      void syncEstablishedIdentity();
-    }
-
-    // Check if cold-boot launched with pending claim code
-    invoke<string | null>("get_pending_claim_code")
-      .then(async (code) => {
-        if (code) {
-          if (code === "LINKED") {
-            await syncEstablishedIdentity();
-          }
-          setPendingClaimCode(code);
-          setSettingsSection("identity");
-          setIsSettingsOpen(true);
-        }
-      })
-      .catch(() => undefined);
-
-    let unlisten: (() => void) | undefined;
-    listen<{ code: string }>("auth://claim", async (event) => {
-      const code = event.payload?.code;
-      if (code) {
-        if (code === "LINKED") {
-          await syncEstablishedIdentity();
-        }
-        setPendingClaimCode(code);
-        setSettingsSection("identity");
-        setIsSettingsOpen(true);
-      }
-    })
-      .then((fn) => {
-        unlisten = fn;
-      })
-      .catch(() => undefined);
-
-    return () => {
-      if (unlisten) unlisten();
-    };
-  }, [syncEstablishedIdentity]);
 
   // Adaptive polling: fast only while a quest is running, slow when idle, fully paused when the
   // window is hidden or minimized. No timers fire while the app is in the background. Process
@@ -1913,8 +1798,6 @@ export const App: React.FC = () => {
             onOpenVideoQuests={() => navigate("video")}
           />
         );
-      case "leaderboard":
-        return <LeaderboardHub />;
       case "larp":
         return (
           <LarpStudio
@@ -2065,14 +1948,8 @@ export const App: React.FC = () => {
         <Suspense fallback={null}>
           <SettingsDialog
             open
-            onOpenChange={(open) => {
-              setIsSettingsOpen(open);
-              if (!open) setPendingClaimCode(null);
-            }}
+            onOpenChange={setIsSettingsOpen}
             initialSection={settingsSection}
-            initialClaimCode={pendingClaimCode || undefined}
-            onClaimCodeConsumed={() => setPendingClaimCode(null)}
-            onOpenLeaderboard={() => navigate("leaderboard")}
             onOpenChangelog={() => setIsChangelogModalOpen(true)}
             onOpenUpdate={() => setIsUpdateModalOpen(true)}
             onOpenSupport={() => setIsDiscordModalOpen(true)}

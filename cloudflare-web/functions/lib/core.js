@@ -8,7 +8,6 @@
 
 export const ALLOWED_ORIGINS = [
   "https://lunarquest.pages.dev",
-  "https://lunarquest-leaderboard.pages.dev",
   "https://lunarquest-admin.pages.dev",
   "http://localhost:1420",
   "http://localhost:8787",
@@ -265,9 +264,6 @@ export async function readReleaseConfig(db) {
     sessionMinSeconds: 840,
     sessionMaxSeconds: 21600,
     subnetDeviceBurst: 12,
-    passkeyAuthEnabled: true,
-    steamAuthEnabled: true,
-    googleAuthEnabled: true,
     betaVersion: "",
     betaPublishedAt: "",
     betaRolloutPct: 0,
@@ -290,9 +286,6 @@ export async function readReleaseConfig(db) {
       sessionMinSeconds: Number(map.session_min_seconds) || defaults.sessionMinSeconds,
       sessionMaxSeconds: Number(map.session_max_seconds) || defaults.sessionMaxSeconds,
       subnetDeviceBurst: Number(map.subnet_device_burst) || defaults.subnetDeviceBurst,
-      passkeyAuthEnabled: map.passkey_auth_enabled !== "0",
-      steamAuthEnabled: map.steam_auth_enabled !== "0",
-      googleAuthEnabled: map.google_auth_enabled !== "0",
       betaVersion: /^\d+\.\d+\.\d+$/.test(map.beta_version || "") ? map.beta_version : "",
       betaPublishedAt: map.beta_published_at || "",
       betaRolloutPct: pct(map.beta_rollout_pct, defaults.betaRolloutPct),
