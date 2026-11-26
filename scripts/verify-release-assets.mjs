@@ -163,7 +163,10 @@ for (const warning of signatureWarnings) {
 for (const failure of verifyReleaseSums(directory)) failures.push(failure);
 
 if (requirePrimary) {
-  const required = [
+  // Require a complete primary set only for the platforms the signed feed actually advertises.
+  // A macOS-only staged release is valid; advertising Windows/Linux without their installers is
+  // not. When no feed exists (CI before staging), fall back to the full multi-platform set.
+  const FULL_REQUIRED = [
     `LunarQuest_${version}_aarch64.dmg`,
     `LunarQuest_${version}_x64.dmg`,
     `LunarQuest_${version}_aarch64.app.tar.gz`,
@@ -171,6 +174,45 @@ if (requirePrimary) {
     `LunarQuest_${version}_x64-setup.exe`,
     `LunarQuest_${version}_amd64.deb`,
   ];
+  let required = FULL_REQUIRED;
+  const feedPath = path.join(directory, "latest.json");
+  const pendingPath = path.join(root, ".release", "pending-manifest.json");
+  let feed = null;
+  if (fs.existsSync(feedPath)) {
+    try {
+      const candidate = JSON.parse(fs.readFileSync(feedPath, "utf8"));
+      if (String(candidate.version) === version) feed = candidate;
+    } catch (error) {
+      failures.push(`latest.json is not readable JSON: ${error.message}`);
+    }
+  }
+  if (!feed && fs.existsSync(pendingPath)) {
+    try {
+      const candidate = JSON.parse(fs.readFileSync(pendingPath, "utf8"));
+      if (String(candidate.version) === version) feed = candidate;
+    } catch (error) {
+      failures.push(`pending manifest is not readable JSON: ${error.message}`);
+    }
+  }
+  if (feed) {
+    try {
+      const targets = Object.keys(feed.platforms || {});
+      if (targets.length > 0) {
+        const perPlatform = {
+          "darwin-aarch64": [`LunarQuest_${version}_aarch64.dmg`, `LunarQuest_${version}_aarch64.app.tar.gz`],
+          "darwin-x86_64": [`LunarQuest_${version}_x64.dmg`, `LunarQuest_${version}_x64.app.tar.gz`],
+          "windows-x86_64": [`LunarQuest_${version}_x64-setup.exe`, `LunarQuest_${version}_x64.app.tar.gz`],
+          "linux-x86_64": [`LunarQuest_${version}_amd64.deb`, `LunarQuest-${version}-1.x86_64.rpm`],
+        };
+        required = targets.flatMap((target) => perPlatform[target] || []);
+        if (required.length === 0) {
+          failures.push(`Feed advertises no recognised platform target: ${targets.join(", ")}`);
+        }
+      }
+    } catch (error) {
+      failures.push(`latest.json is not readable JSON: ${error.message}`);
+    }
+  }
   for (const name of required) {
     if (!artifacts.some((file) => path.basename(file) === name)) {
       failures.push(`Missing required installer: ${name}`);

@@ -68,8 +68,7 @@ const TARGET_ASSET_PATTERNS = {
   ],
   "darwin-x86_64": [
     `LunarQuest_${bareVersion}_x64.app.tar.gz`,
-    `LunarQuest_${bareVersion}_aarch64.app.tar.gz`,
-    ".app.tar.gz",
+    "x64.app.tar.gz",
   ],
 };
 
@@ -106,7 +105,7 @@ function validateMinisignSignature(sigStr, fileName) {
   }
 }
 
-function findFile(patterns) {
+function findFile(patterns, pool = files) {
   // 1. Exact match for current bareVersion with existing .sig
   for (const pattern of patterns) {
     const versionMatch = files.find(
@@ -123,13 +122,13 @@ function findFile(patterns) {
   // 2. Highest available version candidate with existing .sig
   const candidates = [];
   for (const pattern of patterns) {
-    for (const name of files) {
+    for (const name of pool) {
       if (
         name.includes(pattern) &&
         !name.endsWith(".sig") &&
         !name.endsWith(".txt") &&
         !name.endsWith(".json") &&
-        files.includes(`${name}.sig`)
+        pool.includes(`${name}.sig`)
       ) {
         const verMatch = name.match(/(\d+\.\d+\.\d+)/);
         const ver = verMatch ? verMatch[1] : "0.0.0";
@@ -149,7 +148,7 @@ function findFile(patterns) {
 
   // 3. Fallback to any file matching pattern without sig
   for (const pattern of patterns) {
-    const found = files.find(
+    const found = pool.find(
       (name) =>
         name.includes(pattern) &&
         !name.endsWith(".sig") &&
@@ -173,10 +172,16 @@ function readSignature(binaryName) {
 
 const platforms = {};
 const errors = [];
+const allowMissingPlatforms = process.argv.includes("--allow-missing-platforms");
+const currentFiles = files.filter((name) => name.includes(bareVersion));
 
 for (const [target, patterns] of Object.entries(TARGET_ASSET_PATTERNS)) {
-  const binary = findFile(patterns);
+  const binary = findFile(patterns, currentFiles);
   if (!binary) {
+    if (allowMissingPlatforms) {
+      console.warn(`[${target}] Skipping target: no v${bareVersion} artifact was built.`);
+      continue;
+    }
     errors.push(`[${target}] No installer file found matching patterns: ${patterns.join(", ")}`);
     continue;
   }

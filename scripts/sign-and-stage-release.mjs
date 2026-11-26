@@ -29,6 +29,7 @@ import { verifyReleaseSums, writeReleaseSums } from "./release-sums.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const version = pkg.version;
+const allowMissingPlatforms = process.argv.includes("--allow-missing-platforms");
 // The version is interpolated into file names and signer arguments; a strict SemVer check keeps
 // it from ever becoming shell/argument injection material.
 if (!/^\d+\.\d+\.\d+$/.test(version)) {
@@ -75,19 +76,12 @@ if (appPath) {
   console.log(`Signing macOS updater archive with version ${version}...`);
   ensureSigned(tarDest, { allowResign: true });
 
-  // Stage and sign x64 updater archive for macOS Intel/Universal
-  const tarX64Name = `LunarQuest_${version}_x64.app.tar.gz`;
-  const tarX64Dest = path.join(releasesDir, tarX64Name);
-  fs.copyFileSync(tarDest, tarX64Dest);
-  console.log(`Signing macOS x64 updater archive with version ${version}...`);
-  ensureSigned(tarX64Dest, { allowResign: true });
-
   const dmgArm64Dest = path.join(releasesDir, `LunarQuest_${version}_aarch64.dmg`);
-  const dmgX64Dest = path.join(releasesDir, `LunarQuest_${version}_x64.dmg`);
-  if (fs.existsSync(dmgArm64Dest) && !fs.existsSync(dmgX64Dest)) {
-    fs.copyFileSync(dmgArm64Dest, dmgX64Dest);
-    console.log(`Signing macOS x64 dmg with version ${version}...`);
-    ensureSigned(dmgX64Dest, { allowResign: true });
+  const dmgSource = path.join(root, "src-tauri/target/release/bundle/dmg", `LunarQuest_${version}_aarch64.dmg`);
+  if (fs.existsSync(dmgSource)) {
+    fs.copyFileSync(dmgSource, dmgArm64Dest);
+    console.log(`Signing macOS dmg with version ${version}...`);
+    ensureSigned(dmgArm64Dest, { allowResign: true });
   }
 } else {
   console.warn("No macOS .app bundle found locally. Skipping macOS packaging.");
@@ -234,10 +228,16 @@ function verifyStagedArtifacts() {
   const winCandidates = staged.filter(
     (f) => f.includes(version) && (f.endsWith("_x64-setup.exe") || f.endsWith(".nsis.zip") || f.includes("_x64_en-US.msi"))
   );
-  if (winCandidates.length === 0) {
+  if (winCandidates.length === 0 && !allowMissingPlatforms) {
     throw new Error(
       `Pre-publish guard: no Windows installer staged for v${version} ` +
         `(expected LunarQuest_${version}_x64-setup.exe). Build it via the Windows release job first.`
+    );
+  }
+  if (winCandidates.length === 0) {
+    console.warn(
+      `WARN: staging a partial release without a Windows installer for v${version}; ` +
+        "latest.json will advertise only the platforms that actually exist."
     );
   }
 
@@ -269,7 +269,7 @@ console.log(`SHA256SUMS.txt now lists ${checksumLines.length} staged artifact(s)
 
 // 4. Generate latest.json & manifest.json
 console.log("Generating latest.json & manifest.json...");
-execFileSync(process.execPath, ["scripts/generate-latest-manifest.mjs", "--strict"], {
+execFileSync(process.execPath, ["scripts/generate-latest-manifest.mjs", "--strict", ...(allowMissingPlatforms ? ["--allow-missing-platforms"] : [])], {
   cwd: root,
   stdio: "inherit",
 });
