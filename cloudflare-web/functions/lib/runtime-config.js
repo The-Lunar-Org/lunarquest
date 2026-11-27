@@ -80,7 +80,7 @@ function catalogOverride(row) {
   };
 }
 
-export function normalizeRuntimeConfig(input) {
+export function normalizeRuntimeConfig(input, { touch = false } = {}) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new Error("Runtime config must be an object.");
   }
@@ -90,9 +90,10 @@ export function normalizeRuntimeConfig(input) {
   const overrides = Array.isArray(input.catalogOverrides) ? input.catalogOverrides : [];
   if (overrides.length > 50) throw new Error("At most 50 catalog overrides are allowed.");
   const tone = TONES.has(announcement.tone) ? announcement.tone : "info";
+  const storedUpdatedAt = cleanText(input.updatedAt, 40);
   const normalized = {
     schemaVersion: 1,
-    updatedAt: new Date().toISOString(),
+    updatedAt: touch || !storedUpdatedAt ? new Date().toISOString() : storedUpdatedAt,
     announcement: {
       active: bool(announcement.active, false),
       id: text(announcement.id, 40).replace(/[^a-zA-Z0-9_-]/g, ""),
@@ -138,7 +139,7 @@ export async function readRuntimeConfig(db) {
 }
 
 export async function writeRuntimeConfig(db, config) {
-  const normalized = normalizeRuntimeConfig(config);
+  const normalized = normalizeRuntimeConfig(config, { touch: true });
   await db
     .prepare(
       "INSERT INTO system_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"

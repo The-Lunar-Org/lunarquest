@@ -386,8 +386,14 @@ function buildStage({ bare, label }) {
     results.push({ name: "build runners", ...run("build runners", process.execPath, ["scripts/build-runners.mjs"], { env }) });
     results.push({
       name: "build macOS",
-      ...run("build macOS", "pnpm", ["tauri", "build", "--no-sign"], { env }),
+      ...run(
+        "build macOS",
+        "pnpm",
+        ["tauri", "build", "--no-sign", "--config", "src-tauri/tauri.unsigned.conf.json"],
+        { env }
+      ),
     });
+    results.push({ name: "sign macOS app and dmg", ...run("sign macOS app and dmg", "bash", ["scripts/build-dmg.sh"], { env }) });
   } else {
     console.log("Skipping local macOS build (--skip-local).");
   }

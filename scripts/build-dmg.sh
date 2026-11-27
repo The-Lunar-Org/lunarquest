@@ -6,6 +6,19 @@ cd "$DIR"
 
 echo "[1/5] Stripping xattrs and deep ad-hoc signing LunarQuest.app..."
 APP_PATH="src-tauri/target/release/bundle/macos/LunarQuest.app"
+VERSION="$(node -p "require('./package.json').version")"
+
+if [ ! -d "$APP_PATH" ]; then
+    DMG_SOURCE="src-tauri/target/release/bundle/dmg/LunarQuest_${VERSION}_aarch64.dmg"
+    if [ -f "$DMG_SOURCE" ]; then
+        echo "$APP_PATH missing; extracting the app from the freshly built DMG."
+        MOUNT_POINT="$(mktemp -d)"
+        hdiutil attach "$DMG_SOURCE" -nobrowse -readonly -mountpoint "$MOUNT_POINT" >/dev/null
+        cp -R "$MOUNT_POINT/LunarQuest.app" "$APP_PATH"
+        hdiutil detach "$MOUNT_POINT" >/dev/null
+        rmdir "$MOUNT_POINT" 2>/dev/null || true
+    fi
+fi
 
 if [ ! -d "$APP_PATH" ]; then
     echo "Error: $APP_PATH not found. Run npm run tauri build first."
@@ -31,7 +44,6 @@ fi
 
 echo "[3/5] Creating DMG with hdiutil..."
 mkdir -p dist-release
-VERSION="$(node -p "require('./package.json').version")"
 DMG_PATH="dist-release/LunarQuest_${VERSION}_aarch64.dmg"
 rm -f "$DMG_PATH"
 
@@ -41,6 +53,8 @@ rm -rf "$STAGING_DIR"
 echo "[4/5] Ad-hoc signing DMG file..."
 codesign --force --sign - "$DMG_PATH"
 xattr -cr "$DMG_PATH"
+mkdir -p "src-tauri/target/release/bundle/dmg"
+cp -f "$DMG_PATH" "src-tauri/target/release/bundle/dmg/LunarQuest_${VERSION}_aarch64.dmg"
 
 echo "[5/5] Copying signed app to dist-release and /Applications..."
 rm -rf "dist-release/LunarQuest.app"
