@@ -93,7 +93,7 @@ export function normalizeRuntimeConfig(input, { touch = false } = {}) {
   const storedUpdatedAt = cleanText(input.updatedAt, 40);
   const normalized = {
     schemaVersion: 1,
-    updatedAt: touch || !storedUpdatedAt ? new Date().toISOString() : storedUpdatedAt,
+    updatedAt: touch ? new Date().toISOString() : (storedUpdatedAt || ""),
     announcement: {
       active: bool(announcement.active, false),
       id: text(announcement.id, 40).replace(/[^a-zA-Z0-9_-]/g, ""),
