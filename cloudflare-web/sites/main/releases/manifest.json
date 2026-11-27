@@ -1,10 +1,10 @@
 {
   "version": "2.0.6",
   "notes": "LunarQuest 2.0.6 desktop companion release.",
-  "pub_date": "2026-11-27T17:29:22.524Z",
+  "pub_date": "2026-11-27T17:33:10.260Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaHNpN1RQZXNLS1JLdGEyZi92d0ZOSEdHVzZoVHRSQzBwSVN1TEdQWXJKTHVJVXdWY0t2a1ZCQ0FCSS9IZlFiQ0pnbFRVNnhqRzhGVG1tc0N6WDJGTGtlWnQ5N3hzV3dNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1ODAwNTYxCWZpbGU6THVuYXJRdWVzdF8yLjAuNl9hYXJjaDY0LmFwcC50YXIuZ3oJdmVyc2lvbjoyLjAuNgovd0YyMkdQUzNNZGZ6L2VlemFvQ3ZOOVdLM3c3UmMrL1JjV3I2SjVJUkxjeExmSnB6a3hnUUlYNWJLUnVmWUwxTTNaYzFjZEdlRzB2SmxJbEtMTmNBdz09Cg==",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaHNpN1RQZXNLS1pyQ0hPMTBqWnF4NzQ5ZnBqUVVMUkhJSkFKRFZITFdMaHo3Yy9PbDNLRml2TGI1UWxjanNTQlErQzA2dGFEYjMzS0ttNjZUYlNIYSt4TG9WNElnMHdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1ODAwNzg4CWZpbGU6THVuYXJRdWVzdF8yLjAuNl9hYXJjaDY0LmFwcC50YXIuZ3oJdmVyc2lvbjoyLjAuNgpWdG1vcHVJNXpEVG43c05VeWpoRysrcE9zZmpsRFJBRGxtYmw3TC9WZ0VERUgrT1RmRkRPQzZTSjh6R2pKdWU1R3krOFRRbTVmYjZYY29FTWJXTzhCZz09Cg==",
       "url": "https://lunarquest.pages.dev/releases/LunarQuest_2.0.6_aarch64.app.tar.gz"
     },
     "windows-x86_64": {
