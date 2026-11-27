@@ -620,8 +620,10 @@ function promoteStableStage({ bare }) {
 
   setReleaseConfigValue("stable_version", bare);
   setReleaseConfigValue("stable_rollout_pct", String(rollout));
-  // The promoted build now flows through stable only; close the beta window.
-  setReleaseConfigValue("beta_rollout_pct", "0");
+  // Beta is a superset of stable. Keep the promoted build available on both channels so a
+  // user who selected Beta is never stranded on an older version after promotion.
+  setReleaseConfigValue("beta_version", bare);
+  setReleaseConfigValue("beta_rollout_pct", "100");
   setSystemState("release_channel", "stable");
   setSystemState("app_version", bare);
   setSystemState("installer_version", bare);
