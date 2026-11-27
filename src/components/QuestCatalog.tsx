@@ -57,6 +57,7 @@ import { IconButton } from "./ui/IconButton";
 import { Popover } from "./ui/Popover";
 import { SearchInput } from "./ui/SearchInput";
 import { SegmentedControl } from "./ui/SegmentedControl";
+import { usePlatform } from "../platform/PlatformProvider";
 
 export interface QueueState {
   total: number;
@@ -280,6 +281,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   onDismissCompatibility,
 }) => {
   const userPlatform = normalizePlatform(currentOs);
+  const { layout } = usePlatform();
+  const [showFullCatalog, setShowFullCatalog] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [autoPlayableOnly, setAutoPlayableOnly] = useState<boolean>(() =>
     loadStoredFlag(AUTO_PLAYABLE_STORAGE_KEY)
@@ -655,6 +658,383 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const pickerExplicitExec = pickerGame ? selectedExecs[pickerGame.id] : undefined;
   const pickerExplicitIpc = pickerGame ? manualModes[pickerGame.id] === "ipc" : false;
 
+  /* ------------------------------------------------------------------ */
+  /* Orbit deck — the beta catalog layout. Full features stay in the     */
+  /* "Browse catalog" view below; this is the default Orbit surface.     */
+  /* ------------------------------------------------------------------ */
+  const orbitStatus = (game: GameEntry) => {
+    const strategy = resolveLaunch(game, userPlatform, selectedExecs[game.id]);
+    const ipcActive = Boolean(
+      activeIpcFallback && String(activeIpcFallback.app_id) === game.id
+    );
+    const record = activeRecords.find(
+      (entry) =>
+        String(entry.app_id) === game.id ||
+        entry.game_name === game.name ||
+        (strategy.kind === "native" && entry.exec_name === strategy.execName)
+    );
+    const active =
+      ipcActive ||
+      Boolean(record) ||
+      (strategy.kind === "native" && activeExecNames.has(strategy.execName));
+    return { strategy, ipcActive, record, active };
+  };
+
+  const orbitToggle = (game: GameEntry) => {
+    if (isVideoQuest(game)) {
+      onOpenVideoQuests();
+      return;
+    }
+    const { strategy, active, ipcActive, record } = orbitStatus(game);
+    if (active) {
+      if (ipcActive) {
+        void onStopIpcFallback();
+        return;
+      }
+      if (record?.exec_name && onStopGame) {
+        void onStopGame(record.exec_name);
+        return;
+      }
+    }
+    if (strategy.kind === "ipc-fallback") {
+      void onStartIpcFallback(game);
+      return;
+    }
+    void onLaunchGame(game, strategy.execName);
+  };
+
+  const orbitFeatured =
+    activeLive[0] ?? queueableLive[0] ?? pinnedGames[0] ?? games[0] ?? null;
+  const orbitFeaturedTitle = orbitFeatured
+    ? normalizeQuestTitle(orbitFeatured, gamesById)
+    : null;
+  const orbitFeaturedStatus = orbitFeatured ? orbitStatus(orbitFeatured) : null;
+  const orbitFeaturedIcon = orbitFeatured ? resolveGameIcon(orbitFeatured) : undefined;
+  const orbitFeaturedPinned = orbitFeatured
+    ? Boolean(pinnedGameIds?.has(gameKey(orbitFeatured)))
+    : false;
+
+  const orbitMinis = (liveQuests.length > 0 ? liveQuests : pinnedGames)
+    .filter(
+      (game) =>
+        game !== orbitFeatured && !completionKeys.has(questCompletionKey(game))
+    )
+    .slice(0, 2);
+
+  const orbitActiveRecord = activeRecords.find((record) => record.launched_at) ?? null;
+  const orbitActiveGame = activeIpcFallback
+    ? games.find((game) => String(game.id) === activeIpcFallback.app_id) ?? null
+    : orbitActiveRecord
+      ? games.find((game) => String(game.id) === String(orbitActiveRecord.app_id)) ?? null
+      : null;
+  const orbitActiveName =
+    activeIpcFallback?.game_name ?? orbitActiveRecord?.game_name ?? null;
+  const orbitPresenceIcon = orbitActiveGame ? resolveGameIcon(orbitActiveGame) : undefined;
+  const orbitStartedAt =
+    activeIpcFallback?.started_at ?? orbitActiveRecord?.launched_at ?? null;
+  const orbitElapsed = orbitStartedAt
+    ? Math.max(0, Math.floor(clock / 1000) - orbitStartedAt)
+    : 0;
+  const orbitSyncLabel = lastSyncedAt
+    ? new Date(lastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : "—";
+  const orbitPlatformLabel =
+    userPlatform === "darwin" ? "macOS" : userPlatform === "win32" ? "Windows" : "Linux";
+  const orbitActiveCount = activeRecords.length + (activeIpcFallback ? 1 : 0);
+  const orbitQueueItems = queue
+    ? [{ name: queue.currentName, meta: `${queue.index + 1}/${queue.total}` }]
+    : pinnedGames.slice(0, 3).map((game) => ({
+        name: normalizeQuestTitle(game, gamesById).title,
+        meta: "Pinned",
+      }));
+
+  const orbitDeck = (
+    <div className="orbit-deck">
+      <header className="orbit-deck-head">
+        <div className="orbit-deck-heading">
+          <div className="orbit-deck-eyebrow">
+            <span className={`orbit-deck-dot${liveQuests.length > 0 ? " is-live" : ""}`} />
+            <span>Live library</span>
+            <span className="orbit-deck-sep">·</span>
+            <span>
+              {liveQuests.length} live · {completedLive.length} completed
+            </span>
+          </div>
+          <h1>Live quests</h1>
+          <p>
+            Active Discord campaigns ready to automate.{" "}
+            {liveQuests.length === 0
+              ? "Sync the live feed or browse the full catalog to get started."
+              : `${liveQuests.length} campaign${liveQuests.length === 1 ? "" : "s"} live right now.`}
+          </p>
+        </div>
+        <div className="orbit-deck-actions">
+          <span className="orbit-deck-sync">
+            {orbitSyncLabel === "—" ? "Not synced" : `Synced ${orbitSyncLabel}`}
+          </span>
+          <Button
+            compact
+            variant="secondary"
+            icon={<RefreshCw className={`h-3.5 w-3.5 ${isRefreshingActive ? "animate-spin" : ""}`} />}
+            onClick={onRefreshActiveQuests}
+            disabled={isRefreshingActive}
+          >
+            Refresh
+          </Button>
+          <Button
+            compact
+            variant="secondary"
+            icon={<Layers className="h-3.5 w-3.5" />}
+            onClick={() => setShowFullCatalog(true)}
+          >
+            Browse catalog
+          </Button>
+          <Button
+            compact
+            variant="primary"
+            icon={<Play className="h-3.5 w-3.5" />}
+            onClick={handleStartAllActive}
+            disabled={queueTargets.length === 0}
+          >
+            Queue all ({queueTargets.length})
+          </Button>
+        </div>
+      </header>
+
+      <div className="orbit-deck-grid">
+        {orbitFeatured && orbitFeaturedTitle ? (
+          <article
+            className={`orbit-feature${orbitFeaturedStatus?.active ? " is-active" : ""}`}
+            style={
+              orbitFeaturedIcon
+                ? ({ "--orbit-art": `url(${orbitFeaturedIcon})` } as React.CSSProperties)
+                : undefined
+            }
+          >
+            <div className="orbit-feature-bg" aria-hidden="true" />
+            <div className="orbit-feature-content">
+              <div className="orbit-feature-top">
+                <span className="orbit-live-chip">
+                  <span className="orbit-live-dot" />
+                  Live now
+                </span>
+                <span className="orbit-deck-chip">
+                  {orbitFeaturedTitle.subtitle ||
+                    orbitFeatured.category ||
+                    "Discord quest"}
+                </span>
+                {onTogglePin && (
+                  <button
+                    type="button"
+                    className={`orbit-pin${orbitFeaturedPinned ? " is-pinned" : ""}`}
+                    onClick={() => onTogglePin(orbitFeatured)}
+                    aria-label={orbitFeaturedPinned ? "Unpin quest" : "Pin quest"}
+                    title={orbitFeaturedPinned ? "Unpin quest" : "Pin quest"}
+                  >
+                    {orbitFeaturedPinned ? (
+                      <BookmarkCheck className="h-3.5 w-3.5" />
+                    ) : (
+                      <Bookmark className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                )}
+              </div>
+
+              <div className="orbit-feature-main">
+                {orbitFeaturedIcon ? (
+                  <img className="orbit-feature-icon" src={orbitFeaturedIcon} alt="" />
+                ) : (
+                  <span className="orbit-feature-icon orbit-feature-icon--fallback">
+                    {(orbitFeaturedTitle.title || "LQ").slice(0, 2).toUpperCase()}
+                  </span>
+                )}
+                <div className="orbit-feature-copy">
+                  <h2>{orbitFeaturedTitle.title}</h2>
+                  <p>
+                    {orbitFeaturedTitle.subtitle ||
+                      orbitFeatured.category ||
+                      "Discord campaign"}{" "}
+                    · {formatQuestEnd(orbitFeatured.endsAt)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="orbit-feature-foot">
+                <span className="orbit-reward">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {orbitFeatured.questReward ?? "Discord reward"}
+                </span>
+                <button
+                  type="button"
+                  className={`orbit-begin${orbitFeaturedStatus?.active ? " is-stop" : ""}`}
+                  onClick={() => orbitToggle(orbitFeatured)}
+                >
+                  {orbitFeaturedStatus?.active ? (
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                  ) : (
+                    <Play className="h-3.5 w-3.5" />
+                  )}
+                  {orbitFeaturedStatus?.active
+                    ? "Stop session"
+                    : isVideoQuest(orbitFeatured)
+                      ? "Open video quest"
+                      : orbitFeaturedStatus?.strategy.kind === "ipc-fallback"
+                        ? "Start via IPC"
+                        : "Begin session"}
+                </button>
+              </div>
+            </div>
+          </article>
+        ) : (
+          <article className="orbit-feature orbit-feature--empty">
+            <div className="orbit-feature-content">
+              <h2>No live quests yet</h2>
+              <p>Sync the live feed or open the full catalog to pick a campaign.</p>
+              <button type="button" className="orbit-begin" onClick={() => setShowFullCatalog(true)}>
+                Browse catalog
+              </button>
+            </div>
+          </article>
+        )}
+
+        <div className="orbit-deck-stack">
+          {orbitMinis.length > 0 ? (
+            orbitMinis.map((game) => {
+              const title = normalizeQuestTitle(game, gamesById);
+              const status = orbitStatus(game);
+              const icon = resolveGameIcon(game);
+              return (
+                <article className="orbit-mini" key={gameKey(game)}>
+                  <div className="orbit-mini-art">
+                    {icon ? (
+                      <img src={icon} alt="" />
+                    ) : (
+                      <span>{(title.title || "LQ").slice(0, 2).toUpperCase()}</span>
+                    )}
+                  </div>
+                  <div className="orbit-mini-body">
+                    <h3>{title.title}</h3>
+                    <p>{title.subtitle || game.category || "Discord quest"}</p>
+                    <div className="orbit-mini-foot">
+                      <span>{formatQuestEnd(game.endsAt)}</span>
+                      <button
+                        type="button"
+                        className={`orbit-mini-play${status.active ? " is-stop" : ""}`}
+                        onClick={() => orbitToggle(game)}
+                        aria-label={status.active ? "Stop session" : "Start quest"}
+                        title={status.active ? "Stop session" : "Start quest"}
+                      >
+                        {status.active ? (
+                          <Square className="h-3.5 w-3.5 fill-current" />
+                        ) : (
+                          <Play className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })
+          ) : (
+            <article className="orbit-mini orbit-mini--empty">
+              <p>No other live campaigns right now.</p>
+              <button type="button" className="orbit-mini-link" onClick={() => setShowFullCatalog(true)}>
+                Browse the catalog
+              </button>
+            </article>
+          )}
+        </div>
+
+        <article className="orbit-panel orbit-presence">
+          <div className="orbit-panel-label">
+            <Activity className="h-3.5 w-3.5" />
+            Rich presence
+            <span>{orbitActiveName ? "live" : "idle"}</span>
+          </div>
+          <div className="orbit-presence-row">
+            <span className={`orbit-presence-avatar${orbitPresenceIcon ? "" : " is-idle"}`}>
+              {orbitPresenceIcon ? <img src={orbitPresenceIcon} alt="" /> : "LQ"}
+            </span>
+            <div className="orbit-presence-copy">
+              <b>{orbitActiveName ?? "No active session"}</b>
+              <span>
+                {orbitActiveRecord?.exec_name ??
+                  (activeIpcFallback ? "Direct Discord IPC" : "Start a quest to show presence")}
+              </span>
+            </div>
+            {orbitActiveName && (
+              <span className="orbit-wave" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+            )}
+          </div>
+          <div className="orbit-presence-grid">
+            <div>
+              <span>Elapsed</span>
+              <b>{orbitElapsed > 0 ? formatDuration(orbitElapsed) : "—"}</b>
+            </div>
+            <div>
+              <span>Platform</span>
+              <b>{orbitPlatformLabel}</b>
+            </div>
+            <div>
+              <span>Last sync</span>
+              <b>{orbitSyncLabel}</b>
+            </div>
+          </div>
+        </article>
+
+        <article className="orbit-panel orbit-queue">
+          <div className="orbit-panel-label">
+            <Layers className="h-3.5 w-3.5" />
+            Up next
+          </div>
+          <div className="orbit-queue-list">
+            {orbitQueueItems.length > 0 ? (
+              orbitQueueItems.map((item, index) => (
+                <div className="orbit-queue-row" key={`${item.name}-${index}`}>
+                  <em>{String(index + 1).padStart(2, "0")}</em>
+                  <span>{item.name}</span>
+                  <b>{item.meta}</b>
+                </div>
+              ))
+            ) : (
+              <p className="orbit-panel-empty">No quests queued.</p>
+            )}
+          </div>
+        </article>
+
+        <article className="orbit-panel orbit-telemetry">
+          <div className="orbit-panel-label">
+            <Activity className="h-3.5 w-3.5" />
+            Telemetry
+          </div>
+          <div className="orbit-sys-list">
+            <div>
+              <span>Catalog</span>
+              <b>{(catalogTotal ?? games.length).toLocaleString()}</b>
+            </div>
+            <div>
+              <span>Live</span>
+              <b>{liveQuests.length}</b>
+            </div>
+            <div>
+              <span>Active</span>
+              <b>{orbitActiveCount}</b>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  );
+
+  if (layout === "orbit" && !showFullCatalog) {
+    return orbitDeck;
+  }
+
   return (
     <div className="flex flex-1 flex-col h-full overflow-hidden">
       <div className="shrink-0 flex flex-col gap-3 pb-3 border-b border-[var(--border-subtle)]">
@@ -704,6 +1084,16 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:pb-1">
+            {layout === "orbit" && (
+              <Button
+                compact
+                variant="secondary"
+                icon={<Layers className="h-3.5 w-3.5" />}
+                onClick={() => setShowFullCatalog(false)}
+              >
+                Orbit deck
+              </Button>
+            )}
             {queue ? (
               <Button
                 variant="danger"

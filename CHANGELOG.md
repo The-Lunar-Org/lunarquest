@@ -63,7 +63,28 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [2.0.11] - 2026-11-28 (Current Release)
+## [2.0.13] - 2026-11-28 (Current Release)
+### Orbit Catalog Deck
+- **Catalog Deck**: Orbit opens on a featured live quest, two mini quests, rich presence, up-next queue and telemetry, driven by the live app state. [FEAT]
+- **Real Game Art**: Featured and mini tiles use the real Discord game icons with blurred art washes and accent gradients. [UI]
+- **Full Catalog Preserved**: Browse catalog opens the complete filtered catalog with search, lifecycle filters, custom games, pinning, executable pickers and queue controls; the deck returns in one click. [FEAT]
+- **Shared State**: Sessions, IPC fallback, pinned queue and completion records stay in sync between the deck and Classic. [FIX]
+- **Accessible Actions**: Every deck control keeps its label and tooltip and respects reduced motion, high contrast, density and text scale. [A11Y]
+
+---
+
+## [2.0.12] - 2026-11-28
+### Orbit Beta Layout & Accent Studio
+- **Orbit Beta Layout**: An optional floating-rail shell with a compact top strip, beta notice and bottom command dock. Classic remains the default, and switching back is one click. [FEAT]
+- **Accent Studio**: Appearance now ships eight accent presets, the system accent, any custom colour, and six finishes (Solid, Haze, Aurora, Bloom, Ember, Mono). [UI]
+- **Calm Surfaces**: Geist / Geist Mono typography, accent-tinted panels, softer radii and refreshed card headers across the desktop app. [UI]
+- **Contrast-Aware Ink**: Button and swatch text contrast is computed from the chosen accent; high-contrast, reduced-motion, density and text-scale settings keep working in both layouts. [A11Y]
+- **Shared Feature Set**: Both layouts use the same views, settings, updater, command palette, support flow and local data. [ARCH]
+- **Beta Disclosure**: Orbit is labelled beta in Settings and in-app, with a direct Use Classic action while the layout is refined. [FIX]
+
+---
+
+## [2.0.11] - 2026-11-28
 ### Changelog Timeline Fix & Release Polish
 - **Latest Control**: The floating Latest button no longer remains visible at the top after opening the changelog or changing filters. [FIX]
 - **Scroll Reset**: Filter changes return the timeline to the newest release. [UI]

@@ -1,6 +1,6 @@
 [package]
 name = "lunarquest"
-version = "2.0.12"
+version = "2.0.13"
 description = "LunarQuest - Game Bridge & Activity Simulator"
 authors = ["The Lunar Org"]
 # Deliberately no homepage/repository: those strings are embedded in Cargo metadata and

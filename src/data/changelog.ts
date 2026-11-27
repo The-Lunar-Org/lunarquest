@@ -14,15 +14,51 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.12";
+export const CURRENT_VERSION = "2.0.13";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.13",
+    title: "Orbit Catalog Deck",
+    date: "November 28, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Brings the Orbit catalog deck into the app: a featured live quest, two mini quests, rich presence, up-next queue and telemetry, with the complete filtered catalog one click away.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "Orbit now opens on a real deck: a featured live campaign with game art, two mini quests, rich presence, up-next queue and telemetry, all driven by the live app state.",
+      },
+      {
+        type: "ui",
+        description:
+          "The featured and mini tiles use real Discord game icons with blurred art washes, accent gradients and the editorial display face, instead of placeholder monograms.",
+      },
+      {
+        type: "feat",
+        description:
+          "Browse catalog opens the complete filtered catalog — search, lifecycle filters, custom games, pinning, executable pickers and queue controls — and returns to the deck with one click.",
+      },
+      {
+        type: "fix",
+        description:
+          "The deck reads the same live feed, active sessions, IPC fallback, pinned queue and completion records as Classic, so starting and stopping stay in sync across both layouts.",
+      },
+      {
+        type: "a11y",
+        description:
+          "Every deck action keeps its accessible label and tooltip, and the layout continues to respect reduced motion, high contrast, density and text scale.",
+      },
+    ],
+  },
   {
     version: "2.0.12",
     title: "Orbit Beta Layout & Accent Studio",
     date: "November 28, 2026",
     releaseType: "minor",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Adds an optional Orbit layout (beta) with a floating rail, top strip and command dock, a full accent-and-finish studio, and a calmer Geist-based surface system. Classic stays the default; Orbit can be enabled from Appearance and switched back at any time.",
     highlights: [
