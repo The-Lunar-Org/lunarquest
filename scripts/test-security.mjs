@@ -808,3 +808,17 @@ test("remote runtime config is schema-only and admin-guarded", () => {
   const route = read("cloudflare-web/functions/lib/v2-api.js");
   assert.ok(route.includes("v2/runtime-config"));
 });
+
+test("runner overlay themes are implemented on every desktop platform", () => {
+  for (const runner of ["runners/macos/src/main.rs", "runners/linux/src/main.rs"]) {
+    const source = read(runner);
+    assert.ok(source.includes("RUNNER_OVERLAY_STYLE"), `${runner} must read the overlay style`);
+    assert.ok(source.includes("OverlayStyle::Minimal"), `${runner} must implement minimal`);
+    assert.ok(source.includes("OverlayStyle::Themed"), `${runner} must implement themed`);
+    assert.ok(source.includes("OverlayStyle::Animated"), `${runner} must implement animated`);
+    assert.ok(source.includes("OverlayStyle::Card"), `${runner} must implement card`);
+  }
+  const windows = read("runners/windows/src/win_main.rs");
+  assert.ok(windows.includes("RUNNER_OVERLAY_STYLE"));
+  assert.ok(windows.includes("Effective::Card"));
+});
