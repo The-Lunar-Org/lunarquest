@@ -14,15 +14,41 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.6";
+export const CURRENT_VERSION = "2.0.7";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.7",
+    title: "Startup Fix for 2.0.6 & ARKHERON",
+    date: "November 27, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Fixed a 2.0.6 startup failure on desktop and reissued all platforms with ARKHERON and the security hardening intact.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Desktop startup: the main window is now created exactly once even on runtimes that instantiate the declared window before the setup hook, removing the duplicate-label panic.",
+      },
+      {
+        type: "feat",
+        description:
+          "ARKHERON early access remains in the live catalog with arkheron.exe detection, a 15-minute desktop task, and the 700 Orb reward through 11/30.",
+      },
+      {
+        type: "security",
+        description:
+          "Includes the hardened Tauri IPC, Cloudflare cost and proof-of-work guards, immutable release feeds, and supply-chain checks.",
+      },
+    ],
+  },
   {
     version: "2.0.6",
     title: "ARKHERON Early Access & All-Platform Security Release",
     date: "November 27, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Added the ARKHERON early-access quest and reissued the 2.0.x line for macOS, Windows, and Linux with the hardened IPC, edge cost guards, and release supply-chain checks.",
     highlights: [

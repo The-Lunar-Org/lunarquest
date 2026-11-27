@@ -55,10 +55,16 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `2.0.4` (Support desk appeal category, WebView2 cross-origin identity fix, and multi-OS Google handle synchronization)
 * `2.0.5` (Browser profiles, overlay modes, and cloud identity retirement)
 * `2.0.6` (ARKHERON early access and all-platform security release)
+* `2.0.7` (desktop startup fix for 2.0.6)
 
 ---
 
-## [2.0.6] - 2026-11-27 (Current Release)
+## [2.0.7] - 2026-11-27 (Current Release)
+### Desktop Startup Fix
+- **Startup Panic Fix**: The main window is created exactly once even when the runtime instantiates the declared window before the setup hook, removing the duplicate-label panic introduced in 2.0.6. [FIX]
+- **ARKHERON**: The early-access campaign remains in the live catalog with `arkheron.exe`, a 15-minute desktop task, and 700 Orbs through 11/30. [FEAT]
+
+## [2.0.6] - 2026-11-27
 ### ARKHERON Early Access & All-Platform Security Release
 - **ARKHERON Early Access**: Added the Bonfire campaign with `arkheron.exe` detection, a 15-minute desktop task, and the 700 Orb reward through 11/30. [FEAT]
 - **Security Hardening**: Hardened Tauri IPC, Cloudflare cost and proof-of-work guards, immutable release feeds, and release supply-chain checks. [SECURITY]

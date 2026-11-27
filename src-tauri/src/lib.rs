@@ -3050,18 +3050,22 @@ pub fn run() {
             // X-Frame-Options, so both are injected on every local asset response instead of
             // dropping the hardening. CSP already carries frame-ancestors 'none' as defence in depth.
             if let Some(window_config) = app.config().app.windows.first().cloned() {
-                tauri::WebviewWindowBuilder::from_config(app.handle(), &window_config)?
-                    .on_web_resource_request(|_request, response| {
-                        response.headers_mut().insert(
-                            "Referrer-Policy",
-                            tauri::http::header::HeaderValue::from_static("no-referrer"),
-                        );
-                        response.headers_mut().insert(
-                            "X-Frame-Options",
-                            tauri::http::header::HeaderValue::from_static("DENY"),
-                        );
-                    })
-                    .build()?;
+                // Some Tauri runtimes create the declared window before the setup hook despite
+                // `create: false`. Never build a second window with the same label.
+                if app.get_webview_window("main").is_none() {
+                    tauri::WebviewWindowBuilder::from_config(app.handle(), &window_config)?
+                        .on_web_resource_request(|_request, response| {
+                            response.headers_mut().insert(
+                                "Referrer-Policy",
+                                tauri::http::header::HeaderValue::from_static("no-referrer"),
+                            );
+                            response.headers_mut().insert(
+                                "X-Frame-Options",
+                                tauri::http::header::HeaderValue::from_static("DENY"),
+                            );
+                        })
+                        .build()?;
+                }
             }
 
             #[cfg(target_os = "macos")]
