@@ -5,6 +5,29 @@ import { GameEntry } from "../types";
 // Verified Live Discord CDN Icon URLs
 export const POPULAR_QUEST_GAMES: GameEntry[] = [
   {
+    "id": "1428186199440228452",
+    "name": "Arkheron",
+    "category": "Action / Fantasy · Early Access",
+    "questTitle": "ARKHERON Early Access Quest",
+    "questDurationMinutes": 15,
+    "isPopular": true,
+    "isLiveQuest": true,
+    "taskType": "desktop",
+    "source": "builtin",
+    "endsAt": "2026-11-30T07:59:00Z",
+    "questReward": "700 Orbs",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1428186199440228452/59527077456c488199fddc75294895d5.webp?size=128",
+    "icon_hash": "59527077456c488199fddc75294895d5",
+    "themes": ["Action", "Fantasy"],
+    "executables": [
+      {
+        "name": "arkheron.exe",
+        "os": "win32",
+        "is_launcher": false
+      }
+    ]
+  },
+  {
     "id": "1314682894106497096",
     "name": "Delta Force",
     "category": "Tactical Shooter / Team Jade",

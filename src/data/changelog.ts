@@ -14,15 +14,41 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.5";
+export const CURRENT_VERSION = "2.0.6";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.6",
+    title: "ARKHERON Early Access & All-Platform Security Release",
+    date: "November 27, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Added the ARKHERON early-access quest and reissued the 2.0.x line for macOS, Windows, and Linux with the hardened IPC, edge cost guards, and release supply-chain checks.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "ARKHERON early access: the Bonfire campaign is in the live catalog with arkheron.exe detection, a 15-minute desktop task, and the 700 Orb reward through 11/30.",
+      },
+      {
+        type: "security",
+        description:
+          "Hardened Tauri IPC command surface, Cloudflare cost and proof-of-work guards, release feed immutability, and additional supply-chain verification.",
+      },
+      {
+        type: "fix",
+        description:
+          "All three desktop platforms are built from the same commit and version, with matching signed updater entries for macOS, Windows, and Linux.",
+      },
+    ],
+  },
   {
     version: "2.0.5",
     title: "Focused Runtime: Browser Profiles, Overlay Modes & Retirement",
     date: "November 26, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Retired the leaderboard, username/handle, and external recovery surfaces while keeping every core quest, runner, diagnostics, support, and updater path intact. Added process-presence browser profiles and the native runner overlay modes.",
     highlights: [

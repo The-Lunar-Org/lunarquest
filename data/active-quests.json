@@ -1,8 +1,33 @@
 [
   {
+    "id": "1428186199440228452",
+    "name": "Arkheron",
+    "category": "Action / Fantasy \u00b7 Early Access",
+    "questTitle": "ARKHERON Early Access Quest",
+    "questDurationMinutes": 15,
+    "isPopular": true,
+    "isLiveQuest": true,
+    "taskType": "desktop",
+    "source": "builtin",
+    "endsAt": "2026-11-30T07:59:00Z",
+    "questReward": "700 Orbs",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1428186199440228452/59527077456c488199fddc75294895d5.webp?size=128",
+    "icon_hash": "59527077456c488199fddc75294895d5",
+    "executables": [
+      {
+        "name": "arkheron.exe",
+        "os": "win32",
+        "is_launcher": false
+      }
+    ]
+  },
+  {
     "id": "1553234742529364018",
     "name": "World of Warcraft: Forever",
-    "aliases": ["World of Warcraft", "World of Warcraft™"],
+    "aliases": [
+      "World of Warcraft",
+      "World of Warcraft\u2122"
+    ],
     "category": "MMORPG / Blizzard",
     "questTitle": "World of Warcraft: Forever Play",
     "questDurationMinutes": 15,
@@ -15,9 +40,21 @@
     "iconUrl": "https://cdn.discordapp.com/app-icons/1553234742529364018/2545836bb433906f74f1fa5785a1342e.webp?size=128",
     "icon_hash": "2545836bb433906f74f1fa5785a1342e",
     "executables": [
-      { "name": "_forever_/world of warcraft.app", "os": "darwin", "is_launcher": false },
-      { "name": "wowb.exe", "os": "win32", "is_launcher": false },
-      { "name": "_forever_/wow.exe", "os": "win32", "is_launcher": false }
+      {
+        "name": "_forever_/world of warcraft.app",
+        "os": "darwin",
+        "is_launcher": false
+      },
+      {
+        "name": "wowb.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "_forever_/wow.exe",
+        "os": "win32",
+        "is_launcher": false
+      }
     ]
   },
   {
@@ -35,11 +72,31 @@
     "iconUrl": "https://cdn.discordapp.com/app-icons/1314682894106497096/4bdf24b519467ca45422f7337d093ea1.webp?size=128",
     "icon_hash": "4bdf24b519467ca45422f7337d093ea1",
     "executables": [
-      { "name": "deltaforceclient.exe", "os": "win32", "is_launcher": false },
-      { "name": "df_garena/deltaforceclient.exe", "os": "win32", "is_launcher": false },
-      { "name": "win64/deltaforceclient-win64-shipping.exe", "os": "win32", "is_launcher": false },
-      { "name": "launcher/df_launcher_global.exe", "os": "win32", "is_launcher": true },
-      { "name": "launcher/df_launcher.exe", "os": "win32", "is_launcher": true }
+      {
+        "name": "deltaforceclient.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "df_garena/deltaforceclient.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "win64/deltaforceclient-win64-shipping.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "launcher/df_launcher_global.exe",
+        "os": "win32",
+        "is_launcher": true
+      },
+      {
+        "name": "launcher/df_launcher.exe",
+        "os": "win32",
+        "is_launcher": true
+      }
     ]
   },
   {
@@ -57,13 +114,20 @@
     "iconUrl": "https://cdn.discordapp.com/app-icons/1124351901702570034/5ef6801f10b038424d2541b89463df2f.webp?size=128",
     "icon_hash": "5ef6801f10b038424d2541b89463df2f",
     "executables": [
-      { "name": "asphalt 9 legends/asphalt9_steam_x64_rtl.exe", "os": "win32", "is_launcher": false }
+      {
+        "name": "asphalt 9 legends/asphalt9_steam_x64_rtl.exe",
+        "os": "win32",
+        "is_launcher": false
+      }
     ]
   },
   {
     "id": "363445589247131668",
     "name": "Illegal Soccer on Roblox",
-    "aliases": ["Roblox", "ROBLOX"],
+    "aliases": [
+      "Roblox",
+      "ROBLOX"
+    ],
     "category": "Metaverse / Roblox Corp",
     "questTitle": "Illegal Soccer",
     "questDurationMinutes": 15,
@@ -76,9 +140,21 @@
     "iconUrl": "https://cdn.discordapp.com/app-icons/363445589247131668/f2b60e350a2097289b3b0b877495e55f.webp?size=128",
     "icon_hash": "f2b60e350a2097289b3b0b877495e55f",
     "executables": [
-      { "name": "roblox.app", "os": "darwin", "is_launcher": false },
-      { "name": "robloxplayerbeta.exe", "os": "win32", "is_launcher": false },
-      { "name": "roblox.exe", "os": "win32", "is_launcher": false }
+      {
+        "name": "roblox.app",
+        "os": "darwin",
+        "is_launcher": false
+      },
+      {
+        "name": "robloxplayerbeta.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "roblox.exe",
+        "os": "win32",
+        "is_launcher": false
+      }
     ]
   },
   {
@@ -96,7 +172,11 @@
     "iconUrl": "https://cdn.discordapp.com/app-icons/1461154307171811401/a1c43f46f274856e6fb9edc8afda149d.webp?size=128",
     "icon_hash": "a1c43f46f274856e6fb9edc8afda149d",
     "executables": [
-      { "name": "endfield.exe", "os": "win32", "is_launcher": false }
+      {
+        "name": "endfield.exe",
+        "os": "win32",
+        "is_launcher": false
+      }
     ]
   },
   {
@@ -114,9 +194,21 @@
     "iconUrl": "https://cdn.discordapp.com/app-icons/1565580212664795249/fe17ff11b4cb337c3d03185ac8cdd997.webp?size=128",
     "icon_hash": "fe17ff11b4cb337c3d03185ac8cdd997",
     "executables": [
-      { "name": "maplestory classic world.app", "os": "darwin", "is_launcher": false },
-      { "name": "maplestorycw/appdata/maplestory.exe", "os": "win32", "is_launcher": false },
-      { "name": "mscw/maplestory.exe", "os": "win32", "is_launcher": false }
+      {
+        "name": "maplestory classic world.app",
+        "os": "darwin",
+        "is_launcher": false
+      },
+      {
+        "name": "maplestorycw/appdata/maplestory.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "mscw/maplestory.exe",
+        "os": "win32",
+        "is_launcher": false
+      }
     ]
   },
   {
@@ -134,8 +226,16 @@
     "iconUrl": "https://cdn.discordapp.com/app-icons/1437509662303059998/54b48542501564ce5e9837f7fa3171a5.webp?size=128",
     "icon_hash": "54b48542501564ce5e9837f7fa3171a5",
     "executables": [
-      { "name": "wwm.exe", "os": "win32", "is_launcher": false },
-      { "name": "where winds meet.exe", "os": "win32", "is_launcher": false }
+      {
+        "name": "wwm.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
+        "name": "where winds meet.exe",
+        "os": "win32",
+        "is_launcher": false
+      }
     ]
   }
 ]

@@ -54,10 +54,17 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `2.0.3` (Instant hardware ban enforcement, lockout modal, and appeal support)
 * `2.0.4` (Support desk appeal category, WebView2 cross-origin identity fix, and multi-OS Google handle synchronization)
 * `2.0.5` (Browser profiles, overlay modes, and cloud identity retirement)
+* `2.0.6` (ARKHERON early access and all-platform security release)
 
 ---
 
-## [2.0.5] - 2026-11-26 (Current Release)
+## [2.0.6] - 2026-11-27 (Current Release)
+### ARKHERON Early Access & All-Platform Security Release
+- **ARKHERON Early Access**: Added the Bonfire campaign with `arkheron.exe` detection, a 15-minute desktop task, and the 700 Orb reward through 11/30. [FEAT]
+- **Security Hardening**: Hardened Tauri IPC, Cloudflare cost and proof-of-work guards, immutable release feeds, and release supply-chain checks. [SECURITY]
+- **All Platforms**: macOS, Windows, and Linux are rebuilt from the same commit with matching signed updater entries. [FIX]
+
+## [2.0.5] - 2026-11-26
 ### Focused Runtime: Browser Profiles, Overlay Modes & Cloud Identity Retirement
 - **Retired Cloud Identity**: The leaderboard, usernames/machine handles, WebAuthn passkeys, Steam OpenID, Google Sign-In, `/recover` portal, and `lunarquest://auth/claim` handoff are permanently retired. Retired API routes return `410 Gone` with `Cache-Control: no-store`; no D1 table or column was dropped, and older clients' legacy telemetry fields are accepted and silently ignored. [SECURITY]
 - **Simplified Desktop Surface**: Removed the Leaderboard tab, identity settings, handle editing, and opt-in controls; reindexed shortcuts with no gaps; collapsed onboarding to one disclosure/terms step keyed to the existing policy version so existing users are never re-prompted. [UI]
