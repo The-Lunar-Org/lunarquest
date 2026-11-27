@@ -66,6 +66,11 @@ const TARGET_ASSET_PATTERNS = {
     "amd64.deb",
     ".AppImage.tar.gz",
   ],
+  "darwin-x86_64": [
+    `LunarQuest_${bareVersion}_x64.app.tar.gz`,
+    "_x64.app.tar.gz",
+    ".app.tar.gz",
+  ],
 
 };
 
