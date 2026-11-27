@@ -201,7 +201,7 @@ if (requirePrimary) {
         const perPlatform = {
           "darwin-aarch64": [`LunarQuest_${version}_aarch64.dmg`, `LunarQuest_${version}_aarch64.app.tar.gz`],
           "darwin-x86_64": [`LunarQuest_${version}_x64.dmg`, `LunarQuest_${version}_x64.app.tar.gz`],
-          "windows-x86_64": [`LunarQuest_${version}_x64-setup.exe`, `LunarQuest_${version}_x64.app.tar.gz`],
+          "windows-x86_64": [`LunarQuest_${version}_x64-setup.exe`, `LunarQuest_${version}_x64_en-US.msi`],
           "linux-x86_64": [`LunarQuest_${version}_amd64.deb`, `LunarQuest-${version}-1.x86_64.rpm`],
         };
         required = targets.flatMap((target) => perPlatform[target] || []);
