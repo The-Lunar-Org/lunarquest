@@ -14,15 +14,41 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.10";
+export const CURRENT_VERSION = "2.0.11";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.11",
+    title: "Changelog Timeline Fix & Release Polish",
+    date: "November 28, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Fixes the floating Latest control remaining visible at the top of the animated changelog after opening or changing filters, and packages the complete 2.0.10 runner and changelog work into a fresh signed build.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "The changelog now resets to the newest release and hides the floating Latest control whenever it opens or the search/release filter changes.",
+      },
+      {
+        type: "ui",
+        description:
+          "Timeline scroll state is reset on every filter change, so filtered lists always begin at the top with accurate floating-control state.",
+      },
+      {
+        type: "arch",
+        description:
+          "All platforms are rebuilt from the final source commit so the changelog fix ships in the signed macOS, Windows, and Linux artifacts.",
+      },
+    ],
+  },
   {
     version: "2.0.10",
     title: "Runner Card Themes & Animated Changelog Timeline",
     date: "November 28, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Runner overlay modes now produce distinct Minimal, Themed, Animated, and Card scenes on every desktop platform, alongside the rebuilt scroll-linked changelog timeline.",
     highlights: [

@@ -57,8 +57,17 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `2.0.6` (ARKHERON early access and all-platform security release)
 * `2.0.7` (desktop startup fix for 2.0.6)
 * `2.0.8` (remote runtime config and Gatekeeper guidance)
+* `2.0.11` (Changelog Latest-control fix and fresh all-platform rebuild)
 * `2.0.10` (Runner card themes on all platforms, animated changelog timeline, expandable releases, scroll-linked spine, and smooth filtering)
 * `2.0.9` (orphaned runner cleanup)
+
+---
+
+## [2.0.11] - 2026-11-28 (Current Release)
+### Changelog Timeline Fix & Release Polish
+- **Latest Control**: The floating Latest button no longer remains visible at the top after opening the changelog or changing filters. [FIX]
+- **Scroll Reset**: Filter changes return the timeline to the newest release. [UI]
+- **Fresh Builds**: macOS arm64/x64, Windows, and Linux artifacts are rebuilt from the final source commit. [ARCH]
 
 ---
 

@@ -1,6 +1,6 @@
 [package]
 name = "lunarquest-runner-linux"
-version = "2.0.10"
+version = "2.0.11"
 edition = "2021"
 authors = ["The Lunar Org"]
 

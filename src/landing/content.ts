@@ -302,6 +302,18 @@ export interface ChangelogPreviewEntry {
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
   {
+    version: "2.0.11",
+    title: "Changelog Timeline Fix & Release Polish",
+    date: "November 28, 2026",
+    summary:
+      "Fixes the floating Latest control at the top of the animated changelog and rebuilds every signed platform artifact from the final source.",
+    highlights: [
+      { type: "fix", description: "Latest control hides at timeline start and after filter changes." },
+      { type: "ui", description: "Opening the changelog or changing filters resets scroll to newest." },
+      { type: "arch", description: "Fresh signed macOS, Windows, and Linux builds." },
+    ],
+  },
+  {
     version: "2.0.10",
     title: "Animated Changelog Timeline",
     date: "November 28, 2026",
