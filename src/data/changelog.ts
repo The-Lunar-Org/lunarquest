@@ -14,47 +14,47 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.14";
+export const CURRENT_VERSION = "2.1.0";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
   {
-    version: "2.0.14",
-    title: "Visual-first Orbit",
+    version: "2.1.0",
+    title: "Orbit Beta — Layout, Deck & Visual Mode",
     date: "November 28, 2026",
-    releaseType: "patch",
+    releaseType: "minor",
     isLatest: true,
     summary:
-      "Orbit now leads with icons, game art, compact values and controls. Secondary prose and long technical blocks collapse in the beta layout, while every feature stays available in Classic or through Browse catalog.",
+      "Introduces the optional Orbit beta layout, a visual catalog deck, an accent-and-finish studio, and a visual-first pass across every screen. Classic remains the default and every feature stays available.",
     highlights: [
       {
-        type: "ui",
+        type: "feat",
         description:
-          "Orbit hides secondary paragraphs and long instruction blocks so labels, values, icons, art and actions carry the layout.",
+          "Optional Orbit layout (beta): floating rail, compact top strip and command dock. Classic remains the default, with a beta notice and one-click return.",
+      },
+      {
+        type: "feat",
+        description:
+          "Orbit opens on a catalog deck: featured live quest, mini quests, rich presence, up-next queue and telemetry, with the full filtered catalog one click away.",
       },
       {
         type: "ui",
         description:
-          "Video Quests capability tiles and export steps now use icon tiles instead of paragraphs.",
+          "Appearance adds eight accent presets, the system accent, any custom colour and six finishes derived across surfaces, buttons, glows and charts.",
       },
       {
         type: "ui",
         description:
-          "Runners hides command previews and long descriptions while keeping the schematic cards and the three-step detection rail.",
+          "Visual-first Orbit: secondary prose and long technical blocks collapse, while icons, game art, labels, values and controls carry the layout.",
       },
       {
         type: "ui",
         description:
-          "Diagnostics keeps the topology, socket matrix and stat cards; environment and log rows collapse in Orbit.",
-      },
-      {
-        type: "ui",
-        description:
-          "Setup Guide step copy collapses, leaving numbered steps, the visual preview and the safety icons.",
+          "Video Quests gains icon capability/export tiles, Runners keeps its schematic cards and detection rail, and Diagnostics keeps topology, sockets and stats.",
       },
       {
         type: "fix",
         description:
-          "The runtime notice and beta notice are compact in Orbit; Classic is unchanged and Browse catalog still opens the complete filtered catalog.",
+          "Orbit notices are compact, and both layouts share the same sessions, IPC fallback, pinned queue, settings and updater.",
       },
     ],
   },

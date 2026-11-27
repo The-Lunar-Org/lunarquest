@@ -63,14 +63,14 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [2.0.14] - 2026-11-28 (Current Release)
-### Visual-first Orbit
-- **Visual Mode**: Orbit hides secondary prose and long instruction blocks; labels, values, icons, art and actions lead the layout. [UI]
-- **Video Icons**: Capability and export-step tiles now use icon tiles instead of paragraphs. [UI]
-- **Runners**: Command previews and long descriptions collapse, keeping the schematic cards and detection rail. [UI]
-- **Diagnostics**: Topology, socket matrix and stat cards stay; environment and log rows collapse. [UI]
-- **Setup Guide**: Step copy collapses; numbered steps, visual preview and safety icons remain. [UI]
-- **Compact Notices**: Runtime and beta notices are one line in Orbit. Classic is unchanged and Browse catalog opens the full filtered catalog. [FIX]
+## [2.1.0] - 2026-11-28 (Current Release)
+### Orbit Beta — Layout, Deck & Visual Mode
+- **Orbit Beta Layout**: Optional floating rail, compact top strip and command dock. Classic remains the default with an in-app beta notice and one-click return. [FEAT]
+- **Catalog Deck**: Orbit opens on a featured live quest, mini quests, rich presence, up-next queue and telemetry; Browse catalog keeps the full filtered catalog. [FEAT]
+- **Accent Studio**: Eight presets, the system accent, any custom colour and six finishes, applied across surfaces, controls, glows and charts. [UI]
+- **Visual-first Pass**: Secondary prose and long technical blocks collapse in Orbit; icons, game art, labels, values and controls carry the layout. [UI]
+- **Per-view Visuals**: Icon capability/export tiles in Video, schematic runner cards with the detection rail, Diagnostics topology and stats, and the Setup Guide preview. [UI]
+- **Shared State**: Sessions, IPC fallback, pinned queue, settings and updates stay in sync between Orbit and Classic. [FIX]
 
 ---
 
