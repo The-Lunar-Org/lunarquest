@@ -1,0 +1,24 @@
+{
+  "runtimeConfig": {
+    "schemaVersion": 1,
+    "updatedAt": "",
+    "announcement": {
+      "active": false,
+      "id": "",
+      "tone": "info",
+      "title": "",
+      "body": "",
+      "href": ""
+    },
+    "features": {
+      "videoQuests": true,
+      "larpStudio": true,
+      "runners": true,
+      "diagnostics": true,
+      "setupGuide": true
+    },
+    "catalogOverrides": [],
+    "maintenance": { "active": false, "message": "" }
+  },
+  "catalogCampaigns": []
+}

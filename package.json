@@ -19,7 +19,7 @@
     "check:version": "node scripts/check-version.mjs",
     "verify:release": "node scripts/verify-release-assets.mjs cloudflare-web/sites/main/releases --require-primary",
     "release:patch": "node scripts/bump-version.mjs patch",
-    "release:major": "node scripts/bump-version.mjs major",
+    "release:major": "node scripts/release-pipeline.mjs build",
     "preview": "vite preview",
     "tauri": "tauri",
     "build:runners": "node scripts/build-runners.mjs",
@@ -43,7 +43,8 @@
     "release:beta": "node scripts/release-pipeline.mjs publish-beta",
     "release:promote": "node scripts/release-pipeline.mjs promote-stable",
     "sync:stats": "node scripts/sync-github-stats.mjs",
-    "licenses:audit": "node scripts/audit-licenses.mjs"
+    "licenses:audit": "node scripts/audit-licenses.mjs",
+    "release:small": "node scripts/small-patch.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.2.0",
