@@ -703,9 +703,33 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     void onLaunchGame(game, strategy.execName);
   };
 
+  const scrollWorkspaceTop = () => {
+    const el = document.getElementById("main-workspace");
+    el?.scrollTo({ top: 0, behavior: "auto" });
+  };
+
+  const openFullCatalog = () => {
+    setShowFullCatalog(true);
+    window.requestAnimationFrame(() => window.requestAnimationFrame(scrollWorkspaceTop));
+  };
+
+  const returnToDeck = () => {
+    setShowFullCatalog(false);
+    window.requestAnimationFrame(() => window.requestAnimationFrame(scrollWorkspaceTop));
+  };
+
+  const startNativeFromCatalog = async (game: GameEntry, execName: string) => {
+    await onLaunchGame(game, execName);
+    if (layout === "orbit") returnToDeck();
+  };
+
+  const startIpcFromCatalog = async (game: GameEntry) => {
+    await onStartIpcFallback(game);
+    if (layout === "orbit") returnToDeck();
+  };
+
   const orbitFeatured =
-    activeLive[0] ?? queueableLive[0] ?? pinnedGames[0] ?? games[0] ?? null;
-  const orbitFeaturedTitle = orbitFeatured
+    activeLive[0] ?? queueableLive[0] ?? pinnedGames[0] ?? games[0] ?? null;  const orbitFeaturedTitle = orbitFeatured
     ? normalizeQuestTitle(orbitFeatured, gamesById)
     : null;
   const orbitFeaturedStatus = orbitFeatured ? orbitStatus(orbitFeatured) : null;
@@ -730,8 +754,13 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const orbitActiveName =
     activeIpcFallback?.game_name ?? orbitActiveRecord?.game_name ?? null;
   const orbitPresenceIcon = orbitActiveGame ? resolveGameIcon(orbitActiveGame) : undefined;
+  const orbitStartedRaw = Number(
+    activeIpcFallback?.started_at ?? orbitActiveRecord?.launched_at ?? 0
+  );
   const orbitStartedAt =
-    activeIpcFallback?.started_at ?? orbitActiveRecord?.launched_at ?? null;
+    Number.isFinite(orbitStartedRaw) && orbitStartedRaw > 1e12
+      ? Math.floor(orbitStartedRaw / 1000)
+      : orbitStartedRaw;
   const orbitElapsed = orbitStartedAt
     ? Math.max(0, Math.floor(clock / 1000) - orbitStartedAt)
     : 0;
@@ -749,7 +778,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       }));
 
   const orbitDeck = (
-    <div className="orbit-deck">
+    <div className={`orbit-deck${orbitMinis.length === 0 ? " orbit-deck--single" : ""}`}>
       <header className="orbit-deck-head">
         <div className="orbit-deck-heading">
           <div className="orbit-deck-eyebrow">
@@ -785,7 +814,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             compact
             variant="secondary"
             icon={<Layers className="h-3.5 w-3.5" />}
-            onClick={() => setShowFullCatalog(true)}
+            onClick={openFullCatalog}
           >
             Browse catalog
           </Button>
@@ -890,7 +919,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             <div className="orbit-feature-content">
               <h2>No live quests yet</h2>
               <p>Sync the live feed or open the full catalog to pick a campaign.</p>
-              <button type="button" className="orbit-begin" onClick={() => setShowFullCatalog(true)}>
+              <button type="button" className="orbit-begin" onClick={openFullCatalog}>
                 Browse catalog
               </button>
             </div>
@@ -938,7 +967,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           ) : (
             <article className="orbit-mini orbit-mini--empty">
               <p>No other live campaigns right now.</p>
-              <button type="button" className="orbit-mini-link" onClick={() => setShowFullCatalog(true)}>
+              <button type="button" className="orbit-mini-link" onClick={openFullCatalog}>
                 Browse the catalog
               </button>
             </article>
@@ -974,7 +1003,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           <div className="orbit-presence-grid">
             <div>
               <span>Elapsed</span>
-              <b>{orbitElapsed > 0 ? formatDuration(orbitElapsed) : "—"}</b>
+              <b>{orbitElapsed > 0 ? formatDuration(orbitElapsed) : orbitActiveName ? "active" : "—"}</b>
             </div>
             <div>
               <span>Platform</span>
@@ -1092,7 +1121,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 compact
                 variant="secondary"
                 icon={<Layers className="h-3.5 w-3.5" />}
-                onClick={() => setShowFullCatalog(false)}
+                onClick={returnToDeck}
               >
                 Orbit deck
               </Button>
@@ -1623,7 +1652,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                         className="flex-1"
                         icon={<Radio className="h-3 w-3" />}
                         onClick={() => {
-                          void onStartIpcFallback(game);
+                          void startIpcFromCatalog(game);
                         }}
                       >
                         Start quest
@@ -1641,7 +1670,9 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                           )
                         }
                         onClick={() =>
-                          isCurrentlyActive ? void onStopGame?.(targetExec) : void onLaunchGame(game, targetExec)
+                          isCurrentlyActive
+                            ? void onStopGame?.(targetExec)
+                            : void startNativeFromCatalog(game, targetExec)
                         }
                         title={
                           game.processOnly

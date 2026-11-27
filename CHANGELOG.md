@@ -63,7 +63,16 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [2.1.0] - 2026-11-28 (Current Release)
+## [2.1.1] - 2026-11-28 (Current Release)
+### Orbit Interaction Fixes
+- **Start Returns to Deck**: Starting a native or IPC quest from Browse catalog now returns to the Orbit deck and resets scroll. [FIX]
+- **Single Quest Width**: One live quest uses a full-width featured card instead of leaving an empty stack. [FIX]
+- **Presence Timer**: The presence elapsed value normalises the session timestamp and shows the real duration or active state. [FIX]
+- **Scroll Reset**: Both deck→catalog and catalog→deck transitions return to the top of the workspace. [FIX]
+
+---
+
+## [2.1.0] - 2026-11-28
 ### Orbit Beta — Layout, Deck & Visual Mode
 - **Orbit Beta Layout**: Optional floating rail, compact top strip and command dock. Classic remains the default with an in-app beta notice and one-click return. [FEAT]
 - **Catalog Deck**: Orbit opens on a featured live quest, mini quests, rich presence, up-next queue and telemetry; Browse catalog keeps the full filtered catalog. [FEAT]

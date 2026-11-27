@@ -3735,3 +3735,12 @@ dialog.ui-dialog.is-closing::backdrop {
   text-transform: uppercase;
   color: var(--text-tertiary);
 }
+
+/* A single live quest should own the deck instead of leaving an empty stack. */
+.orbit-deck--single .orbit-feature {
+  grid-column: span 12;
+}
+
+.orbit-deck--single .orbit-deck-stack {
+  display: none;
+}

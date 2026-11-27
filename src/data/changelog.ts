@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.1.0";
+export const CURRENT_VERSION = "2.1.1";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.1.1",
+    title: "Orbit Interaction Fixes",
+    date: "November 28, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Starting a quest from the full catalog now returns to the Orbit deck, single-quest decks use the full width, and deck/catalog transitions and the presence timer are corrected.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Starting a native or IPC quest from Browse catalog returns to the Orbit deck automatically and scrolls the workspace back to the top.",
+      },
+      {
+        type: "fix",
+        description:
+          "A single live quest now gets a full-width featured card instead of leaving a large empty stack beside it.",
+      },
+      {
+        type: "fix",
+        description:
+          "The presence panel normalises the session timestamp, so Elapsed shows the real duration (or active) instead of a dash.",
+      },
+      {
+        type: "fix",
+        description:
+          "Opening the full catalog and returning to the deck both reset the workspace scroll position.",
+      },
+    ],
+  },
   {
     version: "2.1.0",
     title: "Orbit Beta — Layout, Deck & Visual Mode",
     date: "November 28, 2026",
     releaseType: "minor",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Introduces the optional Orbit beta layout, a visual catalog deck, an accent-and-finish studio, and a visual-first pass across every screen. Classic remains the default and every feature stays available.",
     highlights: [
