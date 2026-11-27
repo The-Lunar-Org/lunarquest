@@ -94,3 +94,21 @@ if (verifyInput) {
     }
   });
 }
+
+// One-command macOS installer. The command uses curl, so the downloaded app is never quarantined.
+const copyInstall = document.querySelector("[data-copy-install]");
+if (copyInstall) {
+  copyInstall.addEventListener("click", async () => {
+    const command = document.getElementById("gatekeeper-command")?.textContent?.trim() || "";
+    if (!command) return;
+    try {
+      await navigator.clipboard.writeText(command);
+      copyInstall.textContent = "Copied";
+      window.setTimeout(() => {
+        copyInstall.textContent = "Copy command";
+      }, 1800);
+    } catch {
+      copyInstall.textContent = "Select and copy";
+    }
+  });
+}

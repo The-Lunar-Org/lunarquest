@@ -106,6 +106,7 @@ if [ "$OS" = "Darwin" ]; then
   # curl downloads are never quarantined; clear any stale attribute just in case.
   xattr -cr "/Applications/LunarQuest.app" 2>/dev/null || true
   say "[ok] LunarQuest v${VERSION} installed cleanly to /Applications"
+  open -a "/Applications/LunarQuest.app" 2>/dev/null || true
 else
   say "Installing .deb with dpkg (may prompt for your password)..."
   if ! sudo dpkg -i "$WORK/${ARTIFACT}"; then

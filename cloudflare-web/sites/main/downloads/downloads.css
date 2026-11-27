@@ -688,3 +688,61 @@ h2 {
 .verify-result[data-state="mismatch"] .verify-state {
   color: var(--text);
 }
+.gatekeeper-note {
+  display: grid;
+  gap: 18px;
+  margin: 0 auto 18px;
+  max-width: 1120px;
+  padding: 22px 24px;
+  border: 1px solid var(--line, rgba(255,255,255,0.10));
+  border-radius: 12px;
+  background: var(--surface, #0C0D10);
+}
+
+.gatekeeper-note h2 {
+  margin: 10px 0 6px;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+.gatekeeper-note p {
+  margin: 0;
+  max-width: 70ch;
+  color: var(--muted, #A1A1AA);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.gatekeeper-command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.gatekeeper-command code {
+  flex: 1 1 420px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--line, rgba(255,255,255,0.10));
+  border-radius: 8px;
+  background: #050507;
+  color: #FAFAFA;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: nowrap;
+}
+
+.gatekeeper-command button {
+  padding: 11px 16px;
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 8px;
+  background: #FAFAFA;
+  color: #050507;
+  font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  cursor: pointer;
+}
+
+.gatekeeper-command button:hover {
+  background: #E4E4E7;
+}
