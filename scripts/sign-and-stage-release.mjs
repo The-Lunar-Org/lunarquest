@@ -70,7 +70,19 @@ if (appPath) {
   // overwritten, CDN-cached filename is exactly what caused stale-update loops.
   const parentDir = path.dirname(appPath);
   const baseName = path.basename(appPath);
-  execFileSync("tar", ["-czf", tarDest, "-C", parentDir, baseName], { stdio: "inherit" });
+  // macOS bsdtar stores extended attributes as PAX headers; the Tauri updater
+  // unpacker rejects those (`failed to unpack _LunarQuest.app`). Strip xattrs and
+  // AppleDouble metadata before archiving, and disable COPYFILE_DISABLE files.
+  try {
+    execFileSync("xattr", ["-cr", appPath], { stdio: "inherit" });
+  } catch {
+    // xattr is macOS-only; other hosts simply skip it.
+  }
+  execFileSync(
+    "tar",
+    ["--no-xattrs", "--no-mac-metadata", "-czf", tarDest, "-C", parentDir, baseName],
+    { stdio: "inherit", env: { ...process.env, COPYFILE_DISABLE: "1" } }
+  );
 
   // Sign and cryptographically verify the archive we just created.
   console.log(`Signing macOS updater archive with version ${version}...`);
