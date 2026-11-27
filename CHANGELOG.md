@@ -57,10 +57,16 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `2.0.6` (ARKHERON early access and all-platform security release)
 * `2.0.7` (desktop startup fix for 2.0.6)
 * `2.0.8` (remote runtime config and Gatekeeper guidance)
+* `2.0.9` (orphaned runner cleanup)
 
 ---
 
-## [2.0.8] - 2026-11-27 (Current Release)
+## [2.0.9] - 2026-11-27 (Current Release)
+### Orphaned Runner Cleanup
+- **Startup Cleanup**: Terminates sandbox runner processes left behind by a crash, forced quit, or update and removes their temporary copies before the first window appears. [FIX]
+- **Stop All**: Also clears orphaned runners so a stale overlay cannot block the next quest with Safe Pace. [FIX]
+
+## [2.0.8] - 2026-11-27
 ### Remote Runtime Config & Gatekeeper Guidance
 - **Remote Runtime Config**: Added a strict, non-executable `/api/v2/runtime-config` document for catalog metadata, feature visibility, announcements, maintenance notices, and support links. Clients cache it offline and refresh every ten minutes. [FEAT]
 - **Admin Runtime Editor**: Release Config now includes a validated JSON editor backed by D1, session auth, CSRF, exact-origin checks, and audit logging. [UI]

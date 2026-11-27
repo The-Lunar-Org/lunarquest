@@ -1090,6 +1090,9 @@ export const App: React.FC = () => {
       for (const game of activeGames) {
         await invoke("terminate_emulated_game", { execName: game.exec_name });
       }
+      // Also clear runners that survived a crash or app update and are no longer in the tracked
+      // session table, so a stale overlay can never block the next quest.
+      await invoke("terminate_orphaned_runners").catch(() => undefined);
       if (ipcFallback) {
         await invoke("stop_ipc_fallback").catch(() => undefined);
         setIpcFallback(null);

@@ -734,6 +734,12 @@ fn get_active_emulated_games() -> Result<Vec<ActiveGameRecord>, String> {
 }
 
 #[tauri::command]
+fn terminate_orphaned_runners(handle: AppHandle) -> Result<(), String> {
+    process_manager::cleanup_orphaned_sandbox_processes(&handle);
+    Ok(())
+}
+
+#[tauri::command]
 #[allow(clippy::too_many_arguments)]
 async fn connect_discord_ipc(
     handle: AppHandle,
@@ -3045,6 +3051,9 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(navigation_guard())
         .setup(|app| {
+            // A crash or update can leave a runner and its overlay alive with no tracked session.
+            // Clear those orphans before the first window is shown.
+            process_manager::cleanup_orphaned_sandbox_processes(app.handle());
             // The main window is declared with `create: false` so it can be constructed here with
             // a resource-response hook. Tauri's static `headers` map rejects Referrer-Policy and
             // X-Frame-Options, so both are injected on every local asset response instead of
@@ -3189,6 +3198,7 @@ pub fn run() {
             extend_emulated_game,
             terminate_emulated_game,
             get_active_emulated_games,
+            terminate_orphaned_runners,
             connect_discord_ipc,
             disconnect_discord_ipc,
             get_discord_ipc_status,

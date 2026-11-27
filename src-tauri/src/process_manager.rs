@@ -1228,6 +1228,26 @@ pub fn cleanup_all_sessions() {
     }
 }
 
+/// Kill runner processes left behind by a crash, update, or forced quit and remove their
+/// sandbox copies. Runs before any new session exists, so only orphans are affected.
+pub fn cleanup_orphaned_sandbox_processes(handle: &AppHandle) {
+    let Ok(root) = get_sandbox_dir(handle) else {
+        return;
+    };
+    if !root.exists() {
+        return;
+    }
+    kill_sandbox_processes(std::slice::from_ref(&root));
+    if let Ok(entries) = fs::read_dir(&root) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                safe_remove_sandbox(&path);
+            }
+        }
+    }
+}
+
 pub fn get_active_games_list() -> Vec<ActiveGameRecord> {
     let lock = active_games_lock();
     lock.clone()

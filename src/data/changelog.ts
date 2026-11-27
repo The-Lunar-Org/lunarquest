@@ -14,15 +14,36 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.8";
+export const CURRENT_VERSION = "2.0.9";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.9",
+    title: "Orphaned Runner Cleanup",
+    date: "November 27, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Clears runner processes and overlays left behind by a crash, forced quit, or app update, so a stale session can never block the next quest with Safe Pace.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Startup cleanup terminates sandbox runner processes that have no tracked session and removes their temporary copies before the first window appears.",
+      },
+      {
+        type: "fix",
+        description:
+          "Stop all sessions now also clears orphaned runners, so the next quest starts from a clean process table.",
+      },
+    ],
+  },
   {
     version: "2.0.8",
     title: "Remote Runtime Config & Gatekeeper Guidance",
     date: "November 27, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Added an admin-editable remote runtime config so catalog metadata, feature visibility, notices, and support links can change without another desktop rebuild. Added clear macOS first-launch guidance for the ad-hoc signed build.",
     highlights: [
