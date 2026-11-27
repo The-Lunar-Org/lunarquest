@@ -705,7 +705,7 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
           </div>
         )}
 
-        <div className="divide-y divide-[var(--border-subtle)]">
+        <div className="divide-y divide-[var(--border-subtle)] orbit-visual-extra">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 font-mono text-[9px] text-[var(--text-tertiary)]">
             <span>Origin: <span className="text-[var(--text-secondary)]">{EDGE_API_ORIGIN}</span></span>
             <span>Buffered logs: <span className="text-[var(--text-secondary)]">{telemetryLogs.length}</span></span>
@@ -752,7 +752,7 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
         </div>
       </section>
 
-      <section className="surface-card overflow-hidden rounded-[var(--window-radius)]" data-spotlight>
+      <section className="surface-card overflow-hidden rounded-[var(--window-radius)] orbit-visual-extra" data-spotlight>
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
           <h2 className="text-[11px] font-semibold text-[var(--text-primary)]">Environment details</h2>
           <Terminal className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />

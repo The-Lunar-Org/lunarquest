@@ -2667,7 +2667,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
             </div>
           </section>
 
-          <div className="flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3 text-[10px] leading-5 text-[var(--text-secondary)]">
+          <div className="flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3 text-[10px] leading-5 text-[var(--text-secondary)] orbit-visual-extra">
             <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
             <span>
               Application ID, hover tooltips, and the console badge are attached automatically by the

@@ -279,7 +279,7 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
               </div>
               <p className="mt-2 text-[10.5px] leading-5 text-[var(--text-secondary)]">{runner.description}</p>
 
-              <div className="mt-3 overflow-hidden rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)]">
+              <div className="mt-3 overflow-hidden rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] orbit-visual-extra">
                 <div className="flex items-center justify-between border-b border-white/[0.06] px-2 py-1.5 font-mono text-[7px] uppercase tracking-[0.08em] text-white/30">
                   <span>Command preview</span>
                   <span>{copiedId === runner.id ? "Copied" : "sh"}</span>

@@ -14,15 +14,56 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.13";
+export const CURRENT_VERSION = "2.0.14";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.14",
+    title: "Visual-first Orbit",
+    date: "November 28, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Orbit now leads with icons, game art, compact values and controls. Secondary prose and long technical blocks collapse in the beta layout, while every feature stays available in Classic or through Browse catalog.",
+    highlights: [
+      {
+        type: "ui",
+        description:
+          "Orbit hides secondary paragraphs and long instruction blocks so labels, values, icons, art and actions carry the layout.",
+      },
+      {
+        type: "ui",
+        description:
+          "Video Quests capability tiles and export steps now use icon tiles instead of paragraphs.",
+      },
+      {
+        type: "ui",
+        description:
+          "Runners hides command previews and long descriptions while keeping the schematic cards and the three-step detection rail.",
+      },
+      {
+        type: "ui",
+        description:
+          "Diagnostics keeps the topology, socket matrix and stat cards; environment and log rows collapse in Orbit.",
+      },
+      {
+        type: "ui",
+        description:
+          "Setup Guide step copy collapses, leaving numbered steps, the visual preview and the safety icons.",
+      },
+      {
+        type: "fix",
+        description:
+          "The runtime notice and beta notice are compact in Orbit; Classic is unchanged and Browse catalog still opens the complete filtered catalog.",
+      },
+    ],
+  },
   {
     version: "2.0.13",
     title: "Orbit Catalog Deck",
     date: "November 28, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Brings the Orbit catalog deck into the app: a featured live quest, two mini quests, rich presence, up-next queue and telemetry, with the complete filtered catalog one click away.",
     highlights: [

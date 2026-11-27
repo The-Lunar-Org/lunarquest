@@ -261,8 +261,8 @@ export const OrbitShell: React.FC<AppShellProps> = ({
                     <Sparkles className="h-4 w-4" />
                   </span>
                   <div className="orbit-beta-copy">
-                    <b>Orbit is in beta.</b> Some screens, settings and polish are still being ported.
-                    If anything looks off, switch back to Classic at any time in Appearance.
+                    <b>Orbit is in beta.</b> Some screens are still being ported. Switch back to
+                    Classic anytime in Appearance.
                   </div>
                   <div className="orbit-beta-actions">
                     <button type="button" className="orbit-beta-btn" onClick={onOpenSettings}>
@@ -287,7 +287,7 @@ export const OrbitShell: React.FC<AppShellProps> = ({
                 </div>
               )}
               {notice}
-              <div key={activeView} className="view-enter">
+              <div key={activeView} className="view-enter" data-orbit-view={activeView}>
                 {children}
               </div>
             </div>

@@ -50,13 +50,13 @@ export const RuntimeNotice: React.FC<{ config: RuntimeConfig }> = ({ config }) =
   return (
     <div
       role="status"
-      className={`mb-3 flex items-start gap-3 rounded-[var(--control-radius)] border bg-[color-mix(in_srgb,var(--accent)_4%,var(--surface-sunken))] px-3.5 py-3 ${toneClass}`}
+      className={`mb-3 flex items-start gap-3 rounded-[var(--control-radius)] border bg-[color-mix(in_srgb,var(--accent)_4%,var(--surface-sunken))] px-3.5 py-3 orbit-notice ${toneClass}`}
     >
       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
       <div className="min-w-0 flex-1">
         <div className="text-[11px] font-semibold text-[var(--text-primary)]">{notice.title}</div>
         {announcement.body && (
-          <p className="mt-0.5 text-[10.5px] leading-5 text-[var(--text-secondary)]">{notice.body}</p>
+          <p className="mt-0.5 text-[10.5px] leading-5 text-[var(--text-secondary)] orbit-notice-prose">{notice.body}</p>
         )}
         {notice.href && (
           <button

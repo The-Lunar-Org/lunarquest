@@ -1,4 +1,4 @@
-import{c as a}from"./changelog-B5480vCW.js";/**
+import{c as a}from"./changelog-B5jomBdo.js";/**
  * @license lucide-react v1.73.0 - ISC
  *
  * This source code is licensed under the ISC license.

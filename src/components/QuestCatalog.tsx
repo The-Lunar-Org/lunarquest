@@ -1002,7 +1002,10 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 </div>
               ))
             ) : (
-              <p className="orbit-panel-empty">No quests queued.</p>
+              <div className="orbit-queue-empty">
+                <Layers className="h-4 w-4" />
+                <span>Queue empty</span>
+              </div>
             )}
           </div>
         </article>

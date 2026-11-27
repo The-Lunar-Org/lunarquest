@@ -9,10 +9,15 @@ import {
   Clock,
   Copy,
   Download,
+  Eye,
   Film,
   FolderOpen,
+  Gauge,
   Globe,
   Loader2,
+  MonitorPlay,
+  Play,
+  Puzzle,
   ShieldCheck,
   VolumeX,
 } from "lucide-react";
@@ -24,12 +29,12 @@ interface VideoQuestHubProps {
 }
 
 /** Honest capability list — every row reflects behaviour the bundled extension actually performs. */
-const CAPABILITIES: Array<{ label: string; detail: string }> = [
-  { label: "Focus stability", detail: "document.hidden / visibilityState remain visible" },
-  { label: "Audio", detail: "quest videos are muted" },
-  { label: "Pacing", detail: "playbackRate locked at 1.0x (never accelerated)" },
-  { label: "Background", detail: "resumes playback if Discord pauses on blur" },
-  { label: "Low quality", detail: "player capped at 360px; Discord controls the stream" },
+const CAPABILITIES: Array<{ label: string; detail: string; icon: typeof Eye }> = [
+  { label: "Focus stability", detail: "document.hidden / visibilityState remain visible", icon: Eye },
+  { label: "Audio", detail: "quest videos are muted", icon: VolumeX },
+  { label: "Pacing", detail: "playbackRate locked at 1.0x (never accelerated)", icon: Gauge },
+  { label: "Background", detail: "resumes playback if Discord pauses on blur", icon: MonitorPlay },
+  { label: "Low quality", detail: "player capped at 360px; Discord controls the stream", icon: Film },
 ];
 
 export const VideoQuestHub: React.FC<VideoQuestHubProps> = ({ onOpenGuide }) => {
@@ -126,17 +131,25 @@ export const VideoQuestHub: React.FC<VideoQuestHubProps> = ({ onOpenGuide }) => 
           </span>
         </div>
         <div className="grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-3">
-          {CAPABILITIES.map((capability) => (
-            <div
-              key={capability.label}
-              className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2.5 py-2"
-            >
-              <div className="font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--text-secondary)]">
-                {capability.label}
+          {CAPABILITIES.map((capability) => {
+            const Icon = capability.icon;
+            return (
+              <div
+                key={capability.label}
+                className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-3"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-raised)] text-[var(--accent)]">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <div className="font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--text-secondary)]">
+                    {capability.label}
+                  </div>
+                </div>
+                <div className="mt-2 text-[10px] leading-5 text-[var(--text-tertiary)] orbit-visual-extra">{capability.detail}</div>
               </div>
-              <div className="mt-0.5 text-[10px] leading-5 text-[var(--text-tertiary)]">{capability.detail}</div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -215,7 +228,7 @@ export const VideoQuestHub: React.FC<VideoQuestHubProps> = ({ onOpenGuide }) => 
             </div>
           )}
 
-          <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+          <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3 orbit-visual-extra">
             <div className="section-label">How it works</div>
             <ol className="mt-2 space-y-1.5 text-[10px] leading-5 text-[var(--text-secondary)]">
               <li>
@@ -240,38 +253,29 @@ export const VideoQuestHub: React.FC<VideoQuestHubProps> = ({ onOpenGuide }) => 
 
           <div className="extension-grid grid grid-cols-1 gap-2 md:grid-cols-3 md:gap-3">
             {[
-              [
-                "01",
-                "Export",
-                "Press Export extension folder; the unpacked folder is placed in your Downloads.",
-              ],
-              [
-                "02",
-                "Load unpacked",
-                "Open chrome://extensions, enable Developer mode, and select the LunarQuest-Extension folder.",
-              ],
-              [
-                "03",
-                "Press Watch",
-                "Open discord.com/quest-home and start any video quest. Playback continues in the background; claim the reward manually.",
-              ],
-            ].map(([step, title, detail]) => (
+              { step: "01", title: "Export", detail: "Press Export extension folder; the unpacked folder is placed in your Downloads.", icon: Download },
+              { step: "02", title: "Load unpacked", detail: "Open chrome://extensions, enable Developer mode, and select the LunarQuest-Extension folder.", icon: Puzzle },
+              { step: "03", title: "Press Watch", detail: "Open discord.com/quest-home and start any video quest. Playback continues in the background; claim the reward manually.", icon: Play },
+            ].map(({ step, title, detail, icon: Icon }) => (
               <div
                 key={step}
                 className="extension-step relative z-10 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-3.5"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-sunken)] font-mono text-[9px] text-[var(--text-primary)]">
-                  {step}
-                </span>
-                <div className="mt-2 text-[11px] font-medium text-[var(--text-primary)]">{title}</div>
-                <p className="mt-1 text-[10px] leading-5 text-[var(--text-secondary)]">{detail}</p>
+                <div className="flex items-center justify-between">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--accent)]">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span className="font-mono text-[9px] text-[var(--text-tertiary)]">{step}</span>
+                </div>
+                <div className="mt-3 text-[11px] font-medium text-[var(--text-primary)]">{title}</div>
+                <p className="mt-1 text-[10px] leading-5 text-[var(--text-secondary)] orbit-visual-extra">{detail}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      <div className="flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3">
+      <div className="flex items-start gap-2.5 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-3 orbit-visual-extra">
         <VolumeX className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
         <p className="text-[10px] leading-5 text-[var(--text-secondary)]">
           The shield never alters Discord request payloads or timestamps and makes no network calls.

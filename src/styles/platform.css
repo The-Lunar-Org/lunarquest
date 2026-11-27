@@ -3703,3 +3703,35 @@ dialog.ui-dialog.is-closing::backdrop {
   .orbit-deck-head h1 { font-size: 32px; }
   .orbit-feature-copy h2 { font-size: 36px; }
 }
+
+/* Orbit is visual-first: keep labels, values and controls; strip prose. */
+[data-layout="orbit"] [data-orbit-view] p:not(.orbit-keep-prose) {
+  display: none;
+}
+
+[data-layout="orbit"] [data-orbit-view] .orbit-visual-extra {
+  display: none !important;
+}
+
+[data-layout="orbit"] .orbit-notice-prose {
+  display: none;
+}
+
+[data-layout="orbit"] .orbit-notice {
+  padding: 9px 12px;
+}
+
+.orbit-queue-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
