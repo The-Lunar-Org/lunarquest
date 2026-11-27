@@ -57,7 +57,19 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `2.0.6` (ARKHERON early access and all-platform security release)
 * `2.0.7` (desktop startup fix for 2.0.6)
 * `2.0.8` (remote runtime config and Gatekeeper guidance)
+* `2.0.10` (Animated changelog timeline, expandable releases, scroll-linked spine, and smooth filtering)
 * `2.0.9` (orphaned runner cleanup)
+
+---
+
+## [2.0.10] - 2026-11-28 (Current Release)
+### Animated Changelog Timeline
+- **Scroll-Linked Spine**: The timeline rail now fills with scroll progress. [UI]
+- **Staggered Reveals**: Release cards fade, lift, and unblur as they enter the viewport. [UI]
+- **Expandable Releases**: Current release opens by default; older entries expand and collapse smoothly. [UI]
+- **Smooth Filtering**: Search and release-type filters animate cards in, out, and into their new positions. [FEAT]
+- **Return to Latest**: A floating Latest control fades in after scrolling. [UI]
+- **Reduced Motion**: All new motion respects reduced-motion preferences. [A11Y]
 
 ---
 

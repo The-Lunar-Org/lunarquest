@@ -302,6 +302,19 @@ export interface ChangelogPreviewEntry {
 
 export const CHANGELOG_PREVIEW: ChangelogPreviewEntry[] = [
   {
+    version: "2.0.10",
+    title: "Animated Changelog Timeline",
+    date: "November 28, 2026",
+    summary:
+      "A scroll-linked timeline with staggered reveals, expandable release cards, smooth filtering, and a floating return-to-latest control.",
+    highlights: [
+      { type: "ui", description: "Timeline spine fills with scroll progress and current node breathes." },
+      { type: "ui", description: "Release cards reveal with stagger and expand or collapse smoothly." },
+      { type: "feat", description: "Search and release-type filters animate cards with layout transitions." },
+      { type: "a11y", description: "All new motion respects reduced-motion preferences." },
+    ],
+  },
+  {
     version: "2.0.1",
     title: "Zero-PII Account Recovery & Identity Suite",
     date: "November 23, 2026",

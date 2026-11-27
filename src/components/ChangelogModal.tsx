@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from "react";
-import { Calendar, ExternalLink, Flag, History } from "lucide-react";
-import { CHANGELOG_HISTORY, CURRENT_VERSION, type ChangelogItem } from "../data/changelog";
+import React, { useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowUp, ExternalLink, History } from "lucide-react";
+import { CHANGELOG_HISTORY, CURRENT_VERSION } from "../data/changelog";
+import { ChangelogTimeline } from "./changelog/ChangelogTimeline";
 import { Button } from "./ui/Button";
 import { Dialog, DialogActions } from "./ui/Dialog";
 import { SearchInput } from "./ui/SearchInput";
@@ -11,65 +13,12 @@ interface ChangelogModalProps {
   onClose: () => void;
 }
 
-// Monochrome semantic tags: category is carried by the label text and weight,
-// never by color. Mirrored across the repo changelog and the website.
-const TAG_STYLES: Record<ChangelogItem["type"], { label: string; className: string }> = {
-  feat: {
-    label: "NEW",
-    className: "border-[var(--text-primary)]/40 bg-[var(--text-primary)]/[0.08] text-[var(--text-primary)]",
-  },
-  arch: {
-    label: "ARCH",
-    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
-  },
-  ui: {
-    label: "UI",
-    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
-  },
-  a11y: {
-    label: "A11Y",
-    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
-  },
-  legal: {
-    label: "LEGAL",
-    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
-  },
-  fix: {
-    label: "FIX",
-    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
-  },
-  perf: {
-    label: "PERF",
-    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
-  },
-  security: {
-    label: "SEC",
-    className: "border-[var(--text-primary)]/25 bg-[var(--text-primary)]/[0.05] text-[var(--text-primary)]",
-  },
-  web: {
-    label: "WEB",
-    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
-  },
-  ext: {
-    label: "EXT",
-    className: "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]",
-  },
-};
-
-function Tag({ item }: { item: ChangelogItem }) {
-  const tag = TAG_STYLES[item.type];
-  return (
-    <span
-      className={`mr-2 inline-flex shrink-0 rounded border px-1.5 py-0.5 font-mono text-[8px] font-medium uppercase tracking-[0.08em] ${tag.className}`}
-    >
-      {tag.label}
-    </span>
-  );
-}
-
 export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<"all" | "major-minor" | "patch">("all");
+  const [showLatest, setShowLatest] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
 
   const filteredReleases = useMemo(() => {
     const query = searchQuery.toLowerCase().trim();
@@ -124,96 +73,55 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose 
           wrapperClassName="w-full sm:max-w-sm"
           ariaLabel="Search changelog"
         />
-        <SegmentedControl
-          ariaLabel="Release type"
-          value={selectedCategory}
-          onChange={setSelectedCategory}
-          options={[
-            { value: "all", label: "All" },
-            { value: "major-minor", label: "Major / minor" },
-            { value: "patch", label: "Patches" },
-          ]}
-        />
+        <div className="flex items-center gap-2">
+          <motion.span
+            layout
+            className="hidden shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono text-[8.5px] tabular-nums text-[var(--text-tertiary)] sm:inline-flex"
+          >
+            {filteredReleases.length} {filteredReleases.length === 1 ? "release" : "releases"}
+          </motion.span>
+          <SegmentedControl
+            ariaLabel="Release type"
+            value={selectedCategory}
+            onChange={setSelectedCategory}
+            options={[
+              { value: "all", label: "All" },
+              { value: "major-minor", label: "Major / minor" },
+              { value: "patch", label: "Patches" },
+            ]}
+          />
+        </div>
       </div>
 
-      <div className="modal-scroll-mask min-h-0 flex-1 overflow-y-auto">
-      <div className="relative px-6 py-5">
-        <div className="changelog-spine absolute bottom-8 left-[31px] top-8 w-px" aria-hidden="true" />
-        <div className="space-y-4">
-          {filteredReleases.map((release) => {
-            const isCurrent = release.version === CURRENT_VERSION;
-            return (
-              <section key={release.version} className="relative pl-8">
-                <span
-                  className={`changelog-node absolute left-0 top-4 flex h-3.5 w-3.5 items-center justify-center rounded-full border ${
-                    isCurrent ? "is-current border-white bg-white" : "border-[var(--border-strong)] bg-[var(--surface-canvas)]"
-                  }`}
-                >
-                  {release.isOrigin && <Flag className="h-2 w-2 text-[var(--text-tertiary)]" />}
-                  {isCurrent && <span className="h-1 w-1 rounded-full bg-[var(--text-inverted)]" />}
-                </span>
-
-                <div
-                  className={`surface-card changelog-card rounded-[var(--control-radius)] border p-4 ${
-                    isCurrent ? "is-current" : ""
-                  }`}
-                  data-spotlight
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold ${
-                        isCurrent
-                          ? "bg-[var(--text-primary)] text-[var(--text-inverted)]"
-                          : "border border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-secondary)]"
-                      }`}
-                    >
-                      v{release.version}
-                    </span>
-                    {isCurrent && (
-                      <span className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--success)]">
-                        Current
-                      </span>
-                    )}
-                    {release.isOrigin && (
-                      <span className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-                        Genesis
-                      </span>
-                    )}
-                    <span className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-                      {release.releaseType}
-                    </span>
-                    <span className="ml-auto flex items-center gap-1 font-mono text-[9px] text-[var(--text-tertiary)]">
-                      <Calendar className="h-3 w-3" />
-                      {release.date}
-                    </span>
-                  </div>
-
-                  <h3 className="mt-2 text-[12.5px] font-semibold text-[var(--text-primary)]">{release.title}</h3>
-                  <p className="mt-1 text-[10.5px] leading-5 text-[var(--text-secondary)]">{release.summary}</p>
-
-                  <div className={`mt-3 space-y-1.5 ${isCurrent ? "" : "border-t border-[var(--border-subtle)] pt-3"}`}>
-                    {(isCurrent ? release.highlights : release.highlights.slice(0, 2)).map((highlight, index) => (
-                      <div key={index} className="flex items-start text-[10.5px] leading-5 text-[var(--text-secondary)]">
-                        <Tag item={highlight} />
-                        <span>{highlight.description}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </section>
-            );
-          })}
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scrollRef}
+          onScroll={(event) => setShowLatest(event.currentTarget.scrollTop > 260)}
+          className="modal-scroll-mask h-full min-h-0 overflow-y-auto"
+        >
+          <ChangelogTimeline
+            releases={filteredReleases}
+            currentVersion={CURRENT_VERSION}
+            scrollRef={scrollRef}
+          />
         </div>
 
-        {filteredReleases.length === 0 && (
-          <div className="py-12 text-center">
-            <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
-              No matching releases
-            </div>
-            <p className="mt-2 text-[10.5px] text-[var(--text-secondary)]">Adjust the filter or search query.</p>
-          </div>
-        )}
-      </div>
+        <AnimatePresence>
+          {showLatest && (
+            <motion.button
+              type="button"
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
+              transition={{ duration: reduceMotion ? 0.01 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+              onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" })}
+              className="absolute bottom-4 right-4 z-10 flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--surface-raised)_88%,transparent)] px-3 py-1.5 font-mono text-[8.5px] uppercase tracking-[0.08em] text-[var(--text-secondary)] shadow-[0_12px_30px_rgba(0,0,0,0.32)] backdrop-blur-xl transition-colors hover:border-[var(--text-primary)] hover:text-[var(--text-primary)]"
+            >
+              <ArrowUp className="h-3 w-3" />
+              Latest
+            </motion.button>
+          )}
+        </AnimatePresence>
       </div>
       </div>
     </Dialog>

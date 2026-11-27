@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.9";
+export const CURRENT_VERSION = "2.0.10";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.10",
+    title: "Animated Changelog Timeline",
+    date: "November 28, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Version history is rebuilt as a scroll-linked timeline with staggered reveals, an animated progress spine, expandable releases, smooth filtering, and a floating return-to-latest control.",
+    highlights: [
+      {
+        type: "ui",
+        description:
+          "Scroll-linked timeline spine fills as you move through releases, with a breathing current-release node and staggered card reveals.",
+      },
+      {
+        type: "ui",
+        description:
+          "Release cards expand and collapse smoothly, with the current release open by default and older entries showing the first two highlights.",
+      },
+      {
+        type: "feat",
+        description:
+          "Search and release-type filtering now animate cards in and out with layout transitions instead of abruptly replacing the list.",
+      },
+      {
+        type: "a11y",
+        description:
+          "All reveal, sheen, pulse, expand, and floating-button motion respects reduced-motion preferences.",
+      },
+    ],
+  },
   {
     version: "2.0.9",
     title: "Orphaned Runner Cleanup",
     date: "November 27, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Clears runner processes and overlays left behind by a crash, forced quit, or app update, so a stale session can never block the next quest with Safe Pace.",
     highlights: [

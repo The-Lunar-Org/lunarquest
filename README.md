@@ -12,7 +12,7 @@
 [![Stack](https://img.shields.io/badge/Stack-Tauri%202%20%2B%20Rust%20%2B%20React%2019-white?style=flat-square)](https://tauri.app)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-white?style=flat-square)](#privacy)
 [![License](https://img.shields.io/badge/License-Proprietary-white?style=flat-square)](LICENSE)
-[![Status](https://img.shields.io/badge/Release-v2.0.9-white?style=flat-square)](#)
+[![Status](https://img.shields.io/badge/Release-v2.0.10-white?style=flat-square)](#)
 [![Runners](https://img.shields.io/badge/Runners-Active-white?style=flat-square)](#)
 
 </div>
@@ -24,7 +24,7 @@
 - **Small patch, no desktop rebuild:** catalog metadata, new campaigns, notices, feature visibility, and support links use `node scripts/small-patch.mjs --file=patch.json`. It validates the same strict schema and writes D1 only. See [docs/RELEASE_POLICY.md](docs/RELEASE_POLICY.md).
 - **Major desktop update:** native code, dependencies, security, executable detection, installers, or new client behavior require the version bump plus `node scripts/release-pipeline.mjs build`, `test`, `publish-beta`, and `promote-stable` across macOS, Windows, and Linux.
 
-## Downloads (v2.0.9 Release)
+## Downloads (v2.0.10 Release)
 
 Download verified production binaries from the [LunarQuest downloads page](https://lunarquest.pages.dev/downloads/). The page always lists the latest published (SHA-256 verified) installers and shows an honest in-build state when a newer source version is still being packaged.
 
@@ -128,11 +128,11 @@ LunarQuest ships with 46+ verified Quest games out of the box, with instant sear
 
 | Platform | File | Notes |
 |---|---|---|
-| **macOS** (Apple Silicon) | `LunarQuest_2.0.9_aarch64.dmg` | Drag-and-drop installer, macOS 11.0+ |
-| **Windows** (x64) | `LunarQuest_2.0.9_x64-setup.exe` | NSIS desktop installer |
-| **Windows** (x64 MSI) | `LunarQuest_2.0.9_x64_en-US.msi` | Managed deployment package |
-| **Linux** (x64 DEB) | `LunarQuest_2.0.9_amd64.deb` | Debian / Ubuntu desktop package |
-| **Linux** (x64 RPM) | `LunarQuest-2.0.9-1.x86_64.rpm` | Fedora / RPM desktop package |
+| **macOS** (Apple Silicon) | `LunarQuest_2.0.10_aarch64.dmg` | Drag-and-drop installer, macOS 11.0+ |
+| **Windows** (x64) | `LunarQuest_2.0.10_x64-setup.exe` | NSIS desktop installer |
+| **Windows** (x64 MSI) | `LunarQuest_2.0.10_x64_en-US.msi` | Managed deployment package |
+| **Linux** (x64 DEB) | `LunarQuest_2.0.10_amd64.deb` | Debian / Ubuntu desktop package |
+| **Linux** (x64 RPM) | `LunarQuest-2.0.10-1.x86_64.rpm` | Fedora / RPM desktop package |
 | **Runner (macOS)** | `lunarquest-runner-darwin` | Standalone CLI runner binary |
 | **Runner (Windows)** | `lunarquest-runner.exe` | Standalone CLI runner binary |
 | **Runner (Linux)** | `lunarquest-runner-linux` | Static Musl, no deps |
