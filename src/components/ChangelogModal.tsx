@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUp, ExternalLink, History } from "lucide-react";
 import { CHANGELOG_HISTORY, CURRENT_VERSION } from "../data/changelog";
@@ -19,6 +19,13 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose 
   const [showLatest, setShowLatest] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    // Reopening or changing the filter always starts at the newest release. Without this, the
+    // floating Latest control can remain visible at scrollTop 0 after a filtered list shrinks.
+    scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
+    setShowLatest(false);
+  }, [isOpen, searchQuery, selectedCategory]);
 
   const filteredReleases = useMemo(() => {
     const query = searchQuery.toLowerCase().trim();
