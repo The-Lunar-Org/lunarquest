@@ -42,6 +42,7 @@ const updateModule = await import(
 );
 const { __securityInternals: updater } = updateModule;
 const supportMedia = await import(new URL("../functions/lib/support-media.js", import.meta.url).href);
+const runtimeConfig = await import(new URL("../functions/lib/runtime-config.js", import.meta.url).href);
 const supportPow = await import(new URL("../functions/lib/support-pow.js", import.meta.url).href);
 
 const PEPPER = "test-pepper";
@@ -1737,4 +1738,58 @@ test("updater CORS never falls back to a wildcard origin", () => {
 
   const source = fs.readFileSync(path.join(functionsDir, "api", "update.js"), "utf8");
   assert.ok(!source.includes('"Access-Control-Allow-Origin": "*"'));
+});
+
+test("runtime config is allowlisted, non-executable, and served without retired data", async () => {
+  // HTML and off-site links are rejected.
+  assert.throws(() =>
+    runtimeConfig.normalizeRuntimeConfig({
+      announcement: { active: true, title: "<script>alert(1)</script>", body: "x" },
+    })
+  );
+  assert.throws(() =>
+    runtimeConfig.normalizeRuntimeConfig({
+      announcement: { active: true, title: "Notice", href: "javascript:alert(1)" },
+    })
+  );
+  assert.throws(() =>
+    runtimeConfig.normalizeRuntimeConfig({
+      catalogOverrides: [{ id: "1428186199440228452", endsAt: "tomorrow" }],
+    })
+  );
+
+  // Unknown fields, including executable names, are dropped rather than trusted.
+  const normalized = runtimeConfig.normalizeRuntimeConfig({
+    features: { videoQuests: false, larpStudio: true },
+    catalogOverrides: [
+      {
+        id: "1428186199440228452",
+        questReward: "700 Orbs",
+        executables: [{ name: "evil.exe", os: "win32" }],
+        extra: "ignored",
+      },
+    ],
+    announcement: { active: true, id: "notice-1", title: "Catalog update", body: "ARKHERON is live.", href: "/downloads/" },
+  });
+  assert.equal(normalized.features.videoQuests, false);
+  assert.equal(normalized.features.larpStudio, true);
+  assert.equal(normalized.catalogOverrides.length, 1);
+  assert.equal(normalized.catalogOverrides[0].executables, undefined);
+  assert.equal(normalized.catalogOverrides[0].extra, undefined);
+  assert.equal(normalized.announcement.href, "/downloads/");
+
+  const db = fakeDb(() => null);
+  const response = await v2.handleLeaderboardV2({
+    path: "v2/runtime-config",
+    request: new Request("https://lunarquest.pages.dev/api/v2/runtime-config"),
+    url: new URL("https://lunarquest.pages.dev/api/v2/runtime-config"),
+    db,
+    env: ENV,
+    origin: "https://lunarquest.pages.dev",
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.equal(body.config.schemaVersion, 1);
+  assert.ok(body.revision);
 });

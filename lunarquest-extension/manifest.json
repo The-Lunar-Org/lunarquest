@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LunarQuest \u2014 Background Video Playback",
-  "version": "2.0.7",
+  "version": "2.0.8",
   "description": "Keeps Discord video quests playing in the background, muted, at 1.0x with a compact player. Claiming and moving to the next quest stay manual.",
   "permissions": [
     "storage"

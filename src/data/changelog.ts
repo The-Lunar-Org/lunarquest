@@ -14,15 +14,41 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.7";
+export const CURRENT_VERSION = "2.0.8";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.8",
+    title: "Remote Runtime Config & Gatekeeper Guidance",
+    date: "November 27, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Added an admin-editable remote runtime config so catalog metadata, feature visibility, notices, and support links can change without another desktop rebuild. Added clear macOS first-launch guidance for the ad-hoc signed build.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "Remote runtime config: `/api/v2/runtime-config` serves a strict, non-executable document with catalog metadata overrides, feature visibility, announcements, maintenance notices, and support links. Clients cache it offline and refresh every ten minutes.",
+      },
+      {
+        type: "ui",
+        description:
+          "Admin runtime editor: Release Config now includes a validated JSON editor for the remote config, with the same session, CSRF, exact-origin, and audit protections as every admin write.",
+      },
+      {
+        type: "fix",
+        description:
+          "macOS first launch: downloads now explain the ad-hoc signing state and the Privacy & Security or `xattr` path when Gatekeeper blocks a downloaded build.",
+      },
+    ],
+  },
   {
     version: "2.0.7",
     title: "Startup Fix for 2.0.6 & ARKHERON",
     date: "November 27, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Fixed a 2.0.6 startup failure on desktop and reissued all platforms with ARKHERON and the security hardening intact.",
     highlights: [

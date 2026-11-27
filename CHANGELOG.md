@@ -56,10 +56,17 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 * `2.0.5` (Browser profiles, overlay modes, and cloud identity retirement)
 * `2.0.6` (ARKHERON early access and all-platform security release)
 * `2.0.7` (desktop startup fix for 2.0.6)
+* `2.0.8` (remote runtime config and Gatekeeper guidance)
 
 ---
 
-## [2.0.7] - 2026-11-27 (Current Release)
+## [2.0.8] - 2026-11-27 (Current Release)
+### Remote Runtime Config & Gatekeeper Guidance
+- **Remote Runtime Config**: Added a strict, non-executable `/api/v2/runtime-config` document for catalog metadata, feature visibility, announcements, maintenance notices, and support links. Clients cache it offline and refresh every ten minutes. [FEAT]
+- **Admin Runtime Editor**: Release Config now includes a validated JSON editor backed by D1, session auth, CSRF, exact-origin checks, and audit logging. [UI]
+- **macOS First Launch**: Downloads now explain the ad-hoc signing state and the Privacy & Security or `xattr` path when Gatekeeper blocks a downloaded build. [FIX]
+
+## [2.0.7] - 2026-11-27
 ### Desktop Startup Fix
 - **Startup Panic Fix**: The main window is created exactly once even when the runtime instantiates the declared window before the setup hook, removing the duplicate-label panic introduced in 2.0.6. [FIX]
 - **ARKHERON**: The early-access campaign remains in the live catalog with `arkheron.exe`, a 15-minute desktop task, and 700 Orbs through 11/30. [FEAT]

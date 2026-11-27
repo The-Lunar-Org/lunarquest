@@ -10,7 +10,7 @@ export default function Release() {
   const { toast } = useApp();
   const queryClient = useQueryClient();
   const release = useQuery({ queryKey: ["release"], queryFn: () => api<ReleaseShape>("/api/admin/release") });
-  const config = useQuery({ queryKey: ["config"], queryFn: () => api<{ config: ConfigShape }>("/api/admin/config") });
+  const config = useQuery({ queryKey: ["config"], queryFn: () => api<{ config: ConfigShape; runtimeConfig?: unknown }>("/api/admin/config") });
 
   const [appVersion, setAppVersion] = useState("");
   const [installerVersion, setInstallerVersion] = useState("");
@@ -18,6 +18,8 @@ export default function Release() {
   const [betaRollout, setBetaRollout] = useState<"10" | "25" | "50" | "100">("10");
   const [stableRollout, setStableRollout] = useState<"10" | "25" | "50" | "100">("100");
   const [pendingPromote, setPendingPromote] = useState<string | null>(null);
+  const [runtimeJson, setRuntimeJson] = useState("");
+  const [runtimeError, setRuntimeError] = useState("");
 
   useEffect(() => {
     if (release.data) {
@@ -30,6 +32,12 @@ export default function Release() {
       setBetaRollout(String(betaPct) as "10" | "25" | "50" | "100");
     }
   }, [release.data]);
+
+  useEffect(() => {
+    if (config.data?.runtimeConfig) {
+      setRuntimeJson(JSON.stringify(config.data.runtimeConfig, null, 2));
+    }
+  }, [config.data?.runtimeConfig]);
 
   const save = useMutation({
     mutationFn: () => post<ReleaseShape>("/api/admin/release", { appVersion, installerVersion, channel }),
@@ -76,6 +84,32 @@ export default function Release() {
     },
     onError: (error) => toast(error instanceof Error ? error.message : "Promotion failed.", "danger"),
   });
+
+  const saveRuntime = useMutation({
+    mutationFn: (runtimeConfig: unknown) => post("/api/admin/runtime-config", { runtimeConfig }),
+    onSuccess: () => {
+      toast("Runtime config published.", "ok");
+      setRuntimeError("");
+      void queryClient.invalidateQueries({ queryKey: ["config"] });
+    },
+    onError: (error) => {
+      const message = error instanceof Error ? error.message : "Runtime config update failed.";
+      setRuntimeError(message);
+      toast(message, "danger");
+    },
+  });
+
+  const publishRuntime = () => {
+    try {
+      const parsed = JSON.parse(runtimeJson);
+      setRuntimeError("");
+      saveRuntime.mutate(parsed);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Invalid JSON.";
+      setRuntimeError(message);
+      toast(message, "danger");
+    }
+  };
 
   const versionPattern = /^\d+\.\d+\.\d+$/;
   const valid = versionPattern.test(appVersion) && versionPattern.test(installerVersion);
@@ -183,6 +217,30 @@ export default function Release() {
           </Panel>
         </div>
       </div>
+
+      <Panel className="mt-3" label="Runtime Config" title="Remote Catalog, Features & Notices">
+        <div className="space-y-3 p-5">
+          <p className="text-[12px] text-mute">
+            Changes apply on the next client refresh without a desktop rebuild. Strict schema only:
+            no HTML, code, executable names, or off-site links. Active announcements need a title.
+          </p>
+          <textarea
+            value={runtimeJson}
+            onChange={(event) => setRuntimeJson(event.target.value)}
+            spellCheck={false}
+            rows={14}
+            className="w-full resize-y rounded-lg border border-line-2 bg-void/70 p-3 font-mono text-[11.5px] leading-5 text-ink outline-none focus:border-ion/50"
+            aria-label="Runtime config JSON"
+          />
+          {runtimeError && <p className="text-[11px] text-danger">{runtimeError}</p>}
+          <div className="flex items-center gap-2">
+            <Button small variant="primary" disabled={saveRuntime.isPending} onClick={publishRuntime}>
+              {saveRuntime.isPending ? "Publishing…" : "Publish runtime config"}
+            </Button>
+            <span className="font-mono text-[10px] text-faint">D1 system_state / runtime_config</span>
+          </div>
+        </div>
+      </Panel>
 
       <Panel className="mt-3" label="Rollout Control" title="Public Beta → Stable">
         <div className="grid gap-px bg-line sm:grid-cols-2">

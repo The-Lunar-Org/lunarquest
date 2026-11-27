@@ -15,6 +15,8 @@ interface AppShellProps {
   onOpenUpdate: () => void;
   onOpenSupport: () => void;
   sessionRail?: ReactNode;
+  notice?: ReactNode;
+  hiddenViews?: ViewId[];
   activeCount: number;
   activeSessionLabel?: string | null;
   /** True while the updater reports a release ready to install. */
@@ -40,6 +42,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   onOpenUpdate,
   onOpenSupport,
   sessionRail,
+  notice,
+  hiddenViews,
   activeCount,
   activeSessionLabel,
   updateReady,
@@ -74,6 +78,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           onOpenSupport={onOpenSupport}
           activeSessionCount={activeCount}
           activeSessionLabel={activeSessionLabel}
+          hiddenViews={hiddenViews}
           updateReady={updateReady}
           updateVersion={updateVersion}
           releaseChannel={releaseChannel}
@@ -83,6 +88,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           {sessionRail}
           <main id="main-workspace" className="workspace-scroll" tabIndex={-1}>
             <div className="content-pad">
+              {notice}
               <div key={activeView} className="view-enter">
                 {children}
               </div>

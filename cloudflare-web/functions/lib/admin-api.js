@@ -35,6 +35,7 @@ import { normalizeBlockedAppIds, normalizeDisabledFeatures } from "./compliance-
 import { loadCatalog } from "./public-api.js";
 import { bumpCacheEpoch } from "./fortress.js";
 import { readReleaseConfig } from "./core.js";
+import { normalizeRuntimeConfig, readRuntimeConfig, writeRuntimeConfig } from "./runtime-config.js";
 import { isSafeAttachmentId, sanitizeAttachmentName } from "./support-media.js";
 
 const MEMBER_SORTS = {
@@ -442,7 +443,27 @@ export async function handleAdminApi(ctx) {
   }
 
   if (path === "admin/config" && method === "GET") {
-    return jsonResponse({ success: true, config: await getSystemFlags(db) }, 200, origin);
+    return jsonResponse(
+      { success: true, config: await getSystemFlags(db), runtimeConfig: await readRuntimeConfig(db) },
+      200,
+      origin
+    );
+  }
+
+  if (path === "admin/runtime-config" && method === "GET") {
+    return jsonResponse({ success: true, runtimeConfig: await readRuntimeConfig(db) }, 200, origin);
+  }
+
+  if (path === "admin/runtime-config" && method === "POST") {
+    let normalized;
+    try {
+      normalized = normalizeRuntimeConfig(ctx.body?.runtimeConfig ?? ctx.body);
+    } catch (error) {
+      return jsonResponse({ success: false, error: error.message }, 400, origin);
+    }
+    const saved = await writeRuntimeConfig(db, normalized);
+    await audit("runtime_config.update", "system_state", `revision-length=${JSON.stringify(saved).length}`);
+    return jsonResponse({ success: true, runtimeConfig: saved }, 200, origin);
   }
 
   if (path === "admin/config" && method === "POST") {

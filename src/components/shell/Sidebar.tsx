@@ -29,6 +29,8 @@ interface SidebarProps {
   activeSessionCount: number;
   /** Display name of for the first active session (runner or IPC fallback). */
   activeSessionLabel?: string | null;
+  /** Views hidden by the remote runtime config. */
+  hiddenViews?: ViewId[];
   /** True while the updater has a release available for for it. */
   updateReady: boolean;
   /** Version string of the pending release, e.g. "1.8.1". */
@@ -55,6 +57,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenSupport,
   activeSessionCount,
   activeSessionLabel,
+  hiddenViews = [],
   updateReady,
   updateVersion,
   releaseChannel = "stable",
@@ -65,7 +68,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const navRef = useRef<HTMLElement>(null);
   const activeIndicator = useSlidingIndicator(navRef, activeView);
+  const hidden = new Set(hiddenViews);
   const visibleViews = VIEWS.filter((view) => {
+    if (hidden.has(view.id)) return false;
     const feature = VIEW_FEATURE[view.id];
     return !feature || !isFeatureDisabled(feature);
   });

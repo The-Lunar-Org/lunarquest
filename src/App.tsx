@@ -23,9 +23,15 @@ import type { AppCommand } from "./app/commands";
 import { isViewId, VIEWS } from "./app/views";
 import { QuestCatalog, type QueueState } from "./components/QuestCatalog";
 import { AppShell } from "./components/shell/AppShell";
+import { RuntimeNotice } from "./components/RuntimeNotice";
 import type { SettingsSection } from "./components/shell/SettingsDialog";
 import { ToastViewport, useToasts } from "./components/ui/Toast";
 import { sendTelemetryHeartbeat } from "./lib/telemetry";
+import {
+  applyRuntimeOverrides,
+  startRuntimeConfigSync,
+  useRuntimeConfig,
+} from "./lib/runtimeConfig";
 
 import { BannedModal } from "./components/shell/BannedModal";
 
@@ -241,6 +247,20 @@ export const App: React.FC = () => {
   const catalogBootstrapRef = useRef(false);
   const [activeGames, setActiveGames] = useState<ActiveGameRecord[]>([]);
   const compliance = useCompliance();
+  const runtimeConfig = useRuntimeConfig();
+
+  useEffect(() => startRuntimeConfigSync(), []);
+
+  const runtimeHiddenViews = useMemo<ViewId[]>(() => {
+    const hidden: ViewId[] = [];
+    if (!runtimeConfig.features.videoQuests) hidden.push("video");
+    if (!runtimeConfig.features.larpStudio) hidden.push("larp");
+    if (!runtimeConfig.features.runners) hidden.push("runners");
+    if (!runtimeConfig.features.diagnostics) hidden.push("diagnostics");
+    if (!runtimeConfig.features.setupGuide) hidden.push("guide");
+    return hidden;
+  }, [runtimeConfig]);
+
   const [ipcStatus, setIpcStatus] = useState<DiscordIpcStatus | null>(null);
   const [systemInfo, setSystemInfo] = useState<SystemDiagnosticInfo | null>(null);
 
@@ -376,6 +396,10 @@ export const App: React.FC = () => {
   };
 
   const navigate = useCallback((view: ViewId) => {
+    if (runtimeHiddenViews.includes(view)) {
+      showToast("That module is disabled by the current runtime configuration.", "info");
+      return;
+    }
     const feature = viewFeature(view);
     if (feature && isFeatureDisabled(feature)) {
       showToast("That module is unavailable under the current compliance manifest.", "info");
@@ -387,15 +411,15 @@ export const App: React.FC = () => {
     } catch {
       // View persistence is best-effort.
     }
-  }, [showToast]);
+  }, [runtimeHiddenViews, showToast]);
 
   useEffect(() => {
     const feature = viewFeature(activeView);
-    if (feature && isFeatureDisabled(feature)) {
+    if ((feature && isFeatureDisabled(feature)) || runtimeHiddenViews.includes(activeView)) {
       setActiveView("catalog");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeView, compliance.disabledFeatures.join(",")]);
+  }, [activeView, compliance.disabledFeatures.join(","), runtimeHiddenViews.join(",")]);
 
   const openSettings = useCallback((section: SettingsSection = "appearance") => {
     setSettingsSection(section);
@@ -555,13 +579,14 @@ export const App: React.FC = () => {
       ...games,
       ...BROWSER_PRESENCE_PROFILES.filter((profile) => !present.has(profile.id)),
     ];
-    return merged.filter((game) => !isAppBlocked(game.id));
+    return applyRuntimeOverrides(merged, runtimeConfig).filter((game) => !isAppBlocked(game.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [games, blockedKey]);
+  }, [games, blockedKey, runtimeConfig]);
   const visibleActiveQuests = useMemo(
-    () => activeQuests.filter((quest) => !isAppBlocked(quest.id)),
+    () =>
+      applyRuntimeOverrides(activeQuests, runtimeConfig).filter((quest) => !isAppBlocked(quest.id)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeQuests, blockedKey]
+    [activeQuests, blockedKey, runtimeConfig]
   );
 
   const wrapperClient = clientReport?.clients.find((client) => client.kind === "wrapper") ?? null;
@@ -1530,6 +1555,7 @@ export const App: React.FC = () => {
 
   const commands: AppCommand[] = [
     ...VIEWS.filter((view) => {
+      if (runtimeHiddenViews.includes(view.id)) return false;
       const feature = viewFeature(view.id);
       return !feature || !isFeatureDisabled(feature);
     }).map((view) => ({
@@ -1871,6 +1897,7 @@ export const App: React.FC = () => {
         discordRunning={clientReport?.anyRunning ?? (discordOnline || (ipcStatus?.is_connected ?? false))}
         clientLabel={clientReport?.summary ?? null}
         arpcActive={clientReport?.wrapperRunning ?? false}
+        notice={<RuntimeNotice config={runtimeConfig} />}
         sessionRail={
           activeGames.length > 0 || ipcFallback ? (
             <div className="shrink-0 space-y-2 border-b border-[var(--border-subtle)] px-3 py-2">

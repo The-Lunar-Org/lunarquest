@@ -788,3 +788,23 @@ test("updater manifest is no-store, per-IP rate-limited, and never wildcard-CORS
   assert.ok(route.includes("cf-connecting-ip"));
   assert.ok(!route.includes('"Access-Control-Allow-Origin": "*"'));
 });
+
+test("remote runtime config is schema-only and admin-guarded", () => {
+  const backend = read("cloudflare-web/functions/lib/runtime-config.js");
+  assert.ok(backend.includes("MAX_RUNTIME_CONFIG_BYTES"));
+  assert.ok(backend.includes("SAFE_HREF"));
+  assert.ok(backend.includes("catalogOverride"));
+  assert.ok(!/innerHTML|dangerouslySetInnerHTML/.test(backend));
+
+  const client = read("src/lib/runtimeConfig.ts");
+  assert.ok(client.includes("normalizeRuntimeConfig"));
+  assert.ok(client.includes("applyRuntimeOverrides"));
+  assert.ok(!/dangerouslySetInnerHTML|eval\(/.test(client));
+
+  const admin = read("cloudflare-web/functions/lib/admin-api.js");
+  assert.ok(admin.includes("admin/runtime-config"));
+  assert.ok(admin.includes("runtime_config.update"));
+
+  const route = read("cloudflare-web/functions/lib/v2-api.js");
+  assert.ok(route.includes("v2/runtime-config"));
+});

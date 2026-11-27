@@ -44,6 +44,7 @@ import {
   startSession,
 } from "./fortress.js";
 import { bumpDailyStats, insertMember, refreshMemberStats, upsertTelemetryRow } from "./public-api.js";
+import { runtimeConfigResponse } from "./runtime-config.js";
 
 const LEADERBOARD_ALIASES = new Set(["all", "7d", "30d"]);
 const PLATFORM_FILTERS = new Set(["all", "desktop", "extension"]);
@@ -934,6 +935,9 @@ async function profile(db, url, origin) {
 
 export async function handleLeaderboardV2(ctx) {
   const { path, request, url, db, env, origin } = ctx;
+  if (path === "v2/runtime-config" && request.method === "GET") {
+    return runtimeConfigResponse(db, origin);
+  }
   if (path === "v2/compliance" && request.method === "GET") {
     const manifest = await buildComplianceManifest(db, env);
     return jsonResponse(
