@@ -423,7 +423,7 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({ onOpenQuests, onOpenVide
             <BookOpen className="h-3.5 w-3.5" />
             Setup guide
           </div>
-          <h1 className="mt-2 text-[20px] font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
+          <h1 className="mt-2 text-[23px] font-semibold tracking-[-0.03em] text-[var(--text-primary)]">
             Run your first quest, visually
           </h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">

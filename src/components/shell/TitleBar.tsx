@@ -56,9 +56,9 @@ export const TitleBar: React.FC<TitleBarProps> = ({ activeView, onOpenPalette })
           </div>
           <div
             data-tauri-drag-region
-            className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 text-[11px] text-[var(--text-tertiary)]"
+            className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 text-[11.5px] text-[var(--text-secondary)]"
           >
-            <view.icon className="h-3.5 w-3.5" />
+            <view.icon className="h-3.5 w-3.5 text-[var(--accent)]" />
             <span>{view.label}</span>
           </div>
           <div className="ml-auto flex items-center gap-2">{openPalette}</div>
@@ -66,7 +66,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({ activeView, onOpenPalette })
       ) : os === "windows" ? (
         <>
           <div data-tauri-drag-region className="flex min-w-0 items-center gap-2">
-            <LunarMark size={15} className="text-[var(--text-secondary)]" />
+            <LunarMark size={15} className="text-[var(--accent)]" />
             <span className="truncate text-[10.5px] font-medium text-[var(--text-primary)]">{view.label}</span>
           </div>
           <div className="ml-auto flex h-full items-center">
@@ -77,8 +77,8 @@ export const TitleBar: React.FC<TitleBarProps> = ({ activeView, onOpenPalette })
       ) : (
         <>
           <div data-tauri-drag-region className="flex min-w-0 items-center gap-2 pl-1">
-            <view.icon className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
-            <span className="truncate text-[11px] font-medium text-[var(--text-primary)]">{view.label}</span>
+            <view.icon className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span className="truncate text-[11.5px] font-medium text-[var(--text-primary)]">{view.label}</span>
           </div>
           <div className="ml-auto flex h-full items-center">
             <div className="pr-2">{openPalette}</div>

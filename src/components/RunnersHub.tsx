@@ -205,7 +205,7 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
             <Layers className="h-3 w-3" />
             Native process layer
           </div>
-          <h1 className="mt-1 text-[20px] font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
+          <h1 className="mt-1 text-[23px] font-semibold tracking-[-0.03em] text-[var(--text-primary)]">
             Runner binaries
           </h1>
           <p className="mt-0.5 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">
@@ -279,7 +279,7 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
               </div>
               <p className="mt-2 text-[10.5px] leading-5 text-[var(--text-secondary)]">{runner.description}</p>
 
-              <div className="mt-3 overflow-hidden rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[#09090b]">
+              <div className="mt-3 overflow-hidden rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)]">
                 <div className="flex items-center justify-between border-b border-white/[0.06] px-2 py-1.5 font-mono text-[7px] uppercase tracking-[0.08em] text-white/30">
                   <span>Command preview</span>
                   <span>{copiedId === runner.id ? "Copied" : "sh"}</span>

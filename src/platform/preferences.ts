@@ -1,5 +1,6 @@
 import type {
   AppearancePreferences,
+  AppLayout,
   ContrastPreference,
   Density,
   MotionPreference,
@@ -8,6 +9,12 @@ import type {
   ThemePreference,
   WindowFramePreference,
 } from "./types";
+import {
+  DEFAULT_ACCENT,
+  DEFAULT_ACCENT_FINISH,
+  isAccentFinish,
+  normalizeAccentHex,
+} from "./accent";
 import { PLATFORM_OS_VALUES } from "./types";
 
 export const APPEARANCE_STORAGE_KEY = "lunarquest_appearance_v1";
@@ -18,7 +25,10 @@ export const DEFAULT_APPEARANCE: AppearancePreferences = {
   density: "comfortable",
   osProfile: "auto",
   windowFrame: "auto",
-  useSystemAccent: true,
+  layout: "classic",
+  useSystemAccent: false,
+  accentColor: DEFAULT_ACCENT,
+  accentFinish: DEFAULT_ACCENT_FINISH,
   reducedMotion: "auto",
   highContrast: "auto",
   textScale: "default",
@@ -28,6 +38,7 @@ const THEME_VALUES: ThemePreference[] = ["system", "dark", "light"];
 const DENSITY_VALUES: Density[] = ["comfortable", "compact"];
 const OS_PROFILE_VALUES: OSProfile[] = ["auto", ...PLATFORM_OS_VALUES];
 const WINDOW_FRAME_VALUES: WindowFramePreference[] = ["auto", "native", "integrated"];
+const LAYOUT_VALUES: AppLayout[] = ["classic", "orbit"];
 const MOTION_VALUES: MotionPreference[] = ["auto", "on", "off"];
 const CONTRAST_VALUES: ContrastPreference[] = ["auto", "on", "off"];
 const TEXT_SCALE_VALUES: TextScalePreference[] = ["default", "large", "xlarge"];
@@ -52,10 +63,20 @@ export function loadAppearance(): AppearancePreferences {
       windowFrame: isOneOf(candidate.windowFrame, WINDOW_FRAME_VALUES)
         ? candidate.windowFrame
         : DEFAULT_APPEARANCE.windowFrame,
+      layout: isOneOf(candidate.layout, LAYOUT_VALUES)
+        ? candidate.layout
+        : DEFAULT_APPEARANCE.layout,
       useSystemAccent:
         typeof candidate.useSystemAccent === "boolean"
           ? candidate.useSystemAccent
           : DEFAULT_APPEARANCE.useSystemAccent,
+      accentColor:
+        typeof candidate.accentColor === "string"
+          ? normalizeAccentHex(candidate.accentColor)
+          : null,
+      accentFinish: isAccentFinish(candidate.accentFinish)
+        ? candidate.accentFinish
+        : DEFAULT_APPEARANCE.accentFinish,
       reducedMotion: isOneOf(candidate.reducedMotion, MOTION_VALUES)
         ? candidate.reducedMotion
         : DEFAULT_APPEARANCE.reducedMotion,

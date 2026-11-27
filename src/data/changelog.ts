@@ -14,15 +14,56 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.0.11";
+export const CURRENT_VERSION = "2.0.12";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.0.12",
+    title: "Orbit Beta Layout & Accent Studio",
+    date: "November 28, 2026",
+    releaseType: "minor",
+    isLatest: true,
+    summary:
+      "Adds an optional Orbit layout (beta) with a floating rail, top strip and command dock, a full accent-and-finish studio, and a calmer Geist-based surface system. Classic stays the default; Orbit can be enabled from Appearance and switched back at any time.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "New optional Orbit shell (beta): floating icon rail, compact top strip and a bottom command dock. Classic remains the default layout.",
+      },
+      {
+        type: "ui",
+        description:
+          "Appearance now includes an accent colour picker with eight presets, the system accent, any custom colour, and six finishes (Solid, Haze, Aurora, Bloom, Ember, Mono).",
+      },
+      {
+        type: "ui",
+        description:
+          "Typography and surfaces refreshed with Geist / Geist Mono, softer radii, calmer panels, accent-tinted surfaces and improved card headers.",
+      },
+      {
+        type: "a11y",
+        description:
+          "Accent ink is contrast-computed automatically, and the existing high-contrast, reduced-motion, text-scale and density controls continue to apply in both layouts.",
+      },
+      {
+        type: "arch",
+        description:
+          "Layout choice is stored locally with the rest of Appearance. Both layouts share the same views, settings, data and shortcuts, so no feature is lost when switching.",
+      },
+      {
+        type: "fix",
+        description:
+          "Orbit is explicitly labelled beta in the UI and shows a one-time notice with a direct Use Classic action while the layout is being refined.",
+      },
+    ],
+  },
   {
     version: "2.0.11",
     title: "Changelog Timeline Fix & Release Polish",
     date: "November 28, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Fixes the floating Latest control remaining visible at the top of the animated changelog after opening or changing filters, and packages the complete 2.0.10 runner and changelog work into a fresh signed build.",
     highlights: [

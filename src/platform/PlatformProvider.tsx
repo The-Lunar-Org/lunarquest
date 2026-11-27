@@ -11,6 +11,12 @@ import React, {
 } from "react";
 import { fallbackEnvironment,getPlatformEnvironment, isTauriRuntime } from "./detect";
 import {
+  DEFAULT_ACCENT,
+  normalizeAccentHex,
+  resolveAccentPalette,
+  type AccentFinish,
+} from "./accent";
+import {
   applyNativeChrome,
   applyNativeEffects,
   applyNativeTheme,
@@ -24,6 +30,7 @@ import {
 } from "./preferences";
 import type {
   AppearancePreferences,
+  AppLayout,
   ContrastPreference,
   Density,
   MotionPreference,
@@ -36,7 +43,7 @@ import type {
   WindowFramePreference,
 } from "./types";
 
-const FALLBACK_ACCENT = "#8e8e93";
+const FALLBACK_ACCENT = "#8E8E93";
 
 const PlatformContext = createContext<PlatformContextValue | null>(null);
 
@@ -83,7 +90,7 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const prefersHighContrast = useMediaQuery("(prefers-contrast: more)");
   const [nativeTheme, setNativeTheme] = useState<ResolvedTheme | null>(null);
-  const [accentColor, setAccentColor] = useState(FALLBACK_ACCENT);
+  const [systemAccentColor, setSystemAccentColor] = useState(FALLBACK_ACCENT);
   const [materialActive, setMaterialActive] = useState(false);
   const appliedChromeMode = useRef<string | null>(null);
 
@@ -125,9 +132,19 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
     [actualOs, environment.isTilingWm, os, preferences.windowFrame]
   );
 
+  const accentColor =
+    preferences.accentColor ??
+    (preferences.useSystemAccent ? systemAccentColor : DEFAULT_ACCENT);
+  const accentPalette = useMemo(
+    () => resolveAccentPalette(accentColor, preferences.accentFinish),
+    [accentColor, preferences.accentFinish]
+  );
+
   useEffect(() => {
-    setAccentColor(readSystemAccent(preferences.useSystemAccent));
-  }, [preferences.useSystemAccent, theme, os]);
+    // Always read the OS accent so the "System" swatch can preview it, even when
+    // a custom accent is active.
+    setSystemAccentColor(normalizeAccentHex(readSystemAccent(true)) ?? FALLBACK_ACCENT);
+  }, [theme, os]);
 
   useEffect(() => {
     saveAppearance(preferences);
@@ -139,6 +156,7 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
     root.dataset.actualOs = actualOs;
     root.dataset.theme = theme;
     root.dataset.density = preferences.density;
+    root.dataset.layout = preferences.layout;
     root.dataset.chrome = chromeMode;
     root.dataset.contrast = highContrastActive ? "more" : "normal";
     root.dataset.reducedMotion = reducedMotionActive ? "reduce" : "no-preference";
@@ -153,6 +171,7 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
     materialActive,
     os,
     preferences.density,
+    preferences.layout,
     preferences.textScale,
     preferences.useSystemAccent,
     highContrastActive,
@@ -160,6 +179,21 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
     tauri,
     theme,
   ]);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--accent", accentPalette.accent);
+    root.style.setProperty("--accent-strong", accentPalette.strong);
+    root.style.setProperty("--accent-text", accentPalette.text);
+    root.style.setProperty("--accent-soft", accentPalette.soft);
+    root.style.setProperty("--accent-line", accentPalette.line);
+    root.style.setProperty("--accent-2", accentPalette.companion);
+    root.style.setProperty("--accent-grad", accentPalette.gradient);
+    root.style.setProperty("--glow", accentPalette.glow);
+    root.style.setProperty("--glow-2", accentPalette.glowSoft);
+    root.style.setProperty("--ambient-color", accentPalette.ambient);
+    root.style.setProperty("--spotlight-color", accentPalette.spotlight);
+  }, [accentPalette]);
 
   useLayoutEffect(() => {
     let disposed = false;
@@ -279,8 +313,29 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
     setPreferences((current) => ({ ...current, windowFrame: nextFrame }));
   }, []);
 
+  const setLayout = useCallback((nextLayout: AppLayout) => {
+    setPreferences((current) => ({ ...current, layout: nextLayout }));
+  }, []);
+
   const setUseSystemAccent = useCallback((enabled: boolean) => {
-    setPreferences((current) => ({ ...current, useSystemAccent: enabled }));
+    setPreferences((current) => ({
+      ...current,
+      useSystemAccent: enabled,
+      accentColor: enabled ? null : current.accentColor,
+    }));
+  }, []);
+
+  const setAccentColor = useCallback((hex: string | null) => {
+    const normalized = hex ? normalizeAccentHex(hex) : null;
+    setPreferences((current) => ({
+      ...current,
+      accentColor: normalized,
+      useSystemAccent: normalized === null,
+    }));
+  }, []);
+
+  const setAccentFinish = useCallback((finish: AccentFinish) => {
+    setPreferences((current) => ({ ...current, accentFinish: finish }));
   }, []);
 
   const setReducedMotion = useCallback((preference: MotionPreference) => {
@@ -315,7 +370,12 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
       density: preferences.density,
       osProfile: preferences.osProfile,
       windowFrame: preferences.windowFrame,
+      layout: preferences.layout,
       useSystemAccent: preferences.useSystemAccent,
+      accentColor,
+      customAccent: preferences.accentColor,
+      accentFinish: preferences.accentFinish,
+      systemAccentColor,
       prefersReducedMotion,
       prefersHighContrast,
       reducedMotionPreference: preferences.reducedMotion,
@@ -323,14 +383,16 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
       textScale: preferences.textScale,
       reducedMotionActive,
       highContrastActive,
-      accentColor,
       chromeMode,
       isPreviewProfile,
       setTheme,
       setDensity,
       setOsProfile,
       setWindowFrame,
+      setLayout,
       setUseSystemAccent,
+      setAccentColor,
+      setAccentFinish,
       setReducedMotion,
       setHighContrast,
       setTextScale,
@@ -338,13 +400,17 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
     }),
     [
       accentColor,
+      accentPalette,
       actualOs,
       chromeMode,
       environment,
       isPreviewProfile,
       os,
+      preferences.accentColor,
+      preferences.accentFinish,
       preferences.density,
       preferences.highContrast,
+      preferences.layout,
       preferences.osProfile,
       preferences.reducedMotion,
       preferences.textScale,
@@ -360,10 +426,13 @@ export const PlatformProvider: React.FC<{ children: ReactNode }> = ({ children }
       setOsProfile,
       setTheme,
       setUseSystemAccent,
+      setAccentColor,
+      setAccentFinish,
       setReducedMotion,
       setHighContrast,
       setTextScale,
       setWindowFrame,
+      systemAccentColor,
       tauri,
       theme,
     ]

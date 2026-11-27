@@ -50,7 +50,7 @@ export const RuntimeNotice: React.FC<{ config: RuntimeConfig }> = ({ config }) =
   return (
     <div
       role="status"
-      className={`mb-3 flex items-start gap-3 rounded-[var(--control-radius)] border bg-[var(--surface-sunken)] px-3.5 py-3 ${toneClass}`}
+      className={`mb-3 flex items-start gap-3 rounded-[var(--control-radius)] border bg-[color-mix(in_srgb,var(--accent)_4%,var(--surface-sunken))] px-3.5 py-3 ${toneClass}`}
     >
       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
       <div className="min-w-0 flex-1">

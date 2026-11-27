@@ -86,7 +86,7 @@ export const VideoQuestHub: React.FC<VideoQuestHubProps> = ({ onOpenGuide }) => 
               Focus-safe playback
             </span>
           </div>
-          <h1 className="mt-2 text-[20px] font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
+          <h1 className="mt-2 text-[23px] font-semibold tracking-[-0.03em] text-[var(--text-primary)]">
             Background video quests
           </h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">

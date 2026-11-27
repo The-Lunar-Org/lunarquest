@@ -1389,7 +1389,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
             <span className="eyebrow-rule" aria-hidden="true" />
             <span className="text-[var(--text-secondary)]">25,296 games + custom titles</span>
           </span>
-          <h1 className="mt-2 text-[20px] font-semibold tracking-tight text-[var(--text-primary)]">
+          <h1 className="mt-2 text-[23px] font-semibold tracking-[-0.03em] text-[var(--text-primary)]">
             LARP Studio
           </h1>
           <p className="mt-0.5 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">

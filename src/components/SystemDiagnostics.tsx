@@ -364,7 +364,7 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
             <Activity className="h-3 w-3" />
             Runtime inspection
           </div>
-          <h1 className="mt-1 flex items-center gap-2 text-[20px] font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
+          <h1 className="mt-1 flex items-center gap-2 text-[23px] font-semibold tracking-[-0.03em] text-[var(--text-primary)]">
             Diagnostics
           </h1>
           <p className="mt-0.5 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">

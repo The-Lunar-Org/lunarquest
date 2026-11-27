@@ -94,13 +94,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <aside className="sidebar" aria-label="Application navigation">
       <div
         data-tauri-drag-region
-        className="window-drag-region flex h-[52px] shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-3"
+        className="window-drag-region flex h-[60px] shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-3.5"
       >
         <div className="pointer-events-none flex min-w-0 items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] border border-[var(--border-subtle)] bg-[var(--surface-sunken)]">
-            <LunarMark size={20} className="block text-[var(--text-primary)]" />
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-[var(--accent-line)] bg-[var(--surface-sunken)]">
+            <LunarMark size={22} className="block text-[var(--accent)]" />
           </span>
-          <span className="whitespace-nowrap text-[13px] font-semibold tracking-tight text-[var(--text-primary)]">
+          <span className="whitespace-nowrap text-[14px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
             LunarQuest
           </span>
         </div>

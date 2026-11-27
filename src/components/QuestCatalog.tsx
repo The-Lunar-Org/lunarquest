@@ -658,26 +658,27 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   return (
     <div className="flex flex-1 flex-col h-full overflow-hidden">
       <div className="shrink-0 flex flex-col gap-3 pb-3 border-b border-[var(--border-subtle)]">
-        <header className="flex flex-col gap-3 pb-1 sm:flex-row sm:items-center sm:justify-between">
+        <header className="flex flex-col gap-4 pb-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 font-mono text-[9.5px] uppercase tracking-[0.16em] text-[var(--text-tertiary)]">
               <span
-                className={`h-2 w-2 rounded-full ${
+                className={`h-1.5 w-1.5 rounded-full ${
                   (isLiveView ? liveQuests.length : pinnedGames.length) > 0
                     ? "bg-[var(--success)] live-dot"
                     : "bg-[var(--text-tertiary)]"
                 }`}
               />
-              <h1 className="text-[17px] font-semibold tracking-tight text-[var(--text-primary)]">
+              <span>
                 {isLiveView
-                  ? "Live Quests"
+                  ? "Live library"
                   : selectedFilter === "active"
-                    ? "Quest Queue"
+                    ? "Quest queue"
                     : selectedFilter === "popular"
-                      ? "Popular Quests"
-                      : "Game Catalog"}
-              </h1>
-              <span className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono text-[9px] tabular-nums text-[var(--text-secondary)]">
+                      ? "Popular now"
+                      : "Game catalog"}
+              </span>
+              <span className="text-[var(--border-strong)]">·</span>
+              <span className="normal-case tracking-normal text-[var(--text-secondary)]">
                 {isLiveView
                   ? `${liveQuests.length} live · ${completedLive.length} completed`
                   : selectedFilter === "active"
@@ -685,15 +686,24 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     : `${filteredGames.length.toLocaleString()} titles`}
               </span>
             </div>
-            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+            <h1 className="mt-2 text-[30px] font-semibold leading-[1.02] tracking-[-0.035em] text-[var(--text-primary)]">
               {isLiveView
-                ? "Active Discord campaigns ready to automate"
+                ? "Live Quests"
+                : selectedFilter === "active"
+                  ? "Quest Queue"
+                  : selectedFilter === "popular"
+                    ? "Popular Quests"
+                    : "Game Catalog"}
+            </h1>
+            <p className="mt-2 max-w-[54ch] text-[12px] leading-5 text-[var(--text-secondary)]">
+              {isLiveView
+                ? "Active Discord campaigns ready to automate."
                 : selectedFilter === "active"
                   ? (forceParallel ? "Parallel queue: starts all games at once" : "Sequential queue: runs games in order")
                   : "Search and launch games for Discord quest verification"}
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-2 sm:pb-1">
             {queue ? (
               <Button
                 variant="danger"
@@ -928,7 +938,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             <div
               role="group"
               aria-label="Quest lifecycle"
-              className="flex flex-wrap items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-0.5"
+              className="flex flex-nowrap items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-0.5"
             >
               {(
                 [
@@ -950,7 +960,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     }}
                     className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] tabular-nums transition-colors ${
                       selected
-                        ? "bg-[var(--text-primary)] text-[var(--text-inverted)]"
+                        ? "bg-[var(--accent)] text-[var(--accent-text)]"
                         : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
                     }`}
                   >
@@ -1089,21 +1099,22 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 key={gameKey(game)}
                 style={{ animationDelay: `${Math.min(index, 8) * 22}ms` }}
                 data-spotlight
-                className={`catalog-card quest-card relative flex min-w-0 flex-col justify-between rounded-[var(--window-radius)] border p-3.5 transition-all ${
+                className={`catalog-card quest-card relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[var(--window-radius)] border p-3.5 transition-all ${
                   isCurrentlyActive
                     ? "is-running border-[color-mix(in_srgb,var(--success)_32%,var(--border-subtle))] bg-[color-mix(in_srgb,var(--success)_5%,var(--surface-raised))]"
-                    : "border-[var(--border-subtle)] bg-[var(--surface-raised)] hover:border-[var(--border-strong)]"
+                    : "border-[var(--border-subtle)] bg-[var(--surface-raised)] hover:border-[var(--accent-line)] hover:bg-[var(--surface-raised-2)]"
                 }`}
               >
                 <div>
-                  <div className="flex min-w-0 items-start gap-3">
-                    <GameBadge
-                      name={normalized.title}
-                      iconUrl={resolveGameIcon(game)}
-                      appId={game.id}
-                      size={42}
-                      className="relative shrink-0 rounded-lg shadow-sm"
-                    />
+                  <div className="-mx-3.5 -mt-3.5 mb-3 rounded-t-[calc(var(--window-radius)-1px)] border-b border-[var(--border-subtle)] bg-[radial-gradient(120%_140%_at_14%_0%,var(--accent-soft),transparent_62%)] px-3.5 pb-3 pt-3.5">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <GameBadge
+                        name={normalized.title}
+                        iconUrl={resolveGameIcon(game)}
+                        appId={game.id}
+                        size={46}
+                        className="relative shrink-0 rounded-[10px] shadow-sm"
+                      />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-1.5">
                         <h2 className="truncate text-[13px] font-semibold text-[var(--text-primary)]" title={normalized.title}>
@@ -1139,6 +1150,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                         )}
                       </div>
                     </div>
+                  </div>
                   </div>
 
                   {isVideo && (

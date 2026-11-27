@@ -4,8 +4,10 @@ import { useWindowMaximized } from "../../platform/nativeWindow";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
+import { OrbitShell } from "./OrbitShell";
+import { usePlatform } from "../../platform/PlatformProvider";
 
-interface AppShellProps {
+export interface AppShellProps {
   activeView: ViewId;
   onNavigate: (view: ViewId) => void;
   onOpenPalette: () => void;
@@ -32,7 +34,13 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-export const AppShell: React.FC<AppShellProps> = ({
+export const AppShell: React.FC<AppShellProps> = (props) => {
+  const { layout } = usePlatform();
+  if (layout === "orbit") {
+    return <OrbitShell {...props} />;
+  }
+
+  const {
   activeView,
   onNavigate,
   onOpenPalette,
@@ -54,7 +62,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   clientLabel,
   arpcActive,
   children,
-}) => {
+  } = props;
+
   const maximized = useWindowMaximized();
 
   useLayoutEffect(() => {

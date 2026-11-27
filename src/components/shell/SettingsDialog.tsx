@@ -40,6 +40,12 @@ import { LEGAL_CONTACT_EMAIL, NON_AFFILIATION_NOTICE } from "../../data/legalNot
 import { formatDuration } from "../../lib/games";
 import { useSlidingIndicator } from "../../lib/useSlidingIndicator";
 import { usePlatform } from "../../platform/PlatformProvider";
+import {
+  ACCENT_FINISHES,
+  ACCENT_PRESETS,
+  accentGradient,
+  accentPresetName,
+} from "../../platform/accent";
 import type { OSProfile, ThemePreference } from "../../platform/types";
 import type { AppSettings, CatalogImportReport } from "../../types";
 import { questAudio } from "../../utils/audioChime";
@@ -88,26 +94,6 @@ const SECTIONS: Array<{
 
 const OS_LABEL = { macos: "macOS", windows: "Windows", linux: "Linux" } as const;
 
-function accentHex(value: string): string {
-  const trimmed = value.trim();
-  if (trimmed.startsWith("#")) return trimmed.toUpperCase();
-  const match = trimmed.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
-  if (!match) return trimmed.toUpperCase();
-  return `#${[match[1], match[2], match[3]]
-    .map((channel) => Number(channel).toString(16).padStart(2, "0"))
-    .join("")
-    .toUpperCase()}`;
-}
-
-const ACCENT_NAMES: Record<string, string> = {
-  "#3B82F6": "System blue",
-  "#0075FF": "System blue",
-  "#007AFF": "macOS blue",
-  "#0078D4": "Windows blue",
-  "#3584E4": "Linux blue",
-  "#8E8E93": "System gray",
-};
-
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { value: "system", label: "System", icon: Monitor },
   { value: "light", label: "Light", icon: Sun },
@@ -122,16 +108,16 @@ const OS_OPTIONS: Array<{ value: OSProfile; label: string; icon: React.Component
 ];
 
 const DARK_MINI = {
-  canvas: "#0f1014",
-  sidebar: "#09090b",
-  raised: "#14151a",
+  canvas: "#0c0d11",
+  sidebar: "#090a0e",
+  raised: "#15161c",
   line: "rgba(255,255,255,0.2)",
   faint: "rgba(255,255,255,0.1)",
 };
 
 const LIGHT_MINI = {
-  canvas: "#ffffff",
-  sidebar: "#f2f2f7",
+  canvas: "#fafafc",
+  sidebar: "#f0eff4",
   raised: "#ffffff",
   line: "rgba(0,0,0,0.18)",
   faint: "rgba(0,0,0,0.08)",
@@ -154,6 +140,18 @@ function MiniSurface({ palette }: { palette: typeof DARK_MINI }) {
     </div>
   );
 }
+
+const LayoutPreview: React.FC<{ kind: "classic" | "orbit" }> = ({ kind }) => (
+  <span className={`layout-preview${kind === "orbit" ? " layout-preview-orbit" : ""}`} aria-hidden="true">
+    <span className="layout-preview-sidebar" />
+    <span className="layout-preview-main">
+      <i />
+      <i />
+      <i />
+    </span>
+    {kind === "orbit" && <span className="layout-preview-dock" />}
+  </span>
+);
 
 const ThemePreview: React.FC<{ mode: ThemePreference }> = ({ mode }) => (
   <span className="block w-full">
@@ -566,6 +564,63 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-[var(--text-secondary)]">Interface layout</span>
+                  <span className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-[var(--accent)]">
+                    Beta available
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    className="layout-choice"
+                    data-active={platform.layout === "classic"}
+                    aria-pressed={platform.layout === "classic"}
+                    onClick={() => platform.setLayout("classic")}
+                  >
+                    <LayoutPreview kind="classic" />
+                    <span className="layout-choice-text">
+                      <b>Classic</b>
+                      <small>The current interface</small>
+                    </span>
+                    {platform.layout === "classic" && <Check className="h-3.5 w-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    className="layout-choice"
+                    data-active={platform.layout === "orbit"}
+                    aria-pressed={platform.layout === "orbit"}
+                    onClick={() => platform.setLayout("orbit")}
+                  >
+                    <LayoutPreview kind="orbit" />
+                    <span className="layout-choice-text">
+                      <b>
+                        Orbit <span className="layout-beta">Beta</span>
+                      </b>
+                      <small>Floating rail &amp; command dock</small>
+                    </span>
+                    {platform.layout === "orbit" && <Check className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+                {platform.layout === "orbit" && (
+                  <div className="layout-warning">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    <p>
+                      Orbit is a beta layout. Some screens, settings and polish are still being ported. If
+                      anything looks off, switch back to Classic — nothing is lost.
+                    </p>
+                    <button type="button" onClick={() => platform.setLayout("classic")}>
+                      Use Classic
+                    </button>
+                  </div>
+                )}
+                <p className="text-[9.5px] leading-4 text-[var(--text-tertiary)]">
+                  Both layouts share the same features, settings and local data. You can switch at any
+                  time.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
                   <span className="text-[11px] font-medium text-[var(--text-secondary)]">OS profile</span>
                   <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
                     Host: {OS_LABEL[platform.actualOs]}
@@ -642,14 +697,15 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 </div>
               )}
 
-              <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-4">
-                <div>
-                  <div className="text-[11px] font-medium text-[var(--text-primary)]">Use system accent color</div>
-                  <div className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">
-                    Applied to focus rings, selection, toggles, and form accents.
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="text-[11px] font-medium text-[var(--text-primary)]">Accent colour</div>
+                    <div className="mt-0.5 max-w-md text-[10px] leading-4 text-[var(--text-tertiary)]">
+                      Pick any colour. It tints highlights, primary actions, toggles and the ambient light of the
+                      workspace.
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-3">
                   <span className="accent-chip">
                     <span
                       className="accent-chip-swatch"
@@ -657,19 +713,79 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       aria-hidden="true"
                     />
                     <span className="font-mono text-[9px] text-[var(--text-secondary)]">
-                      {accentHex(platform.accentColor)}
+                      {platform.accentColor.toUpperCase()}
                     </span>
                     <span className="text-[9.5px] text-[var(--text-tertiary)]">
-                      {platform.useSystemAccent
-                        ? ACCENT_NAMES[accentHex(platform.accentColor)] ?? "System accent"
-                        : "App default"}
+                      {platform.customAccent
+                        ? accentPresetName(platform.customAccent) ?? "Custom"
+                        : "System accent"}
                     </span>
                   </span>
-                  <Switch
-                    checked={platform.useSystemAccent}
-                    onCheckedChange={platform.setUseSystemAccent}
-                    label="Use system accent color"
-                  />
+                </div>
+
+                <div className="accent-swatches" role="group" aria-label="Accent colour">
+                  <button
+                    type="button"
+                    className="accent-swatch-button"
+                    data-active={!platform.customAccent}
+                    style={{ "--swatch": platform.systemAccentColor } as React.CSSProperties}
+                    onClick={() => platform.setAccentColor(null)}
+                    title="Match the system accent"
+                    aria-label="Match the system accent"
+                    aria-pressed={!platform.customAccent}
+                  >
+                    <Monitor className="h-3 w-3 text-white" />
+                  </button>
+                  {ACCENT_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className="accent-swatch-button"
+                      data-active={platform.customAccent?.toUpperCase() === preset.hex}
+                      style={{ "--swatch": preset.hex } as React.CSSProperties}
+                      onClick={() => platform.setAccentColor(preset.hex)}
+                      title={preset.label}
+                      aria-label={preset.label}
+                      aria-pressed={platform.customAccent?.toUpperCase() === preset.hex}
+                    />
+                  ))}
+                  <label className="accent-swatch-button accent-swatch-custom" title="Any colour">
+                    <input
+                      type="color"
+                      value={platform.accentColor}
+                      onChange={(event) => platform.setAccentColor(event.target.value)}
+                      aria-label="Custom accent colour"
+                    />
+                    <span aria-hidden="true">+</span>
+                  </label>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-[var(--text-secondary)]">Finish</span>
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+                      {ACCENT_FINISHES.find((finish) => finish.id === platform.accentFinish)?.label ?? "Solid"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                    {ACCENT_FINISHES.map((finish) => (
+                      <button
+                        key={finish.id}
+                        type="button"
+                        className="finish-card"
+                        data-active={platform.accentFinish === finish.id}
+                        onClick={() => platform.setAccentFinish(finish.id)}
+                        title={finish.description}
+                        aria-pressed={platform.accentFinish === finish.id}
+                      >
+                        <span
+                          className="finish-bar"
+                          style={{ background: accentGradient(finish.id, platform.accentColor) }}
+                        />
+                        <span>{finish.label}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 

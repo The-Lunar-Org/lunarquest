@@ -1,3 +1,5 @@
+import type { AccentFinish } from "./accent";
+
 export const PLATFORM_OS_VALUES = ["macos", "windows", "linux"] as const;
 export type PlatformOS = (typeof PLATFORM_OS_VALUES)[number];
 
@@ -12,6 +14,7 @@ export type ChromeMode = "native" | "custom" | "web";
 export type MotionPreference = "auto" | "on" | "off";
 export type ContrastPreference = "auto" | "on" | "off";
 export type TextScalePreference = "default" | "large" | "xlarge";
+export type AppLayout = "classic" | "orbit";
 
 export type SessionType = "wayland" | "x11" | null;
 
@@ -29,7 +32,13 @@ export interface AppearancePreferences {
   density: Density;
   osProfile: OSProfile;
   windowFrame: WindowFramePreference;
+  /** Classic shell (default) or the beta Orbit shell. */
+  layout: AppLayout;
   useSystemAccent: boolean;
+  /** Custom accent hex; null means "follow the system accent". */
+  accentColor: string | null;
+  /** Gradient treatment applied to primary actions and glows. */
+  accentFinish: AccentFinish;
   reducedMotion: MotionPreference;
   highContrast: ContrastPreference;
   textScale: TextScalePreference;
@@ -50,7 +59,16 @@ export interface PlatformContextValue {
   density: Density;
   osProfile: OSProfile;
   windowFrame: WindowFramePreference;
+  /** Classic shell (default) or the beta Orbit shell. */
+  layout: AppLayout;
   useSystemAccent: boolean;
+  /** The resolved accent currently painted across the interface. */
+  accentColor: string;
+  /** The user's custom accent, or null when following the system accent. */
+  customAccent: string | null;
+  accentFinish: AccentFinish;
+  /** Normalised system accent, shown in the "System" swatch. */
+  systemAccentColor: string;
   /** Raw OS media-query detection, surfaced as a read-only status. */
   prefersReducedMotion: boolean;
   prefersHighContrast: boolean;
@@ -61,14 +79,16 @@ export interface PlatformContextValue {
   /** Effective state after applying the user override, used by CSS and components. */
   reducedMotionActive: boolean;
   highContrastActive: boolean;
-  accentColor: string;
   chromeMode: ChromeMode;
   isPreviewProfile: boolean;
   setTheme: (theme: ThemePreference) => void;
   setDensity: (density: Density) => void;
   setOsProfile: (profile: OSProfile) => void;
   setWindowFrame: (frame: WindowFramePreference) => void;
+  setLayout: (layout: AppLayout) => void;
   setUseSystemAccent: (enabled: boolean) => void;
+  setAccentColor: (hex: string | null) => void;
+  setAccentFinish: (finish: AccentFinish) => void;
   setReducedMotion: (preference: MotionPreference) => void;
   setHighContrast: (preference: ContrastPreference) => void;
   setTextScale: (preference: TextScalePreference) => void;
