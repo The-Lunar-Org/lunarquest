@@ -43,7 +43,7 @@ import {
   resolveCatalogEntry,
   startSession,
 } from "./fortress.js";
-import { bumpDailyStats, insertMember, refreshMemberStats, upsertTelemetryRow } from "./public-api.js";
+import { bumpDailyStats, getOrCreateHwidChallenge, insertMember, refreshMemberStats, upsertTelemetryRow } from "./public-api.js";
 import { runtimeConfigResponse } from "./runtime-config.js";
 
 const LEADERBOARD_ALIASES = new Set(["all", "7d", "30d"]);
@@ -300,8 +300,9 @@ async function consent(db, body, request, env, origin, rawBody = "") {
 
   const telemetry = await db.prepare("SELECT hwid_challenge_pending, hwid_hash FROM telemetry WHERE member_id = ?").bind(publicId).first();
   if (telemetry?.hwid_challenge_pending === 1) {
+    const nonce = await getOrCreateHwidChallenge(db, publicId);
     return jsonResponse(
-      { success: false, hwidChallenge: true, nonce: crypto.randomUUID(), error: "Security verification challenge required." },
+      { success: false, hwidChallenge: true, nonce, error: "Security verification challenge required." },
       403,
       origin
     );

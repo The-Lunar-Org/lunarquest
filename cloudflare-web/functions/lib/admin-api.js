@@ -115,13 +115,14 @@ async function clawbackMember(db, memberId, deviceHash = "") {
 }
 
 /** Shadow = hide but keep answering 200. Perm = visible rejection plus a hard ban. */
-async function enforceMember(db, { memberId, deviceHash, networkHash = "", mode, reason }) {
+async function enforceMember(db, { memberId, deviceHash, networkHash = "", mode, reason, expiresAt = "" }) {
   await insertBan(db, {
     memberId,
     deviceHash,
     networkHash,
     mode,
     reason,
+    expiresAt,
     createdBy: "admin",
   });
   if (mode === "SHADOW") {
@@ -407,7 +408,13 @@ async function purgeSupportMedia(db, env, requestIds) {
 /* ------------------------------------------------------------------ */
 
 export async function handleAdminApi(ctx) {
-  const { path, request, url, db, env, origin, ipHash } = ctx;
+  const { path, request, url, db, env, origin, ipHash, session } = ctx;
+  // Defense in depth: the dispatcher verifies the session, but this module is also imported
+  // directly by tests and future routers. Refuse to serve admin data without a verified
+  // session object so a future wiring mistake cannot silently reopen the surface.
+  if (!session) {
+    return jsonResponse({ success: false, error: "Authentication required." }, 401, origin);
+  }
   const method = request.method;
   const audit = (action, target, detail) => recordAudit(db, request, { action, target, detail, ipHash });
 
@@ -926,6 +933,7 @@ export async function handleAdminApi(ctx) {
         )
         .bind(memberId, member.device_hash, nowIso())
         .run();
+      await db.prepare("DELETE FROM hwid_challenges WHERE member_id = ?").bind(memberId).run();
       await insertBan(db, {
         memberId,
         deviceHash: member.device_hash,
@@ -942,6 +950,7 @@ export async function handleAdminApi(ctx) {
       await db.prepare("UPDATE bans SET active = 0 WHERE member_id = ? OR device_hash = ?").bind(memberId, member.device_hash).run();
       await db.prepare("DELETE FROM bans WHERE member_id = ? OR device_hash = ?").bind(memberId, member.device_hash).run();
       await db.prepare("DELETE FROM abuse_flags WHERE member_id = ? OR device_hash = ?").bind(memberId, member.device_hash).run();
+      await db.prepare("DELETE FROM hwid_challenges WHERE member_id = ?").bind(memberId).run();
       await db.prepare("UPDATE telemetry SET hwid_challenge_pending = 0, flagged = 0, risk_score = 0, updated_at = ? WHERE member_id = ?").bind(nowIso(), memberId).run();
       await bumpCacheEpoch(db);
       await audit("member.unban", memberId, "all bans and hardware locks lifted");
@@ -1051,6 +1060,7 @@ export async function handleAdminApi(ctx) {
         )
         .bind(memberId, deviceHash, nowIso())
         .run();
+      await db.prepare("DELETE FROM hwid_challenges WHERE member_id = ?").bind(memberId).run();
     }
     const id = await insertBan(db, { memberId, deviceHash, networkHash, mode, reason, expiresAt });
     if (memberId) {
@@ -1099,7 +1109,16 @@ export async function handleAdminApi(ctx) {
       const member = await db.prepare("SELECT * FROM members WHERE id = ?").bind(memberId).first();
       if (!member) continue;
       const telemetry = await db.prepare("SELECT network_hash FROM telemetry WHERE member_id = ?").bind(memberId).first();
-      await insertBan(db, { memberId, deviceHash: member.device_hash, networkHash: telemetry?.network_hash || "", mode, reason });
+      const expiresAt =
+        mode === "TEMP" ? new Date(Date.now() + (TEMP_HOURS[body?.duration] || 24) * 3600_000).toISOString() : "";
+      await insertBan(db, {
+        memberId,
+        deviceHash: member.device_hash,
+        networkHash: telemetry?.network_hash || "",
+        mode,
+        reason,
+        expiresAt,
+      });
       await db.prepare("DELETE FROM events WHERE member_id = ?").bind(memberId).run();
       await recomputeMemberStats(db, memberId);
       await setModerationStatus(db, memberId, "banned", `${mode}: ${reason}`);

@@ -169,13 +169,18 @@ export async function startSession(db, { env, deviceHash, questId, campaignKey, 
     c: campaignKey,
     s: startedAt,
   });
-  await db
-    .prepare(
-      `INSERT INTO session_tickets (nonce, device_hash, quest_id, campaign_key, started_at, expires_at, burned, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 0, ?)`
-    )
-    .bind(nonce, deviceHash, questId, campaignKey, startedAt, expiresAt, nowIso())
-    .run();
+  try {
+    await db
+      .prepare(
+        `INSERT INTO session_tickets (nonce, device_hash, quest_id, campaign_key, started_at, expires_at, burned, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 0, ?)`
+      )
+      .bind(nonce, deviceHash, questId, campaignKey, startedAt, expiresAt, nowIso())
+      .run();
+  } catch {
+    // The partial unique index catches a concurrent start that slipped past the SELECT.
+    return { ok: false, status: 409, error: "A quest session is already active on this device." };
+  }
   return { ok: true, token, startedAt, expiresAt };
 }
 
@@ -223,16 +228,38 @@ export async function consumeSession(db, { env, token, deviceHash, questId, camp
 /* ------------------------------------------------------------------ */
 
 /**
- * Fail closed whenever proof headers are present but wrong.
+ * Fail closed on any missing or invalid proof.
  *
- * Enforcement applies when the live flag is on, when this device already registered a key,
- * or when the client reports at least the signing-enforced version. A missing proof is only
- * tolerated for pre-signing clients during the grace window.
+ * The client version is untrusted input, so it can never relax enforcement: a request must
+ * carry a strict supported version at or above the signing cutover, and a valid Ed25519 proof.
+ * A registered key is pinned; key rotation requires an explicit re-key flow.
  */
 export async function authorizeSignedRequest({ db, request, env, deviceHash, clientVersion, body, rawBody = "" }) {
   const config = await readReleaseConfig(db);
   const version = cleanText(clientVersion, 24);
-  if (version && version !== "unknown" && !versionAtLeast(version, config.minSupportedVersion)) {
+  // The client version is attacker-controlled input. Never let a missing or unparseable
+  // value skip the minimum-version gate or the signing requirement: that turned both
+  // controls into polite suggestions. A request that cannot prove its version must update.
+  if (!version || version === "unknown" || !/^v?\d+\.\d+\.\d+$/.test(version)) {
+    return {
+      ok: false,
+      status: 426,
+      error: "A valid client version is required. Please update LunarQuest.",
+      config,
+    };
+  }
+  if (!versionAtLeast(version, config.minSupportedVersion)) {
+    return {
+      ok: false,
+      status: 426,
+      error: "This client version is no longer supported. Please update LunarQuest.",
+      config,
+    };
+  }
+  // Versions before the signing cutover cannot prove request integrity. Rejecting them
+  // here (instead of accepting unsigned traffic) closes the "claim to be an old client"
+  // path; the shipped 2.x client already signs every write.
+  if (!versionAtLeast(version, config.signatureRequiredVersion)) {
     return {
       ok: false,
       status: 426,
@@ -252,17 +279,16 @@ export async function authorizeSignedRequest({ db, request, env, deviceHash, cli
   if (proof.present && !proof.ok) {
     return { ok: false, status: 401, error: "Request verification failed.", config };
   }
-  // A rotated key is only accepted while enforcement is off. Once signatures are mandatory,
-  // a mismatch is a lockout/forgery signal and must fail closed until an admin re-keys.
-  if (proof.ok && proof.keyMismatch && config.requireSignatures) {
+  // A registered key is pinned. Rotating it is not a normal request property; accepting a
+  // different key while enforcement was off let anyone who learned a device id replace the
+  // victim's key (and later lock them out). Re-keying must go through an explicit flow.
+  if (proof.ok && proof.keyMismatch) {
     return { ok: false, status: 401, error: "Request verification failed.", config };
   }
 
-  const mustSign =
-    config.requireSignatures ||
-    Boolean(keyRow) ||
-    (Boolean(version) && version !== "unknown" && versionAtLeast(version, config.signatureRequiredVersion));
-  if (mustSign && !proof.ok) {
+  // Every accepted version is at or above the signing cutover, so every write must carry
+  // a valid proof.
+  if (!proof.ok) {
     return { ok: false, status: 401, error: "Request verification failed.", config };
   }
 

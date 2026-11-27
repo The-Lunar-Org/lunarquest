@@ -31,7 +31,7 @@ import {
   recordRiskAttempt,
 } from "./ingestion.js";
 import { syncToSupabase } from "../api/supabase.js";
-import { authorizeSignedRequest, publiclyVisibleClause, resolveCatalogEntry } from "./fortress.js";
+import { authorizeSignedRequest, consumeSession, publiclyVisibleClause, resolveCatalogEntry } from "./fortress.js";
 import {
   ATTACHMENT_UPLOAD_LIMIT_PER_HOUR,
   GLOBAL_ATTACHMENT_BYTES_PER_DAY,
@@ -53,6 +53,61 @@ async function sha256Bytes(bytes) {
 }
 
 const SUPPORT_STATUSES = new Set(["open", "triaged", "resolved", "spam"]);
+
+/**
+ * Consume a support proof-of-work challenge exactly once. Returns false when the challenge
+ * was already used or the D1 write could not be made, so the caller fails closed.
+ */
+async function consumePowChallenge(db, challenge, ipHash) {
+  if (typeof challenge !== "string" || challenge.length === 0) return false;
+  const challengeHash = await sha256Hex(challenge);
+  try {
+    const row = await db
+      .prepare(
+        `INSERT INTO support_pow_used (challenge_hash, ip_hash, used_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(challenge_hash) DO NOTHING
+         RETURNING challenge_hash`
+      )
+      .bind(challengeHash, ipHash || "", nowIso())
+      .first();
+    if (crypto.getRandomValues(new Uint8Array(1))[0] < 4) {
+      const cutoff = new Date(Date.now() - 2 * 86400_000).toISOString();
+      db.prepare("DELETE FROM support_pow_used WHERE used_at < ?")
+        .bind(cutoff)
+        .run()
+        .catch(() => undefined);
+    }
+    return Boolean(row?.challenge_hash);
+  } catch {
+    // Fail closed: an unavailable replay table must not turn into unlimited reuse.
+    return false;
+  }
+}
+
+/** Return the live HWID challenge nonce, creating one exactly once per pending challenge. */
+export async function getOrCreateHwidChallenge(db, memberId) {
+  const nonce = crypto.randomUUID();
+  try {
+    const inserted = await db
+      .prepare(
+        `INSERT INTO hwid_challenges (member_id, nonce, created_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(member_id) DO NOTHING
+         RETURNING nonce`
+      )
+      .bind(memberId, nonce, nowIso())
+      .first();
+    if (inserted?.nonce) return inserted.nonce;
+    const existing = await db
+      .prepare("SELECT nonce FROM hwid_challenges WHERE member_id = ?")
+      .bind(memberId)
+      .first();
+    return String(existing?.nonce || "");
+  } catch {
+    return "";
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* Detectable catalog                                                  */
@@ -177,6 +232,7 @@ async function forwardReport(env, payload) {
   const response = await fetch(webhook, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(5000),
     body: JSON.stringify({
       allowed_mentions: { parse: [] },
       embeds: [
@@ -335,8 +391,9 @@ export async function handlePublicApi(ctx) {
 
     const telemetryRow = await db.prepare("SELECT hwid_challenge_pending, hwid_hash FROM telemetry WHERE member_id = ?").bind(userId).first();
     if (telemetryRow?.hwid_challenge_pending === 1) {
+      const nonce = await getOrCreateHwidChallenge(db, userId);
       return jsonResponse(
-        { success: false, hwidChallenge: true, nonce: crypto.randomUUID(), error: "Security verification challenge required." },
+        { success: false, hwidChallenge: true, nonce, error: "Security verification challenge required." },
         403,
         origin
       );
@@ -435,13 +492,60 @@ export async function handlePublicApi(ctx) {
     const riskCodes = catalog.active ? [] : ["CATALOG_MISMATCH"];
 
     const deviceHash = await sha256Hex(`${deviceId}:${pepper}`);
+    const networkHash = await hashClientNetwork(request, env); // persistent non-rotating ban hash; never plaintext IP
+
+    // This legacy URL is still reachable, so it must carry the same proof as the canonical
+    // v2 route: a signed request and a server-issued, single-use quest session. Without
+    // these, it minted an event immediately with no wall-clock and no device key.
+    const auth = await authorizeSignedRequest({
+      db,
+      request,
+      env,
+      deviceHash,
+      clientVersion,
+      body: payload,
+      rawBody: ctx.rawBody || "",
+    });
+    if (!auth.ok) {
+      return jsonResponse({ success: false, error: auth.error }, auth.status, origin);
+    }
+
+    const session = await consumeSession(db, {
+      env,
+      token: (request.headers.get("x-lq-session") || "").trim(),
+      deviceHash,
+      questId: catalog.questId,
+      campaignKey: catalog.campaignKey,
+      config: auth.config,
+    });
+    if (!session.ok) {
+      if (session.code) {
+        await recordRiskAttempt(db, {
+          userId: `usr_${deviceHash.slice(0, 24)}`,
+          deviceHash,
+          networkHash,
+          risk: session.code === "SESSION_TOO_FAST" ? 80 : 90,
+        });
+      }
+      return jsonResponse(
+        {
+          success: false,
+          error:
+            session.status === 428
+              ? "A valid quest session is required."
+              : "Quest session verification failed.",
+        },
+        session.status || 400,
+        origin
+      );
+    }
+
     const erasureHash = await sha256Hex(`${erasureToken}:${pepper}`);
     const anonymousHandle = `runner-${deviceHash.slice(0, 8)}`;
     const day = nowIso().slice(0, 10);
     const dedupKey = await sha256Hex(`${deviceHash}:${catalog.campaignKey}:${day}`);
     const userId = `usr_${deviceHash.slice(0, 24)}`;
     const now = nowIso();
-    const networkHash = await hashClientNetwork(request, env); // persistent non-rotating ban hash; never plaintext IP
     const gate = await evaluateIngestion(db, {
       userId,
       deviceHash,
@@ -572,10 +676,12 @@ export async function handlePublicApi(ctx) {
     const payload = ctx.body;
     const deviceId = cleanText(payload?.deviceId, 128);
     const hwidHash = cleanText(payload?.hwidHash, 128);
+    const challengeNonce = cleanText(payload?.nonce, 64);
+    const clientVersion = cleanText(payload?.clientVersion, 24);
 
     // A hardware hash is always lowercase SHA-256 hex. Anything else is junk that would
     // pollute the ban table and could never match a real machine.
-    if (deviceId.length < 16 || !/^[a-f0-9]{64}$/.test(hwidHash)) {
+    if (deviceId.length < 16 || !/^[a-f0-9]{64}$/.test(hwidHash) || !challengeNonce) {
       return jsonResponse({ success: false, error: "Invalid challenge acknowledgment." }, 400, origin);
     }
 
@@ -589,6 +695,36 @@ export async function handlePublicApi(ctx) {
     const challenge = await db.prepare("SELECT hwid_challenge_pending FROM telemetry WHERE member_id = ?").bind(userId).first();
     if (challenge?.hwid_challenge_pending !== 1) {
       return jsonResponse({ success: false, error: "No hardware verification is pending." }, 403, origin);
+    }
+
+    // The caller must own the registered device key and echo the server-issued, single-use
+    // nonce. Knowing a device id is no longer enough to burn someone else's hardware.
+    const auth = await authorizeSignedRequest({
+      db,
+      request,
+      env,
+      deviceHash,
+      clientVersion,
+      body: payload,
+      rawBody: ctx.rawBody || "",
+    });
+    if (!auth.ok) {
+      return jsonResponse({ success: false, error: auth.error }, auth.status, origin);
+    }
+
+    const issued = await db
+      .prepare("SELECT nonce FROM hwid_challenges WHERE member_id = ?")
+      .bind(userId)
+      .first();
+    if (!issued?.nonce || !timingSafeEqual(String(issued.nonce), challengeNonce)) {
+      return jsonResponse({ success: false, error: "Hardware verification challenge is invalid." }, 403, origin);
+    }
+    const consumed = await db
+      .prepare("DELETE FROM hwid_challenges WHERE member_id = ? AND nonce = ? RETURNING nonce")
+      .bind(userId, challengeNonce)
+      .first();
+    if (!consumed) {
+      return jsonResponse({ success: false, error: "Hardware verification challenge was already used." }, 403, origin);
     }
 
     await db
@@ -821,6 +957,9 @@ export async function handlePublicApi(ctx) {
       verified = await verifyTurnstile(env.TURNSTILE_SECRET, payload?.turnstileToken, getClientIp(request));
     } else if (payload?.pow && typeof payload.pow === "object") {
       verified = await verifyPow(env.HASH_PEPPER, payload.pow.challenge, payload.pow.solution);
+      if (verified) {
+        verified = await consumePowChallenge(db, payload.pow.challenge, ipHash);
+      }
     }
     if (!verified) {
       return jsonResponse(

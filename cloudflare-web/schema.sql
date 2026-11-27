@@ -111,6 +111,27 @@ CREATE TABLE IF NOT EXISTS session_tickets (
   created_at TEXT NOT NULL
 );
 
+-- One live quest session per device. The partial unique index makes the check-then-insert
+-- in startSession atomic and closes the concurrent double-start window.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_session_one_open
+  ON session_tickets(device_hash) WHERE burned = 0;
+
+-- Single-use support proof-of-work challenges. A challenge is consumed before any D1/R2 write.
+CREATE TABLE IF NOT EXISTS support_pow_used (
+  challenge_hash TEXT PRIMARY KEY,
+  ip_hash TEXT NOT NULL DEFAULT '',
+  used_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_support_pow_used_at ON support_pow_used(used_at);
+
+-- Server-issued HWID challenge nonces. The acknowledgment must present the exact nonce and
+-- consume it atomically, so a caller who only knows a device id cannot force a hardware ban.
+CREATE TABLE IF NOT EXISTS hwid_challenges (
+  member_id TEXT PRIMARY KEY,
+  nonce TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS quest_completions (
   device_hash TEXT NOT NULL,
   campaign_key TEXT NOT NULL,

@@ -19,13 +19,33 @@ export const CURRENT_VERSION = "2.1.1";
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
   {
     version: "2.1.1",
-    title: "Orbit Interaction Fixes",
+    title: "Orbit Interaction & Security Fixes",
     date: "November 28, 2026",
     releaseType: "patch",
     isLatest: true,
     summary:
-      "Starting a quest from the full catalog now returns to the Orbit deck, single-quest decks use the full width, and deck/catalog transitions and the presence timer are corrected.",
+      "Starting a quest from the full catalog now returns to the Orbit deck, single-quest decks use the full width, and deck/catalog transitions and the presence timer are corrected. This build also closes the admin, legacy telemetry, signature-enforcement, and release-staging gaps found in the security review.",
     highlights: [
+      {
+        type: "security",
+        description:
+          "Mission Control now verifies the signed admin session (HMAC, UA binding, epoch, idle timeout, revocation) instead of only checking that a cookie exists.",
+      },
+      {
+        type: "security",
+        description:
+          "The legacy /api/telemetry/quest-complete path now requires the same signed request and single-use server session as v2/quest-events.",
+      },
+      {
+        type: "security",
+        description:
+          "Missing or old client versions can no longer skip Ed25519 signing or the minimum-version gate; registered device keys are pinned against replacement.",
+      },
+      {
+        type: "security",
+        description:
+          "Temporary bans now expire, IPv6 network identities collapse to their /64, support proofs and HWID challenges are single-use, and the macOS updater refuses a stale app bundle.",
+      },
       {
         type: "fix",
         description:

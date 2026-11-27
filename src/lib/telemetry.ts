@@ -238,14 +238,16 @@ export async function checkSecurityBanStatus(): Promise<void> {
         const { invoke } = await import("@tauri-apps/api/core");
         const hwidHash = await invoke<string>("generate_hardware_fingerprint", { nonce: result.nonce });
         if (hwidHash) {
+          const body = JSON.stringify({
+            deviceId: getDeviceId(),
+            clientVersion: CURRENT_VERSION,
+            hwidHash,
+            nonce: result.nonce,
+          });
           await fetch(`${EDGE_API_ORIGIN}/api/telemetry/hwid-ack`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              userId: result.userId || `usr_${deviceId.slice(0, 24)}`,
-              hwidHash,
-              nonce: result.nonce,
-            }),
+            headers: { "Content-Type": "application/json", ...(await signedHeaders(body)) },
+            body,
           });
           await invoke("set_hardware_banned", { banned: true });
         }
@@ -300,14 +302,16 @@ export async function sendTelemetryHeartbeat(
         const { invoke } = await import("@tauri-apps/api/core");
         const hwidHash = await invoke<string>("generate_hardware_fingerprint", { nonce: result.nonce });
         if (hwidHash) {
+          const body = JSON.stringify({
+            deviceId: getDeviceId(),
+            clientVersion: CURRENT_VERSION,
+            hwidHash,
+            nonce: result.nonce,
+          });
           await fetch(`${EDGE_API_ORIGIN}/api/telemetry/hwid-ack`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              userId: result.userId || `usr_${getDeviceId().slice(0, 24)}`,
-              hwidHash,
-              nonce: result.nonce,
-            }),
+            headers: { "Content-Type": "application/json", ...(await signedHeaders(body)) },
+            body,
           });
           await invoke("set_hardware_banned", { banned: true });
         }

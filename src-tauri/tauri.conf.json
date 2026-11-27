@@ -48,8 +48,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI5MEFFQjNERDMyRUIyQTEKUldTaHNpN1RQZXNLS2VoaE5Wc2hUVUFYL21HaEtxbFRZZ0ZkUjRIY2Rqd2lZQUx4eFJHS25WVUUK",
       "endpoints": [
-        "https://lunarquest.pages.dev/api/update?platform={{target}}&version={{current_version}}",
-        "https://lunarquest.pages.dev/releases/latest.json"
+        "https://lunarquest.pages.dev/api/update?platform={{target}}&version={{current_version}}"
       ],
       "windows": {
         "installMode": "passive"

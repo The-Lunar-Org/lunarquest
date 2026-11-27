@@ -9,9 +9,11 @@
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { assertMacAppVersion, readMacAppVersion } from "./release-app-version.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -157,8 +159,38 @@ test("no sponsorship or ad-plane code remains", () => {
   }
 });
 
-test("release scripts never embed private repository URLs or AI attribution", () => {
-  // Build the needles at runtime so this test file does not itself contain the forbidden text.
+test("updater is served by one rollout-gated endpoint", () => {
+  const conf = JSON.parse(read("src-tauri/tauri.conf.json"));
+  const endpoints = conf.plugins.updater.endpoints;
+  assert.equal(endpoints.length, 1, "a direct manifest fallback bypasses rollout/channel controls");
+  assert.ok(endpoints[0].includes("/api/update?platform="), "the updater must use the gated Worker endpoint");
+  assert.ok(!endpoints.some((url) => url.endsWith("/latest.json")), "latest.json bypasses the gate");
+});
+
+test("macOS updater staging refuses a stale app bundle", () => {  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "lq-app-version-"));
+  try {
+    const app = path.join(temp, "LunarQuest.app");
+    fs.mkdirSync(path.join(app, "Contents"), { recursive: true });
+    fs.writeFileSync(
+      path.join(app, "Contents", "Info.plist"),
+      `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleShortVersionString</key><string>2.0.12</string>
+</dict></plist>`
+    );
+    assert.equal(readMacAppVersion(app), "2.0.12");
+    assert.throws(() => assertMacAppVersion(app, "2.1.1"), /Refusing to package/);
+    assert.equal(assertMacAppVersion(app, "2.0.12"), "2.0.12");
+
+    const staging = read("scripts/sign-and-stage-release.mjs");
+    assert.ok(!staging.includes('"/Applications/LunarQuest.app"'), "staging must not read the installed app");
+    assert.ok(staging.includes("assertMacAppVersion(appPath, version)"), "staging must verify the app version");
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test("release scripts never embed private repository URLs or AI attribution", () => {  // Build the needles at runtime so this test file does not itself contain the forbidden text.
   const privateRepo = ["github.com", "The-Lunar-Org", "lunarquest"].join("/");
   for (const relative of ["scripts/release-pipeline.mjs", "scripts/test-release-pipeline.mjs"]) {
     const source = read(relative);

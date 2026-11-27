@@ -25,6 +25,7 @@ import {
   trustedCommentBindsVersion,
 } from "./minisign-verify.mjs";
 import { verifyReleaseSums, writeReleaseSums } from "./release-sums.mjs";
+import { assertMacAppVersion } from "./release-app-version.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -55,12 +56,12 @@ console.log(`Packaging & Signing LunarQuest v${version}...`);
 const candidateAppPaths = [
   path.join(root, "src-tauri/target/release/bundle/macos/LunarQuest.app"),
   path.join(root, "dist-release/LunarQuest.app"),
-  "/Applications/LunarQuest.app",
 ];
 
 const appPath = candidateAppPaths.find((p) => fs.existsSync(p));
 
 if (appPath) {
+  assertMacAppVersion(appPath, version);
   console.log(`Packaging macOS updater archive from ${appPath}...`);
   const tarName = `LunarQuest_${version}_aarch64.app.tar.gz`;
   const tarDest = path.join(releasesDir, tarName);

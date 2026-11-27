@@ -370,6 +370,21 @@ export async function handleAdminAuth(ctx) {
         headers: { "Content-Type": "application/json" },
       });
     }
+    // A panic revoke is itself a privileged action: the caller must hold a live session.
+    // Requiring only a self-asserted CSRF pair would let anyone with two forged cookies
+    // revoke every administrator session.
+    const revoker = await verifyAdminSessionForRequest(
+      readAdminCookie(request, "session"),
+      env,
+      request,
+      db
+    );
+    if (!revoker) {
+      return new Response(JSON.stringify({ success: false, error: "Authentication required." }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
     await db.prepare("UPDATE admin_sessions SET revoked = 1").run();
     await db.prepare("UPDATE admin_session_state SET epoch = epoch + 1, updated_at = ? WHERE id = 1").bind(nowIso()).run();
     await recordAudit(db, request, { action: "session.revoke_all", target: "all sessions", detail: "panic revoke", ipHash: ctx.ipHash });

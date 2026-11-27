@@ -53,7 +53,8 @@ test("v2 API keeps identity, dedup, and abuse controls", () => {
   // The only trusted client address is Cloudflare's CF-Connecting-IP; the network ban hash
   // is a non-rotating salted digest. Both live in the shared core module.
   assert.ok(core.includes("cf-connecting-ip"));
-  assert.ok(core.includes("sha256Hex(`net:${getClientIp(request)}:${env.HASH_PEPPER}`)"));
+  assert.ok(core.includes("normalizeRateLimitAddress(getClientIp(request))"));
+  assert.ok(core.includes("sha256Hex(`net:${address}:${env.HASH_PEPPER}`)"));
   assert.ok(!/x-forwarded-for|x-real-ip/i.test(source));
 });
 

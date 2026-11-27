@@ -597,7 +597,6 @@ fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
                 home.join("Library/Preferences").join(format!("{}.plist", bundle_id)),
                 home.join("Library/Logs").join(bundle_id),
                 home.join("Library/LaunchAgents").join(format!("{}.plist", bundle_id)),
-                home.join("GameLaunchers"),
             ];
             for t in &targets {
                 remove_path_without_following(t);
@@ -613,7 +612,6 @@ fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
                 home.join(".local/share/lunarquest"),
                 home.join(".cache/lunarquest"),
                 home.join(".config/autostart/lunarquest.desktop"),
-                home.join("GameLaunchers"),
             ];
             for t in &targets {
                 remove_path_without_following(t);
@@ -628,7 +626,6 @@ fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
         }
         if let Some(localappdata) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
             remove_path_without_following(&localappdata.join("LunarQuest"));
-            remove_path_without_following(&localappdata.join("GameLaunchers"));
         }
     }
 

@@ -172,8 +172,14 @@ export async function onRequest(context) {
     const authResponse = await handleAdminAuth({ path, request, url, db, env, origin, ipHash });
     if (authResponse) return authResponse;
 
-    // Everything below requires a verified session.
-    const session = await readAdminCookie(request, "session");
+    // Everything below requires a verified session. Presence of a cookie is not proof:
+    // verify its HMAC, UA binding, epoch, idle timeout, and D1 revocation state.
+    const session = await verifyAdminSessionForRequest(
+      readAdminCookie(request, "session"),
+      env,
+      request,
+      db
+    );
     if (!session) {
       return jsonResponse({ success: false, error: "Authentication required." }, 401, origin);
     }
@@ -198,6 +204,7 @@ export async function onRequest(context) {
       env,
       origin,
       ipHash,
+      session,
       body: shield.payload,
     });
     return apiResponse || jsonResponse({ success: false, error: "Endpoint not found." }, 404, origin);

@@ -77,6 +77,11 @@ fn load_or_create_secret(app: &AppHandle) -> String {
         }
         let secret = uuid::Uuid::new_v4().to_string();
         let _ = std::fs::write(&path, &secret);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+        }
         secret
     } else {
         uuid::Uuid::new_v4().to_string()

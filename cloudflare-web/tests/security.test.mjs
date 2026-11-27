@@ -32,6 +32,7 @@ const ingestion = await import(new URL("../functions/lib/ingestion.js", import.m
 const fortress = await import(new URL("../functions/lib/fortress.js", import.meta.url).href);
 const v2 = await import(new URL("../functions/lib/v2-api.js", import.meta.url).href);
 const admin = await import(new URL("../functions/lib/admin-api.js", import.meta.url).href);
+const adminAuth = await import(new URL("../functions/lib/admin-auth.js", import.meta.url).href);
 const publicApi = await import(new URL("../functions/lib/public-api.js", import.meta.url).href);
 const routerModule = await import(
   new URL("../functions/api/[[route]].js", import.meta.url).href
@@ -50,6 +51,28 @@ const ENV = { HASH_PEPPER: PEPPER };
 const USER_ID = "usr_0123456789abcdef01234567";
 const DEVICE_ID = "device-0123456789abcdef";
 const DEVICE_HASH = await core.sha256Hex(`${DEVICE_ID}:${PEPPER}`);
+const TEST_SIGNING_KEY = generateKeyPairSync("ed25519");
+const TEST_PUBLIC_HEX = TEST_SIGNING_KEY.publicKey
+  .export({ format: "der", type: "spki" })
+  .subarray(-32)
+  .toString("hex");
+let testNonce = 0;
+
+/** Produce a valid Ed25519 proof for the exact serialized body. */
+async function signedHeaders(body) {
+  const raw = typeof body === "string" ? body : JSON.stringify(body);
+  const bodySha = await core.sha256Hex(raw);
+  const timestamp = String(Date.now());
+  const nonce = `test-nonce-${++testNonce}`;
+  const message = core.canonicalSignatureMessage(timestamp, nonce, bodySha);
+  const signature = sign(null, Buffer.from(message), TEST_SIGNING_KEY.privateKey).toString("hex");
+  return {
+    "x-lq-pubkey": TEST_PUBLIC_HEX,
+    "x-lq-timestamp": timestamp,
+    "x-lq-nonce": nonce,
+    "x-lq-signature": signature,
+  };
+}
 
 function request(headers = {}, init = {}) {
   return new Request("https://lunarquest.pages.dev/api/probe", { headers, ...init });
@@ -151,7 +174,7 @@ async function questBody(overrides = {}) {
     gameName: CATALOG.name,
     questTitle: CATALOG.quest_title,
     durationMinutes: 15,
-    clientVersion: "1.9.11",
+    clientVersion: "2.1.1",
     platform: "Desktop",
     orbsEarned: 999_999,
     ...overrides,
@@ -170,11 +193,125 @@ async function sessionTokenFor(_db, deviceHash = DEVICE_HASH) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Admin authentication boundary                                       */
+/* ------------------------------------------------------------------ */
+
+const ADMIN_ENV = {
+  ...ENV,
+  ADMIN_PASSWORD_HASH: "a".repeat(64),
+  ADMIN_PASSWORD_SALT: "b".repeat(64),
+  ADMIN_SESSION_SIGNING_KEY: "c".repeat(64),
+  ADMIN_HOST: "lunarquest-admin.pages.dev",
+};
+
+test("a forged admin cookie cannot reach the admin API", async () => {
+  const db = fakeDb(() => null);
+  const env = { ...ADMIN_ENV, DB: db };
+  for (const path of ["admin/overview", "admin/members", "admin/snapshot"]) {
+    const req = new Request(`https://lunarquest-admin.pages.dev/api/${path}`, {
+      headers: {
+        cookie: `${adminAuth.ADMIN_SESSION_COOKIE}=forged`,
+        origin: "https://lunarquest-admin.pages.dev",
+      },
+    });
+    const response = await routerModule.onRequest({ request: req, env });
+    assert.equal(response.status, 401, `${path} accepted a forged session cookie`);
+  }
+});
+
+test("handleAdminApi refuses a direct call without a session", async () => {
+  const response = await admin.handleAdminApi({
+    path: "admin/overview",
+    request: adminRequest("GET"),
+    url: new URL("https://lunarquest-admin.pages.dev/api/admin/overview"),
+    db: fakeDb(() => null),
+    env: ENV,
+    origin: "https://lunarquest-admin.pages.dev",
+    ipHash: "hash",
+  });
+  assert.equal(response.status, 401);
+});
+
+test("a genuinely signed admin session still reaches the admin API", async () => {
+  const ua = "lunarquest-test-agent";
+  const req = new Request("https://lunarquest-admin.pages.dev/api/admin/overview", {
+    headers: { "user-agent": ua, origin: "https://lunarquest-admin.pages.dev" },
+  });
+  const uaHash = await core.hashUa(req, ADMIN_ENV);
+  const { token, nonce } = await adminAuth.createAdminSession(
+    ADMIN_ENV.ADMIN_SESSION_SIGNING_KEY,
+    uaHash,
+    1
+  );
+  const now = new Date().toISOString();
+  const db = fakeDb((sql) => {
+    if (sql.includes("SELECT epoch FROM admin_session_state")) return { epoch: 1 };
+    if (sql.includes("SELECT * FROM admin_sessions")) {
+      return { id: nonce, ua_hash: uaHash, epoch: 1, created_at: now, last_seen: now, revoked: 0 };
+    }
+    return null;
+  });
+  const env = { ...ADMIN_ENV, DB: db };
+  req.headers.set("cookie", `${adminAuth.ADMIN_SESSION_COOKIE}=${token}`);
+  const response = await routerModule.onRequest({ request: req, env });
+  assert.equal(response.status, 200);
+});
+
+/* ------------------------------------------------------------------ */
+/* Legacy write-path parity                                            */
+/* ------------------------------------------------------------------ */
+
+test("legacy quest-complete requires a signature and a server session", async () => {
+  const db = catalogDb();
+  const body = await questBody();
+  const base = {
+    path: "telemetry/quest-complete",
+    url: new URL("https://lunarquest.pages.dev/api/telemetry/quest-complete"),
+    db,
+    env: ENV,
+    origin: "https://lunarquest.pages.dev",
+    ipHash: "hash",
+    body,
+    rawBody: JSON.stringify(body),
+  };
+
+  const unsignedReq = new Request(base.url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const unsigned = await publicApi.handlePublicApi({ ...base, request: unsignedReq });
+  assert.equal(unsigned.status, 401);
+  assert.ok(!db.calls.some((call) => call.sql.includes("INSERT INTO events")));
+
+  const signedReq = new Request(base.url, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(await signedHeaders(body)) },
+    body: JSON.stringify(body),
+  });
+  const noSession = await publicApi.handlePublicApi({ ...base, request: signedReq });
+  assert.equal(noSession.status, 428);
+  assert.ok(!db.calls.some((call) => call.sql.includes("INSERT INTO events")));
+});
+
+/* ------------------------------------------------------------------ */
 /* Transport + sanitisation                                            */
 /* ------------------------------------------------------------------ */
 
-test("client address is taken only from Cloudflare's CF-Connecting-IP", () => {
-  assert.equal(
+test("network identity collapses IPv6 host bits", async () => {
+  const a = await core.hashClientNetwork(
+    request({ "cf-connecting-ip": "2001:db8:abcd:12::1" }),
+    ENV
+  );
+  const b = await core.hashClientNetwork(
+    request({ "cf-connecting-ip": "2001:db8:abcd:12::ffff" }),
+    ENV
+  );
+  assert.equal(a, b, "rotating host bits must not produce a new network identity");
+  assert.equal(a.length, 64);
+});
+
+test("client address is taken only from Cloudflare's CF-Connecting-IP", () => {  assert.equal(
     edge.getClientIp(
       request({
         "cf-connecting-ip": "203.0.113.9",
@@ -405,6 +542,7 @@ test("a forged orbsEarned claim is ignored in favour of the catalog reward", asy
       "content-type": "application/json",
       "cf-connecting-ip": "203.0.113.9",
       "x-lq-session": token,
+      ...(await signedHeaders(body)),
     },
     body: JSON.stringify(body),
   });
@@ -442,6 +580,7 @@ test("an expired catalog quest credits zero Orbs and is silently quarantined", a
       "content-type": "application/json",
       "cf-connecting-ip": "203.0.113.9",
       "x-lq-session": token,
+      ...(await signedHeaders(body)),
     },
     body: JSON.stringify(body),
   });
@@ -467,7 +606,7 @@ test("a duplicate device/campaign completion is blocked", async () => {
   const body = await questBody();
   const req = new Request("https://lunarquest.pages.dev/api/v2/quest-events", {
     method: "POST",
-    headers: { "content-type": "application/json", "x-lq-session": token },
+    headers: { "content-type": "application/json", "x-lq-session": token, ...(await signedHeaders(body)) },
     body: JSON.stringify(body),
   });
   const response = await v2.__v2Internals.ingestEvent(db, body, req, ENV, "https://lunarquest.pages.dev");
@@ -478,12 +617,29 @@ test("a duplicate device/campaign completion is blocked", async () => {
 /* Sessions + physics                                                  */
 /* ------------------------------------------------------------------ */
 
+test("a concurrent session insert is translated to a conflict", async () => {
+  const db = fakeDb((sql) => {
+    if (sql.includes("SELECT nonce FROM session_tickets")) return null;
+    if (sql.includes("INSERT INTO session_tickets")) throw new Error("UNIQUE constraint failed");
+    return null;
+  });
+  const result = await fortress.startSession(db, {
+    env: ENV,
+    deviceHash: DEVICE_HASH,
+    questId: "1",
+    campaignKey: "c",
+    config: { sessionMaxSeconds: 3600 },
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 409);
+});
+
 test("completion without a session token is rejected", async () => {
   const db = catalogDb();
   const body = await questBody();
   const req = new Request("https://lunarquest.pages.dev/api/v2/quest-events", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...(await signedHeaders(body)) },
     body: JSON.stringify(body),
   });
   const response = await v2.__v2Internals.ingestEvent(db, body, req, ENV, "https://lunarquest.pages.dev");
@@ -580,7 +736,7 @@ test("session tokens are HMAC-bound and tampering is rejected", async () => {
 /* Ed25519 + version gate                                              */
 /* ------------------------------------------------------------------ */
 
-test("missing signatures are tolerated only below the enforced version", async () => {
+test("missing signatures are rejected for every supported version", async () => {
   const db = catalogDb();
   const legacy = await fortress.authorizeSignedRequest({
     db,
@@ -590,7 +746,8 @@ test("missing signatures are tolerated only below the enforced version", async (
     clientVersion: "1.9.11",
     body: { a: 1 },
   });
-  assert.equal(legacy.ok, true);
+  assert.equal(legacy.ok, false);
+  assert.equal(legacy.status, 426, "pre-signing clients must be told to update, never accepted unsigned");
 
   const modern = await fortress.authorizeSignedRequest({
     db,
@@ -615,7 +772,7 @@ test("a registered device key makes signatures mandatory", async () => {
     request: request({}),
     env: ENV,
     deviceHash: DEVICE_HASH,
-    clientVersion: "1.9.0",
+    clientVersion: "2.1.1",
     body: {},
   });
   assert.equal(result.ok, false);
@@ -687,7 +844,7 @@ test("present-but-invalid proof headers always fail closed", async () => {
     }),
     env: ENV,
     deviceHash: DEVICE_HASH,
-    clientVersion: "1.9.11",
+    clientVersion: "2.1.1",
     body: { a: 1 },
   });
   assert.equal(result.ok, false);
@@ -737,7 +894,7 @@ test("a shadow-banned device receives 200 but writes no event row", async () => 
   const body = await questBody();
   const req = new Request("https://lunarquest.pages.dev/api/v2/quest-events", {
     method: "POST",
-    headers: { "content-type": "application/json", "x-lq-session": token },
+    headers: { "content-type": "application/json", "x-lq-session": token, ...(await signedHeaders(body)) },
     body: JSON.stringify(body),
   });
   const response = await v2.__v2Internals.ingestEvent(db, body, req, ENV, "https://lunarquest.pages.dev");
@@ -773,6 +930,7 @@ test("hardware enforcement always creates the telemetry challenge row", async ()
     env: ENV,
     origin: "https://lunarquest-admin.pages.dev",
     ipHash: "hash",
+    session: { nonce: "test-session" },
     body,
   });
   assert.equal(response.status, 200);
@@ -794,6 +952,7 @@ test("admin member search cannot inject SQL and ORDER BY is allowlisted", async 
     env: ENV,
     origin: "https://lunarquest-admin.pages.dev",
     ipHash: "hash",
+    session: { nonce: "test-session" },
   });
   assert.equal(response.status, 200);
   const search = db.calls.find((call) => call.sql.includes("FROM members"));
@@ -828,6 +987,7 @@ test("release policy can be flipped from Mission Control without a redeploy", as
     env: ENV,
     origin: "https://lunarquest-admin.pages.dev",
     ipHash: "hash",
+    session: { nonce: "test-session" },
     body,
   });
   assert.equal(response.status, 200);
@@ -1302,11 +1462,11 @@ test("legacy telemetry payloads with username, leaderboardOptIn, and orbsEarned 
     leaderboardOptIn: true,
     orbsEarned: 999_999,
     platform: "Desktop",
-    clientVersion: "1.9.11",
+    clientVersion: "2.1.1",
   };
   const req = new Request("https://lunarquest.pages.dev/api/telemetry/heartbeat", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...(await signedHeaders(body)) },
     body: JSON.stringify(body),
   });
   const response = await publicApi.handlePublicApi({
@@ -1327,6 +1487,114 @@ test("legacy telemetry payloads with username, leaderboardOptIn, and orbsEarned 
   }
 });
 
+test("temporary bans carry an expiry instead of becoming permanent", async () => {
+  const db = fakeDb((sql) => {
+    if (sql.includes("SELECT * FROM members")) return { id: "usr_1", device_hash: "d".repeat(64) };
+    if (sql.includes("SELECT network_hash FROM telemetry")) return { network_hash: "n".repeat(64) };
+    return null;
+  });
+  const response = await admin.handleAdminApi({
+    path: "admin/members/action",
+    request: adminRequest("POST", {
+      userId: "usr_1",
+      action: "temp_ban",
+      duration: "1h",
+      reason: "test temporary ban",
+    }),
+    url: new URL("https://lunarquest-admin.pages.dev/api/admin/members/action"),
+    db,
+    env: ENV,
+    origin: "https://lunarquest-admin.pages.dev",
+    ipHash: "hash",
+    session: { nonce: "test-session" },
+    body: {
+      userId: "usr_1",
+      action: "temp_ban",
+      duration: "1h",
+      reason: "test temporary ban",
+    },
+  });
+  assert.equal(response.status, 200);
+  const banInsert = db.calls.find((call) => call.sql.includes("INSERT INTO bans"));
+  assert.ok(banInsert, "a ban row must be written");
+  assert.ok(banInsert.binds[7], "TEMP bans must persist an expires_at value");
+  assert.ok(new Date(banInsert.binds[7]).getTime() > Date.now());
+});
+
+test("HWID acknowledgment requires a signature and a single-use nonce", async () => {
+  const nonce = "hwid-nonce-0123456789abcdef";
+  const hwidHash = "a".repeat(64);
+  let consumed = false;
+  const db = fakeDb((sql) => {
+    if (sql.includes("FROM release_config")) return [];
+    if (sql.includes("FROM device_keys")) return null;
+    if (sql.includes("SELECT hwid_challenge_pending")) return { hwid_challenge_pending: 1 };
+    if (sql.includes("SELECT nonce FROM hwid_challenges")) return { nonce };
+    if (sql.includes("DELETE FROM hwid_challenges")) {
+      if (consumed) return null;
+      consumed = true;
+      return { nonce };
+    }
+    if (sql.includes("INSERT INTO rate_limits")) return { count: 1 };
+    return null;
+  });
+  const body = {
+    deviceId: DEVICE_ID,
+    clientVersion: "2.1.1",
+    hwidHash,
+    nonce,
+  };
+  const makeRequest = async (signed) => {
+    const headers = { "content-type": "application/json", "cf-connecting-ip": "203.0.113.9" };
+    if (signed) Object.assign(headers, await signedHeaders(body));
+    const req = new Request("https://lunarquest.pages.dev/api/telemetry/hwid-ack", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+    return publicApi.handlePublicApi({
+      path: "telemetry/hwid-ack",
+      request: req,
+      url: new URL(req.url),
+      db,
+      env: ENV,
+      origin: "https://lunarquest.pages.dev",
+      ipHash: "hash",
+      body,
+      rawBody: JSON.stringify(body),
+    });
+  };
+
+  const unsigned = await makeRequest(false);
+  assert.equal(unsigned.status, 401);
+
+  const first = await makeRequest(true);
+  assert.equal(first.status, 200);
+  assert.ok(db.calls.some((call) => call.sql.includes("INSERT INTO bans")));
+
+  const replay = await makeRequest(true);
+  assert.equal(replay.status, 403);
+});
+
+test("security hardening schema and wipe scope are pinned", () => {
+  const schema = fs.readFileSync(path.join(here, "..", "schema.sql"), "utf8");
+  assert.ok(schema.includes("idx_session_one_open"));
+  assert.ok(schema.includes("support_pow_used"));
+  assert.ok(schema.includes("hwid_challenges"));
+
+  const migration = fs.readFileSync(
+    path.join(here, "..", "migrations", "0022_security_hardening.sql"),
+    "utf8"
+  );
+  assert.ok(migration.includes("CREATE UNIQUE INDEX IF NOT EXISTS idx_session_one_open"));
+  assert.ok(migration.includes("support_pow_used"));
+  assert.ok(migration.includes("hwid_challenges"));
+
+  const wipe = fs.readFileSync(path.join(here, "..", "..", "src-tauri", "src", "lib.rs"), "utf8");
+  assert.ok(!wipe.includes('home.join("GameLaunchers")'), "wipe must not delete a generic home folder");
+  assert.ok(!wipe.includes('localappdata.join("GameLaunchers")'), "wipe must not delete a generic local folder");
+});
+
 test("admin overview and members never query retired username, identity, or leaderboard fields", async () => {
   const db = fakeDb(() => null);
   for (const path of ["admin/overview", "admin/members"]) {
@@ -1338,6 +1606,7 @@ test("admin overview and members never query retired username, identity, or lead
       env: ENV,
       origin: "https://lunarquest-admin.pages.dev",
       ipHash: "hash",
+      session: { nonce: "test-session" },
     });
     assert.equal(response.status, 200, `${path} must remain available`);
   }
@@ -1375,6 +1644,7 @@ async function validProof() {
 
 function supportDb({ flags = {}, counts = {} } = {}) {
   const writes = { supportRequests: 0, supportAttachments: 0 };
+  const usedPow = new Set();
   const db = fakeDb((sql, binds, mode) => {
     if (sql.includes("FROM system_state")) {
       return Object.entries(flags).map(([key, value]) => ({ key, value }));
@@ -1389,6 +1659,13 @@ function supportDb({ flags = {}, counts = {} } = {}) {
       }
       return { count: 1 };
     }
+    if (sql.includes("INSERT INTO support_pow_used")) {
+      const hash = String(binds[0] || "");
+      if (usedPow.has(hash)) return null;
+      usedPow.add(hash);
+      return { challenge_hash: hash };
+    }
+    if (sql.includes("DELETE FROM support_pow_used")) return { meta: { changes: 0 } };
     if (sql.includes("INSERT INTO support_requests")) {
       writes.supportRequests += 1;
       return { meta: { changes: 1 } };
@@ -1483,6 +1760,17 @@ test("a solved text ticket is accepted without touching R2", async () => {
   assert.equal(db.writes.supportRequests, 1);
   assert.equal(db.writes.supportAttachments, 0);
   assert.equal(bucket.puts.length, 0);
+});
+
+test("a support proof cannot be replayed", async () => {
+  const db = supportDb();
+  const proof = await validProof();
+  const body = { title: "Replay", description: "same challenge twice", pow: proof };
+  const first = await submitReport({ db, bucket: recordingBucket(), body });
+  assert.equal(first.status, 202);
+  const second = await submitReport({ db, bucket: recordingBucket(), body });
+  assert.equal(second.status, 403);
+  assert.equal(db.writes.supportRequests, 1, "the replay must not create a second ticket");
 });
 
 test("a solved screenshot ticket writes one R2 object and one attachment row", async () => {

@@ -64,7 +64,12 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 ---
 
 ## [2.1.1] - 2026-11-28 (Current Release)
-### Orbit Interaction Fixes
+### Orbit Interaction & Security Fixes
+- **Admin Session Verification**: Mission Control now verifies the signed admin session instead of only checking for a cookie. [SECURITY]
+- **Legacy Completion Parity**: `/api/telemetry/quest-complete` now requires a signed request and a single-use server session. [SECURITY]
+- **Signature Enforcement**: Missing or pre-signing client versions can no longer skip Ed25519 proof or the minimum-version gate; registered keys are pinned. [SECURITY]
+- **Moderation Correctness**: Temporary bans persist `expires_at`; support proofs and HWID challenges are single-use; IPv6 network identities collapse to `/64`. [SECURITY]
+- **Release Integrity**: macOS staging refuses an `.app` whose Info.plist version differs from the release. [SECURITY]
 - **Start Returns to Deck**: Starting a native or IPC quest from Browse catalog now returns to the Orbit deck and resets scroll. [FIX]
 - **Single Quest Width**: One live quest uses a full-width featured card instead of leaving an empty stack. [FIX]
 - **Presence Timer**: The presence elapsed value normalises the session timestamp and shows the real duration or active state. [FIX]

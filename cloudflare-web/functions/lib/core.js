@@ -385,9 +385,12 @@ export function signatureFailureResponse(origin) {
 }
 
 
-/** Persistent non-rotating network-ban hash; namespaces the exact address. */
+/** Persistent non-rotating network-ban hash; namespaces the normalized address. */
 export async function hashClientNetwork(request, env) {
-  return sha256Hex(`net:${getClientIp(request)}:${env.HASH_PEPPER}`);
+  // Normalize IPv6 host bits first. Hashing the raw address let a single /64 rotate its
+  // way out of network bans and per-network economy ceilings.
+  const address = normalizeRateLimitAddress(getClientIp(request));
+  return sha256Hex(`net:${address}:${env.HASH_PEPPER}`);
 }
 
 export async function hashUa(request, env) {
@@ -549,7 +552,32 @@ export async function readShieldedJson(request, maxLength = 16384) {
   }
   let text;
   try {
-    text = await request.text();
+    // Content-Length is optional (chunked bodies), so enforce the ceiling while streaming
+    // instead of buffering an unbounded body into memory first.
+    if (request.body && typeof request.body.getReader === "function") {
+      const reader = request.body.getReader();
+      const decoder = new TextDecoder();
+      let total = 0;
+      let out = "";
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > maxLength) {
+            await reader.cancel().catch(() => undefined);
+            return { status: 413, error: "Payload exceeds size limit." };
+          }
+          out += decoder.decode(value, { stream: true });
+        }
+        out += decoder.decode();
+      } catch {
+        return { status: 400, error: "Request body could not be read." };
+      }
+      text = out;
+    } else {
+      text = await request.text();
+    }
   } catch {
     return { status: 400, error: "Request body could not be read." };
   }
