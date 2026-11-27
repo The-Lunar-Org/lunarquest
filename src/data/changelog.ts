@@ -19,13 +19,23 @@ export const CURRENT_VERSION = "2.0.10";
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
   {
     version: "2.0.10",
-    title: "Animated Changelog Timeline",
+    title: "Runner Card Themes & Animated Changelog Timeline",
     date: "November 28, 2026",
     releaseType: "patch",
     isLatest: true,
     summary:
-      "Version history is rebuilt as a scroll-linked timeline with staggered reveals, an animated progress spine, expandable releases, smooth filtering, and a floating return-to-latest control.",
+      "Runner overlay modes now produce distinct Minimal, Themed, Animated, and Card scenes on every desktop platform, alongside the rebuilt scroll-linked changelog timeline.",
     highlights: [
+      {
+        type: "fix",
+        description:
+          "Runner card themes: macOS and Linux now parse the selected overlay style and render distinct Minimal, Themed, Animated, and Card scenes, matching the existing Windows implementation.",
+      },
+      {
+        type: "ui",
+        description:
+          "Minimal uses a compact strip, Themed the hairline card, Animated adds a live shimmer and 30 fps redraw, and Card adds a monogram tile and wider layout.",
+      },
       {
         type: "ui",
         description:

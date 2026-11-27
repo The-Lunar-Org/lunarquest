@@ -22,11 +22,29 @@ const WHITE: c_ulong = 0x00ff_ffff;
 const SUCCESS: c_ulong = 0x0034_d399;
 const DOT: c_ulong = 0x00e7_e7e7;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OverlayStyle {
+    Minimal,
+    Themed,
+    Animated,
+    Card,
+}
+
+fn parse_overlay_style(value: &str) -> OverlayStyle {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "minimal" => OverlayStyle::Minimal,
+        "animated" => OverlayStyle::Animated,
+        "card" => OverlayStyle::Card,
+        _ => OverlayStyle::Themed,
+    }
+}
+
 #[derive(Debug, Clone)]
 struct RunnerConfig {
     title: String,
     exec_name: String,
     duration_secs: u32,
+    style: OverlayStyle,
 }
 
 impl Default for RunnerConfig {
@@ -35,6 +53,7 @@ impl Default for RunnerConfig {
             title: "LunarQuest Game Runner".to_string(),
             exec_name: "runner".to_string(),
             duration_secs: DEFAULT_DURATION_SECS,
+            style: OverlayStyle::Themed,
         }
     }
 }
@@ -71,6 +90,10 @@ fn parse_cli_args() -> RunnerConfig {
         }
     }
 
+    if let Ok(value) = env::var("RUNNER_OVERLAY_STYLE") {
+        config.style = parse_overlay_style(&value);
+    }
+
     let mut idx = 1;
 
     while idx < args.len() {
@@ -87,6 +110,10 @@ fn parse_cli_args() -> RunnerConfig {
                 if let Ok(value) = args[idx + 1].trim().parse::<u32>() {
                     config.duration_secs = if value == 0 { 0 } else { value.min(86_400) };
                 }
+                idx += 2;
+            }
+            "--style" | "-s" if idx + 1 < args.len() => {
+                config.style = parse_overlay_style(&args[idx + 1]);
                 idx += 2;
             }
             _ => idx += 1,
@@ -330,21 +357,21 @@ impl X11 {
         );
     }
 
-    unsafe fn draw(&self, elapsed: u32, total: u32, title: &str, exec_name: &str, pid: u32) {
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn draw(
+        &self,
+        elapsed: u32,
+        elapsed_ms: u64,
+        total: u32,
+        title: &str,
+        exec_name: &str,
+        pid: u32,
+        style: OverlayStyle,
+    ) {
         let w = WINDOW_W as i32;
         let h = WINDOW_H as i32;
 
         self.fill(0, 0, w, h, BG);
-
-        let cx = 8;
-        let cy = 8;
-        let cw = w - 16;
-        let ch = h - 16;
-        self.fill(cx, cy, cw, ch, CARD);
-        self.fill(cx, cy, cw, 1, CARD_BORDER);
-        self.fill(cx, cy + ch - 1, cw, 1, CARD_BORDER);
-        self.fill(cx, cy, 1, ch, CARD_BORDER);
-        self.fill(cx + cw - 1, cy, 1, ch, CARD_BORDER);
 
         let (progress, complete) = if total == 0 {
             (0.0_f32, false)
@@ -355,25 +382,72 @@ impl X11 {
             )
         };
 
+        if style == OverlayStyle::Minimal {
+            self.fill(12, 14, 5, 5, DOT);
+            self.text("LUNARQUEST", 24, 22, TEXT_MUTED, false);
+            self.text(&truncate_chars(title, 40), 12, 48, TEXT_PRIMARY, false);
+            let timer = if total == 0 { format!("{} / continuous", clock(elapsed)) } else { format!("{} / {}", clock(elapsed.min(total)), clock(total)) };
+            self.text(&timer, 12, 66, TEXT_SECONDARY, false);
+            let percent = if total == 0 { "MANUAL".to_string() } else { format!("{}%", (progress * 100.0).round() as u32) };
+            self.text(&percent, w - 12, 66, TEXT_SECONDARY, true);
+            self.fill(0, h - 6, w, 3, TRACK);
+            let fill_w = (w as f32 * progress) as i32;
+            if fill_w > 0 { self.fill(0, h - 6, fill_w, 3, if complete { SUCCESS } else { WHITE }); }
+            (self.copy_area)(self.display, self.pixmap, self.window, self.gc, 0, 0, w as c_uint, h as c_uint, 0, 0);
+            (self.flush)(self.display);
+            return;
+        }
+
+        let monogram = style == OverlayStyle::Card;
+        let animated = style == OverlayStyle::Animated;
+        let cx = 8;
+        let cy = 8;
+        let cw = w - 16;
+        let ch = h - 16;
+        self.fill(cx, cy, cw, ch, CARD);
+        self.fill(cx, cy, cw, 1, CARD_BORDER);
+        self.fill(cx, cy + ch - 1, cw, 1, CARD_BORDER);
+        self.fill(cx, cy, 1, ch, CARD_BORDER);
+        self.fill(cx + cw - 1, cy, 1, ch, CARD_BORDER);
+
         self.fill(cx + 12, cy + 14, 5, 5, DOT);
-        self.text("LUNARQUEST RUNNER", cx + 22, cy + 24, TEXT_MUTED, false);
-        self.text("\u{25cf} SIGNAL ACTIVE", cx + cw - 12, cy + 24, TEXT_SECONDARY, true);
+        self.text(if monogram { "LUNARQUEST \u{00b7} CARD" } else if animated { "LUNARQUEST \u{00b7} ANIMATED" } else { "LUNARQUEST RUNNER" }, cx + 22, cy + 24, TEXT_MUTED, false);
+        self.text(if animated { "\u{25cf} LIVE" } else { "\u{25cf} SIGNAL ACTIVE" }, cx + cw - 12, cy + 24, TEXT_SECONDARY, true);
+
+        let content_x = if monogram { cx + 68 } else { cx + 12 };
+        if monogram {
+            self.fill(cx + 12, cy + 34, 44, 44, BG);
+            self.fill(cx + 12, cy + 34, 44, 1, CARD_BORDER);
+            self.fill(cx + 12, cy + 77, 44, 1, CARD_BORDER);
+            self.fill(cx + 12, cy + 34, 1, 44, CARD_BORDER);
+            self.fill(cx + 55, cy + 34, 1, 44, CARD_BORDER);
+            let initial = title.chars().next().unwrap_or('L').to_ascii_uppercase().to_string();
+            self.text(&initial, cx + 26, cy + 58, TEXT_PRIMARY, false);
+        }
 
         // Fake-bold hero title (drawn twice, 1px apart).
-        let hero = truncate_chars(title, 34);
-        self.text(&hero, cx + 12, cy + 50, TEXT_PRIMARY, false);
-        self.text(&hero, cx + 13, cy + 50, TEXT_PRIMARY, false);
+        let hero = truncate_chars(title, if monogram { 24 } else { 34 });
+        self.text(&hero, content_x, cy + 50, TEXT_PRIMARY, false);
+        self.text(&hero, content_x + 1, cy + 50, TEXT_PRIMARY, false);
 
-        let readout = format!("{} \u{00b7} PID {}", truncate_chars(exec_name, 22), pid);
-        self.text(&readout, cx + 12, cy + 68, TEXT_SECONDARY, false);
+        let readout = format!("{} \u{00b7} PID {}", truncate_chars(exec_name, if monogram { 20 } else { 22 }), pid);
+        self.text(&readout, content_x, cy + 68, TEXT_SECONDARY, false);
 
-        let bar_x = cx + 12;
+        let bar_x = content_x;
         let bar_y = cy + 80;
-        let bar_w = cw - 24;
+        let bar_w = cx + cw - 12 - content_x;
         self.fill(bar_x, bar_y, bar_w, 4, TRACK);
         let fill_w = (bar_w as f32 * progress) as i32;
         if fill_w > 0 {
             self.fill(bar_x, bar_y, fill_w, 4, if complete { SUCCESS } else { WHITE });
+        }
+        if animated && !complete && bar_w > 0 {
+            let shimmer_w = 46.min(bar_w);
+            let travel = (bar_w - shimmer_w).max(1) as u64;
+            let offset = ((elapsed_ms / 18) % (travel + shimmer_w as u64)) as i32;
+            let shimmer_x = bar_x + offset.min(bar_w - 1);
+            let visible = shimmer_w.min(bar_w - (shimmer_x - bar_x));
+            if visible > 0 { self.fill(shimmer_x, bar_y, visible, 1, TEXT_MUTED); }
         }
 
         let timer = if total == 0 {
@@ -471,18 +545,20 @@ fn main() {
             let start = Instant::now();
             let pid = std::process::id();
             let total = config.duration_secs;
+            let style = config.style;
             let mut last_second = u32::MAX;
 
             while r.load(Ordering::SeqCst) {
                 let elapsed = start.elapsed().as_secs() as u32;
-                if elapsed != last_second {
+                let elapsed_ms = start.elapsed().as_millis() as u64;
+                if style == OverlayStyle::Animated || elapsed != last_second {
                     last_second = elapsed;
                     unsafe {
                         hud.pump();
-                        hud.draw(elapsed, total, &title, &exec_name, pid);
+                        hud.draw(elapsed, elapsed_ms, total, &title, &exec_name, pid, style);
                     }
                 }
-                thread::sleep(Duration::from_millis(250));
+                thread::sleep(Duration::from_millis(if style == OverlayStyle::Animated { 16 } else { 250 }));
             }
 
             unsafe {
