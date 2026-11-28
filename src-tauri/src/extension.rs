@@ -25,12 +25,14 @@ fn reject_symlink(path: &Path) -> Result<(), String> {
 
 fn write_text(path: &Path, content: &str) -> Result<(), String> {
     reject_symlink(path)?;
-    std::fs::write(path, content).map_err(|e| format!("Failed to write {:?}: {}", path, e))
+    crate::secure_fs::write_private(path, content.as_bytes())
+        .map_err(|e| format!("Failed to write {:?}: {}", path, e))
 }
 
 fn write_bytes(path: &Path, content: &[u8]) -> Result<(), String> {
     reject_symlink(path)?;
-    std::fs::write(path, content).map_err(|e| format!("Failed to write {:?}: {}", path, e))
+    crate::secure_fs::write_private(path, content)
+        .map_err(|e| format!("Failed to write {:?}: {}", path, e))
 }
 
 /// Writes the unpacked "Load unpacked" extension into `<download_dir>/LunarQuest-Extension/`

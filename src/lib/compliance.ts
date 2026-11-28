@@ -155,9 +155,8 @@ function readCache(): ComplianceManifest | null {
     const parsed = JSON.parse(raw) as { manifest?: unknown; fetchedAt?: number };
     if (!parsed?.manifest) return null;
     const manifest = normalize(parsed.manifest);
-    // A cached signature cannot be re-verified synchronously, but the bytes were verified when
-    // they were written. A malformed cache is discarded by normalize().
-    return { ...manifest, verified: Boolean((parsed.manifest as Record<string, unknown>).verified) };
+    if (!manifest.signature || manifest.signatureAlgorithm !== "ECDSA-P256-SHA256") return null;
+    return manifest;
   } catch {
     return null;
   }
@@ -185,11 +184,13 @@ async function fetchManifest(): Promise<ComplianceManifest> {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     const manifest = normalize(payload);
-    const signed = Boolean(manifest.signature);
-    if (signed && !(await verifySignature(manifest))) {
+    if (!manifest.signature || manifest.signatureAlgorithm !== "ECDSA-P256-SHA256") {
+      throw new Error("Compliance manifest is unsigned; refusing to apply it.");
+    }
+    if (!(await verifySignature(manifest))) {
       throw new Error("Compliance manifest signature did not verify.");
     }
-    return { ...manifest, verified: signed };
+    return { ...manifest, verified: true };
   } finally {
     clearTimeout(timeout);
   }
@@ -199,7 +200,9 @@ async function fetchManifest(): Promise<ComplianceManifest> {
 export async function initializeCompliance(force = false): Promise<ComplianceManifest> {
   if (!loaded) {
     const cached = readCache();
-    if (cached) emit(cached);
+    if (cached && (await verifySignature(cached))) {
+      emit({ ...cached, verified: true });
+    }
     loaded = true;
   }
   if (!force && lastFetchedAt && Date.now() - lastFetchedAt < REFRESH_AFTER_MS) return current;

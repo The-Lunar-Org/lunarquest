@@ -498,7 +498,7 @@ test("runner overlay stays offline, opt-in, and degrades safely", () => {
 
   const art = read("src-tauri/src/runner_art.rs");
   assert.ok(art.includes("MAX_ART_BYTES"));
-  assert.ok(art.includes("starts_with(\"https://\")"));
+  assert.ok(art.includes("validate_https_url"));
   assert.ok(art.includes("sniff"));
   const store = read("src-tauri/src/local_store.rs");
   assert.ok(store.includes("runner_overlay"));
@@ -821,4 +821,152 @@ test("runner overlay themes are implemented on every desktop platform", () => {
   const windows = read("runners/windows/src/win_main.rs");
   assert.ok(windows.includes("RUNNER_OVERLAY_STYLE"));
   assert.ok(windows.includes("Effective::Card"));
+});
+
+test("third-party Supabase mirror is removed from the request path", () => {
+  assert.equal(fs.existsSync(path.join(root, "cloudflare-web/functions/api/supabase.js")), false);
+  const publicApi = read("cloudflare-web/functions/lib/public-api.js");
+  const router = read("cloudflare-web/functions/api/[[route]].js");
+  assert.ok(!publicApi.includes("syncToSupabase"));
+  assert.ok(!router.includes("supabase"));
+  assert.ok(!publicApi.includes("supabase.co"));
+});
+
+test("every write path uses the centralized new-device admission gate", () => {
+  const fortress = read("cloudflare-web/functions/lib/fortress.js");
+  assert.ok(fortress.includes("export async function admitDevice"));
+  assert.ok(fortress.includes("export async function registerDeviceKey"));
+  assert.ok(fortress.includes("NEW_DEVICE_GLOBAL_DAILY_LIMIT"));
+  assert.ok(fortress.includes("registerKey = true"));
+
+  const v2 = read("cloudflare-web/functions/lib/v2-api.js");
+  assert.ok(v2.includes("admitDevice(db"));
+  assert.ok(v2.includes("registerDeviceKey(db"));
+  assert.ok(v2.includes("registerKey: false"));
+
+  const publicApi = read("cloudflare-web/functions/lib/public-api.js");
+  assert.ok(publicApi.includes("admitDevice(db"));
+  assert.ok(publicApi.includes("registerDeviceKey(db"));
+
+  const ingestion = read("cloudflare-web/functions/lib/ingestion.js");
+  assert.ok(ingestion.includes("DELETE FROM device_keys WHERE last_seen < ?"));
+});
+
+test("video bridge no longer exposes a tokenless extension handshake", () => {
+  const bridge = read("src-tauri/src/video_bridge.rs");
+  assert.ok(!bridge.includes("/handshake"));
+  assert.ok(!bridge.includes("chrome-extension://"));
+  assert.ok(!bridge.includes("Access-Control-Allow-Origin"));
+  assert.ok(bridge.includes("constant_time_eq"));
+});
+
+test("outbound desktop fetches validate public HTTPS and disable redirects", () => {
+  const guard = read("src-tauri/src/net_guard.rs");
+  assert.ok(guard.includes("validate_https_url"));
+  assert.ok(guard.includes("blocked_ip"));
+  assert.ok(guard.includes("lookup_host"));
+  assert.ok(guard.includes("redirect"));
+
+  for (const relative of [
+    "src-tauri/src/detectable_games.rs",
+    "src-tauri/src/active_quests.rs",
+    "src-tauri/src/runner_art.rs",
+    "src-tauri/src/lib.rs",
+  ]) {
+    const source = read(relative);
+    assert.ok(source.includes("net_guard"), `${relative} must use the outbound URL guard`);
+    assert.ok(
+      source.includes("redirect(reqwest::redirect::Policy::none())"),
+      `${relative} must disable redirects`
+    );
+  }
+});
+
+test("updater API rate-limits and samples D1 metrics", () => {
+  const update = read("cloudflare-web/functions/api/update.js");
+  assert.ok(update.includes("updateRateLimited"));
+  assert.ok(update.includes("cachedReleaseConfig"));
+  assert.ok(update.includes('"Retry-After": "60"'));
+  assert.ok(update.includes("crypto.getRandomValues"));
+  assert.ok(update.includes("UPDATE_MAX_PER_WINDOW"));
+});
+
+test("support tickets and PoW rows have global daily caps", () => {
+  const media = read("cloudflare-web/functions/lib/support-media.js");
+  assert.ok(media.includes("GLOBAL_SUPPORT_TICKETS_PER_DAY"));
+  assert.ok(media.includes("GLOBAL_SUPPORT_POW_PER_DAY"));
+  const publicApi = read("cloudflare-web/functions/lib/public-api.js");
+  assert.ok(publicApi.includes('"support_tickets"'));
+  assert.ok(publicApi.includes('"support_pow"'));
+});
+
+test("compliance manifests are rejected when unsigned", () => {
+  const client = read("src/lib/compliance.ts");
+  assert.ok(client.includes("Compliance manifest is unsigned"));
+  assert.ok(client.includes("manifest.signatureAlgorithm !== \"ECDSA-P256-SHA256\""));
+  assert.ok(client.includes("await verifySignature(cached)"));
+});
+
+test("client-supplied runner PIDs must belong to an active sandbox runner", () => {
+  const lib = read("src-tauri/src/lib.rs");
+  assert.ok(lib.includes("fn validate_runner_pid"));
+  assert.ok(lib.includes("runner_pid.map(validate_runner_pid)"));
+  assert.ok(lib.includes("if let Some(pid) = sanitized.runner_pid"));
+  assert.ok(lib.includes("runner_pid is not an active sandbox runner"));
+});
+
+test("erasure removes hardware challenge rows", () => {
+  const ingestion = read("cloudflare-web/functions/lib/ingestion.js");
+  assert.ok(ingestion.includes("DELETE FROM hwid_challenges WHERE member_id = ?"));
+});
+
+test("window.open fallbacks are removed from the desktop UI", () => {
+  for (const relative of [
+    "src/components/QuestCatalog.tsx",
+    "src/components/OnboardingModal.tsx",
+    "src/components/RuntimeNotice.tsx",
+    "src/components/DiscordSupportModal.tsx",
+  ]) {
+    assert.ok(!read(relative).includes("window.open"), `${relative} still has a window.open fallback`);
+  }
+});
+
+test("Discord DevTools mutation commands are not registered", () => {
+  const lib = read("src-tauri/src/lib.rs");
+  assert.ok(!lib.includes("enable_discord_devtools"));
+  assert.ok(!lib.includes("check_discord_devtools"));
+});
+
+test("personal-data export redacts bearer secrets and writes private files", () => {
+  const lib = read("src-tauri/src/lib.rs");
+  assert.ok(lib.includes("fn redact_export_secrets"));
+  assert.ok(lib.includes('"erasureToken"'));
+  assert.ok(lib.includes('"deviceId"'));
+  assert.ok(lib.includes("crate::secure_fs::write_private"));
+  const secure = read("src-tauri/src/secure_fs.rs");
+  assert.ok(secure.includes("O_NOFOLLOW"));
+  assert.ok(secure.includes("0o600"));
+  assert.ok(secure.includes("0o700"));
+});
+
+test("D1 migrations remain strictly ordered", () => {
+  const files = walk("cloudflare-web/migrations")
+    .filter((file) => file.endsWith(".sql"))
+    .map((file) => path.basename(file));
+  const prefixes = files.map((file) => Number(file.slice(0, 4)));
+  assert.ok(prefixes.every((value) => Number.isInteger(value) && value > 0));
+  const sorted = [...prefixes].sort((a, b) => a - b);
+  assert.deepEqual(prefixes, sorted, "migration filenames must be numerically ordered");
+  assert.equal(new Set(prefixes).size, prefixes.length, "migration prefixes must be unique");
+  assert.ok(files.includes("0023_query_plan_indexes.sql"));
+});
+
+test("generated legal HTML is sanitized before dangerouslySetInnerHTML", () => {
+  const generated = read("src/data/legalDocs.generated.ts");
+  assert.ok(!/<script\b/i.test(generated));
+  assert.ok(!/\son\w+\s*=/i.test(generated));
+  assert.ok(!/javascript:|vbscript:|data:text\/html/i.test(generated));
+  const builder = read("scripts/build-legal.mjs");
+  assert.ok(builder.includes("sanitizeTrustedHtml"));
+  assert.ok(builder.includes(".replace(/<script"));
 });

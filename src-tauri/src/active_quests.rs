@@ -108,7 +108,7 @@ fn cache_path(app_data_dir: &Path) -> PathBuf {
 }
 
 async fn fetch_text(client: &reqwest::Client, url: &str) -> Option<String> {
-    if !url.starts_with("https://") {
+    if crate::net_guard::validate_https_url(url).await.is_err() {
         return None;
     }
     let mut response = client.get(url).send().await.ok()?;
@@ -836,6 +836,8 @@ pub async fn fetch_active_quests(app_data_dir: &Path, force_refresh: bool) -> Ve
             env!("CARGO_PKG_VERSION")
         ))
         .default_headers(default_headers)
+        .redirect(reqwest::redirect::Policy::none())
+        .https_only(true)
         .timeout(Duration::from_secs(FEED_TIMEOUT_SECS))
         .build()
         .ok();

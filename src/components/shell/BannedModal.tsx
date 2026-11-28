@@ -25,7 +25,9 @@ export const BannedModal: React.FC<BannedModalProps> = ({ onAppeal }) => {
 
       // 2. Wipe local application data & storage
       try {
-        await invoke("wipe_local_application_data");
+        await invoke("wipe_local_application_data", {
+          confirmation: "I_UNDERSTAND_THIS_DELETES_ALL_LOCAL_DATA",
+        });
       } catch {
         // Best effort
       }

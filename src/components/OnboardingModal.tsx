@@ -87,7 +87,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
   const openKofi = () => {
     const url = "https://ko-fi.com/1tslunar";
-    openUrl(url).catch(() => window.open(url, "_blank"));
+    void openUrl(url).catch(() => undefined);
   };
 
   const steps = [

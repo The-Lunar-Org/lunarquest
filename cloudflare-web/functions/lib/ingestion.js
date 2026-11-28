@@ -247,10 +247,14 @@ export async function incrementSubnetEvent(db, subnetHash) {
 /** Drop expired/burned tickets and zero-completion rows older than seven days. */
 export async function cleanupStaleRows(db, { now = nowMs() } = {}) {
   const staleCutoff = new Date(now - 7 * 86400_000).toISOString();
+  const keyCutoff = new Date(now - 30 * 86400_000).toISOString();
   const ticketCutoff = now - 86400_000;
   try {
     await db.batch([
       db.prepare("DELETE FROM session_tickets WHERE expires_at < ? OR (burned = 1 AND started_at < ?)").bind(ticketCutoff, ticketCutoff),
+      // Drop orphaned signing keys even when no member row was ever created (session/start-only
+      // identities). A device that returns later re-registers its key through admission.
+      db.prepare("DELETE FROM device_keys WHERE last_seen < ?").bind(keyCutoff),
       db
         .prepare(
           `DELETE FROM device_keys
@@ -379,7 +383,12 @@ export async function evaluateIngestion(db, {
     }
   }
 
-  const previousRisk = Number(telemetry?.risk_score || 0);
+  // Risk is an enforcement signal with a 24-hour memory. A transient subnet/velocity signal must
+  // not permanently quarantine a legitimate device; after the window the score decays.
+  const previousRisk =
+    telemetry?.last_event_ts && ts - Number(telemetry.last_event_ts) < 86_400_000
+      ? Number(telemetry.risk_score || 0)
+      : 0;
   const codes = [...reasons];
   const effectiveRisk = Math.max(previousRisk, risk, toInt(riskBase, 0, 100, 0));
   if (effectiveRisk >= 60) {
@@ -423,8 +432,8 @@ export async function commitTelemetry(db, { userId, deviceHash, networkHash, sub
          network_hash = excluded.network_hash,
          subnet_hash = excluded.subnet_hash,
          asn = excluded.asn,
-         risk_score = MAX(telemetry.risk_score, excluded.risk_score),
-         flagged = MAX(telemetry.flagged, excluded.flagged),
+         risk_score = excluded.risk_score,
+         flagged = excluded.flagged,
          last_event_at = excluded.last_event_at,
          last_event_ts = excluded.last_event_ts,
          orbs_1h = excluded.orbs_1h,
@@ -534,6 +543,7 @@ export async function eraseMember(db, memberId, deviceHash = "") {
     db.prepare("DELETE FROM telemetry WHERE member_id = ?").bind(memberId),
     db.prepare("DELETE FROM moderation WHERE member_id = ?").bind(memberId),
     db.prepare("DELETE FROM abuse_flags WHERE member_id = ? OR user_id = ?").bind(memberId, memberId),
+    db.prepare("DELETE FROM hwid_challenges WHERE member_id = ?").bind(memberId),
     db.prepare("DELETE FROM quest_completions WHERE member_id = ?").bind(memberId),
     db.prepare("DELETE FROM members WHERE id = ?").bind(memberId),
   ];

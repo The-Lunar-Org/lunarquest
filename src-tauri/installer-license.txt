@@ -519,9 +519,9 @@ You may erase your anonymous telemetry row at any time with Settings → Privacy
 The admin console shows only anonymized device labels, OS/version, quest health, risk, and support state behind authenticated /api/admin/* endpoints. It does not query usernames, handles, identity links, or leaderboard fields.
 
 7.6 On-Demand Hardware Identifier Challenges (Anti-Abuse Enforcement):
-Hardware identifiers are never scanned during normal use. Only after a severe abuse event does the edge issue a signed challenge that computes a one-way salted hardware hash to enforce a machine ban.
+Hardware identifiers are never scanned during normal use. Only after a severe abuse event does the edge issue a signed challenge that computes a one-way domain-separated hardware hash to enforce a machine ban.
 
-7.7 Administrative Abuse Mitigation: Edge nodes enforce velocity checks and may discard fraudulent submissions. Administrative actions use non-reversible salted device, network, or hardware hashes and never require a plaintext IP address.
+7.7 Administrative Abuse Mitigation: Edge nodes enforce velocity checks and may discard fraudulent submissions. Administrative actions use non-reversible salted device and network hashes, plus a stable domain-separated hardware hash, and never require a plaintext IP address.
 
 ------------------------------------------------------------------------
 

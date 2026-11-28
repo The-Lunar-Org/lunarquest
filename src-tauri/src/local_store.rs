@@ -138,7 +138,7 @@ impl AppSettings {
                 if trimmed.is_empty() {
                     None
                 } else if trimmed.len() > 2048
-                    || !trimmed.starts_with("https://")
+                    || crate::net_guard::validate_https_url_syntax(trimmed).is_err()
                     || trimmed.chars().any(|c| c.is_whitespace() || c.is_control())
                 {
                     return Err(
@@ -378,6 +378,7 @@ pub fn save_settings(app_data_dir: &Path, settings: AppSettings) -> Result<AppSe
     let normalized = settings.normalize()?;
     std::fs::create_dir_all(app_data_dir)
         .map_err(|error| format!("Failed to create app data directory: {}", error))?;
+    crate::secure_fs::set_private_dir_permissions(app_data_dir);
     write_json(&settings_path(app_data_dir), &normalized)?;
 
     // Persist anonymous device identifiers into the OS vault.
@@ -399,6 +400,7 @@ pub fn save_user_state(app_data_dir: &Path, state: UserState) -> Result<UserStat
     let normalized = state.normalize();
     std::fs::create_dir_all(app_data_dir)
         .map_err(|error| format!("Failed to create app data directory: {}", error))?;
+    crate::secure_fs::set_private_dir_permissions(app_data_dir);
     write_json(&user_state_path(app_data_dir), &normalized)?;
     Ok(normalized)
 }

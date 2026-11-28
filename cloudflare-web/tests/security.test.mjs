@@ -1932,7 +1932,7 @@ function updateManifest(version, overrides = {}) {
   };
 }
 
-async function callUpdate({ channel = "", version = "2.0.5", manifest, config, target = "darwin-aarch64" }) {
+async function callUpdate({ channel = "", version = "2.0.5", manifest, config, target = "darwin-aarch64", ip = "203.0.113.9" }) {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () =>
     new Response(JSON.stringify(manifest), {
@@ -1940,7 +1940,7 @@ async function callUpdate({ channel = "", version = "2.0.5", manifest, config, t
       headers: { "content-type": "application/json" },
     });
   try {
-    const headers = channel ? { "x-lq-channel": channel } : {};
+    const headers = { "cf-connecting-ip": ip, ...(channel ? { "x-lq-channel": channel } : {}) };
     const request = new Request(
       `https://lunarquest.pages.dev/api/update?platform=${encodeURIComponent(target)}&version=${encodeURIComponent(version)}`,
       { headers }
@@ -2080,4 +2080,155 @@ test("runtime config is allowlisted, non-executable, and served without retired 
   assert.equal(body.success, true);
   assert.equal(body.config.schemaVersion, 1);
   assert.ok(body.revision);
+});
+
+/* ------------------------------------------------------------------ */
+/* Fix verification: admission, global caps, URL tokens, update limits */
+/* ------------------------------------------------------------------ */
+
+test("new-device admission rejects exhausted per-IP/subnet/global budgets", async () => {
+  const base = (sql, binds) => {
+    if (sql.includes("FROM members")) return null;
+    if (sql.includes("FROM device_keys")) return null;
+    if (sql.includes("INSERT INTO rate_limits")) {
+      const key = String(binds[0] || "");
+      if (key.includes("v2_register_ip")) return { count: 99 };
+      if (key.includes("new_devices")) return { count: 99 };
+      return { count: 1 };
+    }
+    return null;
+  };
+
+  const ipDb = fakeDb(base);
+  const ipResult = await fortress.admitDevice(ipDb, {
+    ipHash: "ip",
+    subnetHash: "subnet",
+    deviceHash: "device",
+    config: { subnetDeviceBurst: 12 },
+  });
+  assert.equal(ipResult.ok, false);
+  assert.equal(
+    ipDb.calls.some((call) => String(call.binds[0] || "").includes("new_devices")),
+    false,
+    "global budget must not be charged when the per-IP budget already rejects"
+  );
+
+  const globalDb = fakeDb((sql, binds) => {
+    if (sql.includes("FROM members")) return null;
+    if (sql.includes("FROM device_keys")) return null;
+    if (sql.includes("INSERT INTO rate_limits")) {
+      const key = String(binds[0] || "");
+      return key.includes("new_devices") ? { count: 9_999 } : { count: 1 };
+    }
+    return null;
+  });
+  const globalResult = await fortress.admitDevice(globalDb, {
+    ipHash: "ip",
+    subnetHash: "subnet",
+    deviceHash: "device",
+    config: { subnetDeviceBurst: 12 },
+  });
+  assert.equal(globalResult.ok, false);
+});
+
+test("existing members and already-admitted keys bypass the new-device budget", async () => {
+  const memberDb = fakeDb((sql) => (sql.includes("FROM members") ? { id: "usr_1", handle: "runner-1" } : null));
+  const member = await fortress.admitDevice(memberDb, { deviceHash: "device", config: {} });
+  assert.equal(member.ok, true);
+  assert.equal(member.existing, true);
+  assert.equal(memberDb.calls.some((call) => call.sql.includes("rate_limits")), false);
+
+  const keyDb = fakeDb((sql) => {
+    if (sql.includes("FROM members")) return null;
+    if (sql.includes("FROM device_keys")) return { hit: 1 };
+    return null;
+  });
+  const key = await fortress.admitDevice(keyDb, { deviceHash: "device", config: {} });
+  assert.equal(key.ok, true);
+  assert.equal(key.existing, true);
+  assert.equal(keyDb.calls.some((call) => call.sql.includes("rate_limits")), false);
+});
+
+test("global text-ticket cap returns 503 before the support row is inserted", async () => {
+  const db = supportDb({ counts: { support_tickets: 1_001 } });
+  const bucket = recordingBucket();
+  const response = await submitReport({
+    db,
+    bucket,
+    body: { title: "Global cap", description: "text ticket", pow: await validProof() },
+  });
+  assert.equal(response.status, 503);
+  assert.equal(db.writes.supportRequests, 0);
+  assert.equal(bucket.puts.length, 0);
+});
+
+test("user access logs reject tokens carried in a GET URL", async () => {
+  const request = new Request(
+    "https://lunarquest.pages.dev/api/user/logs?deviceId=0123456789abcdef&token=secret-token-value",
+    { method: "GET" }
+  );
+  const response = await publicApi.handlePublicApi({
+    path: "user/logs",
+    request,
+    url: new URL(request.url),
+    db: catalogDb(),
+    env: ENV,
+    origin: "https://lunarquest.pages.dev",
+    ipHash: "ip",
+    body: null,
+  });
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("allow"), "POST");
+});
+
+test("updater API enforces a per-IP limit before D1 work", async () => {
+  const manifest = updateManifest("2.0.6");
+  const config = { stable_version: "2.0.6", stable_rollout_pct: "100" };
+  let last = null;
+  for (let index = 0; index < 61; index += 1) {
+    last = await callUpdate({ manifest, config });
+  }
+  assert.equal(last.status, 429);
+  assert.equal(last.headers.get("retry-after"), "60");
+});
+
+test("stale risk decays instead of permanently quarantining a device", async () => {
+  const base = (telemetry) =>
+    fakeDb((sql, _binds, mode) => {
+      if (sql.includes("FROM system_state")) return [];
+      if (sql.includes("FROM bans")) return mode === "all" ? [] : null;
+      if (sql.includes("FROM telemetry")) return telemetry;
+      if (sql.includes("FROM events")) return null;
+      return null;
+    });
+
+  const stale = base({
+    risk_score: 70,
+    last_event_ts: Date.now() - 25 * 3600 * 1000,
+  });
+  const allowed = await ingestion.evaluateIngestion(stale, {
+    userId: "usr_stale",
+    deviceHash: "device-stale",
+    networkHash: "network-stale",
+    handle: "runner-stale",
+    orbsEarned: 700,
+    durationMinutes: 15,
+    dedupKey: "stale-dedup",
+  });
+  assert.equal(allowed.action, "allow");
+
+  const recent = base({
+    risk_score: 70,
+    last_event_ts: Date.now() - 60 * 60 * 1000,
+  });
+  const quarantined = await ingestion.evaluateIngestion(recent, {
+    userId: "usr-recent",
+    deviceHash: "device-recent",
+    networkHash: "network-recent",
+    handle: "runner-recent",
+    orbsEarned: 700,
+    durationMinutes: 15,
+    dedupKey: "recent-dedup",
+  });
+  assert.equal(quarantined.action, "quarantine");
 });

@@ -24,6 +24,9 @@ export const MAX_DIAGNOSTICS_BYTES = 8192;
  */
 export const GLOBAL_ATTACHMENT_BYTES_PER_DAY = 250_000_000;
 export const GLOBAL_ATTACHMENT_UPLOADS_PER_DAY = 200;
+/** Global daily ceilings for text support tickets and single-use PoW challenge rows. */
+export const GLOBAL_SUPPORT_TICKETS_PER_DAY = 1_000;
+export const GLOBAL_SUPPORT_POW_PER_DAY = 2_000;
 
 const ALLOWED_MIME = new Set(["image/png", "image/jpeg", "image/webp"]);
 

@@ -68,7 +68,7 @@ Any user can permanently erase their anonymous telemetry row and quest history a
 
 ### 5.2 Right to Access & Transparency (GDPR Article 15 / DPDP §11)
 You can retrieve the full published history bound to your device at:
-`GET https://lunarquest.pages.dev/api/user/logs?deviceId=<your-device-identifier>&token=<your-erasure-token>`
+`POST https://lunarquest.pages.dev/api/user/logs` with `deviceId` and `token` in the JSON body
 
 The request is authenticated by the erasure token and returns only your own profile and quest events. Public pseudonym lookups are intentionally not offered, because they would let third parties enumerate another person's activity history.
 

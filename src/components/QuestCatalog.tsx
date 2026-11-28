@@ -1326,7 +1326,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 openDiscordModal();
               } else {
                 const url = "https://discord.com/users/1571213717633237003";
-                openUrl(url).catch(() => window.open(url, "_blank"));
+                void openUrl(url).catch(() => undefined);
               }
             }}
           >

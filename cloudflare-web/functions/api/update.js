@@ -77,8 +77,56 @@ function responseHeaders(request, channel, rollout) {
   };
 }
 
+/**
+ * Best-effort per-isolate limiter for the updater API. The static `/releases/latest.json`
+ * route has its own limiter; this protects the D1-backed `/api/update` path as well. The
+ * authoritative global control is a Cloudflare Rate Limiting rule on `/api/update`.
+ */
+const UPDATE_WINDOW_MS = 60_000;
+const UPDATE_MAX_PER_WINDOW = 60;
+const UPDATE_MAX_KEYS = 10_000;
+const updateHits = new Map();
+
+function updateRateLimited(request) {
+  const ip = request.headers.get("cf-connecting-ip") || "";
+  if (!ip) return false;
+  const now = Date.now();
+  if (updateHits.size > UPDATE_MAX_KEYS) updateHits.clear();
+  const entry = updateHits.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    updateHits.set(ip, { count: 1, resetAt: now + UPDATE_WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > UPDATE_MAX_PER_WINDOW;
+}
+
+/** Cache release config in the isolate for 30 seconds; every update request otherwise reads D1. */
+let releaseConfigCache = { at: 0, value: null, db: null };
+async function cachedReleaseConfig(db) {
+  if (releaseConfigCache.db !== db) {
+    releaseConfigCache = { at: 0, value: null, db };
+  }
+  if (releaseConfigCache.value && Date.now() - releaseConfigCache.at < 30_000) {
+    return releaseConfigCache.value;
+  }
+  const value = await readReleaseConfig(db);
+  releaseConfigCache = { at: Date.now(), value, db };
+  return value;
+}
+
 export async function onRequestGet(context) {
   const channel = resolveChannel(new URL(context.request.url), context.request);
+  if (updateRateLimited(context.request)) {
+    return new Response(null, {
+      status: 429,
+      headers: {
+        ...responseHeaders(context.request, channel, 0),
+        "Cache-Control": "no-store, max-age=0",
+        "Retry-After": "60",
+      },
+    });
+  }
   let response;
   try {
     response = await handleUpdate(context, channel);
@@ -86,8 +134,8 @@ export async function onRequestGet(context) {
     response = new Response(null, { status: 204, headers: responseHeaders(context.request, channel, 0) });
   }
 
-  // Aggregate-only outcome accounting (no device key, no address). waitUntil keeps the
-  // catalog hot path free of this write.
+  // Aggregate-only outcome accounting (no device key, no address). Sample it so a flood cannot
+  // turn every update check into a D1 write; the dashboard is an estimate, not a billing meter.
   const rolloutHeader = Number(response.headers.get("x-lq-rollout") || 0);
   const outcome =
     response.status === 200
@@ -98,7 +146,9 @@ export async function onRequestGet(context) {
           ? "held"
           : "current";
   try {
-    context.waitUntil?.(recordUpdateCheck(context.env?.DB, channel, outcome));
+    if (crypto.getRandomValues(new Uint8Array(1))[0] < 13) {
+      context.waitUntil?.(recordUpdateCheck(context.env?.DB, channel, outcome));
+    }
   } catch {
     /* metrics are best-effort */
   }
@@ -120,7 +170,7 @@ async function handleUpdate(context, channel) {
   let rollout = channel === "beta" ? 0 : 100;
   let configVersion = "";
   try {
-    const config = await readReleaseConfig(context.env?.DB);
+    const config = await cachedReleaseConfig(context.env?.DB);
     rollout = channel === "beta" ? config.betaRolloutPct : config.stableRolloutPct;
     configVersion = channel === "beta" ? config.betaVersion : config.stableVersion;
   } catch {

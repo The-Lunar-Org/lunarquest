@@ -16,11 +16,14 @@ const MAX_URL_LENGTH: usize = 2048;
 /// Download and validate one overlay image into `app_folder`.
 pub async fn prepare(app_folder: &Path, art_url: Option<&str>) -> Option<PathBuf> {
     let url = art_url?.trim();
-    if url.is_empty() || url.len() > MAX_URL_LENGTH || !url.starts_with("https://") {
+    if url.is_empty() || url.len() > MAX_URL_LENGTH {
         return None;
     }
+    crate::net_guard::validate_https_url(url).await.ok()?;
 
     let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .https_only(true)
         .timeout(Duration::from_secs(7))
         .build()
         .ok()?;
@@ -43,7 +46,7 @@ pub async fn prepare(app_folder: &Path, art_url: Option<&str>) -> Option<PathBuf
     let extension = sniff(&bytes)?;
     clear_previous(app_folder);
     let path = app_folder.join(format!("overlay-art.{extension}"));
-    std::fs::write(&path, &bytes).ok()?;
+    crate::secure_fs::write_private(&path, &bytes).ok()?;
     Some(path)
 }
 

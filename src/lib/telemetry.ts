@@ -1,9 +1,10 @@
 /**
  * LunarQuest Safe Telemetry Client
  * Connects the desktop client to the Cloudflare anonymous telemetry edge.
- * 
+ *
  * Strict Privacy Safeguards:
- * 1. Checks that the user has explicitly opted in (GDPR Art. 6(1)(a)).
+ * 1. Sends only the anonymous operational fields documented in the Data Collection Charter
+ *    under the stated legitimate-interest basis (GDPR Art. 6(1)(f)); no account identity.
  * 2. Blocks any payload containing credential patterns (tokens, passwords, keys).
  * 3. Transmits ONLY safe, non-sensitive public gameplay metadata.
  */
@@ -192,13 +193,9 @@ export function getErasureToken(): string {
 
 /**
  * Anonymous operational telemetry has no username, handle, or leaderboard opt-in. The local
- * preference and handle toggles were retired; this helper remains so diagnostics can report the
- * current posture without resurrecting the old storage keys.
+ * preference and handle toggles were retired; the Data Collection Charter documents the
+ * legitimate-interest basis. The wire keeps `hasOptedIn: true` for older edge contracts.
  */
-export function isTelemetryEnabled(): boolean {
-  return true;
-}
-
 /**
  * Check security and ban status at startup.
  * Uses the lightweight /api/v2/consent or /api/telemetry/check-ban endpoint
@@ -249,7 +246,7 @@ export async function checkSecurityBanStatus(): Promise<void> {
             headers: { "Content-Type": "application/json", ...(await signedHeaders(body)) },
             body,
           });
-          await invoke("set_hardware_banned", { banned: true });
+          await invoke("set_hardware_banned", { banned: true, confirmation: "I_UNDERSTAND_THIS_LOCKS_LOCAL_HARDWARE" });
         }
       } catch (err) {
         console.error("Failed to execute security ban challenge:", err);
@@ -258,7 +255,7 @@ export async function checkSecurityBanStatus(): Promise<void> {
       // Direct hardware ban returned by edge
       try {
         const { invoke } = await import("@tauri-apps/api/core");
-        await invoke("set_hardware_banned", { banned: true });
+        await invoke("set_hardware_banned", { banned: true, confirmation: "I_UNDERSTAND_THIS_LOCKS_LOCAL_HARDWARE" });
       } catch (err) {
         console.error("Failed to set local hardware ban:", err);
       }
@@ -313,7 +310,7 @@ export async function sendTelemetryHeartbeat(
             headers: { "Content-Type": "application/json", ...(await signedHeaders(body)) },
             body,
           });
-          await invoke("set_hardware_banned", { banned: true });
+          await invoke("set_hardware_banned", { banned: true, confirmation: "I_UNDERSTAND_THIS_LOCKS_LOCAL_HARDWARE" });
         }
       } catch (hwidErr) {
         console.error("Failed to execute HWID challenge:", hwidErr);

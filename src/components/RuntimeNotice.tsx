@@ -40,11 +40,10 @@ export const RuntimeNotice: React.FC<{ config: RuntimeConfig }> = ({ config }) =
 
   const openLink = () => {
     if (!notice.href) return;
-    if (notice.href.startsWith("/")) {
-      window.open(notice.href, "_blank", "noopener,noreferrer");
-      return;
-    }
-    openUrl(notice.href).catch(() => window.open(notice.href, "_blank", "noopener,noreferrer"));
+    const target = notice.href.startsWith("/")
+      ? `https://lunarquest.pages.dev${notice.href}`
+      : notice.href;
+    void openUrl(target).catch(() => undefined);
   };
 
   return (

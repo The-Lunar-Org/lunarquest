@@ -6,9 +6,11 @@ mod discord_clients;
 mod discord_ipc;
 mod extension;
 mod local_store;
+mod net_guard;
 mod process_manager;
 #[cfg(target_os = "windows")]
 mod runner_art;
+mod secure_fs;
 mod video_bridge;
 
 use device_identity::{device_public_key, sign_request};
@@ -178,9 +180,7 @@ async fn fetch_text_limited(
     url: &str,
     max_bytes: usize,
 ) -> Result<String, String> {
-    if !url.starts_with("https://") {
-        return Err("Refusing non-HTTPS URL.".to_string());
-    }
+    crate::net_guard::validate_https_url(url).await?;
 
     let mut response = client
         .get(url)
@@ -534,7 +534,10 @@ fn remove_path_without_following(path: &std::path::Path) {
 }
 
 #[tauri::command]
-fn wipe_local_application_data(handle: AppHandle) -> Result<String, String> {
+fn wipe_local_application_data(handle: AppHandle, confirmation: String) -> Result<String, String> {
+    if confirmation != "I_UNDERSTAND_THIS_DELETES_ALL_LOCAL_DATA" {
+        return Err("Security Confirmation Failed: local-data wipe was not confirmed.".to_string());
+    }
     // 1. Terminate all running game emulators first and remove GameLaunchers
     process_manager::cleanup_all_sessions();
 
@@ -736,6 +739,24 @@ fn terminate_orphaned_runners(handle: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// A client-supplied PID is only allowed when it belongs to an active sandbox runner. This keeps
+/// Discord presence bound to the app's own verified process instead of an arbitrary or protected
+/// game PID.
+fn validate_runner_pid(pid: u32) -> Result<u32, String> {
+    if pid == 0 {
+        return Err("Security Policy Violation: runner_pid must not be zero.".to_string());
+    }
+    let active = process_manager::get_active_games_list();
+    if active.iter().any(|record| record.runner_pid == pid) {
+        Ok(pid)
+    } else {
+        Err(
+            "Security Policy Violation: runner_pid is not an active sandbox runner."
+                .to_string(),
+        )
+    }
+}
+
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 async fn connect_discord_ipc(
@@ -760,6 +781,7 @@ async fn connect_discord_ipc(
     // Validate the client id and clamp the timestamp to a sane window before serialising.
     let client_id = discord_ipc::sanitize_client_id(&client_id)?;
     let socket_slot = normalize_socket_slot(socket_slot)?;
+    let runner_pid = runner_pid.map(validate_runner_pid).transpose()?;
     let now = timestamp_now();
     let start_timestamp = start_timestamp.filter(|ts| *ts > 0 && *ts <= now + 3600);
 
@@ -910,6 +932,10 @@ async fn set_larp_activity(handle: AppHandle, payload: serde_json::Value) -> Res
 
     let mut sanitized = payload;
 
+    if let Some(pid) = sanitized.runner_pid {
+        validate_runner_pid(pid)?;
+    }
+
     // Auto-resolve client_id if missing, empty, or not a valid snowflake, or if Space Marine 2 ID was passed
     let raw_client_id = sanitized.client_id.trim();
     let is_space_marine = raw_client_id == "1261405904797044819";
@@ -1012,7 +1038,9 @@ pub struct ValorantLocalLiveState {
 }
 
 #[tauri::command]
-async fn get_valorant_live_state() -> Result<ValorantLocalLiveState, String> {
+async fn get_valorant_live_state(
+    state: tauri::State<'_, RuntimeState>,
+) -> Result<ValorantLocalLiveState, String> {
     // 1. Resolve Riot lockfile path on Windows or local filesystem
     let lockfile_paths = [
         #[cfg(windows)]
@@ -1064,6 +1092,34 @@ async fn get_valorant_live_state() -> Result<ValorantLocalLiveState, String> {
         Some(content) => content,
         None => return Err("Riot Client lockfile content unavailable".to_string()),
     };
+
+    // A stale lockfile plus a free port lets a local process squat the port and receive the
+    // credential. Only proceed when the Riot client process is live and the lockfile is fresh.
+    let riot_running = {
+        let system = refresh_process_table(state.inner());
+        system.processes().values().any(|process| {
+            let name = process.name().to_string_lossy().to_ascii_lowercase();
+            name.contains("riotclientservices") || name.contains("riot client") || name.contains("riotclientux.exe")
+        })
+    };
+    if !riot_running {
+        return Err(
+            "Riot Client is not running; refusing to send the local lockfile credential.".to_string(),
+        );
+    }
+    if let Some(path) = resolved_path_str.as_deref() {
+        if let Ok(metadata) = std::fs::metadata(path) {
+            if let Ok(modified) = metadata.modified() {
+                if modified.elapsed().map(|age| age.as_secs() > 300).unwrap_or(true) {
+                    return Err(
+                        "Riot Client lockfile is stale; refusing to send the local credential."
+                            .to_string(),
+                    );
+                }
+            }
+        }
+    }
+
     let parts: Vec<&str> = raw.trim().split(':').collect();
     if parts.len() < 4 {
         return Err("Malformed Riot Client lockfile".to_string());
@@ -1080,9 +1136,13 @@ async fn get_valorant_live_state() -> Result<ValorantLocalLiveState, String> {
         return Err("Malformed Riot Client lockfile credentials".to_string());
     }
 
-    // Build HTTP Client accepting local self-signed Riot TLS
+    // Riot's local API uses a self-signed certificate. We only reach this point after verifying
+    // that the Riot client process is running and the lockfile is fresh, so the port is owned by
+    // the legitimate client. A pinned certificate would be stronger; the process/freshness gate
+    // removes the stale-port squatting vector.
     let client = reqwest::Client::builder()
         .danger_accept_invalid_certs(true)
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_millis(1500))
         .build()
         .map_err(|e| format!("Failed to create local HTTP client: {}", e))?;
@@ -1415,6 +1475,8 @@ async fn fetch_latest_github_release() -> Result<String, String> {
             env!("CARGO_PKG_VERSION"),
             std::env::consts::OS
         ))
+        .redirect(reqwest::redirect::Policy::none())
+        .https_only(true)
         .timeout(Duration::from_secs(6))
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
@@ -1492,6 +1554,8 @@ async fn fetch_game_icon_from_discord(app_id: String) -> Result<String, String> 
 
     let client = reqwest::Client::builder()
         .user_agent("Discord/26.0 (Macintosh; OS X 14.5; en-US)")
+        .redirect(reqwest::redirect::Policy::none())
+        .https_only(true)
         .timeout(std::time::Duration::from_secs(6))
         .build()
         .map_err(|e| format!("Client error: {}", e))?;
@@ -1680,6 +1744,8 @@ fn solve_support_pow(challenge: &str, difficulty: usize) -> Option<String> {
 async fn fetch_support_proof() -> Option<serde_json::Value> {
     let client = reqwest::Client::builder()
         .user_agent(concat!("LunarQuest-Desktop-App/", env!("CARGO_PKG_VERSION")))
+        .redirect(reqwest::redirect::Policy::none())
+        .https_only(true)
         .timeout(std::time::Duration::from_secs(6))
         .build()
         .ok()?;
@@ -1819,7 +1885,10 @@ async fn submit_in_app_report(
         let excess = reports.len() - 200;
         reports.drain(0..excess);
     }
-    let _ = std::fs::write(&log_file, serde_json::to_string_pretty(&reports).unwrap_or_default());
+    let _ = crate::secure_fs::write_private(
+        &log_file,
+        serde_json::to_string_pretty(&reports).unwrap_or_default().as_bytes(),
+    );
 
     let mut dispatched = false;
     let mut delivered = false;
@@ -1838,6 +1907,8 @@ async fn submit_in_app_report(
     }
     if let Ok(client) = reqwest::Client::builder()
         .user_agent(concat!("LunarQuest-Desktop-App/", env!("CARGO_PKG_VERSION")))
+        .redirect(reqwest::redirect::Policy::none())
+        .https_only(true)
         .timeout(std::time::Duration::from_secs(upload_timeout))
         .build()
     {
@@ -1999,108 +2070,6 @@ fn get_ipc_fallback() -> Result<Option<IpcFallbackRecord>, String> {
         .clone())
 }
 
-fn get_discord_settings_paths() -> Vec<std::path::PathBuf> {
-    let mut paths = Vec::new();
-    #[cfg(target_os = "macos")]
-    {
-        if let Ok(home) = std::env::var("HOME") {
-            let app_support = std::path::PathBuf::from(home).join("Library/Application Support");
-            for dir in &["discord", "discordptb", "discordcanary"] {
-                paths.push(app_support.join(dir).join("settings.json"));
-            }
-        }
-    }
-    #[cfg(target_os = "windows")]
-    {
-        if let Ok(appdata) = std::env::var("APPDATA") {
-            let base = std::path::PathBuf::from(appdata);
-            for dir in &["discord", "discordptb", "discordcanary"] {
-                paths.push(base.join(dir).join("settings.json"));
-            }
-        }
-    }
-    #[cfg(target_os = "linux")]
-    {
-        if let Ok(home) = std::env::var("HOME") {
-            let config = std::path::PathBuf::from(home).join(".config");
-            for dir in &["discord", "discordptb", "discordcanary"] {
-                paths.push(config.join(dir).join("settings.json"));
-            }
-        }
-    }
-    paths
-}
-
-#[tauri::command]
-fn check_discord_devtools() -> Result<bool, String> {
-    for path in get_discord_settings_paths() {
-        if path.exists() {
-            if let Ok(content) = std::fs::read_to_string(&path) {
-                if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
-                    if val.get("DANGEROUS_ENABLE_DEVTOOLS_ONLY_ENABLE_IF_YOU_KNOW_WHAT_YOU_ARE_DOING")
-                        .and_then(|v| v.as_bool())
-                        == Some(true)
-                    {
-                        return Ok(true);
-                    }
-                }
-            }
-        }
-    }
-    Ok(false)
-}
-
-#[tauri::command]
-fn enable_discord_devtools(confirmation_token: String) -> Result<String, String> {
-    const REQUIRED_TOKEN: &str = "I_UNDERSTAND_THIS_ENABLES_DISCORD_DEVTOOLS";
-    // Reject oversized input before the constant-time-ish comparison so a compromised WebView
-    // cannot force a multi-megabyte string comparison.
-    if confirmation_token.len() > 128 {
-        return Err("Security Confirmation Failed: Invalid confirmation token provided.".to_string());
-    }
-    if confirmation_token != REQUIRED_TOKEN {
-        return Err("Security Confirmation Failed: Invalid confirmation token provided.".to_string());
-    }
-
-    let mut updated_any = false;
-    let mut errors = Vec::new();
-
-    for path in get_discord_settings_paths() {
-        if let Some(parent) = path.parent() {
-            if parent.exists() {
-                let mut json_val: serde_json::Value = if path.exists() {
-                    let text = std::fs::read_to_string(&path).unwrap_or_else(|_| "{}".to_string());
-                    serde_json::from_str(&text).unwrap_or_else(|_| serde_json::json!({}))
-                } else {
-                    serde_json::json!({})
-                };
-
-                if let Some(map) = json_val.as_object_mut() {
-                    map.insert(
-                        "DANGEROUS_ENABLE_DEVTOOLS_ONLY_ENABLE_IF_YOU_KNOW_WHAT_YOU_ARE_DOING".to_string(),
-                        serde_json::Value::Bool(true),
-                    );
-                    if let Ok(formatted) = serde_json::to_string_pretty(&json_val) {
-                        if let Err(e) = std::fs::write(&path, formatted) {
-                            errors.push(format!("Failed to write to {:?}: {}", path, e));
-                        } else {
-                            updated_any = true;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if updated_any {
-        Ok("Discord DevTools enabled! Please restart Discord for it to take effect.".to_string())
-    } else if !errors.is_empty() {
-        Err(errors.join("; "))
-    } else {
-        Err("No Discord installation directories found.".to_string())
-    }
-}
-
 fn get_user_onboarding_path() -> Option<std::path::PathBuf> {
     let home = std::env::var("HOME")
         .or_else(|_| std::env::var("USERPROFILE"))
@@ -2145,7 +2114,7 @@ fn write_onboarding_record(path: &std::path::Path, accepted: bool) {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let _ = std::fs::write(path, payload.to_string());
+    let _ = crate::secure_fs::write_private(path, payload.to_string().as_bytes());
 }
 
 fn onboarding_file_status(path: &std::path::Path) -> Option<bool> {
@@ -2209,6 +2178,7 @@ fn resolve_app_data_dir(handle: &AppHandle) -> Result<std::path::PathBuf, String
         .app_data_dir()
         .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
     let _ = std::fs::create_dir_all(&dir);
+    crate::secure_fs::set_private_dir_permissions(&dir);
     Ok(dir)
 }
 
@@ -2454,6 +2424,37 @@ fn export_json_to_downloads<T: Serialize>(
     Ok(target.to_string_lossy().to_string())
 }
 
+/// Remove bearer secrets from a personal-data export before it is written to Downloads.
+/// The device ID and erasure token are credentials for `/api/v2/erase` and `/api/user/logs`;
+/// an export shared with support must not contain them.
+fn redact_export_secrets(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(map) => {
+            for key in [
+                "deviceId",
+                "device_id",
+                "erasureToken",
+                "erasure_token",
+                "machineUsername",
+                "machine_username",
+                "customRegistryUrl",
+                "custom_registry_url",
+            ] {
+                map.remove(key);
+            }
+            for nested in map.values_mut() {
+                redact_export_secrets(nested);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                redact_export_secrets(item);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Write a user-requested portability export to Downloads. The payload is composed by the
 /// frontend from local settings, the local ledger, and the user's own opted-in cloud record only.
 #[tauri::command]
@@ -2461,6 +2462,8 @@ fn export_personal_data(handle: AppHandle, payload: serde_json::Value) -> Result
     if !payload.is_object() {
         return Err("Personal data export must be a JSON object.".to_string());
     }
+    let mut payload = payload;
+    redact_export_secrets(&mut payload);
     let text = serde_json::to_string(&payload)
         .map_err(|error| format!("Failed to serialize personal data: {}", error))?;
     if text.len() > 4 * 1024 * 1024 {
@@ -2791,11 +2794,14 @@ fn check_hardware_ban(handle: AppHandle) -> Result<bool, String> {
 }
 
 #[tauri::command]
-fn set_hardware_banned(handle: AppHandle, banned: bool) -> Result<(), String> {
+fn set_hardware_banned(handle: AppHandle, banned: bool, confirmation: String) -> Result<(), String> {
+    if confirmation != "I_UNDERSTAND_THIS_LOCKS_LOCAL_HARDWARE" {
+        return Err("Security Confirmation Failed: hardware lock was not confirmed.".to_string());
+    }
     let app_data = resolve_app_data_dir(&handle)?;
     let sentinel = app_data.join("hwid_ban.lock");
     if banned {
-        std::fs::write(&sentinel, b"LOCKED_HWID_BAN")
+        crate::secure_fs::write_private(&sentinel, b"LOCKED_HWID_BAN")
             .map_err(|e| format!("Failed to write hardware lock: {}", e))?;
     } else if sentinel.exists() {
         let _ = std::fs::remove_file(&sentinel);
@@ -2899,6 +2905,8 @@ fn generate_hardware_fingerprint(nonce: String) -> Result<String, String> {
     let raw_id = get_raw_machine_identifier()?;
     let mut hasher = Sha256::new();
     hasher.update(raw_id.as_bytes());
+    // This is a public domain separator, not a secret salt: the digest must stay stable across
+    // challenges so a hardware ban stored from one ack matches the next heartbeat.
     hasher.update(b":lunar_hwid_challenge_salt:");
     // The digest is deliberately STABLE across challenges. Mixing a per-challenge nonce into the
     // hash produced a different value on every acknowledgement, so a hardware ban stored from one
@@ -3214,8 +3222,6 @@ pub fn run() {
             start_ipc_fallback,
             stop_ipc_fallback,
             get_ipc_fallback,
-            check_discord_devtools,
-            enable_discord_devtools,
             fetch_latest_github_release,
             fetch_active_quests,
             fetch_game_icon_from_discord,
@@ -3387,6 +3393,34 @@ mod adversarial_tests {
         assert!(wire[0].get("data").is_some());
         assert!(metadata[0].get("data").is_none(), "local log must stay metadata-only");
         assert_eq!(metadata[0]["name"], "shot.png");
+    }
+
+    #[test]
+    fn personal_export_redacts_bearer_secrets() {
+        let mut payload = serde_json::json!({
+            "local": {
+                "settings": {
+                    "deviceId": "device-secret",
+                    "erasureToken": "erasure-secret",
+                    "machineUsername": "private-user",
+                    "customRegistryUrl": "https://example.com/catalog.json",
+                    "theme": "dark"
+                }
+            }
+        });
+        redact_export_secrets(&mut payload);
+        let settings = &payload["local"]["settings"];
+        assert!(settings.get("deviceId").is_none());
+        assert!(settings.get("erasureToken").is_none());
+        assert!(settings.get("machineUsername").is_none());
+        assert!(settings.get("customRegistryUrl").is_none());
+        assert_eq!(settings["theme"], "dark");
+    }
+
+    #[test]
+    fn runner_pid_must_belong_to_an_active_sandbox_session() {
+        assert!(validate_runner_pid(0).is_err());
+        assert!(validate_runner_pid(u32::MAX).is_err());
     }
 
     #[test]

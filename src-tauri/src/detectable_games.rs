@@ -62,11 +62,9 @@ const MAX_MANIFEST_BYTES: usize = 25 * 1024 * 1024;
 const MANIFEST_TIMEOUT_SECS: u64 = 15;
 
 /// Fetch a manifest over HTTPS with a hard body-size cap so a hostile or broken endpoint cannot
-/// exhaust memory. Only `https://` URLs are ever accepted here.
+/// exhaust memory. Only validated public HTTPS URLs are ever accepted here.
 async fn fetch_manifest_text(client: &reqwest::Client, url: &str) -> Result<String, String> {
-    if !url.starts_with("https://") {
-        return Err("Refusing non-HTTPS manifest URL.".to_string());
-    }
+    crate::net_guard::validate_https_url(url).await?;
 
     let response = client
         .get(url)
@@ -159,7 +157,9 @@ pub fn write_cache_atomic(path: &Path, contents: &[u8]) -> std::io::Result<()> {
             file.write_all(contents)?;
             file.sync_all()?;
             drop(file);
-            std::fs::rename(&tmp, path)
+            std::fs::rename(&tmp, path)?;
+            crate::secure_fs::set_private_permissions(path);
+            Ok(())
         })();
         if result.is_err() {
             let _ = std::fs::remove_file(&tmp);
@@ -370,6 +370,8 @@ pub async fn fetch_detectable_games(
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
              (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         )
+        .redirect(reqwest::redirect::Policy::none())
+        .https_only(true)
         .timeout(std::time::Duration::from_secs(MANIFEST_TIMEOUT_SECS))
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
@@ -379,7 +381,9 @@ pub async fn fetch_detectable_games(
     let mut endpoints: Vec<String> = Vec::new();
     if let Some(url) = custom_registry_url {
         let trimmed = url.trim();
-        if trimmed.starts_with("https://") && !trimmed.chars().any(char::is_whitespace) {
+        if crate::net_guard::validate_https_url_syntax(trimmed).is_ok()
+            && !trimmed.chars().any(char::is_whitespace)
+        {
             endpoints.push(trimmed.to_string());
         }
     }

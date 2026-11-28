@@ -383,7 +383,7 @@ fn safe_write_binary(root: &Path, source_bytes: &[u8], target: &Path) -> Result<
             ));
         }
     }
-    fs::write(target, source_bytes)
+    crate::secure_fs::write_private(target, source_bytes)
         .map_err(|e| format!("Failed to write runner to {:?}: {}", target, e))?;
     ensure_canonical_within(root, target)
 }
@@ -401,7 +401,7 @@ fn safe_write_file(root: &Path, contents: &str, target: &Path) -> Result<(), Str
             ));
         }
     }
-    fs::write(target, contents)
+    crate::secure_fs::write_private(target, contents.as_bytes())
         .map_err(|e| format!("Failed to write {:?}: {}", target, e))?;
     ensure_canonical_within(root, target)
 }

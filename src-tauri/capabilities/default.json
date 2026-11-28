@@ -10,6 +10,7 @@
       "allow": [
         { "url": "https://discord.com/*" },
         { "url": "https://*.discord.com/*" },
+        { "url": "https://discord.gg/*" },
         { "url": "https://ko-fi.com/*" },
         { "url": "https://lunarquest.pages.dev/*" }
       ]

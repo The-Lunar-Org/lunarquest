@@ -54,7 +54,6 @@ import { handlePublicApi, resolveCampaignKey } from "../lib/public-api.js";
 import { handleLeaderboardV2 } from "../lib/v2-api.js";
 import { isRetiredApiPath, retiredResponse, purgeRetiredCache } from "../lib/retired.js";
 import { resolveCatalogEntry, publiclyVisibleClause, verifySessionToken } from "../lib/fortress.js";
-import { isSupabaseConfigured, syncToSupabase } from "./supabase.js";
 
 function getCookie(request, name) {
   const cookieHeader = request.headers.get("Cookie") || "";

@@ -8,6 +8,7 @@
 
 import {
   bytesToBase64Url,
+  checkWeightedLimit,
   cleanText,
   DATACENTER_ASNS,
   evaluateSignatureHeaders,
@@ -79,6 +80,64 @@ export async function resolveCatalogEntry(db, gameId, gameName) {
 }
 
 export const MIN_SESSION_SECONDS = 60;
+/** Global daily ceiling on brand-new device identities, independent of per-IP/subnet caps. */
+export const NEW_DEVICE_GLOBAL_DAILY_LIMIT = 500;
+
+/**
+ * Admit a device before any key/member row is written. Existing members or registered keys are
+ * always admitted; brand-new identities must pass the per-IP, per-subnet, and global daily caps.
+ * This is the single gate every write path must call before `registerDeviceKey`.
+ */
+export async function admitDevice(db, { ipHash = "", subnetHash = "", deviceHash, config = {} }) {
+  if (!deviceHash) return { ok: false, existing: false, member: null };
+  const member = await db
+    .prepare("SELECT id, handle FROM members WHERE device_hash = ?")
+    .bind(deviceHash)
+    .first();
+  if (member?.id) return { ok: true, existing: true, member };
+
+  // A device that already registered a signing key was admitted by an earlier path (for example
+  // session/start before its first quest event). Do not charge the new-device budget twice.
+  const key = await db
+    .prepare("SELECT 1 AS hit FROM device_keys WHERE device_hash = ?")
+    .bind(deviceHash)
+    .first();
+  if (key?.hit) return { ok: true, existing: true, member: null };
+
+  const ipAllowed = ipHash
+    ? await checkWeightedLimit(db, ipHash, "v2_register_ip", 1, 3, 86400)
+    : true;
+  const subnetBurst = Math.max(1, Number(config.subnetDeviceBurst) || 12);
+  const subnetAllowed = !subnetHash
+    ? true
+    : await checkWeightedLimit(db, subnetHash, "v2_register_subnet", 1, subnetBurst, 86400);
+  if (!ipAllowed || !subnetAllowed) return { ok: false, existing: false, member: null };
+
+  const globalAllowed = await checkWeightedLimit(
+    db,
+    "global",
+    "new_devices",
+    1,
+    NEW_DEVICE_GLOBAL_DAILY_LIMIT,
+    86400
+  );
+  if (!globalAllowed) return { ok: false, existing: false, member: null };
+  return { ok: true, existing: false, member: null };
+}
+
+/** Persist a verified public key after admission. Never overwrites a different pinned key. */
+export async function registerDeviceKey(db, deviceHash, publicKey) {
+  if (!deviceHash || !publicKey) return;
+  const now = nowIso();
+  await db
+    .prepare(
+      `INSERT INTO device_keys (device_hash, public_key, first_seen, last_seen)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(device_hash) DO UPDATE SET public_key = excluded.public_key, last_seen = excluded.last_seen`
+    )
+    .bind(deviceHash, publicKey, now, now)
+    .run();
+}
 
 /* ------------------------------------------------------------------ */
 /* HMAC session tickets                                                */
@@ -234,7 +293,7 @@ export async function consumeSession(db, { env, token, deviceHash, questId, camp
  * carry a strict supported version at or above the signing cutover, and a valid Ed25519 proof.
  * A registered key is pinned; key rotation requires an explicit re-key flow.
  */
-export async function authorizeSignedRequest({ db, request, env, deviceHash, clientVersion, body, rawBody = "" }) {
+export async function authorizeSignedRequest({ db, request, env, deviceHash, clientVersion, body, rawBody = "", registerKey = true }) {
   const config = await readReleaseConfig(db);
   const version = cleanText(clientVersion, 24);
   // The client version is attacker-controlled input. Never let a missing or unparseable
@@ -292,7 +351,7 @@ export async function authorizeSignedRequest({ db, request, env, deviceHash, cli
     return { ok: false, status: 401, error: "Request verification failed.", config };
   }
 
-  if (proof.ok && deviceHash) {
+  if (registerKey && proof.ok && deviceHash) {
     const now = nowIso();
     if (keyRow && !proof.keyMismatch) {
       await db.prepare("UPDATE device_keys SET last_seen = ? WHERE device_hash = ?").bind(now, deviceHash).run();
@@ -308,7 +367,7 @@ export async function authorizeSignedRequest({ db, request, env, deviceHash, cli
     }
   }
 
-  return { ok: true, config, signed: proof.ok, keyRegistered: Boolean(keyRow) };
+  return { ok: true, config, signed: proof.ok, keyRegistered: Boolean(keyRow), publicKey: proof.publicKey };
 }
 
 export { canonicalSignatureMessage } from "./core.js";

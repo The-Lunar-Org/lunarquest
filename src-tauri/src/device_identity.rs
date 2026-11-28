@@ -80,28 +80,8 @@ fn hex_decode_32(value: &str) -> Option<[u8; 32]> {
 
 fn write_private_key(path: &Path, secret: &[u8; 32]) -> Result<(), String> {
     let encoded = hex_encode(secret);
-    #[cfg(unix)]
-    {
-        use std::io::Write;
-        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(path)
-            .map_err(|error| format!("Failed to create device key: {error}"))?;
-        file.write_all(encoded.as_bytes())
-            .map_err(|error| format!("Failed to persist device key: {error}"))?;
-        // Tighten a pre-existing file that was created with a wider umask.
-        fs::set_permissions(path, fs::Permissions::from_mode(0o600))
-            .map_err(|error| format!("Failed to secure device key permissions: {error}"))?;
-    }
-    #[cfg(not(unix))]
-    {
-        fs::write(path, encoded).map_err(|error| format!("Failed to persist device key: {error}"))?;
-    }
-    Ok(())
+    crate::secure_fs::write_private(path, encoded.as_bytes())
+        .map_err(|error| format!("Failed to persist device key: {error}"))
 }
 
 fn tighten_key_permissions(path: &Path) {
@@ -122,6 +102,7 @@ fn tighten_key_permissions(path: &Path) {
 /// Gracefully falls back to the local `0o600` key file if a headless Linux keyring is unavailable.
 fn load_or_create_signing_key(app_data_dir: &Path) -> Result<SigningKey, String> {
     fs::create_dir_all(app_data_dir).map_err(|error| format!("Failed to create app data dir: {error}"))?;
+    crate::secure_fs::set_private_dir_permissions(app_data_dir);
     let path = key_path(app_data_dir);
 
     // 1. Check OS vault first

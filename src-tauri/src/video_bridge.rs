@@ -62,6 +62,7 @@ pub fn start(app: AppHandle) -> Result<VideoBridge, String> {
 fn bridge_dir(app: &AppHandle) -> Option<PathBuf> {
     let dir = app.path().app_data_dir().ok()?;
     let _ = std::fs::create_dir_all(&dir);
+    crate::secure_fs::set_private_dir_permissions(&dir);
     Some(dir)
 }
 
@@ -76,12 +77,7 @@ fn load_or_create_secret(app: &AppHandle) -> String {
             }
         }
         let secret = uuid::Uuid::new_v4().to_string();
-        let _ = std::fs::write(&path, &secret);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
-        }
+        let _ = crate::secure_fs::write_private(&path, secret.as_bytes());
         secret
     } else {
         uuid::Uuid::new_v4().to_string()
@@ -141,37 +137,15 @@ fn handle_connection(mut stream: TcpStream, app: &AppHandle, bridge: &VideoBridg
     let method = parts.next().unwrap_or("");
     let path = parts.next().unwrap_or("");
 
-    // CORS preflight — the extension talks to us from a chrome-extension:// origin.
+    // CORS preflight — no wildcard CORS is issued. The bridge is a local IPC endpoint, not a
+    // browser API; a browser preflight from an arbitrary origin must not succeed.
     if method.eq_ignore_ascii_case("OPTIONS") {
         let _ = respond(&mut stream, 204, "No Content", "");
         return;
     }
 
-    // Tokenless discovery for Chrome Web Store builds: the exported build already receives a
-    // token at export time, but a store build cannot. Only extension origins may read the token,
-    // so a normal web page (Origin: https://…) can never harvest it.
-    if method.eq_ignore_ascii_case("GET") && path.starts_with("/handshake") {
-        let origin = head
-            .split("\r\n")
-            .skip(1)
-            .find_map(|line| {
-                let (name, value) = line.split_once(':')?;
-                name.eq_ignore_ascii_case("origin").then(|| value.trim())
-            })
-            .unwrap_or("");
-        if !origin.starts_with("chrome-extension://") {
-            let _ = respond(&mut stream, 403, "Forbidden", "{\"ok\":false}");
-            return;
-        }
-        let payload = format!(
-            "{{\"version\":\"{}\",\"token\":\"{}\"}}",
-            env!("CARGO_PKG_VERSION"),
-            bridge.secret
-        );
-        let _ = respond(&mut stream, 200, "OK", &payload);
-        return;
-    }
-
+    // Tokenless discovery is intentionally not offered. Any browser extension origin could
+    // otherwise harvest the per-install secret; a local token from the app-data file is required.
     // Accept the token from the query string (`?t=…`) or an `X-LQ-Token` header.
     let query_token = path
         .split_once("t=")
@@ -187,7 +161,7 @@ fn handle_connection(mut stream: TcpStream, app: &AppHandle, bridge: &VideoBridg
         .unwrap_or("");
     let token = if !query_token.is_empty() { query_token } else { header_token };
 
-    if token != bridge.secret {
+    if !constant_time_eq(token, &bridge.secret) {
         let _ = respond(&mut stream, 401, "Unauthorized", "{\"ok\":false}");
         return;
     }
@@ -296,15 +270,23 @@ fn find_subsequence(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 
 fn respond(stream: &mut TcpStream, status: u16, reason: &str, body: &str) -> std::io::Result<()> {
     let mut response = format!("HTTP/1.1 {} {}\r\n", status, reason);
-    response.push_str("Access-Control-Allow-Origin: *\r\n");
-    response.push_str("Access-Control-Allow-Methods: POST, OPTIONS\r\n");
-    response.push_str("Access-Control-Allow-Headers: Content-Type, X-LQ-Token\r\n");
-    // Chrome's Private Network Access preflight expects this acknowledgement.
-    response.push_str("Access-Control-Allow-Private-Network: true\r\n");
     response.push_str("Content-Type: application/json\r\n");
     response.push_str(&format!("Content-Length: {}\r\n", body.len()));
     response.push_str("Connection: close\r\n\r\n");
     response.push_str(body);
     stream.write_all(response.as_bytes())?;
     stream.flush()
+}
+
+fn constant_time_eq(a: &str, b: &str) -> bool {
+    let left = a.as_bytes();
+    let right = b.as_bytes();
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut difference = 0u8;
+    for index in 0..left.len() {
+        difference |= left[index] ^ right[index];
+    }
+    difference == 0
 }

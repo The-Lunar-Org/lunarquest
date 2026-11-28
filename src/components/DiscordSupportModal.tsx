@@ -105,7 +105,7 @@ export const DiscordSupportModal: React.FC<DiscordSupportModalProps> = ({
     try {
       await openUrl(url);
     } catch {
-      window.open(url, "_blank");
+      // The Tauri opener scope rejects anything outside the approved hosts.
     }
   };
 

@@ -14,6 +14,7 @@ import {
   getClientIp,
   hashClientIp,
   hashClientNetwork,
+  hashSubnetPrefix,
   jsonResponse,
   nowIso,
   sha256Hex,
@@ -30,12 +31,20 @@ import {
   findActiveHwidBan,
   recordRiskAttempt,
 } from "./ingestion.js";
-import { syncToSupabase } from "../api/supabase.js";
-import { authorizeSignedRequest, consumeSession, publiclyVisibleClause, resolveCatalogEntry } from "./fortress.js";
+import {
+  admitDevice,
+  authorizeSignedRequest,
+  consumeSession,
+  publiclyVisibleClause,
+  registerDeviceKey,
+  resolveCatalogEntry,
+} from "./fortress.js";
 import {
   ATTACHMENT_UPLOAD_LIMIT_PER_HOUR,
   GLOBAL_ATTACHMENT_BYTES_PER_DAY,
   GLOBAL_ATTACHMENT_UPLOADS_PER_DAY,
+  GLOBAL_SUPPORT_POW_PER_DAY,
+  GLOBAL_SUPPORT_TICKETS_PER_DAY,
   MAX_ATTACHMENTS_PER_TICKET,
   MAX_ATTACHMENT_BYTES,
   MAX_TOTAL_ATTACHMENT_BYTES,
@@ -217,16 +226,20 @@ export function extractReportFields(payload) {
   return { applicationId, executableName };
 }
 
+function escapeDiscordMarkdown(value) {
+  return String(value || "").replace(/([\\`*_~|>\[\]()])/g, "\\$1");
+}
+
 async function forwardReport(env, payload) {
   const webhook = env.DISCORD_REPORTS_WEBHOOK;
   if (!webhook) return false;
 
-  const title = cleanText(payload.title, 90) || "Untitled report";
-  const description = cleanText(payload.description, 1500) || "No description provided.";
-  const ticket = cleanText(payload.ticket_id, 40) || "TICKET";
-  const contact = cleanText(payload.contact, 80) || "Anonymous";
-  const type = cleanText(payload.type, 24).toUpperCase() || "REPORT";
-  const platform = `${cleanText(payload.os, 24)}/${cleanText(payload.arch, 24)}`;
+  const title = escapeDiscordMarkdown(cleanText(payload.title, 90) || "Untitled report");
+  const description = escapeDiscordMarkdown(cleanText(payload.description, 1500) || "No description provided.");
+  const ticket = escapeDiscordMarkdown(cleanText(payload.ticket_id, 40) || "TICKET");
+  const contact = escapeDiscordMarkdown(cleanText(payload.contact, 80) || "Anonymous");
+  const type = escapeDiscordMarkdown(cleanText(payload.type, 24).toUpperCase() || "REPORT");
+  const platform = escapeDiscordMarkdown(`${cleanText(payload.os, 24)}/${cleanText(payload.arch, 24)}`);
   const attachments = Math.max(0, Math.min(3, Number(payload.attachment_count) || 0));
 
   const response = await fetch(webhook, {
@@ -372,6 +385,7 @@ export async function handlePublicApi(ctx) {
     }
 
     const deviceHash = await sha256Hex(`${deviceId}:${pepper}`);
+    const subnetHash = await hashSubnetPrefix(request, env);
     const auth = await authorizeSignedRequest({
       db,
       request,
@@ -380,10 +394,16 @@ export async function handlePublicApi(ctx) {
       clientVersion,
       body: payload,
       rawBody: ctx.rawBody || "",
+      registerKey: false,
     });
     if (!auth.ok) {
       return jsonResponse({ success: false, error: auth.error }, auth.status, origin);
     }
+    const admission = await admitDevice(db, { ipHash, subnetHash, deviceHash, config: auth.config });
+    if (!admission.ok) {
+      return jsonResponse({ success: false, error: "Registration temporarily unavailable." }, 429, origin);
+    }
+    await registerDeviceKey(db, deviceHash, auth.publicKey);
     const erasureHash = await sha256Hex(`${erasureToken}:${pepper}`);
     const networkHash = await hashClientNetwork(request, env);
     const userId = `usr_${deviceHash.slice(0, 24)}`;
@@ -436,26 +456,6 @@ export async function handlePublicApi(ctx) {
       .bind(userId, now)
       .run();
 
-    syncToSupabase(env, "member_telemetry", {
-      user_id: userId,
-      device_hash: deviceHash,
-      network_hash: networkHash,
-      risk_score: 0,
-      flagged: 0,
-      last_event_at: now,
-      last_event_ts: Date.now(),
-      updated_at: now,
-    });
-    syncToSupabase(env, "community_users", {
-      id: userId,
-      device_hash: deviceHash,
-      username: storedHandle,
-      display_name: storedHandle,
-      platform,
-      client_version: clientVersion,
-      last_active_at: now,
-    });
-
     return jsonResponse({ success: true, message: "Heartbeat recorded.", userId, username: storedHandle }, 200, origin);
   }
 
@@ -493,6 +493,7 @@ export async function handlePublicApi(ctx) {
 
     const deviceHash = await sha256Hex(`${deviceId}:${pepper}`);
     const networkHash = await hashClientNetwork(request, env); // persistent non-rotating ban hash; never plaintext IP
+    const subnetHash = await hashSubnetPrefix(request, env);
 
     // This legacy URL is still reachable, so it must carry the same proof as the canonical
     // v2 route: a signed request and a server-issued, single-use quest session. Without
@@ -505,6 +506,7 @@ export async function handlePublicApi(ctx) {
       clientVersion,
       body: payload,
       rawBody: ctx.rawBody || "",
+      registerKey: false,
     });
     if (!auth.ok) {
       return jsonResponse({ success: false, error: auth.error }, auth.status, origin);
@@ -539,6 +541,12 @@ export async function handlePublicApi(ctx) {
         origin
       );
     }
+
+    const admission = await admitDevice(db, { ipHash, subnetHash, deviceHash, config: auth.config });
+    if (!admission.ok) {
+      return jsonResponse({ success: false, error: "Registration temporarily unavailable." }, 429, origin);
+    }
+    await registerDeviceKey(db, deviceHash, auth.publicKey);
 
     const erasureHash = await sha256Hex(`${erasureToken}:${pepper}`);
     const anonymousHandle = `runner-${deviceHash.slice(0, 8)}`;
@@ -651,16 +659,6 @@ export async function handlePublicApi(ctx) {
     await bumpDailyStats(db, day, platform, durationMinutes, orbsEarned);
     await commitTelemetry(db, { userId, deviceHash, networkHash, risk: gate.risk, telemetry: gate.telemetry });
 
-    syncToSupabase(env, "quest_events", {
-      user_id: userId,
-      game_id: gameId || "0",
-      game_name: gameName,
-      quest_title: questTitle,
-      duration_minutes: durationMinutes,
-      orbs_earned: orbsEarned,
-      completed_at: now,
-    });
-
     // Internal risk scoring is an enforcement signal. Returning it to the caller lets an
     // attacker binary-search the thresholds, so the public response stays neutral.
     return jsonResponse({ success: true, message: "Quest recorded." }, 201, origin);
@@ -707,6 +705,7 @@ export async function handlePublicApi(ctx) {
       clientVersion,
       body: payload,
       rawBody: ctx.rawBody || "",
+      registerKey: false,
     });
     if (!auth.ok) {
       return jsonResponse({ success: false, error: auth.error }, auth.status, origin);
@@ -807,30 +806,29 @@ export async function handlePublicApi(ctx) {
     }
 
     await eraseMember(db, member.id, deviceHash);
-    syncToSupabase(env, "community_users_delete", { user_id: member.id });
     await recordAudit(db, request, { action: "member.self_erase", target: member.id, detail: "user-initiated erasure", ipHash });
 
     return jsonResponse({ ok: true, success: true, deleted: true, deletedRows: 1, message: "Public record erased." }, 200, origin);
   }
 
-  if (path === "user/logs" && (method === "GET" || method === "POST")) {
+  if (path === "user/logs" && method === "GET") {
+    return jsonResponse(
+      { success: false, error: "Use POST for access requests. Credentials are never accepted in a URL." },
+      405,
+      origin,
+      { Allow: "POST" }
+    );
+  }
+
+  if (path === "user/logs" && method === "POST") {
     const ipHash = ctx.ipHash;
     if (!(await checkRateLimit(db, ipHash, "user_logs", 20, 3600))) {
       return jsonResponse({ success: false, error: "Too many access requests. Try again later." }, 429, origin);
     }
 
-    // POST keeps the erasure token out of URLs (and therefore out of request logs and any
-    // Referer). GET remains for older clients but is deprecated.
-    let deviceId = "";
-    let erasureToken = "";
-    if (method === "POST") {
-      const payload = ctx.body;
-      deviceId = cleanText(payload?.deviceId, 128);
-      erasureToken = cleanText(payload?.token || payload?.erasureToken, 128);
-    } else {
-      deviceId = cleanText(url.searchParams.get("deviceId"), 128);
-      erasureToken = cleanText(url.searchParams.get("token"), 128);
-    }
+    const payload = ctx.body;
+    const deviceId = cleanText(payload?.deviceId, 128);
+    const erasureToken = cleanText(payload?.token || payload?.erasureToken, 128);
     if (deviceId.length < 16 || erasureToken.length < 16) {
       return jsonResponse({ success: false, error: "Device identifier and erasure token required." }, 400, origin);
     }
@@ -900,7 +898,7 @@ export async function handlePublicApi(ctx) {
         dataStored: ["salted device hash", "platform category", "quest name", "duration", "orbs", "timestamps"],
         dataRejected: ["Discord tokens", "passwords", "email addresses", "raw IP addresses", "Discord snowflake IDs"],
         erasure: "POST /api/user/delete with the original device identifier and erasure token",
-        access: "GET /api/user/logs?deviceId=<id>&token=<erasure-token>",
+        access: "POST /api/user/logs with deviceId and token in the JSON body",
         transparency: "No usernames, handles, Discord tokens, or raw addresses are collected",
       },
       200,
@@ -958,6 +956,21 @@ export async function handlePublicApi(ctx) {
     } else if (payload?.pow && typeof payload.pow === "object") {
       verified = await verifyPow(env.HASH_PEPPER, payload.pow.challenge, payload.pow.solution);
       if (verified) {
+        const withinGlobalPow = await checkWeightedLimit(
+          db,
+          "global",
+          "support_pow",
+          1,
+          GLOBAL_SUPPORT_POW_PER_DAY,
+          86400
+        );
+        if (!withinGlobalPow) {
+          return jsonResponse(
+            { success: false, error: "Support verification capacity is temporarily exhausted." },
+            503,
+            origin
+          );
+        }
         verified = await consumePowChallenge(db, payload.pow.challenge, ipHash);
       }
     }
@@ -965,6 +978,22 @@ export async function handlePublicApi(ctx) {
       return jsonResponse(
         { success: false, error: "Proof-of-work verification failed. Refresh and try again." },
         403,
+        origin
+      );
+    }
+
+    const withinGlobalTicket = await checkWeightedLimit(
+      db,
+      "global",
+      "support_tickets",
+      1,
+      GLOBAL_SUPPORT_TICKETS_PER_DAY,
+      86400
+    );
+    if (!withinGlobalTicket) {
+      return jsonResponse(
+        { success: false, error: "Support queue is at capacity. Try again later." },
+        503,
         origin
       );
     }

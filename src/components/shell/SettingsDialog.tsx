@@ -403,7 +403,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       if (!window.confirm("Reset all local LunarQuest settings, library, ledger, and cached state? This cannot be undone.")) {
         return "Reset cancelled.";
       }
-      const result = await invoke<string>("wipe_local_application_data");
+      const result = await invoke<string>("wipe_local_application_data", { confirmation: "I_UNDERSTAND_THIS_DELETES_ALL_LOCAL_DATA" });
       window.setTimeout(() => window.location.reload(), 1200);
       return result || "Local data cleared.";
     });
@@ -1348,7 +1348,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                           setIsWiping(true);
                           setWipeStatus(null);
                           try {
-                            const res = await invoke<string>("wipe_local_application_data");
+                            const res = await invoke<string>("wipe_local_application_data", { confirmation: "I_UNDERSTAND_THIS_DELETES_ALL_LOCAL_DATA" });
                             setWipeStatus(res || "Local data purged cleanly.");
                             setWipeStep(0);
                             setTimeout(() => {

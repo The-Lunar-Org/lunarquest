@@ -35,11 +35,13 @@ import {
 } from "./ingestion.js";
 import {
   abandonSession,
+  admitDevice,
   authorizeSignedRequest,
   cachedJson,
   consumeSession,
   publiclyVisibleClause,
   recordNetworkSignals,
+  registerDeviceKey,
   resolveCatalogEntry,
   startSession,
 } from "./fortress.js";
@@ -267,26 +269,30 @@ async function consent(db, body, request, env, origin, rawBody = "") {
   const publicId = `usr_${deviceHash.slice(0, 24)}`;
   const now = nowIso();
 
-  const auth = await authorizeSignedRequest({ db, request, env, deviceHash, clientVersion, body: payload, rawBody });
+  const auth = await authorizeSignedRequest({
+    db,
+    request,
+    env,
+    deviceHash,
+    clientVersion,
+    body: payload,
+    rawBody,
+    registerKey: false,
+  });
   if (!auth.ok) return jsonResponse({ success: false, error: auth.error }, auth.status, origin);
   const config = auth.config;
 
-  const existing = await db.prepare("SELECT id, handle FROM members WHERE device_hash = ?").bind(deviceHash).first();
-
-  // Ghost-row defense: brand-new device rows are capped per address and per salted subnet.
-  if (!existing) {
-    const ipAllowed = await checkWeightedLimit(db, ipHash, "v2_register_ip", 1, 3, 86400);
-    const subnetAllowed =
-      !subnetHash || (await checkWeightedLimit(db, subnetHash, "v2_register_subnet", 1, config.subnetDeviceBurst, 86400));
-    if (!ipAllowed || !subnetAllowed) {
-      return jsonResponse({ success: false, error: "Registration temporarily unavailable." }, 429, origin);
-    }
+  const admission = await admitDevice(db, { ipHash, subnetHash, deviceHash, config });
+  if (!admission.ok) {
+    return jsonResponse({ success: false, error: "Registration temporarily unavailable." }, 429, origin);
   }
+  const existing = admission.member;
+  await registerDeviceKey(db, deviceHash, auth.publicKey);
 
   const signals = await recordNetworkSignals(db, {
     subnetHash,
     asn,
-    isNewDevice: !existing,
+    isNewDevice: !admission.existing,
     burst: config.subnetDeviceBurst,
   });
   if (signals.datacenter || signals.cluster) {
@@ -370,7 +376,16 @@ async function ingestEvent(db, body, request, env, origin, rawBody = "") {
   const asn = getAsn(request);
   const publicId = `usr_${deviceHash.slice(0, 24)}`;
 
-  const auth = await authorizeSignedRequest({ db, request, env, deviceHash, clientVersion, body: payload, rawBody });
+  const auth = await authorizeSignedRequest({
+    db,
+    request,
+    env,
+    deviceHash,
+    clientVersion,
+    body: payload,
+    rawBody,
+    registerKey: false,
+  });
   if (!auth.ok) return jsonResponse({ success: false, error: auth.error }, auth.status, origin);
   const config = auth.config;
 
@@ -402,6 +417,12 @@ async function ingestEvent(db, body, request, env, origin, rawBody = "") {
       origin
     );
   }
+
+  const admission = await admitDevice(db, { ipHash, subnetHash, deviceHash, config });
+  if (!admission.ok) {
+    return jsonResponse({ success: false, error: "Registration temporarily unavailable." }, 429, origin);
+  }
+  await registerDeviceKey(db, deviceHash, auth.publicKey);
 
   const now = nowIso();
   const day = now.slice(0, 10);
@@ -566,8 +587,24 @@ async function sessionStart(db, body, request, env, origin, rawBody = "") {
   }
 
   const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
-  const auth = await authorizeSignedRequest({ db, request, env, deviceHash, clientVersion, body: payload, rawBody });
+  const subnetHash = await hashSubnetPrefix(request, env);
+  const auth = await authorizeSignedRequest({
+    db,
+    request,
+    env,
+    deviceHash,
+    clientVersion,
+    body: payload,
+    rawBody,
+    registerKey: false,
+  });
   if (!auth.ok) return jsonResponse({ success: false, error: auth.error }, auth.status, origin);
+
+  const admission = await admitDevice(db, { ipHash, subnetHash, deviceHash, config: auth.config });
+  if (!admission.ok) {
+    return jsonResponse({ success: false, error: "Registration temporarily unavailable." }, 429, origin);
+  }
+  await registerDeviceKey(db, deviceHash, auth.publicKey);
 
   const catalog = await resolveCatalogEntry(db, gameId, gameName);
   const session = await startSession(db, {
@@ -616,7 +653,7 @@ async function sessionAbandon(db, body, request, env, origin, rawBody = "") {
     return jsonResponse({ success: false, error: "Required fields are missing or invalid." }, 400, origin);
   }
   const deviceHash = await sha256Hex(`${deviceId}:${env.HASH_PEPPER}`);
-  const auth = await authorizeSignedRequest({ db, request, env, deviceHash, clientVersion, body: payload, rawBody });
+  const auth = await authorizeSignedRequest({ db, request, env, deviceHash, clientVersion, body: payload, rawBody, registerKey: false });
   if (!auth.ok) return jsonResponse({ success: false, error: auth.error }, auth.status, origin);
   await abandonSession(db, { deviceHash });
   return jsonResponse({ success: true }, 200, origin);
@@ -662,6 +699,7 @@ async function identity(db, body, request, env, origin, url, rawBody = "") {
     clientVersion: cleanText(payload.clientVersion, 24) || "unknown",
     body: payload,
     rawBody,
+    registerKey: false,
   });
   if (!auth.ok) return jsonResponse({ success: false, error: auth.error }, auth.status, origin);
   const erasureHash = await sha256Hex(`${erasureToken}:${env.HASH_PEPPER}`);
@@ -755,6 +793,7 @@ async function recoverIdentity(db, body, request, env, origin, rawBody = "") {
     clientVersion: cleanText(payload.clientVersion, 24) || "unknown",
     body: payload,
     rawBody,
+    registerKey: false,
   });
   if (!auth.ok) return jsonResponse({ success: false, error: auth.error }, auth.status, origin);
   const newErasureHash = await sha256Hex(`${erasureToken}:${env.HASH_PEPPER}`);
@@ -823,6 +862,7 @@ async function erase(db, body, request, env, origin, rawBody = "") {
     clientVersion: cleanText(payload.clientVersion, 24) || "unknown",
     body: payload,
     rawBody,
+    registerKey: false,
   });
   if (!auth.ok) return jsonResponse({ success: false, error: auth.error }, auth.status, origin);
   const erasureHash = await sha256Hex(`${erasureToken}:${env.HASH_PEPPER}`);
