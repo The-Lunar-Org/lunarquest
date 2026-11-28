@@ -2040,6 +2040,8 @@ async fn start_ipc_fallback(
     app_id: String,
     game_name: String,
     duration_seconds: Option<u32>,
+    large_image_key: Option<String>,
+    large_image_text: Option<String>,
     socket_slot: Option<u32>,
 ) -> Result<IpcFallbackRecord, String> {
     let app_id = discord_ipc::sanitize_client_id(&app_id)?;
@@ -2055,8 +2057,8 @@ async fn start_ipc_fallback(
         client_id: app_id.clone(),
         details: Some("Playing".to_string()),
         state: Some(game_name.clone()),
-        large_image_key: None,
-        large_image_text: None,
+        large_image_key: discord_ipc::sanitize_presence_asset(&large_image_key),
+        large_image_text: discord_ipc::sanitize_presence_text(&large_image_text),
         start_timestamp: Some(started_at),
         runner_pid: None,
         socket_slot,

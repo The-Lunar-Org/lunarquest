@@ -1038,6 +1038,8 @@ export const App: React.FC = () => {
             clientId: game.id,
             details: "Playing",
             state: game.name,
+            largeImageKey: resolveGameIcon(game),
+            largeImageText: game.name,
             startTimestamp: result.launched_at,
             runnerPid: result.runner_pid,
             socketSlot: preferredSocketSlot ?? undefined,
@@ -1145,6 +1147,8 @@ export const App: React.FC = () => {
           durationFor(game, settings.questDurationSeconds),
           settings.safePace
         ),
+        largeImageKey: resolveGameIcon(game),
+        largeImageText: game.name,
         socketSlot: preferredSocketSlot ?? undefined,
       });
       setIpcFallback(record);
@@ -1188,6 +1192,8 @@ export const App: React.FC = () => {
           clientId: game.id,
           details: "Playing",
           state: game.name,
+          largeImageKey: resolveGameIcon(game),
+          largeImageText: game.name,
           startTimestamp: result.launched_at,
           runnerPid: result.runner_pid,
           socketSlot: preferredSocketSlot ?? undefined,
@@ -1213,6 +1219,8 @@ export const App: React.FC = () => {
             appId: game.id,
             gameName: game.name,
             durationSeconds,
+            largeImageKey: resolveGameIcon(game),
+            largeImageText: game.name,
             socketSlot: preferredSocketSlot ?? undefined,
           });
           await refreshIpcStatus();
@@ -1233,6 +1241,8 @@ export const App: React.FC = () => {
       appId: game.id,
       gameName: game.name,
       durationSeconds,
+      largeImageKey: resolveGameIcon(game),
+      largeImageText: game.name,
       socketSlot: preferredSocketSlot ?? undefined,
     });
     setIpcFallback(record);
