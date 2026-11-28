@@ -19,12 +19,12 @@ export const CURRENT_VERSION = "2.1.2";
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
   {
     version: "2.1.2",
-    title: "Runner Overlay Style Fixes",
+    title: "Runner Overlay, Presence & Orbit Fixes",
     date: "November 28, 2026",
     releaseType: "patch",
     isLatest: true,
     summary:
-      "The native session window now reflects the selected overlay style. Auto resolves to Animated on 8+ core machines, the Runner Sandbox passes the selected style, and the active sandbox card shows the style actually applied.",
+      "The native session window now reflects the selected overlay style, Discord Rich Presence carries the game artwork, and the Orbit layout no longer lets the command dock cover primary controls.",
     highlights: [
       {
         type: "fix",
@@ -34,17 +34,32 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
       {
         type: "fix",
         description:
-          "The Runner Sandbox test-spawn now passes the selected overlay style instead of relying on a stale fallback.",
+          "The Runner Sandbox test-spawn now passes the selected overlay style and reports the concrete style applied.",
       },
       {
         type: "fix",
         description:
-          "The sandbox card reports the concrete overlay style handed to the native runner, so the setting is verifiable.",
+          "Native and IPC-fallback Rich Presence now send the validated 512px game icon and game name, so Discord shows the banner and logo.",
+      },
+      {
+        type: "fix",
+        description:
+          "The Orbit command dock sits in the workspace flow instead of covering Start/Begin buttons, and view changes reset the workspace scroll.",
+      },
+      {
+        type: "fix",
+        description:
+          "The featured quest card keeps its category/end-date subtitle, uses the right half for artwork, and switches the queue button to Stop queue while a queue is running.",
+      },
+      {
+        type: "fix",
+        description:
+          "Visual-first no longer hides functional errors, notices, conflict details, or Setup Guide instructions.",
       },
       {
         type: "ui",
         description:
-          "Animated now adds a slow scan line in addition to the progress shimmer, making it visibly distinct from Themed and Card.",
+          "Animated adds a slow scan line and the active rail destination no longer leaves a tooltip covering the page.",
       },
     ],
   },

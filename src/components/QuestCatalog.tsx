@@ -729,7 +729,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   };
 
   const orbitFeatured =
-    activeLive[0] ?? queueableLive[0] ?? pinnedGames[0] ?? games[0] ?? null;  const orbitFeaturedTitle = orbitFeatured
+    activeLive[0] ?? queueableLive[0] ?? pinnedGames[0] ?? null;  const orbitFeaturedTitle = orbitFeatured
     ? normalizeQuestTitle(orbitFeatured, gamesById)
     : null;
   const orbitFeaturedStatus = orbitFeatured ? orbitStatus(orbitFeatured) : null;
@@ -770,6 +770,20 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const orbitPlatformLabel =
     userPlatform === "darwin" ? "macOS" : userPlatform === "win32" ? "Windows" : "Linux";
   const orbitActiveCount = activeRecords.length + (activeIpcFallback ? 1 : 0);
+  const orbitFeaturedLive = orbitFeatured
+    ? liveQuests.some((game) => gameKey(game) === gameKey(orbitFeatured))
+    : false;
+  const orbitFeaturedLabel = orbitFeaturedStatus?.active
+    ? "In session"
+    : orbitFeaturedLive
+      ? "Live now"
+      : orbitFeaturedPinned
+        ? "Pinned"
+        : "Catalog";
+  const orbitFeaturedArt = orbitFeaturedIcon?.replace(
+    /([?&])size=\d+/i,
+    "$1size=512"
+  );
   const orbitQueueItems = queue
     ? [{ name: queue.currentName, meta: `${queue.index + 1}/${queue.total}` }]
     : pinnedGames.slice(0, 3).map((game) => ({
@@ -818,15 +832,26 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           >
             Browse catalog
           </Button>
-          <Button
-            compact
-            variant="primary"
-            icon={<Play className="h-3.5 w-3.5" />}
-            onClick={handleStartAllActive}
-            disabled={queueTargets.length === 0}
-          >
-            Queue all ({queueTargets.length})
-          </Button>
+          {queue ? (
+            <Button
+              compact
+              variant="danger"
+              icon={<Square className="h-3.5 w-3.5 fill-current" />}
+              onClick={onStopQueue}
+            >
+              Stop queue
+            </Button>
+          ) : (
+            <Button
+              compact
+              variant="primary"
+              icon={<Play className="h-3.5 w-3.5" />}
+              onClick={handleStartAllActive}
+              disabled={queueTargets.length === 0}
+            >
+              Queue all ({queueTargets.length})
+            </Button>
+          )}
         </div>
       </header>
 
@@ -836,16 +861,21 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             className={`orbit-feature${orbitFeaturedStatus?.active ? " is-active" : ""}`}
             style={
               orbitFeaturedIcon
-                ? ({ "--orbit-art": `url(${orbitFeaturedIcon})` } as React.CSSProperties)
+                ? ({ "--orbit-art": `url(${orbitFeaturedArt})` } as React.CSSProperties)
                 : undefined
             }
           >
             <div className="orbit-feature-bg" aria-hidden="true" />
+            <div className="orbit-feature-art" aria-hidden="true" />
             <div className="orbit-feature-content">
               <div className="orbit-feature-top">
-                <span className="orbit-live-chip">
+                <span
+                  className={`orbit-live-chip${
+                    orbitFeaturedStatus?.active || orbitFeaturedLive ? "" : " is-muted"
+                  }`}
+                >
                   <span className="orbit-live-dot" />
-                  Live now
+                  {orbitFeaturedLabel}
                 </span>
                 <span className="orbit-deck-chip">
                   {orbitFeaturedTitle.subtitle ||
@@ -879,7 +909,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                 )}
                 <div className="orbit-feature-copy">
                   <h2>{orbitFeaturedTitle.title}</h2>
-                  <p>
+                  <p className="orbit-keep-prose">
                     {orbitFeaturedTitle.subtitle ||
                       orbitFeatured.category ||
                       "Discord campaign"}{" "}
@@ -943,7 +973,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                   </div>
                   <div className="orbit-mini-body">
                     <h3>{title.title}</h3>
-                    <p>{title.subtitle || game.category || "Discord quest"}</p>
+                    <p className="orbit-keep-prose">{title.subtitle || game.category || "Discord quest"}</p>
                     <div className="orbit-mini-foot">
                       <span>{formatQuestEnd(game.endsAt)}</span>
                       <button
@@ -1206,7 +1236,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             <div className="text-[10.5px] font-medium text-[var(--text-primary)]">
               {compatibilityNotice.title}
             </div>
-            <p className="mt-0.5 text-[10px] leading-5 text-[var(--text-secondary)]">
+            <p className="mt-0.5 text-[10px] leading-5 text-[var(--text-secondary)] orbit-keep-prose">
               {compatibilityNotice.detail}
             </p>
           </div>
@@ -1281,7 +1311,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
                     </div>
                   ))}
                 </div>
-                <p className="mt-2 text-[9.5px] leading-5 text-[var(--text-tertiary)]">
+                <p className="mt-2 text-[9.5px] leading-5 text-[var(--text-tertiary)] orbit-keep-prose">
                   These are verified game install paths, not system or sandbox processes. Close or unfocus the game if
                   Discord stops counting quest time.
                 </p>
@@ -1740,7 +1770,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           <div className="text-[13px] font-medium text-[var(--text-primary)]">
             {isLiveView ? "No active quests right now" : "No matching games"}
           </div>
-          <p className="mx-auto mt-1 max-w-md text-[11px] leading-5 text-[var(--text-secondary)]">
+          <p className="mx-auto mt-1 max-w-md text-[11px] leading-5 text-[var(--text-secondary)] orbit-keep-prose">
             {isLiveView
               ? "Refresh the live feed, or browse the full catalog and pin a title to your local queue. Nothing here depends on a Discord token."
               : "Try another search, synchronize the Discord library, or add a local custom game entry."}
@@ -2073,7 +2103,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             <div className="flex items-center justify-between gap-2">
               <div>
                 <div className="text-[10.5px] font-medium text-[var(--text-primary)]">Scan installed games</div>
-                <p className="mt-0.5 text-[9.5px] text-[var(--text-tertiary)]">
+                <p className="mt-0.5 text-[9.5px] text-[var(--text-tertiary)] orbit-keep-prose">
                   Pick a local application to fill the executable name.
                 </p>
               </div>
@@ -2089,7 +2119,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             </div>
 
             {scanError && (
-              <p className="mt-2 text-[9.5px] leading-4 text-[var(--text-tertiary)]">{scanError}</p>
+              <p className="mt-2 text-[9.5px] leading-4 text-[var(--text-tertiary)] orbit-keep-prose">{scanError}</p>
             )}
 
             {scanCandidates.length > 0 && (

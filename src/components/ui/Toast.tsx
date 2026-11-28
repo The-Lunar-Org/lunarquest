@@ -75,7 +75,7 @@ interface ToastViewportProps {
 
 export const ToastViewport: React.FC<ToastViewportProps> = ({ toasts, onDismiss }) => (
   <div
-    className="pointer-events-none fixed bottom-9 right-4 z-[1200] flex w-[min(360px,calc(100vw-32px))] flex-col gap-2"
+    className="toast-viewport pointer-events-none fixed bottom-9 right-4 z-[1200] flex w-[min(360px,calc(100vw-32px))] flex-col gap-2"
     aria-live="polite"
     aria-atomic="false"
   >

@@ -363,7 +363,7 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
                         : "Sandbox test requires desktop"}
               </button>
               {test?.state === "error" && (
-                <p className="mt-1.5 truncate font-mono text-[8px] text-[var(--danger)]">{test.error}</p>
+                <p className="mt-1.5 truncate font-mono text-[8px] text-[var(--danger)] orbit-keep-prose">{test.error}</p>
               )}
             </section>
           );

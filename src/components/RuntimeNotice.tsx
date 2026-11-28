@@ -55,7 +55,7 @@ export const RuntimeNotice: React.FC<{ config: RuntimeConfig }> = ({ config }) =
       <div className="min-w-0 flex-1">
         <div className="text-[11px] font-semibold text-[var(--text-primary)]">{notice.title}</div>
         {announcement.body && (
-          <p className="mt-0.5 text-[10.5px] leading-5 text-[var(--text-secondary)] orbit-notice-prose">{notice.body}</p>
+          <p className="mt-0.5 text-[10.5px] leading-5 text-[var(--text-secondary)] orbit-notice-prose orbit-keep-prose">{notice.body}</p>
         )}
         {notice.href && (
           <button

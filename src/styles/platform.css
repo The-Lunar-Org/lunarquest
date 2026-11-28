@@ -2486,6 +2486,17 @@ dialog.ui-dialog.is-closing::backdrop {
   transform: translate(6px, -50%);
 }
 
+.orbit-rail-btn:focus-visible .orbit-tip {
+  opacity: 1;
+  transform: translate(6px, -50%);
+}
+
+/* The active destination already has a visible indicator; a tooltip stuck over the page
+   after clicking it is just noise. */
+.orbit-rail-btn[data-active="true"] .orbit-tip {
+  display: none;
+}
+
 .orbit-workspace {
   flex: 1;
   min-width: 0;
@@ -2495,7 +2506,7 @@ dialog.ui-dialog.is-closing::backdrop {
 }
 
 .orbit-scroll .content-pad {
-  padding-bottom: 104px;
+  padding-bottom: 32px;
 }
 
 .orbit-beta-banner {
@@ -2579,14 +2590,13 @@ dialog.ui-dialog.is-closing::backdrop {
 }
 
 .orbit-dock-wrap {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 40px;
+  position: relative;
   z-index: 7;
+  flex: none;
   display: flex;
   justify-content: center;
-  pointer-events: none;
+  padding: 7px 0 9px;
+  background: linear-gradient(180deg, transparent, var(--surface-window) 65%);
 }
 
 .orbit-dock {
@@ -2645,7 +2655,14 @@ dialog.ui-dialog.is-closing::backdrop {
 
 .orbit-workspace .status-bar {
   position: relative;
-  z-index: 2;
+  z-index: 10;
+}
+
+[data-layout="orbit"] .toast-viewport {
+  top: 64px;
+  left: 84px;
+  right: auto;
+  bottom: auto;
 }
 
 @media (max-width: 1020px) {
@@ -3240,6 +3257,13 @@ dialog.ui-dialog.is-closing::backdrop {
   background: var(--surface-raised);
 }
 
+.orbit-feature.is-active {
+  border-color: var(--accent-line);
+  box-shadow:
+    0 0 0 1px var(--accent-soft),
+    0 24px 64px rgba(0, 0, 0, 0.22);
+}
+
 .orbit-feature-bg {
   position: absolute;
   inset: -12%;
@@ -3261,12 +3285,45 @@ dialog.ui-dialog.is-closing::backdrop {
     linear-gradient(0deg, var(--surface-raised), transparent 58%);
 }
 
+/* Every featured card owns the right side of the hero. The previous rule only did this
+   for a single quest, so the common multi-quest layout at <=1280px was a full-width card
+   with a blank right half. */
+.orbit-feature-art {
+  display: block;
+  position: absolute;
+  top: 50%;
+  right: 7%;
+  width: min(34%, 360px);
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+  background-image: var(--orbit-art);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  filter: drop-shadow(0 24px 50px rgba(0, 0, 0, 0.45));
+  opacity: 0.78;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+}
+
+.orbit-deck--single .orbit-feature,
+.orbit-deck--single .orbit-feature-content {
+  min-height: 300px;
+}
+
+.orbit-deck--single .orbit-feature::after {
+  background:
+    linear-gradient(90deg, var(--surface-raised) 0%, color-mix(in srgb, var(--surface-raised) 55%, transparent) 42%, transparent 72%),
+    linear-gradient(0deg, var(--surface-raised), transparent 62%);
+}
+
 .orbit-feature-content {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   height: 100%;
   min-height: 340px;
   padding: 24px;
@@ -3293,6 +3350,17 @@ dialog.ui-dialog.is-closing::backdrop {
   font-size: 8px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+}
+
+.orbit-live-chip.is-muted {
+  border-color: var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-window) 62%, transparent);
+  color: var(--text-tertiary);
+}
+
+.orbit-live-chip.is-muted .orbit-live-dot {
+  background: var(--text-tertiary);
+  box-shadow: none;
 }
 
 .orbit-live-dot {
@@ -3335,7 +3403,10 @@ dialog.ui-dialog.is-closing::backdrop {
   align-items: center;
   gap: 18px;
   margin: 22px 0;
+  max-width: 62%;
 }
+
+.orbit-feature-copy { min-width: 0; }
 
 .orbit-feature-icon {
   width: 72px;
@@ -3376,6 +3447,7 @@ dialog.ui-dialog.is-closing::backdrop {
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
+  margin-top: 24px;
 }
 
 .orbit-reward {
@@ -3634,6 +3706,11 @@ dialog.ui-dialog.is-closing::backdrop {
   50% { transform: scaleY(1); }
 }
 
+[data-reduced-motion="reduce"] .orbit-wave i {
+  animation: none;
+  transform: scaleY(0.65);
+}
+
 .orbit-presence-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -3702,6 +3779,8 @@ dialog.ui-dialog.is-closing::backdrop {
   .orbit-telemetry { grid-column: span 12; }
   .orbit-deck-head h1 { font-size: 32px; }
   .orbit-feature-copy h2 { font-size: 36px; }
+  .orbit-feature-art { display: none; }
+  .orbit-feature-main { max-width: none; }
 }
 
 /* Orbit is visual-first: keep labels, values and controls; strip prose. */

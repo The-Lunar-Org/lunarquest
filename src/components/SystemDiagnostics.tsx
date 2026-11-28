@@ -529,7 +529,7 @@ export const SystemDiagnostics: React.FC<SystemDiagnosticsProps> = ({
               );
             })}
           </div>
-          <p className="mt-1.5 text-[9px] leading-4 text-[var(--text-tertiary)]">
+          <p className="mt-1.5 text-[9px] leading-4 text-[var(--text-tertiary)] orbit-keep-prose">
             Choose a slot when stock Discord and a wrapper client are both online. Auto uses the
             first live socket.
           </p>

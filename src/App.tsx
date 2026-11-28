@@ -114,7 +114,7 @@ import {
   toggleQuestCompleted,
   type QuestCompletionStore,
 } from "./lib/activeQuests";
-import { resolveGameIcon } from "./lib/icons";
+import { resolveGameArtwork, resolveGameIcon } from "./lib/icons";
 import { recordLocalCompletion } from "./lib/ledger";
 import { initializeCompliance, isAppBlocked, isFeatureDisabled, useCompliance } from "./lib/compliance";
 
@@ -228,6 +228,13 @@ type QueueSession = { kind: "native"; execName: string } | { kind: "ipc" };
 export const App: React.FC = () => {
   const platform = usePlatform();
   const [activeView, setActiveView] = useState<ViewId>(loadLastView);
+
+  // Each view owns the same scroll container; without this, switching from a scrolled
+  // Settings/Diagnostics page dropped the next view halfway down its content.
+  useEffect(() => {
+    const workspace = document.getElementById("main-workspace");
+    workspace?.scrollTo({ top: 0, behavior: "auto" });
+  }, [activeView]);
   const [games, setGames] = useState<GameEntry[]>(() => [
     ...POPULAR_QUEST_GAMES,
     ...BROWSER_PRESENCE_PROFILES,
@@ -1038,7 +1045,7 @@ export const App: React.FC = () => {
             clientId: game.id,
             details: "Playing",
             state: game.name,
-            largeImageKey: resolveGameIcon(game),
+            largeImageKey: resolveGameArtwork(game, 512),
             largeImageText: game.name,
             startTimestamp: result.launched_at,
             runnerPid: result.runner_pid,
@@ -1147,7 +1154,7 @@ export const App: React.FC = () => {
           durationFor(game, settings.questDurationSeconds),
           settings.safePace
         ),
-        largeImageKey: resolveGameIcon(game),
+        largeImageKey: resolveGameArtwork(game, 512),
         largeImageText: game.name,
         socketSlot: preferredSocketSlot ?? undefined,
       });
@@ -1192,7 +1199,7 @@ export const App: React.FC = () => {
           clientId: game.id,
           details: "Playing",
           state: game.name,
-          largeImageKey: resolveGameIcon(game),
+          largeImageKey: resolveGameArtwork(game, 512),
           largeImageText: game.name,
           startTimestamp: result.launched_at,
           runnerPid: result.runner_pid,
@@ -1219,7 +1226,7 @@ export const App: React.FC = () => {
             appId: game.id,
             gameName: game.name,
             durationSeconds,
-            largeImageKey: resolveGameIcon(game),
+            largeImageKey: resolveGameArtwork(game, 512),
             largeImageText: game.name,
             socketSlot: preferredSocketSlot ?? undefined,
           });
@@ -1241,7 +1248,7 @@ export const App: React.FC = () => {
       appId: game.id,
       gameName: game.name,
       durationSeconds,
-      largeImageKey: resolveGameIcon(game),
+      largeImageKey: resolveGameArtwork(game, 512),
       largeImageText: game.name,
       socketSlot: preferredSocketSlot ?? undefined,
     });

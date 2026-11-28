@@ -1020,7 +1020,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   <div>
                     <div className="text-[11px] font-medium text-[var(--text-primary)]">Runner overlay</div>
                     <div className="mt-0.5 text-[10px] leading-4 text-[var(--text-tertiary)]">
-                      Controls the native session window. Auto uses the Animated HUD on machines with 8+ logical cores and the Themed HUD otherwise; Minimal and Card are always available.
+                      Controls the native session window. Auto uses the Animated HUD on machines with 8+ logical cores and the Themed HUD otherwise; Minimal and Card are always available. Applies to the next session you start.
                     </div>
                   </div>
                 </div>

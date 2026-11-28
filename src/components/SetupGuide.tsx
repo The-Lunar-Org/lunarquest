@@ -426,7 +426,7 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({ onOpenQuests, onOpenVide
           <h1 className="mt-2 text-[23px] font-semibold tracking-[-0.03em] text-[var(--text-primary)]">
             Run your first quest, visually
           </h1>
-          <p className="mt-1 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)]">
+          <p className="mt-1 max-w-2xl text-[11px] leading-5 text-[var(--text-secondary)] orbit-keep-prose">
             End-to-end walkthrough for desktop quests and the extension video method on {osLabel}. Every step is
             local, token-free, and safe to repeat.
           </p>
@@ -572,7 +572,7 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({ onOpenQuests, onOpenVide
             >
               <item.icon className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
               <div className="mt-1.5 text-[10.5px] font-medium text-[var(--text-primary)]">{item.title}</div>
-              <p className="mt-0.5 text-[9.5px] leading-4 text-[var(--text-tertiary)]">{item.detail}</p>
+              <p className="mt-0.5 text-[9.5px] leading-4 text-[var(--text-tertiary)] orbit-keep-prose">{item.detail}</p>
             </div>
           ))}
         </div>

@@ -51,3 +51,13 @@ export function resolveGameIcon(game: Pick<GameEntry, "id" | "iconUrl" | "icon_h
     discordAppIconUrl(game.id, game.icon_hash ?? game.iconHash)
   );
 }
+
+/** Larger version of the same validated icon for rich-presence banners. */
+export function resolveGameArtwork(
+  game: Pick<GameEntry, "id" | "iconUrl" | "icon_hash" | "iconHash">,
+  size = 512
+): string | undefined {
+  const icon = resolveGameIcon(game);
+  if (!icon) return undefined;
+  return icon.replace(/([?&])size=\d+/i, `$1size=${size}`);
+}

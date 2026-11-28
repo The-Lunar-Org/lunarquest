@@ -293,15 +293,6 @@ export const OrbitShell: React.FC<AppShellProps> = ({
             </div>
           </main>
 
-          <StatusBar
-            activeCount={activeCount}
-            ipcConnected={ipcConnected}
-            discordRunning={discordRunning}
-            clientLabel={clientLabel}
-            arpcActive={arpcActive}
-            onOpenSettings={onOpenSettings}
-          />
-
           <div className="orbit-dock-wrap">
             <div className="orbit-dock">
               <button
@@ -325,6 +316,15 @@ export const OrbitShell: React.FC<AppShellProps> = ({
               </button>
             </div>
           </div>
+
+          <StatusBar
+            activeCount={activeCount}
+            ipcConnected={ipcConnected}
+            discordRunning={discordRunning}
+            clientLabel={clientLabel}
+            arpcActive={arpcActive}
+            onOpenSettings={onOpenSettings}
+          />
         </section>
       </div>
     </div>

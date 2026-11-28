@@ -64,11 +64,15 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 ---
 
 ## [2.1.2] - 2026-11-28 (Current Release)
-### Runner Overlay Style Fixes
-- **Auto Resolves**: Auto now uses Animated on 8+ logical cores and Themed otherwise, instead of collapsing to Themed. [FIX]
-- **Sandbox Style**: The Runner Sandbox test-spawn now passes the selected overlay style. [FIX]
-- **Applied Style**: The sandbox card reports the concrete style handed to the native runner. [FIX]
-- **Animated HUD**: Animated adds a slow scan line on top of the progress shimmer, making it visibly distinct. [UI]
+### Runner Overlay, Presence & Orbit Fixes
+- **Overlay Auto Resolves**: Auto now uses Animated on 8+ logical cores and Themed otherwise. [FIX]
+- **Sandbox Style**: The Runner Sandbox passes the selected overlay style and reports the style applied. [FIX]
+- **Rich Presence Artwork**: Native and IPC-fallback presence now send the validated 512px game icon and name. [FIX]
+- **Dock Layout**: The Orbit command dock sits in the workspace flow and no longer covers Start/Begin buttons. [FIX]
+- **Featured Card**: The featured quest keeps its category/end-date subtitle, fills the right half with artwork, and switches Queue to Stop queue while running. [FIX]
+- **Visual-First Safety**: Errors, notices, conflict details, and Setup Guide instructions are no longer hidden. [FIX]
+- **Navigation**: Changing views resets the workspace scroll; active rail destinations no longer leave a tooltip on screen. [FIX]
+- **Animated HUD**: Animated adds a slow scan line on top of the progress shimmer. [UI]
 
 ---
 
