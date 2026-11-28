@@ -19,6 +19,7 @@ interface ActiveQuestBarProps {
   isStopping: boolean;
   questDurationSeconds?: number;
   orbsFor?: (appId: number) => number;
+  iconFor?: (appId: number) => string | undefined;
   /** Notify the shell so the Live view can persist a completion record. */
   onQuestCompleted?: (appId: string) => void;
 }
@@ -30,8 +31,9 @@ const SingleActiveGameRow: React.FC<{
   isStopping: boolean;
   questDurationSeconds: number;
   orbs: number;
+  iconFor?: (appId: number) => string | undefined;
   onQuestCompleted?: (appId: string) => void;
-}> = ({ game, onStop, onExtend, isStopping, questDurationSeconds, orbs, onQuestCompleted }) => {
+}> = ({ game, onStop, onExtend, isStopping, questDurationSeconds, orbs, iconFor, onQuestCompleted }) => {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [hasCelebrated, setHasCelebrated] = useState(false);
   const targetSeconds = game.duration_seconds ?? questDurationSeconds;
@@ -129,7 +131,7 @@ const SingleActiveGameRow: React.FC<{
 
   return (
     <div className="flex min-h-[42px] items-center gap-3 border-b border-[var(--border-subtle)] py-2 last:border-b-0">
-      <GameBadge name={game.game_name} appId={String(game.app_id)} size={30} className="shrink-0 rounded-md" />
+      <GameBadge name={game.game_name} appId={String(game.app_id)} iconUrl={iconFor?.(game.app_id)} size={30} className="shrink-0 rounded-md" />
       <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-[12px] font-semibold text-[var(--text-primary)]">
@@ -208,6 +210,7 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
   isStopping,
   questDurationSeconds = 15 * 60,
   orbsFor,
+  iconFor,
   onQuestCompleted,
 }) => {
   if (activeGames.length === 0) return null;
@@ -236,6 +239,7 @@ export const ActiveQuestBar: React.FC<ActiveQuestBarProps> = ({
           isStopping={isStopping}
           questDurationSeconds={questDurationSeconds}
           orbs={orbsFor ? orbsFor(game.app_id) : 0}
+          iconFor={iconFor}
           onQuestCompleted={onQuestCompleted}
         />
       ))}

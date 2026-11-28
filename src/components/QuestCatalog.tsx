@@ -294,6 +294,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const [lifecycleFilter, setLifecycleFilter] = useState<LifecycleFilter>("all");
   // Re-evaluate 72-hour badges and prune expired campaigns even when the feed is unchanged.
   const [clock, setClock] = useState(() => Date.now());
+  const [presenceClock, setPresenceClock] = useState(() => Date.now());
   useEffect(() => {
     const interval = window.setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
@@ -301,6 +302,15 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     }, 60_000);
     return () => window.clearInterval(interval);
   }, []);
+  const hasActiveSession = Boolean(activeIpcFallback || activeRecords.length > 0);
+  useEffect(() => {
+    if (!hasActiveSession) return;
+    const interval = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      setPresenceClock(Date.now());
+    }, 1_000);
+    return () => window.clearInterval(interval);
+  }, [hasActiveSession]);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 24;
   const [selectedExecs, setSelectedExecs] = useState<Record<string, string>>({});
@@ -728,8 +738,44 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     if (layout === "orbit") returnToDeck();
   };
 
+  const orbitActiveRecord = activeRecords.find((record) => record.launched_at) ?? null;
+  const orbitActiveGame = activeIpcFallback
+    ? games.find((game) => String(game.id) === activeIpcFallback.app_id) ?? null
+    : orbitActiveRecord
+      ? games.find((game) => String(game.id) === String(orbitActiveRecord.app_id)) ?? null
+      : null;
+  const orbitActiveName =
+    activeIpcFallback?.game_name ?? orbitActiveRecord?.game_name ?? null;
+  const orbitActiveAppId = activeIpcFallback?.app_id ?? orbitActiveRecord?.app_id ?? null;
+  const orbitActiveLiveEntry = orbitActiveName
+    ? liveQuests.find(
+        (game) =>
+          (orbitActiveAppId != null && String(game.id) === String(orbitActiveAppId)) ||
+          normalizedTitle(game.name) === normalizedTitle(orbitActiveName)
+      ) ?? null
+    : null;
+  const orbitActiveEntry: GameEntry | null =
+    orbitActiveLiveEntry ??
+    orbitActiveGame ??
+    (orbitActiveRecord
+      ? {
+          id: String(orbitActiveRecord.app_id),
+          name: orbitActiveRecord.game_name,
+          executables: [{ name: orbitActiveRecord.exec_name, os: "win32", is_launcher: false }],
+          category: "Active session",
+        }
+      : activeIpcFallback
+        ? {
+            id: String(activeIpcFallback.app_id),
+            name: activeIpcFallback.game_name,
+            executables: [],
+            category: "Direct IPC",
+          }
+        : null);
+
   const orbitFeatured =
-    activeLive[0] ?? queueableLive[0] ?? pinnedGames[0] ?? null;  const orbitFeaturedTitle = orbitFeatured
+    orbitActiveEntry ?? activeLive[0] ?? queueableLive[0] ?? pinnedGames[0] ?? null;
+  const orbitFeaturedTitle = orbitFeatured
     ? normalizeQuestTitle(orbitFeatured, gamesById)
     : null;
   const orbitFeaturedStatus = orbitFeatured ? orbitStatus(orbitFeatured) : null;
@@ -741,19 +787,24 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   const orbitMinis = (liveQuests.length > 0 ? liveQuests : pinnedGames)
     .filter(
       (game) =>
-        game !== orbitFeatured && !completionKeys.has(questCompletionKey(game))
+        (!orbitFeatured || gameKey(game) !== gameKey(orbitFeatured)) &&
+        !completionKeys.has(questCompletionKey(game))
     )
     .slice(0, 2);
 
-  const orbitActiveRecord = activeRecords.find((record) => record.launched_at) ?? null;
-  const orbitActiveGame = activeIpcFallback
-    ? games.find((game) => String(game.id) === activeIpcFallback.app_id) ?? null
-    : orbitActiveRecord
-      ? games.find((game) => String(game.id) === String(orbitActiveRecord.app_id)) ?? null
-      : null;
-  const orbitActiveName =
-    activeIpcFallback?.game_name ?? orbitActiveRecord?.game_name ?? null;
-  const orbitPresenceIcon = orbitActiveGame ? resolveGameIcon(orbitActiveGame) : undefined;
+  const orbitPresenceIcon =
+    (orbitActiveEntry ? resolveGameIcon(orbitActiveEntry) : undefined) ??
+    (orbitActiveGame ? resolveGameIcon(orbitActiveGame) : undefined);
+  const orbitPresenceInitials = orbitActiveName
+    ? orbitActiveName
+        .replace(/[^A-Za-z0-9 ]/g, " ")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((word) => word[0])
+        .join("")
+        .toUpperCase() || "LQ"
+    : "LQ";
   const orbitStartedRaw = Number(
     activeIpcFallback?.started_at ?? orbitActiveRecord?.launched_at ?? 0
   );
@@ -762,7 +813,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
       ? Math.floor(orbitStartedRaw / 1000)
       : orbitStartedRaw;
   const orbitElapsed = orbitStartedAt
-    ? Math.max(0, Math.floor(clock / 1000) - orbitStartedAt)
+    ? Math.max(0, Math.floor(presenceClock / 1000) - orbitStartedAt)
     : 0;
   const orbitSyncLabel = lastSyncedAt
     ? new Date(lastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
@@ -848,6 +899,13 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               icon={<Play className="h-3.5 w-3.5" />}
               onClick={handleStartAllActive}
               disabled={queueTargets.length === 0}
+              title={
+                queueTargets.length === 0
+                  ? orbitFeaturedStatus?.active
+                    ? "The only live quest is already running."
+                    : "No uncompleted live quests to queue."
+                  : undefined
+              }
             >
               Queue all ({queueTargets.length})
             </Button>
@@ -1012,7 +1070,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           </div>
           <div className="orbit-presence-row">
             <span className={`orbit-presence-avatar${orbitPresenceIcon ? "" : " is-idle"}`}>
-              {orbitPresenceIcon ? <img src={orbitPresenceIcon} alt="" /> : "LQ"}
+              {orbitPresenceIcon ? <img src={orbitPresenceIcon} alt="" /> : orbitPresenceInitials}
             </span>
             <div className="orbit-presence-copy">
               <b>{orbitActiveName ?? "No active session"}</b>
@@ -1033,7 +1091,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
           <div className="orbit-presence-grid">
             <div>
               <span>Elapsed</span>
-              <b>{orbitElapsed > 0 ? formatDuration(orbitElapsed) : orbitActiveName ? "active" : "—"}</b>
+              <b>{orbitActiveName ? formatDuration(orbitElapsed) : "—"}</b>
             </div>
             <div>
               <span>Platform</span>

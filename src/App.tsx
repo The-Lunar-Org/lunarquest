@@ -1939,6 +1939,10 @@ export const App: React.FC = () => {
                     orbsFor={(appId) =>
                       orbsFromReward(games.find((game) => String(game.id) === String(appId))?.questReward)
                     }
+                    iconFor={(appId) => {
+                      const game = games.find((entry) => String(entry.id) === String(appId));
+                      return game ? resolveGameIcon(game) : undefined;
+                    }}
                   />
                 </Suspense>
               )}

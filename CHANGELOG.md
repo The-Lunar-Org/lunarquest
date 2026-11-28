@@ -63,7 +63,18 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [2.1.2] - 2026-11-28 (Current Release)
+## [2.1.3] - 2026-11-28 (Current Release)
+### Active Session & Runner HUD Fixes
+- **Active Quest Featured**: The live native/IPC session is now the featured card with In session and Stop session. [FIX]
+- **Presence Timer**: Elapsed shows a real ticking duration; custom active games use their icon or initials instead of LQ. [FIX]
+- **Active Row Icon**: The active-session row resolves the game icon rather than always showing a preset monogram. [FIX]
+- **Runner HUD**: Denser layout with a mark tile, large remaining-time readout, and a subtle pulse instead of the scan band. [FIX]
+- **Queue Clarity**: Disabled Queue all explains when the only live quest is already running. [FIX]
+- **Single App Icon**: Build copies are unregistered from LaunchServices. [FIX]
+
+---
+
+## [2.1.2] - 2026-11-28
 ### Runner Overlay, Presence & Orbit Fixes
 - **Overlay Auto Resolves**: Auto now uses Animated on 8+ logical cores and Themed otherwise. [FIX]
 - **Sandbox Style**: The Runner Sandbox passes the selected overlay style and reports the style applied. [FIX]

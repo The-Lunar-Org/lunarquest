@@ -222,11 +222,6 @@ fn draw_progress(
         if visible > 0 {
             fill_rect(buffer, w, h, x + shimmer_x, y, visible, 1, TOP_HIGHLIGHT);
         }
-        // A slow vertical scan line makes Animated unmistakable even on a still frame.
-        let scan = ((elapsed_ms / 14) % w.max(1) as u64) as usize;
-        if scan < w {
-            fill_rect(buffer, w, h, scan, 0, 1, h, 0x003a3a3f);
-        }
     }
 }
 
@@ -303,6 +298,10 @@ fn render_scene(
     fill_rect(buffer, width, height, card_x, card_y, 1, card_h, CARD_BORDER);
     fill_rect(buffer, width, height, card_x + card_w - 1, card_y, 1, card_h, CARD_BORDER);
     fill_rect(buffer, width, height, card_x + 1, card_y + 1, card_w - 2, 1, TOP_HIGHLIGHT);
+    if animated {
+        let pulse = if (elapsed_ms / 600).is_multiple_of(2) { TOP_HIGHLIGHT } else { CARD_BORDER };
+        fill_rect(buffer, width, height, card_x + 1, card_y + 1, card_w - 2, 2, pulse);
+    }
 
     let dot_color = if animated && (elapsed_ms / 400).is_multiple_of(2) { WHITE } else { DOT };
     fill_rect(buffer, width, height, card_x + 12, card_y + 12, 5, 5, dot_color);
@@ -328,25 +327,25 @@ fn render_scene(
         if complete { SUCCESS } else { TEXT_SECONDARY },
     );
 
-    let content_x = if monogram { card_x + 68 } else { card_x + 12 };
-    if monogram {
-        let tile = 44usize;
-        let tile_x = card_x + 12;
-        let tile_y = card_y + 30;
-        fill_rect(buffer, width, height, tile_x, tile_y, tile, tile, BG);
-        fill_rect(buffer, width, height, tile_x, tile_y, tile, 1, CARD_BORDER);
-        fill_rect(buffer, width, height, tile_x, tile_y + tile - 1, tile, 1, CARD_BORDER);
-        fill_rect(buffer, width, height, tile_x, tile_y, 1, tile, CARD_BORDER);
-        fill_rect(buffer, width, height, tile_x + tile - 1, tile_y, 1, tile, CARD_BORDER);
-        let initial = title.chars().next().unwrap_or('L').to_ascii_uppercase().to_string();
-        draw_text(buffer, width, height, &initial, (tile_x + 14) as i32, tile_y + 12, 3, TEXT_PRIMARY);
-    }
+    // Every card gets a stable mark tile. It anchors the left edge and stops the layout
+    // from reading as a title floating in an empty rectangle.
+    let tile = 44usize;
+    let tile_x = card_x + 12;
+    let tile_y = card_y + 30;
+    fill_rect(buffer, width, height, tile_x, tile_y, tile, tile, BG);
+    fill_rect(buffer, width, height, tile_x, tile_y, tile, 1, CARD_BORDER);
+    fill_rect(buffer, width, height, tile_x, tile_y + tile - 1, tile, 1, CARD_BORDER);
+    fill_rect(buffer, width, height, tile_x, tile_y, 1, tile, CARD_BORDER);
+    fill_rect(buffer, width, height, tile_x + tile - 1, tile_y, 1, tile, CARD_BORDER);
+    let initial = title.chars().next().unwrap_or('L').to_ascii_uppercase().to_string();
+    draw_text(buffer, width, height, &initial, (tile_x + 14) as i32, tile_y + 12, 3, TEXT_PRIMARY);
 
+    let content_x = card_x + 68;
     draw_text(
         buffer,
         width,
         height,
-        &truncate_chars(title, if monogram { 18 } else { 20 }),
+        &truncate_chars(title, 11),
         content_x as i32,
         card_y + 30,
         2,
@@ -357,15 +356,47 @@ fn render_scene(
         buffer,
         width,
         height,
-        &truncate_chars(&readout, if monogram { 32 } else { 38 }),
+        &truncate_chars(&readout, 22),
         content_x as i32,
         card_y + 56,
         1,
         TEXT_SECONDARY,
     );
 
-    let bar_x = content_x;
-    let bar_y = card_y + 78;
+    // Big remaining/elapsed figure on the right balances the card and makes the state
+    // readable at a glance.
+    let big_value = if complete {
+        "DONE".to_string()
+    } else if duration_secs == 0 {
+        clock(elapsed)
+    } else {
+        clock(duration_secs.saturating_sub(elapsed))
+    };
+    let big_label = if duration_secs == 0 { "ELAPSED" } else { "REMAINING" };
+    let right_edge = (card_x + card_w - 12) as i32;
+    draw_text(
+        buffer,
+        width,
+        height,
+        &big_value,
+        right_edge - text_width(&big_value, 2),
+        card_y + 36,
+        2,
+        if complete { SUCCESS } else { TEXT_PRIMARY },
+    );
+    draw_text(
+        buffer,
+        width,
+        height,
+        big_label,
+        right_edge - text_width(big_label, 1),
+        card_y + 56,
+        1,
+        TEXT_MUTED,
+    );
+
+    let bar_x = card_x + 12;
+    let bar_y = card_y + 84;
     let bar_w = (card_x + card_w).saturating_sub(12).saturating_sub(bar_x);
     draw_progress(buffer, width, height, bar_x, bar_y, bar_w, progress, complete, animated, elapsed_ms);
 

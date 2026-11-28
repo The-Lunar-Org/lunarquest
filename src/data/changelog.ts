@@ -14,15 +14,51 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.1.2";
+export const CURRENT_VERSION = "2.1.3";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.1.3",
+    title: "Active Session & Runner HUD Fixes",
+    date: "November 28, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "The Orbit deck now features the live session, the presence timer ticks with real elapsed time, and the native runner HUD gets a denser layout with a mark tile and a large remaining-time readout.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "The active native or IPC session is now the featured quest, labelled In session with a Stop session action, instead of a different live campaign.",
+      },
+      {
+        type: "fix",
+        description:
+          "Rich Presence and the active-session row resolve the game icon/initials for custom games, and Elapsed shows a real ticking duration instead of 'active'.",
+      },
+      {
+        type: "fix",
+        description:
+          "The runner HUD now uses a mark tile, a large remaining-time readout, and a subtle pulse instead of the stray scan band.",
+      },
+      {
+        type: "fix",
+        description:
+          "Disabled Queue all explains why it is unavailable when the only live quest is already running.",
+      },
+      {
+        type: "fix",
+        description:
+          "Build copies are unregistered from LaunchServices so Open With shows one LunarQuest icon.",
+      },
+    ],
+  },
   {
     version: "2.1.2",
     title: "Runner Overlay, Presence & Orbit Fixes",
     date: "November 28, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "The native session window now reflects the selected overlay style, Discord Rich Presence carries the game artwork, and the Orbit layout no longer lets the command dock cover primary controls.",
     highlights: [
