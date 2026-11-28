@@ -172,6 +172,7 @@ CREATE TABLE IF NOT EXISTS support_requests (
   diagnostics_json TEXT NOT NULL DEFAULT '{}',
   client_version TEXT NOT NULL DEFAULT '',
   release_channel TEXT NOT NULL DEFAULT 'stable',
+  device_hash TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'open',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -322,6 +323,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_created ON admin_audit_logs(created_at DESC
 CREATE INDEX IF NOT EXISTS idx_audit_action ON admin_audit_logs(action);
 CREATE INDEX IF NOT EXISTS idx_sessions_epoch ON admin_sessions(epoch, revoked);
 CREATE INDEX IF NOT EXISTS idx_support_status_created ON support_requests(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_support_device_hash ON support_requests(device_hash);
 CREATE INDEX IF NOT EXISTS idx_support_created ON support_requests(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_support_notes_ticket ON support_notes(ticket_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_daily_stats_day ON daily_stats(day DESC);

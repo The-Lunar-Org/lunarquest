@@ -1178,6 +1178,14 @@ test("user/delete and eraseMember purge all linked identities, credentials, comp
       ["link-google", { id: "link-google", device_hash: deviceHash, provider: "google" }],
     ]),
     device_keys: new Map([[deviceHash, { device_hash: deviceHash, public_key: "ed25519-pk" }]]),
+    hwid_challenges: new Map([[memberId, { member_id: memberId, nonce: "hwid-nonce" }]]),
+    support_requests: new Map([
+      ["sup-1", { id: "sup-1", ticket_id: "LQ-1", device_hash: deviceHash, contact: "user@example.com" }],
+    ]),
+    support_notes: new Map([["note-1", { id: "note-1", ticket_id: "LQ-1", body: "note" }]]),
+    support_attachments: new Map([
+      ["att-1", { id: "att-1", ticket_id: "LQ-1", r2_key: "support/LQ-1/att-1.png" }],
+    ]),
   };
 
   const db = fakeDb((sql, binds, mode) => {
@@ -1239,6 +1247,32 @@ test("user/delete and eraseMember purge all linked identities, credentials, comp
       tables.device_keys.delete(binds[0]);
       return { meta: { changes: 1 } };
     }
+    if (sql.includes("DELETE FROM hwid_challenges WHERE member_id = ?")) {
+      tables.hwid_challenges.delete(binds[0]);
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("DELETE FROM support_notes WHERE ticket_id IN")) {
+      for (const [k, v] of tables.support_notes) {
+        const request = [...tables.support_requests.values()].find(
+          (row) => row.ticket_id === v.ticket_id && row.device_hash === binds[0]
+        );
+        if (request) tables.support_notes.delete(k);
+      }
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("DELETE FROM support_attachments WHERE ticket_id IN")) {
+      for (const [k, v] of tables.support_attachments) {
+        const request = [...tables.support_requests.values()].find(
+          (row) => row.ticket_id === v.ticket_id && row.device_hash === binds[0]
+        );
+        if (request) tables.support_attachments.delete(k);
+      }
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("DELETE FROM support_requests WHERE device_hash = ?")) {
+      for (const [k, v] of tables.support_requests) if (v.device_hash === binds[0]) tables.support_requests.delete(k);
+      return { meta: { changes: 1 } };
+    }
     if (sql.includes("INSERT INTO admin_audit_logs")) return { meta: { changes: 1 } };
     return null;
   });
@@ -1283,6 +1317,11 @@ test("user/delete and eraseMember purge all linked identities, credentials, comp
   assert.equal(tables.session_tickets.size, 0, "session_tickets must be deleted");
   assert.equal(tables.auth_challenges.size, 0, "auth_challenges must be deleted");
   assert.equal(tables.identity_links.size, 0, "all 3 identity_links must be purged");
+  assert.equal(tables.device_keys.size, 0, "device_keys must be purged");
+  assert.equal(tables.hwid_challenges.size, 0, "hwid_challenges must be purged");
+  assert.equal(tables.support_notes.size, 0, "support_notes must be purged");
+  assert.equal(tables.support_attachments.size, 0, "support_attachments must be purged");
+  assert.equal(tables.support_requests.size, 0, "support_requests must be purged");
   assert.equal(tables.device_keys.size, 0, "device_keys must be purged");
 });
 
@@ -2231,4 +2270,23 @@ test("stale risk decays instead of permanently quarantining a device", async () 
     dedupKey: "recent-dedup",
   });
   assert.equal(quarantined.action, "quarantine");
+});
+
+test("support reports store the salted device hash for erasure linkage", async () => {
+  const db = supportDb();
+  const bucket = recordingBucket();
+  const response = await submitReport({
+    db,
+    bucket,
+    body: {
+      title: "Linked ticket",
+      description: "link me to the device",
+      deviceId: "device-0123456789abcdef",
+      pow: await validProof(),
+    },
+  });
+  assert.equal(response.status, 202);
+  const insert = db.calls.find((call) => call.sql.includes("INSERT INTO support_requests"));
+  assert.ok(insert, "support request must be inserted");
+  assert.match(String(insert.binds[13]), /^[0-9a-f]{64}$/);
 });

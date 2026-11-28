@@ -174,6 +174,13 @@ pub fn device_public_key(handle: AppHandle) -> Result<String, String> {
     Ok(hex_encode(signing_key.verifying_key().as_bytes()))
 }
 
+/// Per-install secret used to key the hardware fingerprint. The key is the locally generated
+/// Ed25519 signing seed, so the fingerprint is stable while the OS vault/key file is restored and
+/// cannot be computed from the public machine GUID alone.
+pub fn hwid_key(app_data_dir: &Path) -> Result<[u8; 32], String> {
+    Ok(load_or_create_signing_key(app_data_dir)?.to_bytes())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

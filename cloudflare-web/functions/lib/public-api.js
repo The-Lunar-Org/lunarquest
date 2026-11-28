@@ -269,6 +269,28 @@ async function forwardReport(env, payload) {
   return response.ok;
 }
 
+/** Delete any R2 attachment bytes linked to a device before the D1 erasure batch. */
+export async function purgeSupportMediaForDevice(db, env, deviceHash) {
+  if (!deviceHash) return;
+  const bucket = env?.SUPPORT_MEDIA;
+  if (!bucket) return;
+  try {
+    const rows = await db
+      .prepare(
+        `SELECT a.r2_key FROM support_attachments a
+         JOIN support_requests r ON r.ticket_id = a.ticket_id
+         WHERE r.device_hash = ? LIMIT 1000`
+      )
+      .bind(deviceHash)
+      .all();
+    for (const row of rows.results || []) {
+      if (row?.r2_key) await bucket.delete(row.r2_key).catch(() => undefined);
+    }
+  } catch {
+    // The D1 erasure below is authoritative; an orphaned object is handled by the admin purge.
+  }
+}
+
 export async function insertMember(db, { userId, deviceHash, erasureHash, handle, platform, clientVersion, now }) {
   await db
     .prepare(
@@ -805,6 +827,7 @@ export async function handlePublicApi(ctx) {
       }
     }
 
+    await purgeSupportMediaForDevice(db, env, deviceHash);
     await eraseMember(db, member.id, deviceHash);
     await recordAudit(db, request, { action: "member.self_erase", target: member.id, detail: "user-initiated erasure", ipHash });
 
@@ -1010,6 +1033,9 @@ export async function handlePublicApi(ctx) {
     const clientVersion = cleanText(payload?.version, 24) || "";
     const releaseChannel = cleanText(payload?.channel, 16) === "beta" ? "beta" : "stable";
     const diagnosticsJson = sanitizeDiagnostics(payload?.diagnostics);
+    const reportDeviceId = cleanText(payload?.deviceId, 128);
+    const supportDeviceHash =
+      reportDeviceId.length >= 16 ? await sha256Hex(`${reportDeviceId}:${pepper}`) : "";
     const { applicationId, executableName } = extractReportFields(payload);
 
     // Anti-flood: one report per reporter address per target per 24h. The target is bound
@@ -1112,8 +1138,8 @@ export async function handlePublicApi(ctx) {
         .prepare(
           `INSERT INTO support_requests
             (id, ticket_id, type, title, description, contact, platform, arch, application_id, executable_name,
-             diagnostics_json, client_version, release_channel, status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`
+             diagnostics_json, client_version, release_channel, device_hash, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`
         )
         .bind(
           id,
@@ -1129,6 +1155,7 @@ export async function handlePublicApi(ctx) {
           diagnosticsJson,
           clientVersion,
           releaseChannel,
+          supportDeviceHash,
           now,
           now
         )

@@ -553,6 +553,23 @@ export async function eraseMember(db, memberId, deviceHash = "") {
     ops.push(db.prepare("DELETE FROM auth_challenges WHERE device_hash = ?").bind(deviceHash));
     ops.push(db.prepare("DELETE FROM identity_links WHERE device_hash = ?").bind(deviceHash));
     ops.push(db.prepare("DELETE FROM device_keys WHERE device_hash = ?").bind(deviceHash));
+    // Support tickets are linked by the same salted device hash so a self-service erasure also
+    // removes the ticket metadata, including any contact field.
+    ops.push(
+      db
+        .prepare(
+          "DELETE FROM support_notes WHERE ticket_id IN (SELECT ticket_id FROM support_requests WHERE device_hash = ?)"
+        )
+        .bind(deviceHash)
+    );
+    ops.push(
+      db
+        .prepare(
+          "DELETE FROM support_attachments WHERE ticket_id IN (SELECT ticket_id FROM support_requests WHERE device_hash = ?)"
+        )
+        .bind(deviceHash)
+    );
+    ops.push(db.prepare("DELETE FROM support_requests WHERE device_hash = ?").bind(deviceHash));
   }
   await db.batch(ops);
 }

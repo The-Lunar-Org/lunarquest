@@ -264,7 +264,7 @@ NO GUARANTEE OF ACCOUNT STANDING. Neither The Lunar Org nor Project Lunar guaran
 - (d) Right of Erasure & Access: User may erase the anonymous telemetry row at any time via Settings \u8594? Privacy & Data, or POST /api/v2/erase, authenticated by the locally generated erasure token.\par
 - (e) No Snowflake Identifiers: Discord account snowflake identifiers are never requested, accepted in a telemetry payload, or stored.\par
 - (f) Administrative Integrity Rights: Project Lunar may automatically flag or risk-score submissions, revoke individual quest events, temporarily suspend, or permanently ban by non-reversible salted device, network, or hardware hash.\par
-- (g) On-Demand Hardware Challenges: Hardware identifiers are never gathered during normal telemetry; only an active abuse challenge computes a one-way salted hardware hash to enforce a machine-level suspension.\par
+- (g) On-Demand Hardware Challenges: Hardware identifiers are never gathered during normal telemetry; only an active abuse challenge computes a one-way hardware hash keyed with the local install secret to enforce a machine-level suspension.\par
 \par
 5.5 In-App Sponsorships, Notices & Feature Modification:\par
 Project Lunar reserves the right to introduce, configure, modify, or remove features, operational parameters, and non-intrusive, strictly muted in-app sponsorships or informational containers during active quest emulation. Any such containers are strictly feature-flagged, contain zero unmuted audio, spawn zero background WebViews or high-resource decoders, and unmount immediately upon quest completion or cancellation.\par
@@ -523,9 +523,9 @@ You may erase your anonymous telemetry row at any time with Settings \u8594? Pri
 The admin console shows only anonymized device labels, OS/version, quest health, risk, and support state behind authenticated /api/admin/* endpoints. It does not query usernames, handles, identity links, or leaderboard fields.\par
 \par
 7.6 On-Demand Hardware Identifier Challenges (Anti-Abuse Enforcement):\par
-Hardware identifiers are never scanned during normal use. Only after a severe abuse event does the edge issue a signed challenge that computes a one-way domain-separated hardware hash to enforce a machine ban.\par
+Hardware identifiers are never scanned during normal use. Only after a severe abuse event does the edge issue a signed challenge that computes a one-way hardware hash keyed with the local install secret to enforce a machine ban.\par
 \par
-7.7 Administrative Abuse Mitigation: Edge nodes enforce velocity checks and may discard fraudulent submissions. Administrative actions use non-reversible salted device and network hashes, plus a stable domain-separated hardware hash, and never require a plaintext IP address.\par
+7.7 Administrative Abuse Mitigation: Edge nodes enforce velocity checks and may discard fraudulent submissions. Administrative actions use non-reversible salted device and network hashes, plus a stable hardware hash keyed with the local install secret, and never require a plaintext IP address.\par
 \par
 ------------------------------------------------------------------------\par
 \par

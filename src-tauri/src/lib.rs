@@ -1136,12 +1136,11 @@ async fn get_valorant_live_state(
         return Err("Malformed Riot Client lockfile credentials".to_string());
     }
 
-    // Riot's local API uses a self-signed certificate. We only reach this point after verifying
-    // that the Riot client process is running and the lockfile is fresh, so the port is owned by
-    // the legitimate client. A pinned certificate would be stronger; the process/freshness gate
-    // removes the stale-port squatting vector.
+    // Riot's local API uses a self-signed certificate. We deliberately do NOT disable TLS
+    // verification: without a pinned certificate the handshake fails before the Authorization
+    // header is sent. This is the explicitly disabled credential-send path; the UI falls back to
+    // manual match fields. A future build can add a pinned Riot certificate here.
     let client = reqwest::Client::builder()
-        .danger_accept_invalid_certs(true)
         .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_millis(1500))
         .build()
@@ -1153,7 +1152,12 @@ async fn get_valorant_live_state(
         .basic_auth("riot", Some(password))
         .send()
         .await
-        .map_err(|e| format!("Riot local API error: {}", e))?;
+        .map_err(|e| {
+            format!(
+                "Riot local API TLS verification failed; sync is disabled until the client certificate is pinned: {}",
+                e
+            )
+        })?;
 
     if !resp.status().is_success() {
         return Err(format!("Riot local API HTTP error {}", resp.status()));
@@ -1853,6 +1857,9 @@ async fn submit_in_app_report(
         })
         .unwrap_or_else(|| serde_json::json!({}));
 
+    let report_device_id = local_store::load_settings(&app_data_dir)
+        .device_id
+        .unwrap_or_default();
     let report_payload = serde_json::json!({
         "ticket_id": ticket_id,
         "type": if safe_type.is_empty() { "report" } else { safe_type.as_str() },
@@ -1866,12 +1873,16 @@ async fn submit_in_app_report(
         "timestamp": timestamp,
         "attachments": attachment_payload,
         "diagnostics": diagnostics_value,
+        "deviceId": report_device_id,
     });
 
-    // The on-disk report log keeps metadata only — raw screenshot bytes never accumulate in
-    // app data (they would duplicate PII outside the R2 lifecycle).
+    // The on-disk report log keeps metadata only — raw screenshot bytes and the device identifier
+    // never accumulate in app data.
     let mut local_copy = report_payload.clone();
     local_copy["attachments"] = serde_json::Value::Array(attachment_metadata);
+    if let Some(map) = local_copy.as_object_mut() {
+        map.remove("deviceId");
+    }
 
     let mut reports: Vec<serde_json::Value> = if log_file.exists() {
         let text = std::fs::read_to_string(&log_file).unwrap_or_default();
@@ -2895,25 +2906,32 @@ fn get_raw_machine_identifier() -> Result<String, String> {
 }
 
 #[tauri::command]
-fn generate_hardware_fingerprint(nonce: String) -> Result<String, String> {
-    use sha2::{Digest, Sha256};
+fn generate_hardware_fingerprint(handle: AppHandle, nonce: String) -> Result<String, String> {
     // The nonce is retained for wire compatibility and deliberately not mixed into the digest,
     // but it is still an unbounded IPC string: reject absurd input before doing any work.
     if nonce.len() > MAX_TEXT_FIELD {
         return Err("Security Policy Violation: nonce is too long.".to_string());
     }
     let raw_id = get_raw_machine_identifier()?;
+    let app_data_dir = handle
+        .path()
+        .app_data_dir()
+        .map_err(|_| "Application data directory is unavailable.".to_string())?;
+    let key = device_identity::hwid_key(&app_data_dir)?;
+    Ok(hardware_fingerprint(&raw_id, &key))
+}
+
+/// Keyed, stable hardware pseudonym. The nonce is intentionally not mixed in so a hardware ban
+/// stored from one acknowledgement matches later heartbeats; the per-install secret prevents the
+/// value from being computed from the public machine GUID alone.
+fn hardware_fingerprint(raw_id: &str, key: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
     let mut hasher = Sha256::new();
+    hasher.update(b"lunarquest-hwid-v2:");
+    hasher.update(key);
+    hasher.update(b":");
     hasher.update(raw_id.as_bytes());
-    // This is a public domain separator, not a secret salt: the digest must stay stable across
-    // challenges so a hardware ban stored from one ack matches the next heartbeat.
-    hasher.update(b":lunar_hwid_challenge_salt:");
-    // The digest is deliberately STABLE across challenges. Mixing a per-challenge nonce into the
-    // hash produced a different value on every acknowledgement, so a hardware ban stored from one
-    // ack could never match the next heartbeat. The nonce parameter remains for wire compatibility
-    // and is intentionally not part of the digest.
-    let result = hasher.finalize();
-    Ok(format!("{:x}", result))
+    format!("{:x}", hasher.finalize())
 }
 
 /// Terminate every emulated runner child before the updater spawns NSIS.
@@ -3393,6 +3411,29 @@ mod adversarial_tests {
         assert!(wire[0].get("data").is_some());
         assert!(metadata[0].get("data").is_none(), "local log must stay metadata-only");
         assert_eq!(metadata[0]["name"], "shot.png");
+    }
+
+    #[test]
+    fn hardware_fingerprint_is_keyed_by_the_install_secret() {
+        let raw = "machine-guid";
+        let first = hardware_fingerprint(raw, &[1u8; 32]);
+        let same = hardware_fingerprint(raw, &[1u8; 32]);
+        let different = hardware_fingerprint(raw, &[2u8; 32]);
+        assert_eq!(first, same);
+        assert_ne!(first, different);
+        assert_eq!(first.len(), 64);
+        let source = include_str!("lib.rs");
+        let old_marker = ["lunar_hwid", "challenge_salt"].join("_");
+        assert!(!source.contains(&old_marker));
+    }
+
+    #[test]
+    fn riot_local_tls_never_accepts_insecure_certificates() {
+        let source = include_str!("lib.rs");
+        let forbidden = ["danger_accept", "invalid_certs"].join("_");
+        assert!(!source.contains(&forbidden), "insecure local TLS acceptance is forbidden");
+        assert!(source.contains("explicitly disabled credential-send path"));
+        assert!(source.contains("TLS verification failed; sync is disabled"));
     }
 
     #[test]

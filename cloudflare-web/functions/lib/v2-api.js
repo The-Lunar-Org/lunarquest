@@ -45,7 +45,14 @@ import {
   resolveCatalogEntry,
   startSession,
 } from "./fortress.js";
-import { bumpDailyStats, getOrCreateHwidChallenge, insertMember, refreshMemberStats, upsertTelemetryRow } from "./public-api.js";
+import {
+  bumpDailyStats,
+  getOrCreateHwidChallenge,
+  insertMember,
+  purgeSupportMediaForDevice,
+  refreshMemberStats,
+  upsertTelemetryRow,
+} from "./public-api.js";
 import { runtimeConfigResponse } from "./runtime-config.js";
 
 const LEADERBOARD_ALIASES = new Set(["all", "7d", "30d"]);
@@ -878,6 +885,7 @@ async function erase(db, body, request, env, origin, rawBody = "") {
   }
 
   if (member) {
+    await purgeSupportMediaForDevice(db, env, deviceHash);
     await eraseMember(db, member.id, deviceHash);
     await recordUserAudit(db, { actor: "user", action: "erase", target: member.id, detail: "v2 self-service erasure" });
   } else {

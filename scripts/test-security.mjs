@@ -689,6 +689,7 @@ test("D1 hot paths have composite indexes and public reads are bounded", () => {
   for (const [index, table] of [
     ["idx_members_client_version", "members(client_version)"],
     ["idx_support_release_status", "support_requests(release_channel, status)"],
+    ["idx_support_device_hash", "support_requests(device_hash)"],
     ["idx_catalog_live_name", "catalog_campaigns(is_live, name)"],
   ]) {
     assert.ok(ddl.includes(index), `missing index ${index}`);
@@ -969,4 +970,21 @@ test("generated legal HTML is sanitized before dangerouslySetInnerHTML", () => {
   const builder = read("scripts/build-legal.mjs");
   assert.ok(builder.includes("sanitizeTrustedHtml"));
   assert.ok(builder.includes(".replace(/<script"));
+});
+
+test("Riot local API never disables TLS verification", () => {
+  const lib = read("src-tauri/src/lib.rs");
+  const forbidden = ["danger_accept", "invalid_certs"].join("_");
+  assert.ok(!lib.includes(forbidden), "local Riot TLS verification must never be disabled");
+  assert.ok(lib.includes("explicitly disabled credential-send path"));
+  assert.ok(lib.includes("Riot local API TLS verification failed; sync is disabled until the client certificate is pinned"));
+});
+
+test("hardware fingerprint is keyed by the per-install secret", () => {
+  const lib = read("src-tauri/src/lib.rs");
+  assert.ok(lib.includes("lunarquest-hwid-v2"));
+  assert.ok(lib.includes("device_identity::hwid_key"));
+  const oldMarker = ["lunar_hwid", "challenge_salt"].join("_");
+  assert.ok(!lib.includes(oldMarker), "the public hardware salt must be gone");
+  assert.ok(read("src-tauri/src/device_identity.rs").includes("pub fn hwid_key"));
 });

@@ -90,7 +90,7 @@ BY CLICKING "ACCEPT", "AGREE", DOWNLOADING, INSTALLING, OR IN ANY MANNER EXECUTI
 - (d) **Right of Erasure & Access:** User may erase the anonymous telemetry row at any time via Settings → Privacy & Data, or `POST /api/v2/erase`, authenticated by the locally generated erasure token.
 - (e) **No Snowflake Identifiers:** Discord account snowflake identifiers are never requested, accepted in a telemetry payload, or stored.
 - (f) **Administrative Integrity Rights:** Project Lunar may automatically flag or risk-score submissions, revoke individual quest events, temporarily suspend, or permanently ban by non-reversible salted device, network, or hardware hash.
-- (g) **On-Demand Hardware Challenges:** Hardware identifiers are never gathered during normal telemetry; only an active abuse challenge computes a one-way salted hardware hash to enforce a machine-level suspension.
+- (g) **On-Demand Hardware Challenges:** Hardware identifiers are never gathered during normal telemetry; only an active abuse challenge computes a one-way hardware hash keyed with the local install secret to enforce a machine-level suspension.
 
 **5.5 In-App Sponsorships, Notices & Feature Modification:**
 Project Lunar reserves the right to introduce, configure, modify, or remove features, operational parameters, and non-intrusive, strictly muted in-app sponsorships or informational containers during active quest emulation. Any such containers are strictly feature-flagged, contain zero unmuted audio, spawn zero background WebViews or high-resource decoders, and unmount immediately upon quest completion or cancellation.
