@@ -14,15 +14,46 @@ export interface ReleaseEntry {
   highlights: ChangelogItem[];
 }
 
-export const CURRENT_VERSION = "2.1.1";
+export const CURRENT_VERSION = "2.1.2";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
+  {
+    version: "2.1.2",
+    title: "Runner Overlay Style Fixes",
+    date: "November 28, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "The native session window now reflects the selected overlay style. Auto resolves to Animated on 8+ core machines, the Runner Sandbox passes the selected style, and the active sandbox card shows the style actually applied.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Auto no longer collapses to Themed: it resolves to Animated on machines with 8+ logical cores and Themed otherwise.",
+      },
+      {
+        type: "fix",
+        description:
+          "The Runner Sandbox test-spawn now passes the selected overlay style instead of relying on a stale fallback.",
+      },
+      {
+        type: "fix",
+        description:
+          "The sandbox card reports the concrete overlay style handed to the native runner, so the setting is verifiable.",
+      },
+      {
+        type: "ui",
+        description:
+          "Animated now adds a slow scan line in addition to the progress shimmer, making it visibly distinct from Themed and Card.",
+      },
+    ],
+  },
   {
     version: "2.1.1",
     title: "Orbit Interaction & Security Fixes",
     date: "November 28, 2026",
     releaseType: "patch",
-    isLatest: true,
+    isLatest: false,
     summary:
       "Starting a quest from the full catalog now returns to the Orbit deck, single-quest decks use the full width, and deck/catalog transitions and the presence timer are corrected. This build also closes the admin, legacy telemetry, signature-enforcement, and release-staging gaps found in the security review.",
     highlights: [

@@ -35,6 +35,10 @@ pub struct ActiveGameRecord {
     /// Configured session length in seconds; 0 means continuous until stopped.
     #[serde(default)]
     pub duration_seconds: u32,
+    /// Concrete HUD style actually handed to the runner (`minimal` / `themed` / `animated` / `card`).
+    /// Exposed so the UI can confirm that a setting choice reached the native process.
+    #[serde(default)]
+    pub overlay_style: String,
     /// Absolute path to the per-application sandbox folder. Kept out of the JSON payload sent to
     /// the frontend; it exists so we can delete the temporary binary copies when the session ends.
     #[serde(skip)]
@@ -715,6 +719,7 @@ pub fn spawn_game_emulation(
                 launched_at: chrono_timestamp_now(),
                 runner_pid,
                 duration_seconds: config.duration_seconds,
+                overlay_style: overlay.style.clone(),
                 sandbox_dir: app_folder.clone(),
             };
 
@@ -807,6 +812,7 @@ pub fn spawn_game_emulation(
             launched_at: chrono_timestamp_now(),
             runner_pid,
             duration_seconds: config.duration_seconds,
+            overlay_style: overlay.style.clone(),
             sandbox_dir: app_folder.clone(),
         };
 
@@ -845,6 +851,7 @@ pub fn spawn_game_emulation(
             launched_at: chrono_timestamp_now(),
             runner_pid,
             duration_seconds: config.duration_seconds,
+            overlay_style: overlay.style.clone(),
             sandbox_dir: app_folder.clone(),
         };
 
@@ -882,6 +889,7 @@ pub fn spawn_game_emulation(
             launched_at: chrono_timestamp_now(),
             runner_pid,
             duration_seconds: config.duration_seconds,
+            overlay_style: overlay.style.clone(),
             sandbox_dir: app_folder.clone(),
         };
 
@@ -1349,6 +1357,7 @@ mod tests {
             launched_at: 0,
             runner_pid: 4242,
             duration_seconds: 900,
+            overlay_style: "themed".to_string(),
             sandbox_dir: std::path::PathBuf::from("/tmp/GameLaunchers/12345678901234567"),
         };
         assert!(is_record_match(&record, "deltaforceclient.exe", "deltaforceclient.exe"));

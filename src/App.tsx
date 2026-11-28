@@ -1495,9 +1495,14 @@ export const App: React.FC = () => {
       execName,
       durationSeconds: 0,
       safePace: settings.safePace,
+      overlayStyle: settings.runnerOverlay ?? "auto",
     });
     await refreshActiveGames();
-    return { pid: result.runner_pid, execName: result.exec_name };
+    return {
+      pid: result.runner_pid,
+      execName: result.exec_name,
+      overlayStyle: result.overlay_style ?? "auto",
+    };
   };
 
   const handleTestRunnerStop = async (execName: string) => {

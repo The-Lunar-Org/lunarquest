@@ -222,6 +222,11 @@ fn draw_progress(
         if visible > 0 {
             fill_rect(buffer, w, h, x + shimmer_x, y, visible, 1, TOP_HIGHLIGHT);
         }
+        // A slow vertical scan line makes Animated unmistakable even on a still frame.
+        let scan = ((elapsed_ms / 14) % w.max(1) as u64) as usize;
+        if scan < w {
+            fill_rect(buffer, w, h, scan, 0, 1, h, 0x003a3a3f);
+        }
     }
 }
 

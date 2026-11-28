@@ -646,6 +646,21 @@ fn normalize_overlay_style(value: &str) -> Option<String> {
     }
 }
 
+/// Resolve `auto` to a concrete runner style. The UI promises a lighter mode on smaller
+/// machines; historically `auto` was passed through and the runners treated it as Themed,
+/// so choosing Auto and Themed looked identical. Eight logical cores is the same threshold
+/// the release notes describe for the animated HUD.
+fn resolve_auto_overlay_style() -> String {
+    let cores = std::thread::available_parallelism()
+        .map(|count| count.get())
+        .unwrap_or(1);
+    if cores >= 8 {
+        "animated".to_string()
+    } else {
+        "themed".to_string()
+    }
+}
+
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 async fn launch_emulated_game(
@@ -685,6 +700,11 @@ async fn launch_emulated_game(
                 .map(|dir| local_store::load_settings(&dir).runner_overlay)
         })
         .unwrap_or_else(|| "auto".to_string());
+    let style = if style == "auto" {
+        resolve_auto_overlay_style()
+    } else {
+        style
+    };
 
     // The runner is offline; the desktop app stages validated art inside the session sandbox.
     #[cfg(target_os = "windows")]

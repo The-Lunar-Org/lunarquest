@@ -23,13 +23,14 @@ interface RunnerEntry {
 interface RunnerTest {
   pid: number;
   execName: string;
+  overlayStyle?: string;
   startedAt: number;
   state: "starting" | "running" | "error";
   error?: string;
 }
 
 interface RunnersHubProps {
-  onTestSpawn?: (execName: string) => Promise<{ pid: number; execName: string }>;
+  onTestSpawn?: (execName: string) => Promise<{ pid: number; execName: string; overlayStyle?: string }>;
   onTestStop?: (execName: string) => Promise<void>;
 }
 
@@ -164,6 +165,7 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
         [runner.id]: {
           pid: result.pid,
           execName: result.execName,
+          overlayStyle: result.overlayStyle,
           startedAt: Date.now(),
           state: "running",
         },
@@ -316,7 +318,7 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
                 </div>
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-[var(--border-subtle)] pt-3">
+              <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-[var(--border-subtle)] pt-3">
                 <div className="rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1.5">
                   <div className="font-mono text-[7px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">PID</div>
                   <div className="mt-0.5 font-mono text-[10px] text-[var(--text-primary)]">
@@ -327,6 +329,12 @@ export const RunnersHub: React.FC<RunnersHubProps> = ({ onTestSpawn, onTestStop 
                   <div className="font-mono text-[7px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">Uptime</div>
                   <div className="mt-0.5 font-mono text-[10px] text-[var(--text-primary)]">
                     {running ? formatUptime(uptime) : "—"}
+                  </div>
+                </div>
+                <div className="rounded border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-2 py-1.5">
+                  <div className="font-mono text-[7px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">Overlay</div>
+                  <div className="mt-0.5 truncate font-mono text-[10px] uppercase text-[var(--text-primary)]">
+                    {running ? (test?.overlayStyle || "—") : "—"}
                   </div>
                 </div>
               </div>

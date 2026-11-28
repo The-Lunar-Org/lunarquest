@@ -63,7 +63,16 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [2.1.1] - 2026-11-28 (Current Release)
+## [2.1.2] - 2026-11-28 (Current Release)
+### Runner Overlay Style Fixes
+- **Auto Resolves**: Auto now uses Animated on 8+ logical cores and Themed otherwise, instead of collapsing to Themed. [FIX]
+- **Sandbox Style**: The Runner Sandbox test-spawn now passes the selected overlay style. [FIX]
+- **Applied Style**: The sandbox card reports the concrete style handed to the native runner. [FIX]
+- **Animated HUD**: Animated adds a slow scan line on top of the progress shimmer, making it visibly distinct. [UI]
+
+---
+
+## [2.1.1] - 2026-11-28
 ### Orbit Interaction & Security Fixes
 - **Admin Session Verification**: Mission Control now verifies the signed admin session instead of only checking for a cookie. [SECURITY]
 - **Legacy Completion Parity**: `/api/telemetry/quest-complete` now requires a signed request and a single-use server session. [SECURITY]

@@ -92,6 +92,8 @@ export interface ActiveGameRecord {
   runner_pid: number;
   /** 0 means continuous until stopped. */
   duration_seconds?: number;
+  /** Concrete native HUD style applied to this session. */
+  overlay_style?: string;
 }
 
 export interface DiscordIpcStatus {
