@@ -57,6 +57,11 @@ export const CHANGELOG_HISTORY: ReleaseEntry[] = [
           "Visual-first no longer hides functional errors, notices, conflict details, or Setup Guide instructions.",
       },
       {
+        type: "fix",
+        description:
+          "Build copies are unregistered from LaunchServices so Open With shows one LunarQuest icon.",
+      },
+      {
         type: "ui",
         description:
           "Animated adds a slow scan line and the active rail destination no longer leaves a tooltip covering the page.",

@@ -71,6 +71,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 - **Dock Layout**: The Orbit command dock sits in the workspace flow and no longer covers Start/Begin buttons. [FIX]
 - **Featured Card**: The featured quest keeps its category/end-date subtitle, fills the right half with artwork, and switches Queue to Stop queue while running. [FIX]
 - **Visual-First Safety**: Errors, notices, conflict details, and Setup Guide instructions are no longer hidden. [FIX]
+- **Single App Registration**: Build copies are unregistered from LaunchServices; Open With shows one LunarQuest icon. [FIX]
 - **Navigation**: Changing views resets the workspace scroll; active rail destinations no longer leave a tooltip on screen. [FIX]
 - **Animated HUD**: Animated adds a slow scan line on top of the progress shimmer. [UI]
 

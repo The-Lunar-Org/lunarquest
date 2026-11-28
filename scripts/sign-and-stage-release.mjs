@@ -55,7 +55,6 @@ console.log(`Packaging & Signing LunarQuest v${version}...`);
 // 1. Resolve macOS .app bundle
 const candidateAppPaths = [
   path.join(root, "src-tauri/target/release/bundle/macos/LunarQuest.app"),
-  path.join(root, "dist-release/LunarQuest.app"),
 ];
 
 const appPath = candidateAppPaths.find((p) => fs.existsSync(p));
@@ -184,6 +183,26 @@ function ensureSigned(file, { allowResign = false } = {}) {
     throw new Error(
       `sign-and-stage: signature for ${path.basename(file)} does not bind version ${version}`
     );
+  }
+}
+
+function unregisterLocalAppBundles() {
+  if (process.platform !== "darwin") return;
+  const lsregister =
+    "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+  const paths = [
+    path.join(root, "src-tauri/target/release/bundle/macos/LunarQuest.app"),
+    path.join(root, "src-tauri/target/aarch64-apple-darwin/release/bundle/macos/LunarQuest.app"),
+    path.join(root, "src-tauri/target/x86_64-apple-darwin/release/bundle/macos/LunarQuest.app"),
+    path.join(root, "dist-release/LunarQuest.app"),
+  ];
+  for (const candidate of paths) {
+    if (!fs.existsSync(candidate)) continue;
+    try {
+      execFileSync(lsregister, ["-u", candidate], { stdio: "ignore" });
+    } catch {
+      // LaunchServices may already have forgotten it.
+    }
   }
 }
 
@@ -326,5 +345,9 @@ console.log(`Manifest verified: latest.json v${manifest.version} signatures cove
 // 5. Test updater integrity
 console.log("Running test-updater.mjs test suite...");
 execFileSync(process.execPath, ["scripts/test-updater.mjs"], { cwd: root, stdio: "inherit" });
+
+// Keep the development/build copies out of LaunchServices. The installed app in
+// /Applications is the only bundle that should appear in Open With dialogs.
+unregisterLocalAppBundles();
 
 console.log(`\nRelease staging and auto-updater verification complete for v${version}!`);

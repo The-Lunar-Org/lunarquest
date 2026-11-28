@@ -56,9 +56,6 @@ xattr -cr "$DMG_PATH"
 mkdir -p "src-tauri/target/release/bundle/dmg"
 cp -f "$DMG_PATH" "src-tauri/target/release/bundle/dmg/LunarQuest_${VERSION}_aarch64.dmg"
 
-echo "[5/5] Copying signed app to dist-release (not /Applications)..."
-rm -rf "dist-release/LunarQuest.app"
-cp -R "$APP_PATH" "dist-release/LunarQuest.app"
-
-echo "[LunarQuest] DMG and dist-release app successfully ad-hoc signed and verified."
+echo "[5/5] Keeping the signed app in the build directory..."
+echo "[LunarQuest] No copy is written to /Applications or dist-release, so LaunchServices keeps one LunarQuest icon."
 echo "[LunarQuest] The build machine's /Applications is intentionally left untouched."

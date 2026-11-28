@@ -167,6 +167,21 @@ test("updater is served by one rollout-gated endpoint", () => {
   assert.ok(!endpoints.some((url) => url.endsWith("/latest.json")), "latest.json bypasses the gate");
 });
 
+test("build scripts keep one registered LunarQuest bundle", () => {
+  const dmg = read("scripts/build-dmg.sh");
+  assert.ok(!dmg.includes('cp -R "$APP_PATH" "dist-release/LunarQuest.app"'), "build-dmg must not copy an app into dist-release");
+  const staging = read("scripts/sign-and-stage-release.mjs");
+  assert.ok(staging.includes("unregisterLocalAppBundles"), "staging must unregister build copies from LaunchServices");
+  assert.ok(
+    staging.includes('path.join(root, "src-tauri/target/release/bundle/macos/LunarQuest.app")'),
+    "staging must package only the fresh build bundle"
+  );
+
+  const runner = read("src-tauri/src/lib.rs");
+  assert.ok(runner.includes("protect_plain_app"), "the in-app pruner must keep /Applications/LunarQuest.app");
+  assert.ok(runner.includes('name == "LunarQuest.app"'), "the in-app pruner must handle plain duplicate bundles");
+});
+
 test("macOS updater staging refuses a stale app bundle", () => {  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "lq-app-version-"));
   try {
     const app = path.join(temp, "LunarQuest.app");

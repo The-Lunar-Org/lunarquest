@@ -2976,6 +2976,9 @@ fn prune_stale_app_copies() {
         "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 
     fn is_duplicate(name: &str) -> bool {
+        if name == "LunarQuest.app" {
+            return true;
+        }
         let Some(rest) = name.strip_prefix("LunarQuest ") else {
             return false;
         };
@@ -2996,12 +2999,18 @@ fn prune_stale_app_copies() {
     ];
 
     for dir in dirs {
+        let protect_plain_app = dir == PathBuf::from("/Applications");
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
         };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             if !is_duplicate(&name) {
+                continue;
+            }
+            // /Applications/LunarQuest.app is the installed copy; only numbered
+            // "Keep Both" siblings are duplicates there.
+            if protect_plain_app && name == "LunarQuest.app" {
                 continue;
             }
             let path = entry.path();
