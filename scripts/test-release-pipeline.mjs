@@ -173,8 +173,8 @@ test("build scripts keep one registered LunarQuest bundle", () => {
   const staging = read("scripts/sign-and-stage-release.mjs");
   assert.ok(staging.includes("unregisterLocalAppBundles"), "staging must unregister build copies from LaunchServices");
   assert.ok(
-    staging.includes('path.join(root, "src-tauri/target/release/bundle/macos/LunarQuest.app")'),
-    "staging must package only the fresh build bundle"
+    staging.includes("unregisterDuplicateLunarQuestBundles"),
+    "staging must scan all non-installed registrations, including mounted DMGs"
   );
 
   const runner = read("src-tauri/src/lib.rs");

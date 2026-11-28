@@ -17,6 +17,7 @@
     "generate:legal": "node scripts/generate-legal.mjs",
     "build": "node scripts/generate-legal.mjs && tsc && vite build",
     "check:version": "node scripts/check-version.mjs",
+    "clean:apps": "node scripts/clean-local-app-bundles.mjs",
     "verify:release": "node scripts/verify-release-assets.mjs cloudflare-web/sites/main/releases --require-primary",
     "release:patch": "node scripts/bump-version.mjs patch",
     "release:major": "node scripts/release-pipeline.mjs build",

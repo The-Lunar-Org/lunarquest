@@ -26,6 +26,7 @@ import {
 } from "./minisign-verify.mjs";
 import { verifyReleaseSums, writeReleaseSums } from "./release-sums.mjs";
 import { assertMacAppVersion } from "./release-app-version.mjs";
+import { unregisterDuplicateLunarQuestBundles } from "./launchservices.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -187,23 +188,9 @@ function ensureSigned(file, { allowResign = false } = {}) {
 }
 
 function unregisterLocalAppBundles() {
-  if (process.platform !== "darwin") return;
-  const lsregister =
-    "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
-  const paths = [
-    path.join(root, "src-tauri/target/release/bundle/macos/LunarQuest.app"),
-    path.join(root, "src-tauri/target/aarch64-apple-darwin/release/bundle/macos/LunarQuest.app"),
-    path.join(root, "src-tauri/target/x86_64-apple-darwin/release/bundle/macos/LunarQuest.app"),
-    path.join(root, "dist-release/LunarQuest.app"),
-  ];
-  for (const candidate of paths) {
-    if (!fs.existsSync(candidate)) continue;
-    try {
-      execFileSync(lsregister, ["-u", candidate], { stdio: "ignore" });
-    } catch {
-      // LaunchServices may already have forgotten it.
-    }
-  }
+  // Unregister every non-installed bundle, including mounted-DMG ghosts and temp staging
+  // paths. This is what keeps the macOS Open dialog to a single LunarQuest icon.
+  unregisterDuplicateLunarQuestBundles();
 }
 
 function verifyStagedArtifacts() {
