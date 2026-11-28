@@ -7,6 +7,7 @@
  * path is unregistered (the files are not touched).
  */
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
 
 const LSREGISTER =
   "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
@@ -41,14 +42,32 @@ export function findDuplicateLunarQuestBundles() {
   return [...found];
 }
 
+/** True for generated build/staging copies that can be safely deleted. */
+export function isBuildCopy(path) {
+  return (
+    /\/src-tauri\/target\/.*\/bundle\/macos\/LunarQuest\.app$/.test(path) ||
+    /\/dist-release\/LunarQuest\.app$/.test(path) ||
+    /\/private\/tmp\/.*\/LunarQuest\.app$/.test(path) ||
+    /\/\.local\/share\/opencode\/worktree\/.*\/dist-release\/LunarQuest\.app$/.test(path) ||
+    /\/\.Trash\/LunarQuest(?: \d+)?\.app$/.test(path)
+  );
+}
+
 /** Unregister every non-installed LunarQuest bundle. Returns the removed paths. */
-export function unregisterDuplicateLunarQuestBundles() {
+export function unregisterDuplicateLunarQuestBundles({ removeBuildCopies = false } = {}) {
   const duplicates = findDuplicateLunarQuestBundles();
   for (const bundle of duplicates) {
     try {
       execFileSync(LSREGISTER, ["-u", bundle], { stdio: "ignore" });
     } catch {
       // LaunchServices may already have forgotten it.
+    }
+    if (removeBuildCopies && isBuildCopy(bundle)) {
+      try {
+        fs.rmSync(bundle, { recursive: true, force: true });
+      } catch {
+        // A running or read-only copy may refuse removal.
+      }
     }
   }
   return duplicates;

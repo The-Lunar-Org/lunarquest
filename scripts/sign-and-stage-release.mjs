@@ -188,9 +188,10 @@ function ensureSigned(file, { allowResign = false } = {}) {
 }
 
 function unregisterLocalAppBundles() {
-  // Unregister every non-installed bundle, including mounted-DMG ghosts and temp staging
-  // paths. This is what keeps the macOS Open dialog to a single LunarQuest icon.
-  unregisterDuplicateLunarQuestBundles();
+  // Unregister every non-installed bundle and delete generated build copies. Spotlight and
+  // LaunchServices otherwise re-register src-tauri/target within seconds, recreating the
+  // duplicate icons in Open dialogs.
+  unregisterDuplicateLunarQuestBundles({ removeBuildCopies: true });
 }
 
 function verifyStagedArtifacts() {

@@ -176,6 +176,10 @@ test("build scripts keep one registered LunarQuest bundle", () => {
     staging.includes("unregisterDuplicateLunarQuestBundles"),
     "staging must scan all non-installed registrations, including mounted DMGs"
   );
+  assert.ok(
+    staging.includes("removeBuildCopies: true"),
+    "staging must delete generated app bundles so Spotlight cannot re-register them"
+  );
 
   const runner = read("src-tauri/src/lib.rs");
   assert.ok(runner.includes("protect_plain_app"), "the in-app pruner must keep /Applications/LunarQuest.app");
