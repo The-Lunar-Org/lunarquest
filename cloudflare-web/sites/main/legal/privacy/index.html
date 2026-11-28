@@ -177,8 +177,8 @@ You may erase your anonymous telemetry row at any time with <strong>Settings →
 <p><strong>7.5 Admin-Only Operational Profiles (Zero Public Leakage):</strong>
 The admin console shows only anonymized device labels, OS/version, quest health, risk, and support state behind authenticated <code>/api/admin/*</code> endpoints. It does not query usernames, handles, identity links, or leaderboard fields.</p>
 <p><strong>7.6 On-Demand Hardware Identifier Challenges (Anti-Abuse Enforcement):</strong>
-Hardware identifiers are never scanned during normal use. Only after a severe abuse event does the edge issue a signed challenge that computes a one-way salted hardware hash to enforce a machine ban.</p>
-<p><strong>7.7 Administrative Abuse Mitigation:</strong> Edge nodes enforce velocity checks and may discard fraudulent submissions. Administrative actions use non-reversible salted device, network, or hardware hashes and never require a plaintext IP address.</p>
+Hardware identifiers are never scanned during normal use. Only after a severe abuse event does the edge issue a signed challenge that computes a one-way hardware hash keyed with the local install secret to enforce a machine ban.</p>
+<p><strong>7.7 Administrative Abuse Mitigation:</strong> Edge nodes enforce velocity checks and may discard fraudulent submissions. Administrative actions use non-reversible salted device and network hashes, plus a stable hardware hash keyed with the local install secret, and never require a plaintext IP address.</p>
 <hr>
 <h3>8. SECURITY ARCHITECTURE &amp; LOCAL INTEGRITY</h3>
 <p>While LunarQuest transmits no operational data by default, the security of the local machine remains of paramount importance:</p>

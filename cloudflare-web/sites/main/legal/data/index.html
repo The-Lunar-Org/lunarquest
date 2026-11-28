@@ -208,7 +208,7 @@
 </ul>
 <h3>5.2 Right to Access &amp; Transparency (GDPR Article 15 / DPDP §11)</h3>
 <p>You can retrieve the full published history bound to your device at:
-<code>GET https://lunarquest.pages.dev/api/user/logs?deviceId=&lt;your-device-identifier&gt;&amp;token=&lt;your-erasure-token&gt;</code></p>
+<code>POST https://lunarquest.pages.dev/api/user/logs</code> with <code>deviceId</code> and <code>token</code> in the JSON body</p>
 <p>The request is authenticated by the erasure token and returns only your own profile and quest events. Public pseudonym lookups are intentionally not offered, because they would let third parties enumerate another person&#39;s activity history.</p>
 <h3>5.3 CCPA/CPRA &quot;Do Not Sell or Share My Data&quot;</h3>
 <p>Project Lunar does not sell, broker, or monetize user data. Anonymous telemetry is used exclusively for operational health and abuse prevention.</p>
