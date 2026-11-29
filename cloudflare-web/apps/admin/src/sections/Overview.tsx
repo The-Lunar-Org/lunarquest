@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, post } from "@/api/client";
 import { SectionHeader, SectionState } from "@/components/shell";
 import { Button, Empty, Panel, Pill, Stat, Toggle } from "@/components/ui";
+import { Gauge, Reveal } from "@/components/motion";
 import { useApp } from "@/hooks/useApp";
 import type { OverviewResponse, SupportRow } from "@/api/types";
 
@@ -11,6 +13,8 @@ const fmt = (value: unknown) => nf.format(Number(value) || 0);
 
 export default function Overview({ onNavigate }: { onNavigate: (section: "members" | "abuse" | "audit" | "support" | "catalog" | "release") => void }) {
   const { toast, confirm } = useApp();
+  const [showQuests, setShowQuests] = useState(true);
+  const [showOrbs, setShowOrbs] = useState(true);
   const overview = useQuery({
     queryKey: ["overview"],
     queryFn: () => api<OverviewResponse>("/api/admin/overview"),
@@ -32,6 +36,11 @@ export default function Overview({ onNavigate }: { onNavigate: (section: "member
   });
 
   const cfg = overview.data?.config;
+  const members = Number(overview.data?.counts.members ?? 0);
+  const flagged = Number(overview.data?.counts.flagged ?? 0);
+  const banned = Number(overview.data?.counts.banned ?? 0);
+  const events = Number(overview.data?.counts.events ?? 0);
+  const integrity = Math.max(0, Math.min(100, 100 - flagged * 12 - banned * 25));
 
   return (
     <SectionState query={overview}>
@@ -45,11 +54,53 @@ export default function Overview({ onNavigate }: { onNavigate: (section: "member
         </Pill>
       </SectionHeader>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Stat label="Verified runners" value={fmt(overview.data?.stats.totalMembers)} sub="Anonymous devices" icon={peopleIcon()} />
-        <Stat label="Quests completed" value={fmt(overview.data?.stats.totalQuests)} sub="Verified completions" icon={checkIcon()} accent="text-ok" />
-        <Stat label="Total orbs" value={fmt(overview.data?.stats.totalOrbs)} sub="Logged rewards" icon={sparkIcon()} accent="text-gold" />
-        <Stat label="Emulated hours" value={fmt(overview.data?.stats.totalHours)} sub={`${fmt(overview.data?.stats.activeNow)} active now`} icon={clockIcon()} accent="text-cyan" />
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 [&>div]:h-full">
+        <Reveal delay={0}>
+          <Stat
+            label="Verified runners"
+            value={overview.data?.stats.totalMembers ?? 0}
+            format={fmt}
+            sub="Anonymous devices"
+            icon={peopleIcon()}
+            spark={overview.data?.trends.map((point) => point.joined)}
+          />
+        </Reveal>
+        <Reveal delay={0.05}>
+          <Stat
+            label="Quests completed"
+            value={overview.data?.stats.totalQuests ?? 0}
+            format={fmt}
+            sub="Verified completions"
+            icon={checkIcon()}
+            accent="text-ok"
+            spark={overview.data?.trends.map((point) => point.quests)}
+            sparkColor="#3ddc97"
+          />
+        </Reveal>
+        <Reveal delay={0.1}>
+          <Stat
+            label="Total orbs"
+            value={overview.data?.stats.totalOrbs ?? 0}
+            format={fmt}
+            sub="Logged rewards"
+            icon={sparkIcon()}
+            accent="text-gold"
+            spark={overview.data?.trends.map((point) => point.orbs)}
+            sparkColor="#f5c04e"
+          />
+        </Reveal>
+        <Reveal delay={0.15}>
+          <Stat
+            label="Emulated hours"
+            value={overview.data?.stats.totalHours ?? 0}
+            format={fmt}
+            sub={`${fmt(overview.data?.stats.activeNow)} active now`}
+            icon={clockIcon()}
+            accent="text-cyan"
+            spark={overview.data?.trends.map((point) => point.minutes)}
+            sparkColor="#38e0e8"
+          />
+        </Reveal>
       </div>
 
       <div className="mt-3 grid gap-3 xl:grid-cols-[1.35fr_1fr]">
@@ -57,7 +108,7 @@ export default function Overview({ onNavigate }: { onNavigate: (section: "member
         <Panel label="FLEET TELEMETRY / 14 DAYS" title="Quest & Orb Velocity" actions={<Pill tone="ok" live>Anonymous</Pill>}>
           <div className="h-56 p-3 pr-5">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={overview.data?.trends ?? []} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
+              <AreaChart data={overview.data?.trends ?? []} margin={{ top: 8, right: 14, left: -18, bottom: 0 }}>
                 <defs>
                   <linearGradient id="gQuests" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#6e5bff" stopOpacity={0.5} />
@@ -71,19 +122,31 @@ export default function Overview({ onNavigate }: { onNavigate: (section: "member
                 <CartesianGrid stroke="#1e2430" vertical={false} />
                 <XAxis dataKey="day" tick={{ fill: "#565e73", fontSize: 10, fontFamily: "JetBrains Mono" }} tickFormatter={(value: string) => value.slice(5)} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fill: "#565e73", fontSize: 10, fontFamily: "JetBrains Mono" }} axisLine={false} tickLine={false} width={54} />
-                <Tooltip
-                  contentStyle={{ background: "#141822", border: "1px solid #2a3140", borderRadius: 10, fontFamily: "JetBrains Mono", fontSize: 11 }}
-                  labelStyle={{ color: "#828aa0" }}
-                  cursor={{ stroke: "#2a3140" }}
-                />
-                <Area type="monotone" dataKey="quests" stroke="#8b7cff" strokeWidth={2} fill="url(#gQuests)" />
-                <Area type="monotone" dataKey="orbs" stroke="#f5c04e" strokeWidth={1.5} fill="url(#gOrbs)" />
+                <Tooltip content={<ChartTip />} cursor={{ stroke: "#2a3140", strokeDasharray: "3 3" }} />
+                {showQuests && (
+                  <Area type="monotone" dataKey="quests" name="Quests" stroke="#8b7cff" strokeWidth={2} fill="url(#gQuests)" activeDot={{ r: 4, stroke: "#0b0e14", strokeWidth: 2, fill: "#8b7cff" }} animationDuration={900} animationEasing="ease-out" />
+                )}
+                {showOrbs && (
+                  <Area type="monotone" dataKey="orbs" name="Orbs" stroke="#f5c04e" strokeWidth={1.5} fill="url(#gOrbs)" activeDot={{ r: 4, stroke: "#0b0e14", strokeWidth: 2, fill: "#f5c04e" }} animationDuration={1100} animationEasing="ease-out" />
+                )}
               </AreaChart>
             </ResponsiveContainer>
           </div>
-          <div className="grid grid-cols-3 border-t border-line font-mono text-[10px] uppercase tracking-widest text-faint">
-            <div className="px-5 py-2.5"><span className="text-ion">—</span> quests/day</div>
-            <div className="px-5 py-2.5"><span className="text-gold">—</span> orbs/day</div>
+          <div className="grid grid-cols-2 gap-y-1 border-t border-line font-mono text-[10px] uppercase tracking-widest text-faint sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => setShowQuests((prev) => !prev)}
+              className={`flex items-center gap-2 px-5 py-2.5 text-left transition-opacity hover:text-ink ${showQuests ? "opacity-100" : "opacity-40"}`}
+            >
+              <i className="size-1.5 rounded-full bg-ion" /> quests/day
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowOrbs((prev) => !prev)}
+              className={`flex items-center gap-2 px-5 py-2.5 text-left transition-opacity hover:text-ink ${showOrbs ? "opacity-100" : "opacity-40"}`}
+            >
+              <i className="size-1.5 rounded-full bg-gold" /> orbs/day
+            </button>
             <div className="px-5 py-2.5"><span className="text-ok">+{fmt(overview.data?.trends.reduce((sum, point) => sum + point.joined, 0))}</span> new runners (14d)</div>
           </div>
         </Panel>
@@ -118,7 +181,7 @@ export default function Overview({ onNavigate }: { onNavigate: (section: "member
 
       {/* System health */}
       <div className="mt-3 grid gap-3 xl:grid-cols-[1.35fr_1fr]">
-        <Panel label="System Health" title="Edge Pulse" actions={<Pill tone="ok" live>Operational</Pill>}>
+        <Panel label="System Health" title="Edge Pulse" trail actions={<Pill tone="ok" live>Operational</Pill>}>
           <div className="grid grid-cols-2 gap-px bg-line">
             {[
               ["Endpoint Latency", `${overview.data?.latencyMs ?? "—"} ms`],
@@ -227,22 +290,56 @@ export default function Overview({ onNavigate }: { onNavigate: (section: "member
           title="Integrity Flags"
           actions={<Button small variant="ghost" onClick={() => onNavigate("abuse")}>Inspect records →</Button>}
         >
-          {Number(overview.data?.counts.flagged) === 0 ? (
-            <Empty title="No anomalous records currently flagged." />
-          ) : (
-            <div className="flex items-center gap-3 px-5 py-6">
-              <Pill tone="warn" live>{fmt(overview.data?.counts.flagged)} flagged</Pill>
-              <span className="text-xs text-mute">Review the integrity ledger before acting.</span>
+          <div className="flex flex-wrap items-center gap-6 px-5 py-5">
+            <Gauge value={integrity} color={integrity >= 90 ? "#3ddc97" : integrity >= 60 ? "#ffc857" : "#ff6b6b"} label="score" />
+            <div className="min-w-0 flex-1 space-y-2.5">
+              {[
+                ["Flagged records", fmt(flagged), flagged > 0 ? "text-warn" : "text-ink"],
+                ["Banned identities", fmt(banned), banned > 0 ? "text-danger" : "text-ink"],
+                ["Events evaluated", fmt(events), "text-ink"],
+              ].map(([label, value, tone]) => (
+                <div key={label} className="flex items-baseline justify-between gap-3 border-b border-line pb-2 last:border-0 last:pb-0">
+                  <span className="micro-label">{label}</span>
+                  <span className={`font-mono text-[14px] font-semibold tabular-nums ${tone}`}>{value}</span>
+                </div>
+              ))}
+              <p className="pt-1 text-[11px] leading-relaxed text-mute">
+                Heuristic integrity score across {fmt(members)} verified identities — −12 per flagged record, −25 per banned identity.
+              </p>
             </div>
-          )}
+          </div>
         </Panel>
       </div>
     </SectionState>
   );
 }
 
-function SwitchRow({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (value: boolean) => void }) {
+/* Bklit-style tooltip card: monospace, hairline border, per-series dots. */
+function ChartTip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: Array<{ name?: string; value?: number; color?: string; dataKey?: string }>;
+  label?: string;
+}) {
+  if (!active || !payload?.length) return null;
   return (
+    <div className="rounded-xl border border-line-2 bg-panel-2/95 px-3 py-2 font-mono text-[11px] shadow-xl shadow-black/60 backdrop-blur">
+      <div className="mb-1.5 text-[9.5px] uppercase tracking-[0.18em] text-faint">{label}</div>
+      {payload.map((entry) => (
+        <div key={entry.dataKey} className="flex items-center gap-2 py-0.5">
+          <i className="size-1.5 rounded-full" style={{ background: entry.color }} />
+          <span className="text-mute">{entry.name}</span>
+          <span className="ml-auto pl-3 text-ink">{nf.format(Number(entry.value) || 0)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SwitchRow({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (value: boolean) => void }) {  return (
     <div className="flex items-center justify-between gap-4 px-5 py-3.5">
       <div>
         <div className="text-[13px] font-medium">{label}</div>

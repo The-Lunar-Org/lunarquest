@@ -80,6 +80,7 @@ function memberRow(row) {
     hasEd25519: Boolean(row.has_ed25519),
     hwidHash: row.hwid_hash || "",
     hwidChallengePending: Boolean(row.hwid_challenge_pending),
+    isApproved: Boolean(row.is_approved),
   };
 }
 
@@ -728,6 +729,7 @@ export async function handleAdminApi(ctx) {
       binds.push(`%${os}%`);
     }
     if (status === "flagged") where.push("COALESCE(t.flagged, 0) = 1");
+    if (status === "approved") where.push("COALESCE(m.is_approved, 0) = 1");
     if (status === "temp") where.push(`${BAN_ACTIVE_JOIN} = 'TEMP'`);
     if (status === "perm") where.push(`${BAN_ACTIVE_JOIN} = 'PERM'`);
     if (status === "shadow") where.push(`${BAN_ACTIVE_JOIN} = 'SHADOW'`);
@@ -738,7 +740,7 @@ export async function handleAdminApi(ctx) {
     }
 
     const sql = `SELECT m.id, m.device_hash, m.platform, m.client_version, m.status,
-        m.last_active_at,
+        m.last_active_at, COALESCE(m.is_approved, 0) AS is_approved,
         COALESCE(s.total_quests,0) AS total_quests, COALESCE(s.total_minutes,0) AS total_minutes,
         COALESCE(s.total_orbs,0) AS total_orbs, COALESCE(s.favorite_game,'General Quests') AS favorite_game,
         COALESCE(t.risk_score,0) AS risk_score, COALESCE(t.flagged,0) AS flagged, COALESCE(t.last_event_at,'') AS last_event_at,
@@ -955,6 +957,12 @@ export async function handleAdminApi(ctx) {
       await bumpCacheEpoch(db);
       await audit("member.unban", memberId, "all bans and hardware locks lifted");
       return jsonResponse({ success: true, unbanned: true }, 200, origin);
+    }
+    if (action === "set_approved") {
+      const approved = reason === "1" || reason === "true" || body?.approved === true ? 1 : 0;
+      await db.prepare("UPDATE members SET is_approved = ? WHERE id = ?").bind(approved, memberId).run();
+      await audit("member.set_approved", memberId, approved ? "approved for beta extreme claim" : "approval revoked");
+      return jsonResponse({ success: true, isApproved: Boolean(approved) }, 200, origin);
     }
     if (action === "clawback") {
       await clawbackMember(db, memberId, member.device_hash);
@@ -1513,6 +1521,7 @@ export async function handleAdminApi(ctx) {
       subnetHash: row.subnet_hash || "",
       asn: Number(row.asn || 0),
       hwidChallengePending: Boolean(row.hwid_challenge_pending),
+      isApproved: Boolean(row.is_approved),
       lastEventAt: row.last_event_at || "",
       moderationStatus: row.moderation_status || "clear",
       clusterDevices: Number(row.cluster_devices || 0),

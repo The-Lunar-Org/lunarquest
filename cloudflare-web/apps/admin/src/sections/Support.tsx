@@ -189,7 +189,8 @@ export default function Support() {
       </Panel>
 
       <Panel>
-        <table className="w-full text-left text-[13px]">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[860px] text-left text-[13px]">
           <thead>
             <tr className="border-b border-line font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
               <th className="w-10 px-4 py-2.5">
@@ -238,8 +239,9 @@ export default function Support() {
             ))}
           </tbody>
         </table>
+        </div>
         <div className="flex items-center justify-between border-t border-line px-4 py-2.5 font-mono text-[10.5px] text-mute">
-          <span>{rows.length} of {(queue.data?.requests ?? []).length} requests</span>
+          <span>{rows.length} of {(queue.data?.requests ?? []).length} {(queue.data?.requests ?? []).length === 1 ? "request" : "requests"}</span>
           <span>open {counts.open ?? 0} · triaged {counts.triaged ?? 0} · resolved {counts.resolved ?? 0} · spam {counts.spam ?? 0}</span>
         </div>
       </Panel>

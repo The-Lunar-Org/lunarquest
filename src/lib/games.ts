@@ -12,6 +12,20 @@ export function durationFor(game: Pick<GameEntry, "questDurationSeconds"> | null
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
+/**
+ * Adds randomized human-like variance (+45s to +4m15s) to non-zero quest durations
+ * so sessions do not terminate at identical deterministic timestamps.
+ */
+export function jitteredDurationFor(
+  game: Pick<GameEntry, "questDurationSeconds"> | null | undefined,
+  fallback: number
+): number {
+  const base = durationFor(game, fallback);
+  if (base <= 0) return 0;
+  const jitter = 45 + Math.floor(Math.random() * 211); // 45s .. 255s
+  return base + jitter;
+}
+
 export function formatDuration(seconds: number): string {
   if (seconds <= 0) return "Continuous";
   const hours = Math.floor(seconds / 3600);

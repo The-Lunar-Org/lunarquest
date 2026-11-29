@@ -488,6 +488,7 @@ function testStage({ bare }) {
     "cloudflare-web/sites/main/releases",
     "--require-primary",
   ]);
+  add("linux glibc compatibility", process.execPath, ["scripts/check-linux-glibc.mjs"]);
   add("edge security suite", process.execPath, ["--test", "cloudflare-web/tests/security.test.mjs"]);
   add("runner security suite", process.execPath, ["--test", "scripts/test-security.mjs"]);
   add("pipeline and attachment suite", process.execPath, ["--test", "scripts/test-release-pipeline.mjs"]);
@@ -579,8 +580,12 @@ function publishBetaStage({ bare }) {
   const problems = verifyManifest(manifest, bare);
   if (problems.length > 0) fail(`Beta manifest failed verification:\n- ${problems.join("\n- ")}`);
 
-  writeJsonAtomic(path.join(betaDir, "latest.json"), manifest);
-  console.log(`Wrote ${path.relative(root, path.join(betaDir, "latest.json"))}`);
+  if (dryRun) {
+    console.log(`[dry-run] Would write ${path.relative(root, path.join(betaDir, "latest.json"))}`);
+  } else {
+    writeJsonAtomic(path.join(betaDir, "latest.json"), manifest);
+    console.log(`Wrote ${path.relative(root, path.join(betaDir, "latest.json"))}`);
+  }
 
   setReleaseConfigValue("beta_version", bare);
   setReleaseConfigValue("beta_published_at", new Date().toISOString());
@@ -614,9 +619,15 @@ function promoteStableStage({ bare }) {
     fail(`Refusing to promote v${bare}: stable is already v${current}. Promotion must increase the version.`);
   }
 
-  writeJsonAtomic(path.join(stableDir, "latest.json"), manifest);
-  writeJsonAtomic(latestFile, manifest);
-  writeJsonAtomic(manifestFile, manifest);
+  if (dryRun) {
+    for (const file of [path.join(stableDir, "latest.json"), latestFile, manifestFile]) {
+      console.log(`[dry-run] Would write ${path.relative(root, file)}`);
+    }
+  } else {
+    writeJsonAtomic(path.join(stableDir, "latest.json"), manifest);
+    writeJsonAtomic(latestFile, manifest);
+    writeJsonAtomic(manifestFile, manifest);
+  }
 
   setReleaseConfigValue("stable_version", bare);
   setReleaseConfigValue("stable_rollout_pct", String(rollout));

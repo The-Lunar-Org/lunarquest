@@ -2,64 +2,93 @@
 
 All notable changes to the **LunarQuest** project are documented in this file.
 
-The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.PATCH`) without skipping releases:
-* `1.0.0` through `1.0.9` (Stability, process emulation, and IPC foundation)
-* `1.1.0` through `1.1.9` (25,000+ Game library integration, multi-executable engine, CDN assets, and cloud feeds)
-* `1.2.0` through `1.2.9` (Cyber-Lunar monochrome overhaul, responsive UX, community hub, and sequential release tracking)
-* `1.3.0` through `1.3.9` (Platform-native desktop architecture, adaptive window chrome, and premium motion)
-* `1.4.0` (Zero-trust security hardening, unified web suite, and session reliability)
-* `1.4.1` (macOS signature fix, clean-download hardening, and zero-quarantine installers)
-* `1.5.0` (Evergreen autonomy, self-healing state, and zero-server escape hatches)
-* `1.5.1` (Security-only edge authentication and session hardening)
-* `1.5.2` (Structural accessibility pass and legal-to-code parity)
-* `1.5.3` (Legal suite correction and enforced data boundaries)
-* `1.5.4` (Zero loose ends and verification sweep)
-* `1.5.5` (Mission Control command suite, anti-abuse engine, and legal parity)
-* `1.5.6` (Active Quests feed, zero-token discovery, and smart task routing)
-* `1.5.7` (Custom client support, arRPC bridge, and compatibility advisor)
-* `1.5.8` (Safe Pace Mode, clean launch footprint, and natural session timing)
-* `1.5.9` (Release integrity, live downloads, and cold-start catalog)
-* `1.6.0` (Production auto-updater, Minisign-signed distribution, and monochrome update center)
-* `1.6.1` (Auto-updater CDN resiliency, CJK quest title normalization, and duplicate quest differentiation)
-* `1.6.2` (Card selector clipping fix, extension video auto-advance, and hCaptcha safety hardening)
-* `1.7.0` (LARP Custom Rich Presence Studio, Windows named pipes, live Discord card preview, and vault loadouts)
-* `1.7.1` (Auto-updater multi-tier CDN resiliency and offline false-positive resolution)
-* `1.7.2` (LARP Studio 3-Step Simple Flow UX redesign, 25,296 game search ranking & alias overhaul, external artwork CSP fix, and status bar layout hardening)
-* `1.7.3` (1-Click console platform presets, neutral launch-day templates, zero dev-bloat UI, and set_larp_activity IPC deserialization fix)
- * `1.8.0` (Transparent dropdown fix, duplicate clientId broadcast crash, Warhammer fallback ID removal, and native process title runner)
- * `1.8.1` (Auto-updater CDN resiliency and blank viewport rendering fix)
- * `1.8.2` (Valorant Dynamic Matchmaker, live Riot lockfile sync, authentic map splash & rank badge assets, and expanded curated presets)
- * `1.8.3` (Dynamic Match Simulation Engine, authentic rank badge migration, Discord IPC asset guarantees, and updater direct-download fallback)
- * `1.8.4` (Official Valorant Presence Alignment, Crisp Hairline Brand Emblem & Background System Tray)
- * `1.8.5` (macOS Dock Tray Hiding, Sidebar Truncation Fix & System Tray Hide Controls)
-* `1.8.6` (Unique Machine Usernames, Swiss Monochrome Redesign, On-Demand HWID Bans & Muted Ad Slot)
-* `1.8.7` (Exact 15:00 Quest Timing & Zero-Lag Transition Fix)
-* `1.8.8` (UI/UX Declutter, Leaderboard Column Overflow Fix & Sleek Brand Alignment)
-* `1.8.9` (Universal Cross-Platform Auto-Updater & Machine Identity Hardening)
-* `1.9.0` (Universal Cross-Platform Auto-Updater & Full Ecosystem Hardening)
-* `1.9.1` (Anti-Cheat Compatibility Hardening & Clean Uninstaller Suite)
-* `1.9.2` (Security audit hardening, opaque ledger identity, and Minisign payload verification)
-* `1.9.3` (Console presence polish, onboarding policy migration, and unified update center)
-* `1.9.4` (Visual setup guide, guided desktop/video walkthroughs, and keyboard step navigation)
-* `1.9.5` (Console presence consent and explicit platform disclosure)
-* `1.9.6` (Ingestion integrity, runtime performance, and motion pass)
+The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.PATCH`) without skipping releases.
+
+Milestones: `1.0.x` process emulation and IPC foundation · `1.1.x` 25,000+ game library · `1.2.x` cyber-lunar monochrome overhaul · `1.3.x` platform-native shell · `1.4.x` zero-trust hardening · `1.5.x` evergreen autonomy · `1.6.x` signed auto-updater · `1.7.x` LARP presence studio · `1.8.x` Valorant presence · `1.9.x` leaderboard v2 · `2.0.x` Mission Control · `2.1.x` Orbit.
+
+Every release, newest first:
+
+* `2.1.3` (Active Session & Runner HUD Fixes)
+* `2.1.2` (Runner Overlay, Presence & Orbit Fixes)
+* `2.1.1` (Orbit Interaction & Security Fixes)
+* `2.1.0` (Orbit Beta — Layout, Deck & Visual Mode)
+* `2.0.13` (Orbit Catalog Deck)
+* `2.0.12` (Orbit Beta Layout & Accent Studio)
+* `2.0.11` (Changelog Latest-control fix and fresh all-platform rebuild)
+* `2.0.10` (Runner card themes on all platforms, animated changelog timeline, expandable releases, scroll-linked spine, and smooth filtering)
+* `2.0.9` (orphaned runner cleanup)
+* `2.0.8` (remote runtime config and Gatekeeper guidance)
+* `2.0.7` (desktop startup fix for 2.0.6)
+* `2.0.6` (ARKHERON early access and all-platform security release)
+* `2.0.5` (Browser profiles, overlay modes, and cloud identity retirement)
+* `2.0.4` (Support desk appeal category, WebView2 cross-origin identity fix, and multi-OS Google handle synchronization)
+* `2.0.3` (Instant hardware ban enforcement, lockout modal, and appeal support)
+* `2.0.2` (Windows trust hygiene, native job-object lifecycle, and installer download hardening)
+* `2.0.1` (Zero-PII Account Recovery & Identity Suite)
+* `2.0.0` (Mission Control 2.0 & Universal Operations Suite)
 * `1.9.12` (Background playback only, and the anti-bot leaderboard integrity fortress)
 * `1.9.11` (Leaderboard clean slate, recovery key, and reinstall-safe identity rebind)
 * `1.9.9` (Leaderboard v2 admin and telemetry parity: direct v2 writes, legacy mirror, canonical admin actions)
 * `1.9.8` (Leaderboard v2 rebuild: event-first D1 schema, modular edge API, typed client, live feed, and rebuilt rankings UI)
 * `1.9.7` (Clean GTA VI presence and minimal card)
-* `2.0.0` (Mission Control 2.0 & Universal Operations Suite)
-* `2.0.1` (Zero-PII Account Recovery & Identity Suite)
-* `2.0.2` (Windows trust hygiene, native job-object lifecycle, and installer download hardening)
-* `2.0.3` (Instant hardware ban enforcement, lockout modal, and appeal support)
-* `2.0.4` (Support desk appeal category, WebView2 cross-origin identity fix, and multi-OS Google handle synchronization)
-* `2.0.5` (Browser profiles, overlay modes, and cloud identity retirement)
-* `2.0.6` (ARKHERON early access and all-platform security release)
-* `2.0.7` (desktop startup fix for 2.0.6)
-* `2.0.8` (remote runtime config and Gatekeeper guidance)
-* `2.0.11` (Changelog Latest-control fix and fresh all-platform rebuild)
-* `2.0.10` (Runner card themes on all platforms, animated changelog timeline, expandable releases, scroll-linked spine, and smooth filtering)
-* `2.0.9` (orphaned runner cleanup)
+* `1.9.6` (Ingestion integrity, runtime performance, and motion pass)
+* `1.9.5` (Console presence consent and explicit platform disclosure)
+* `1.9.4` (Visual setup guide, guided desktop/video walkthroughs, and keyboard step navigation)
+* `1.9.3` (Console presence polish, onboarding policy migration, and unified update center)
+* `1.9.2` (Security audit hardening, opaque ledger identity, and Minisign payload verification)
+* `1.9.1` (Anti-Cheat Compatibility Hardening & Clean Uninstaller Suite)
+* `1.9.0` (Universal Cross-Platform Auto-Updater & Full Ecosystem Hardening)
+* `1.8.9` (Universal Cross-Platform Auto-Updater & Machine Identity Hardening)
+* `1.8.8` (UI/UX Declutter, Leaderboard Column Overflow Fix & Sleek Brand Alignment)
+* `1.8.7` (Exact 15:00 Quest Timing & Zero-Lag Transition Fix)
+* `1.8.6` (Unique Machine Usernames, Swiss Monochrome Redesign, On-Demand HWID Bans & Muted Ad Slot)
+* `1.8.4` (Official Valorant emblem, crisp brand mark, and background system tray)
+* `1.8.3` (Dynamic match progression, rank badge migration, and extension telemetry)
+* `1.8.2` (Valorant dynamic matchmaker, live Riot lockfile sync, and authentic assets)
+* `1.7.3` (1-Click console platform presets, neutral launch-day templates, zero dev-bloat UI, and set_larp_activity IPC deserialization fix)
+* `1.7.2` (LARP Studio 3-Step Simple Flow UX redesign, 25,296 game search ranking & alias overhaul, external artwork CSP fix, and status bar layout hardening)
+* `1.7.1` (Auto-updater multi-tier CDN resiliency and offline false-positive resolution)
+* `1.7.0` (LARP Custom Rich Presence Studio, Windows named pipes, live Discord card preview, and vault loadouts)
+* `1.6.2` (Card selector clipping fix, extension video auto-advance, and hCaptcha safety hardening)
+* `1.6.1` (Auto-updater CDN resiliency, CJK quest title normalization, and duplicate quest differentiation)
+* `1.6.0` (Production auto-updater, Minisign-signed distribution, and monochrome update center)
+* `1.5.9` (Release integrity, live downloads, and cold-start catalog)
+* `1.5.8` (Safe Pace Mode, clean launch footprint, and natural session timing)
+* `1.5.7` (Custom client support, arRPC bridge, and compatibility advisor)
+* `1.5.6` (Active Quests feed, zero-token discovery, and smart task routing)
+* `1.5.5` (Mission Control command suite, anti-abuse engine, and legal parity)
+* `1.5.4` (Zero loose ends and verification sweep)
+* `1.5.3` (Legal suite correction and enforced data boundaries)
+* `1.5.2` (Structural accessibility pass and legal-to-code parity)
+* `1.5.1` (Security-only edge authentication and session hardening)
+* `1.5.0` (Evergreen autonomy, self-healing state, and zero-server escape hatches)
+* `1.4.1` (macOS signature fix, clean-download hardening, and zero-quarantine installers)
+* `1.4.0` (Zero-trust security hardening, unified web suite, and session reliability)
+* `1.3.2` (Precision interaction pass across search, shortcuts, presence, and runner controls)
+* `1.3.1` (Game conflict detection, executable selector, and sliding indicators)
+* `1.3.0` (Platform-native window shells, command palette, and unified design tokens)
+* `1.2.1` (Interactive changelog hub and strict sequential versioning)
+* `1.2.0` (First-run onboarding, support dispatch, and cyber-lunar monochrome overhaul)
+* `1.1.9` (Opt-in telemetry charter and anonymous leaderboard consent)
+* `1.1.8` (Dynamic cloud quest feed and live countdown milestones)
+* `1.1.7` (In-app bug reporting with client payload sanitization)
+* `1.1.6` (Quest completion chime, confetti, and global audio mute)
+* `1.1.5` (Win32 named pipe client and musl Linux runner)
+* `1.1.4` (Virtualized quest grid, instant search, and quick filters)
+* `1.1.3` (Discord CDN icon resolution and cyber-lunar placeholders)
+* `1.1.2` (Executable selector modal and cross-platform fallback)
+* `1.1.1` (Local catalog disk caching and manual library sync)
+* `1.1.0` (Complete 25,296-title Discord detectable games directory)
+* `1.0.9` (IPC socket reconnect loop and orphaned socket cleanup)
+* `1.0.8` (Rich Presence opcode framing and runner PID validation)
+* `1.0.7` (Active game registry and exact-PID termination)
+* `1.0.6` (In-app legal viewer and zero-credential charter)
+* `1.0.5` (Vector lunar logo and multi-resolution desktop icons)
+* `1.0.4` (Live system diagnostics for hosts, Discord, and runners)
+* `1.0.3` (Custom game registration and sandboxed app folders)
+* `1.0.2` (Dynamic macOS app bundles with POSIX permissions)
+* `1.0.1` (Exact emulated binary names and socket discovery)
+* `1.0.0` (Genesis release: dual-engine architecture and verified catalog)
 
 ---
 
@@ -142,7 +171,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [2.0.10] - 2026-11-28 (Current Release)
+## [2.0.10] - 2026-11-28
 ### Runner Card Themes & Animated Changelog Timeline
 - **Runner Card Themes**: macOS and Linux now render distinct Minimal, Themed, Animated, and Card scenes from the selected overlay style, matching Windows. [FIX]
 - **Animated Changelog Timeline**: Version history is a scroll-linked timeline with staggered reveals, an animated progress spine, expandable releases, smooth filtering, and a floating return-to-latest control. [UI]
@@ -155,10 +184,12 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [2.0.9] - 2026-11-27 (Current Release)
+## [2.0.9] - 2026-11-27
 ### Orphaned Runner Cleanup
 - **Startup Cleanup**: Terminates sandbox runner processes left behind by a crash, forced quit, or update and removes their temporary copies before the first window appears. [FIX]
 - **Stop All**: Also clears orphaned runners so a stale overlay cannot block the next quest with Safe Pace. [FIX]
+
+---
 
 ## [2.0.8] - 2026-11-27
 ### Remote Runtime Config & Gatekeeper Guidance
@@ -166,16 +197,22 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 - **Admin Runtime Editor**: Release Config now includes a validated JSON editor backed by D1, session auth, CSRF, exact-origin checks, and audit logging. [UI]
 - **macOS First Launch**: Downloads now explain the ad-hoc signing state and the Privacy & Security or `xattr` path when Gatekeeper blocks a downloaded build. [FIX]
 
+---
+
 ## [2.0.7] - 2026-11-27
 ### Desktop Startup Fix
 - **Startup Panic Fix**: The main window is created exactly once even when the runtime instantiates the declared window before the setup hook, removing the duplicate-label panic introduced in 2.0.6. [FIX]
 - **ARKHERON**: The early-access campaign remains in the live catalog with `arkheron.exe`, a 15-minute desktop task, and 700 Orbs through 11/30. [FEAT]
+
+---
 
 ## [2.0.6] - 2026-11-27
 ### ARKHERON Early Access & All-Platform Security Release
 - **ARKHERON Early Access**: Added the Bonfire campaign with `arkheron.exe` detection, a 15-minute desktop task, and the 700 Orb reward through 11/30. [FEAT]
 - **Security Hardening**: Hardened Tauri IPC, Cloudflare cost and proof-of-work guards, immutable release feeds, and release supply-chain checks. [SECURITY]
 - **All Platforms**: macOS, Windows, and Linux are rebuilt from the same commit with matching signed updater entries. [FIX]
+
+---
 
 ## [2.0.5] - 2026-11-26
 ### Focused Runtime: Browser Profiles, Overlay Modes & Cloud Identity Retirement
@@ -185,11 +222,15 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 - **Runner Overlay Modes**: Added Auto, Minimal, Themed, Animated, and frameless Card modes with game art, a circular progress ring, pulse/shimmer animation, and a 30 fps frame-time governor. Auto uses 8+ cores on AC power and falls back to Themed or Minimal. [UI]
 - **Catalog Persistence**: Browser profiles stay searchable after a full Discord catalog import. The LARP Studio action is hidden for presence-only profiles. [FIX]
 
+---
+
 ## [2.0.4] - 2026-11-24
 ### Support Appeal Category & Cross-OS Identity Synchronization
 - **In-App Ban & Sanction Appeal Category**: Added dedicated "Appeal" tab in the in-app Support desk modal (`DiscordSupportModal`) alongside Game Request and Bug Report, allowing runners to submit administrative reviews and ban appeals directly with pre-attached diagnostics. [UI]
 - **Windows WebView2 CORS/CORP Fix**: Configured `Cross-Origin-Resource-Policy: cross-origin` on edge API responses, resolving `Failed to fetch` errors when saving unique machine identities in Windows WebView2. [NET]
 - **Multi-OS Google Identity Sync**: Unified account handle synchronization across macOS, Windows, and Linux devices linked to the same Google identity up to the 3-device limit. [AUTH]
+
+---
 
 ## [2.0.3] - 2026-11-23
 ### Instant Hardware Ban Enforcement & Modal Lockout Desk
@@ -197,6 +238,8 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 - **Hardware Ban Lockout Modal**: Fullscreen unclosable security modal on hardware-locked devices featuring direct Ban Appeal dispatch with pre-attached system diagnostics. [UI]
 - **Cryptographic Self-Serve Purge**: Added one-click 'Delete All Data' to the lockout modal, enabling immediate GDPR Art. 17 edge erasure and local data wiping. [LEGAL]
 - **PowerShell Elimination**: Replaced PowerShell fallback process scanning with inline sysinfo enumeration, eliminating powershell.exe spawns during Windows session cleanup. [PERF]
+
+---
 
 ## [2.0.2] - 2026-11-23
 ### Windows Trust Hygiene & Native Lifecycle Hardening
@@ -206,12 +249,16 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 - **Download Hardening**: Explicit installer media types, attachment disposition, nosniff, and immutable caching; the downloads page now verifies SHA-256 locally with Web Crypto. [WEB]
 - **Dependency Hygiene**: Removed the inherited detectable-games mirror and legacy identifiers, minimized sysinfo features, scoped Unix-only dependencies, and dropped private Cargo metadata URLs. [SEC]
 
+---
+
 ## [2.0.1] - 2026-11-23
 ### Zero-PII Account Recovery & Identity Suite
 - **Zero-PII Identity Linking**: Added unified identity recovery supporting native OS Keychain auto-restore, WebAuthn Passkeys, blind-hashed Steam OpenID 2.0, and Google Sign-In (`openid` scope only). [SEC]
 - **Desktop Deep-Link Handoff**: Registered safe `lunarquest://auth/claim?code=...` protocol handler with strict alphanumeric code verification, parameter pollution rejection, and CLI argument parsing on cold-boot. [FEAT]
 - **Identity & Recovery Settings**: Added clean Swiss monochrome recovery panel with OS Vault status indicator, live provider states, and confirmable unlinking modal. [UI]
 - **Atomic Handoff & Sanction Cascade**: Enforced 5-minute single-use handoff codes, automatic inactive handle reclamation for unlinked accounts, and immutable ban inheritance on newly bound devices. [ARCH]
+
+---
 
 ## [2.0.0] - 2026-11-22
 ### Mission Control 2.0 & Universal Operations Suite
@@ -260,7 +307,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [1.9.9] - 2026-11-22 (Current Release)
+## [1.9.9] - 2026-11-22
 ### Leaderboard v2 Admin and Telemetry Parity
 - **Direct v2 Telemetry**: Desktop consent, quest completion, handle updates, and erasure now use the v2 endpoints. [FEAT]
 - **Legacy Mirror**: Old heartbeat and completion routes mirror into canonical `lb_*` tables so pre-v2 clients still appear on the rebuilt board. [ARCH]
@@ -270,7 +317,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [1.9.8] - 2026-11-22 (Current Release)
+## [1.9.8] - 2026-11-22
 ### Leaderboard v2 Rebuild
 - **Event-First Schema**: Profiles, events, aggregates, daily stats, rate limits, bans, abuse flags, and audit logs now live in dedicated `lb_*` tables. [ARCH]
 - **Modular v2 API**: Leaderboard, stats, events, profiles, consent, quest ingestion, identity, and erasure endpoints are split from the legacy monolith. [ARCH]
@@ -281,7 +328,7 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 
 ---
 
-## [1.9.7] - 2026-11-21 (Current Release)
+## [1.9.7] - 2026-11-21
 ### Clean GTA VI Presence & Minimal Card
 - **GTA VI · Clean**: A new default preset renders only `Playing`, `Grand Theft Auto VI`, the artwork, and the compact playtime — no console label, no crest. [UI]
 - **Universal Compact Timer**: The green controller and `17:47` / `2:17:47` clock now apply to every Playing activity on PC, matching Discord's live card. [UI]
@@ -451,7 +498,6 @@ The versioning policy strictly adheres to **Semantic Versioning** (`MAJOR.MINOR.
 - **Dynamic Map Details Auto-Update**: Clicking a map splash quick-pick automatically reformats the Details field (e.g. `Competitive — Ascent`) to stay consistent without user typing. [UI]
 
 ---
-
 
 ## [1.7.3] - 2026-11-19
 ### Features & Architecture

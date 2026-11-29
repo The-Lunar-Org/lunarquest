@@ -70,7 +70,6 @@ export const ChangelogSection: React.FC<ChangelogSectionProps> = ({ onOpenFullCh
             type="button"
             className="lq-text-link-button"
             onClick={onOpenFullChangelog}
-            aria-label="View complete release history"
           >
             <History className="h-4 w-4" aria-hidden="true" />
             <span>View complete release archive</span>

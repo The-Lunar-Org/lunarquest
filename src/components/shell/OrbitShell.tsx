@@ -71,7 +71,7 @@ export const OrbitShell: React.FC<AppShellProps> = ({
     return !feature || !isFeatureDisabled(feature);
   });
 
-  const shortcuts = (id: (typeof visibleViews)[number]["shortcut"]) => formatShortcut(id, os);
+  const shortcuts = (id: (typeof visibleViews)[number]["shortcut"]) => (id ? formatShortcut(id, os) : "");
 
   return (
     <div className="app-shell orbit-shell">
@@ -178,7 +178,7 @@ export const OrbitShell: React.FC<AppShellProps> = ({
               )}
               <span className="orbit-tip">
                 {entry.label}
-                <em>{shortcuts(entry.shortcut)}</em>
+                {entry.shortcut && <em>{shortcuts(entry.shortcut)}</em>}
               </span>
             </button>
           ))}

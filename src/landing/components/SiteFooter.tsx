@@ -51,7 +51,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenChangelog }) => (
     <div className="lq-container">
       <div className="lq-footer-grid">
         <div className="lq-footer-brand">
-          <a href="#top" className="lq-brand" aria-label="Back to top">
+          <a href="#top" className="lq-brand" title="Back to top">
             <LunarMark size={25} />
             <Wordmark />
           </a>

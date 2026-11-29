@@ -1,4 +1,4 @@
-import { CURRENT_VERSION } from "../data/changelog";
+import { CURRENT_VERSION } from "../data/version";
 
 export const APP_VERSION = CURRENT_VERSION;
 export const INSTALLER_VERSION = CURRENT_VERSION;

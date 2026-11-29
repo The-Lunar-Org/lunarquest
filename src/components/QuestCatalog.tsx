@@ -288,9 +288,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
     loadStoredFlag(AUTO_PLAYABLE_STORAGE_KEY)
   );
   const [videoOnly, setVideoOnly] = useState<boolean>(() => loadStoredFlag(VIDEO_ONLY_STORAGE_KEY));
-  const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>(() =>
-    (pinnedGameIds?.size ?? 0) > 0 ? "active" : "live"
-  );
+  const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>("live");
   const [lifecycleFilter, setLifecycleFilter] = useState<LifecycleFilter>("all");
   // Re-evaluate 72-hour badges and prune expired campaigns even when the feed is unchanged.
   const [clock, setClock] = useState(() => Date.now());
@@ -1435,86 +1433,13 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <SegmentedControl
             ariaLabel="Filter games"
-            value={selectedFilter}
+            value={selectedFilter === "live" || selectedFilter === "all" ? selectedFilter : "live"}
             onChange={handleFilterChange}
             options={[
-              { value: "live", label: `Live (${liveQuests.length})` },
-              { value: "active", label: `Queue (${pinnedGames.length})` },
-              { value: "popular", label: "Popular" },
-              { value: "all", label: `All (${catalogTotal ? catalogTotal.toLocaleString() : "…"})` },
+              { value: "live", label: `Live Quests (${liveQuests.length})` },
+              { value: "all", label: `All Games (${catalogTotal ? catalogTotal.toLocaleString() : "…"})` },
             ]}
           />
-          {showLifecycleFilters && (
-            <div
-              role="group"
-              aria-label="Quest lifecycle"
-              className="flex flex-nowrap items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-sunken)] p-0.5"
-            >
-              {(
-                [
-                  ["all", "All", liveQuests.length],
-                  ["active", "Active", activeLive.length],
-                  ["ending", "Ending Soon", endingSoonLive.length],
-                  ["completed", "Completed", completedLive.length],
-                ] as const
-              ).map(([value, label, count]) => {
-                const selected = lifecycleFilter === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => {
-                      setLifecycleFilter(value);
-                      setCurrentPage(1);
-                    }}
-                    className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] tabular-nums transition-colors ${
-                      selected
-                        ? "bg-[var(--accent)] text-[var(--accent-text)]"
-                        : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    <span>{label}</span>
-                    <span className={selected ? "text-current opacity-80" : "text-[var(--text-tertiary)]"}>
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          <div className="h-4 w-px bg-[var(--border-subtle)] mx-0.5 hidden sm:block" />
-          <button
-            type="button"
-            aria-pressed={autoPlayableOnly}
-            onClick={() =>
-              toggleStoredFlag(AUTO_PLAYABLE_STORAGE_KEY, !autoPlayableOnly, setAutoPlayableOnly)
-            }
-            title="Show only quests LunarQuest can automate"
-            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.06em] transition-colors ${
-              autoPlayableOnly
-                ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--text-inverted)]"
-                : "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-tertiary)] hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
-            }`}
-          >
-            <MonitorSmartphone className="h-3 w-3" />
-            <span>Auto-playable</span>
-            {autoPlayableOnly && <Check className="h-3.5 w-3.5 text-current" />}
-          </button>
-          <button
-            type="button"
-            aria-pressed={videoOnly}
-            onClick={() => toggleStoredFlag(VIDEO_ONLY_STORAGE_KEY, !videoOnly, setVideoOnly)}
-            title="Show only video quests"
-            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.06em] transition-colors ${
-              videoOnly
-                ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--text-inverted)]"
-                : "border-[var(--border-subtle)] bg-[var(--surface-sunken)] text-[var(--text-tertiary)] hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
-            }`}
-          >
-            <Film className="h-3 w-3" />
-            <span>Video</span>
-          </button>
         </div>
         <div className="flex shrink-0 items-center gap-2 font-mono text-[10px] text-[var(--text-tertiary)]">
           {isLiveView && lastSyncedAt && (

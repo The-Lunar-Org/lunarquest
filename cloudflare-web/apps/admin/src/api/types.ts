@@ -23,6 +23,7 @@ export interface MemberRow {
   networkHash: string;
   hwidHash: string;
   hwidChallengePending: boolean;
+  isApproved?: boolean;
 }
 
 export interface BanRow {

@@ -47,6 +47,77 @@ assert(
   "src/data/changelog.ts must expose the current release entry"
 );
 assertVersion("CHANGELOG.md", `## [${version}]`);
+
+/*
+ * CHANGELOG.md is the public, historical record. These checks keep its navigation and
+ * metadata honest as entries are appended: newest first, one current release, no version
+ * missing from the index, and no category word masquerading as a summary.
+ */
+function compareVersions(left, right) {
+  const a = left.split(".").map(Number);
+  const b = right.split(".").map(Number);
+  for (let index = 0; index < 3; index += 1) {
+    if (a[index] !== b[index]) return a[index] - b[index];
+  }
+  return 0;
+}
+
+const changelog = read("CHANGELOG.md");
+const changelogSections = [
+  ...changelog.matchAll(/^## \[([0-9.]+)\] - (\d{4}-\d{2}-\d{2})([^\n]*)$/gm),
+];
+const sectionHeadings = [...changelog.matchAll(/^## \[[^\n]*$/gm)];
+assert(
+  changelogSections.length === sectionHeadings.length,
+  `CHANGELOG.md has ${sectionHeadings.length} release headings but ${changelogSections.length} match "## [x.y.z] - YYYY-MM-DD"`
+);
+
+const sectionVersions = changelogSections.map((match) => match[1]);
+const duplicates = sectionVersions.filter((value, index) => sectionVersions.indexOf(value) !== index);
+assert(duplicates.length === 0, `CHANGELOG.md repeats release sections: ${[...new Set(duplicates)].join(", ")}`);
+
+for (let index = 1; index < sectionVersions.length; index += 1) {
+  assert(
+    compareVersions(sectionVersions[index - 1], sectionVersions[index]) > 0,
+    `CHANGELOG.md is not newest-first: ${sectionVersions[index - 1]} precedes ${sectionVersions[index]}`
+  );
+}
+
+assert(
+  sectionVersions[0] === version,
+  `CHANGELOG.md newest section is ${sectionVersions[0] ?? "missing"}, expected ${version}`
+);
+
+const currentMarkers = [...changelog.matchAll(/^## \[([0-9.]+)\][^\n]*\(Current Release\)$/gm)].map(
+  (match) => match[1]
+);
+assert(currentMarkers.length === 1, `CHANGELOG.md must mark exactly one current release, found ${currentMarkers.length}`);
+assert(currentMarkers[0] === version, `CHANGELOG.md marks ${currentMarkers[0] ?? "nothing"} as current, expected ${version}`);
+
+const indexEntries = [...changelog.matchAll(/^\* `([0-9.]+)` \((.+)\)$/gm)].map((match) => ({
+  version: match[1],
+  description: match[2].trim(),
+}));
+const indexVersions = indexEntries.map((entry) => entry.version);
+assert(
+  indexVersions.join(",") === sectionVersions.join(","),
+  "CHANGELOG.md index must list every release once, in the same newest-first order as the sections"
+);
+const vague = /^(added|fixed|changed|removed|deprecated|security|performance|release|ui|where it is now|misc)$/i;
+for (const entry of indexEntries) {
+  assert(entry.description.length > 0, `CHANGELOG.md index has an empty description for ${entry.version}`);
+  assert(!vague.test(entry.description), `CHANGELOG.md index needs a real summary for ${entry.version}, not "${entry.description}"`);
+}
+
+const latestEntries = [...changelogSource.matchAll(/isLatest:\s*true/g)];
+assert(latestEntries.length === 1, `src/data/changelog.ts must flag exactly one release as isLatest, found ${latestEntries.length}`);
+const historyStart = changelogSource.indexOf("CHANGELOG_HISTORY");
+const firstHistoryVersion = changelogSource.slice(historyStart).match(/version:\s*"([^"]+)"/)?.[1];
+assert(
+  firstHistoryVersion === version,
+  `src/data/changelog.ts history starts at ${firstHistoryVersion ?? "nothing"}, expected ${version}`
+);
+
 assertVersion("README.md", `Release-v${version}`);
 assertVersion("README.md", `Downloads (v${version} Release)`);
 assertVersion("src/landing/content.ts", "APP_VERSION = CURRENT_VERSION");

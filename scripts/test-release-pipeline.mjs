@@ -32,6 +32,18 @@ test("release pipeline exposes every stage and fails closed on the gate", () => 
   assert.ok(source.includes("--remap-path-prefix") || source.includes("releaseRustFlags"), "build must scrub local paths");
 });
 
+test("release gate enforces the Linux glibc floor", () => {
+  const source = read("scripts/release-pipeline.mjs");
+  assert.ok(
+    source.includes('add("linux glibc compatibility"'),
+    "the gate must run the Linux glibc floor check"
+  );
+  const check = read("scripts/check-linux-glibc.mjs");
+  assert.ok(check.includes('"2.35"'), "the glibc ceiling must default to Ubuntu 22.04 (2.35)");
+  assert.ok(check.includes("GLIBC_"), "the check must inspect GLIBC symbol versions");
+  assert.ok(check.includes("oldest supported base"), "the failure message must name the rebuild base");
+});
+
 test("remote builds are tarball-based and staged before signing", () => {
   const source = read("scripts/release-pipeline.mjs");
   assert.ok(source.includes('"scripts/build-linux-remote.mjs", "--windows"'), "one remote run must build Linux + Windows");

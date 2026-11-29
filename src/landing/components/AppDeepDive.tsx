@@ -44,7 +44,7 @@ export const AppDeepDive: React.FC = () => {
   };
 
   return (
-    <section id="app-preview" className="lq-section lq-deep-section" aria-labelledby="deep-title">
+    <section id="deep-dive" className="lq-section lq-deep-section" aria-labelledby="deep-title">
       <div className="lq-container">
         <SectionHeading
           index="02"

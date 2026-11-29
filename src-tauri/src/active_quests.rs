@@ -82,6 +82,8 @@ pub struct ActiveQuest {
     pub is_popular: bool,
     #[serde(default)]
     pub is_live_quest: bool,
+    #[serde(default)]
+    pub is_promoted: bool,
 }
 
 fn default_reward() -> String {
@@ -359,6 +361,9 @@ fn classify_tasks(item: &Value) -> Option<String> {
     {
         return Some("video".to_string());
     }
+    if joined.contains("PLAY_ACTIVITY") || joined.contains("ACTIVITY") {
+        return Some("activity".to_string());
+    }
     if joined.contains("PLAY_ON_XBOX") || joined.contains("PLAY_ON_PLAYSTATION") {
         return None;
     }
@@ -521,6 +526,26 @@ fn parse_feed_item(item: &Value, now: i64) -> Option<ActiveQuest> {
         .and_then(|value| value.parse::<u32>().ok())
         .unwrap_or(15);
 
+    let is_promoted = {
+        let promoter = config
+            .and_then(|v| v.get("promoter"))
+            .or_else(|| item.get("promoter"));
+        let has_promoter_obj = promoter
+            .and_then(Value::as_object)
+            .map(|obj| !obj.is_empty())
+            .unwrap_or(false);
+        let has_partner = item
+            .get("partner_name")
+            .or_else(|| item.get("brand"))
+            .map(|v| !v.is_null())
+            .unwrap_or(false);
+        let sponsored_flag = item
+            .get("sponsored")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        has_promoter_obj || has_partner || sponsored_flag
+    };
+
     Some(ActiveQuest {
         id,
         name,
@@ -540,6 +565,7 @@ fn parse_feed_item(item: &Value, now: i64) -> Option<ActiveQuest> {
         icon_hash,
         is_popular: true,
         is_live_quest: true,
+        is_promoted,
     })
 }
 
@@ -1100,6 +1126,7 @@ mod tests {
             icon_hash: None,
             is_popular: true,
             is_live_quest: true,
+            is_promoted: false,
         };
         let undated = ActiveQuest {
             ends_at: None,

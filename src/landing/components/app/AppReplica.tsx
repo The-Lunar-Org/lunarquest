@@ -305,7 +305,7 @@ const QuestCard: React.FC<{
           type="button"
           className="lq-exec-select"
           aria-expanded={pickerOpen}
-          aria-label={`Choose executable for ${quest.name}`}
+          aria-label={`Choose executable for ${quest.name}: ${selectedExec}`}
           onClick={() => setPickerOpen((open) => !open)}
         >
           <Terminal className="h-3 w-3" aria-hidden="true" />

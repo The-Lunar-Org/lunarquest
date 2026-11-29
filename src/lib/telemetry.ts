@@ -196,6 +196,28 @@ export function getErasureToken(): string {
  * preference and handle toggles were retired; the Data Collection Charter documents the
  * legitimate-interest basis. The wire keeps `hasOptedIn: true` for older edge contracts.
  */
+let approvedUserFlag = false;
+const approvedListeners = new Set<(approved: boolean) => void>();
+
+export function getApprovedUser(): boolean {
+  return approvedUserFlag;
+}
+
+export function subscribeApprovedUser(listener: (approved: boolean) => void): () => void {
+  approvedListeners.add(listener);
+  return () => {
+    approvedListeners.delete(listener);
+  };
+}
+
+function setApprovedUser(next: boolean): void {
+  if (approvedUserFlag === next) return;
+  approvedUserFlag = next;
+  for (const listener of approvedListeners) {
+    listener(next);
+  }
+}
+
 /**
  * Check security and ban status at startup.
  * Uses the lightweight /api/v2/consent or /api/telemetry/check-ban endpoint
@@ -225,9 +247,14 @@ export async function checkSecurityBanStatus(): Promise<void> {
       success?: boolean;
       error?: string;
       userId?: string;
+      approved?: boolean;
       hwidChallenge?: boolean;
       nonce?: string;
     };
+
+    if (response.ok && typeof result.approved === "boolean") {
+      setApprovedUser(result.approved);
+    }
 
     // If an administrative HWID challenge is pending, compute the signature and seal the local ban
     if (result.hwidChallenge && result.nonce) {

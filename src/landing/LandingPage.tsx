@@ -49,7 +49,7 @@ export const LandingPage: React.FC = () => {
   };
 
   return (
-    <div className="lq-page" data-tod={timeOfDayInfo.tod}>
+    <div id="top" className="lq-page" data-tod={timeOfDayInfo.tod}>
       <a href="#main" className="lq-skip-link">Skip to content</a>
       <SiteHeader
         onOpenChangelog={() => setChangelogOpen(true)}

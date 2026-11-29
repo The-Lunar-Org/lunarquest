@@ -349,7 +349,7 @@ async function consent(db, body, request, env, origin, rawBody = "") {
     .bind(publicId, now)
     .run();
 
-  return jsonResponse({ success: true, message: "Heartbeat recorded.", userId: publicId, username: finalHandle }, 200, origin);
+  return jsonResponse({ success: true, message: "Heartbeat recorded.", userId: publicId, username: finalHandle, approved: Boolean(existing?.is_approved) }, 200, origin);
 }
 
 

@@ -13,7 +13,7 @@ const shortDate = (value: string | undefined) =>
   !value ? "—" : new Date(value).toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 const emulated = (minutes: number) => `${Math.floor((Number(minutes) || 0) / 60)}h ${(Number(minutes) || 0) % 60}m`;
 
-type StatusFilter = "all" | "active" | "flagged" | "temp" | "perm" | "shadow";
+type StatusFilter = "all" | "active" | "approved" | "flagged" | "temp" | "perm" | "shadow";
 type OsFilter = "all" | "macos" | "windows" | "linux";
 type SortKey = "quests" | "orbs" | "minutes" | "risk" | "last";
 
@@ -160,6 +160,7 @@ export default function Members() {
             options={[
               { value: "all", label: "All" },
               { value: "active", label: "Active" },
+              { value: "approved", label: "Approved" },
               { value: "flagged", label: "Flagged" },
               { value: "temp", label: "Temp" },
               { value: "perm", label: "Perm" },
@@ -201,7 +202,8 @@ export default function Members() {
       </Panel>
 
       <Panel>
-        <table className="w-full text-left text-[13px]">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[900px] text-left text-[13px]">
           <thead>
             <tr className="border-b border-line font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
               <th className="w-10 px-4 py-2.5">
@@ -241,6 +243,7 @@ export default function Members() {
             ))}
           </tbody>
         </table>
+        </div>
         <div className="flex items-center justify-between border-t border-line px-4 py-2.5 font-mono text-[10.5px] text-mute">
           <span>
             {fmt(rows.length)} member{rows.length === 1 ? "" : "s"} · Synced {new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} / D1
@@ -335,7 +338,12 @@ function MemberRowEl({
       <td className="px-4 py-2.5" onClick={(event) => event.stopPropagation()}>
         <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Select ${member.deviceLabel}`} className="accent-[#6e5bff]" />
       </td>
-      <td className="px-3 py-2.5"><Pill tone={status.tone}>{status.label}</Pill></td>
+      <td className="px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Pill tone={status.tone}>{status.label}</Pill>
+          {member.isApproved && <Pill tone="ok">Beta Approved</Pill>}
+        </div>
+      </td>
       <td className="px-3 py-2.5">
         <div className="font-medium">{member.deviceLabel || "Anonymous device"}</div>
         <div className="font-mono text-[10.5px] text-faint">{member.deviceHash ? `${member.deviceHash.slice(0, 14)}…` : member.id}</div>
@@ -399,6 +407,7 @@ function MemberDrawer({
       <div className="space-y-4 p-5">
         <div className="flex flex-wrap gap-2">
           <Pill tone={memberStatus(member).tone}>{memberStatus(member).label}</Pill>
+          {member.isApproved && <Pill tone="ok">Beta Approved</Pill>}
           {member.hwidChallengePending && <Pill tone="warn">HWID challenge pending</Pill>}
           {member.hwidHash && <Pill tone="danger">HWID locked</Pill>}
           {detail.telemetry.flagged && <Pill tone="warn">Flagged</Pill>}
@@ -469,6 +478,9 @@ function MemberDrawer({
         </div>
 
         <div className="grid grid-cols-2 gap-2 border-t border-line pt-4">
+          <Button small disabled={busy} onClick={() => onAction("set_approved", member.isApproved ? "0" : "1")}>
+            {member.isApproved ? "Revoke Beta Claim" : "Approve Beta Claim"}
+          </Button>
           <Button small variant="danger" disabled={busy} onClick={() => onAction("hwid_ban", "Hardware ban issued by administrator.")}>Issue Hardware Ban</Button>
           <Button small disabled={busy} onClick={() => onAction("reset")}>Reset Stats to 0</Button>
           <Button small disabled={busy} onClick={() => onAction("recalculate")}>Recalculate Totals</Button>

@@ -49,6 +49,7 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
       className={`lq-spotlight-card ${className}`}
       {...props}
     >
+      <span className="lq-card-ticks" aria-hidden="true" />
       {children}
     </Component>
   );

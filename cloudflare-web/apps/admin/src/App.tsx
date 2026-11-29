@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { api, post } from "@/api/client";
 import { AppProvider, useApp } from "@/hooks/useApp";
 import { CommandPalette, isSessionError, type PaletteAction } from "@/components/shell";
 import { Pill } from "@/components/ui";
+import { EdgePulse, OrbitBoot, BorderTrail } from "@/components/motion";
+import { useFocusTrap } from "@/components/useFocusTrap";
+import { useOverlay } from "@/components/useOverlay";
+import { isTopOverlay } from "@/components/overlay";
 
 import OverviewSection from "@/sections/Overview";
 import MembersSection from "@/sections/Members";
@@ -80,7 +84,7 @@ function LoginGate({ onAuthed }: { onAuthed: () => void }) {
         className="w-full max-w-sm"
       >
         <form
-          className="panel p-7 text-center"
+          className="panel relative overflow-hidden p-7 text-center"
           onSubmit={(event) => {
             event.preventDefault();
             if (!password || pending) return;
@@ -89,8 +93,10 @@ function LoginGate({ onAuthed }: { onAuthed: () => void }) {
             login.mutate(undefined, { onSettled: () => setPending(false) });
           }}
         >
-          <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-xl border border-line bg-surface">
-            <img src="/lunar-mark.svg" alt="LunarQuest" className="size-6" />
+          <BorderTrail duration={9} />
+          <div className="pointer-events-none absolute inset-x-0 -top-24 mx-auto h-40 w-40 rounded-full bg-ion-2/20 blur-3xl" />
+          <div className="relative mx-auto mb-4 grid size-14 place-items-center">
+            <OrbitBoot size={56} />
           </div>
 
           <h1 className="text-xl font-semibold tracking-tight text-ink">
@@ -133,6 +139,50 @@ function LoginGate({ onAuthed }: { onAuthed: () => void }) {
   );
 }
 
+const MenuIcon = () => icon(<><path d="M4 7h16M4 12h16M4 17h16" /></>);
+
+/* ---------------------------------------------------------------- */
+/* Navigation (shared by desktop rail and mobile drawer)             */
+/* ---------------------------------------------------------------- */
+
+function RailNav({
+  active,
+  onSelect,
+  idPrefix = "rail",
+  className = "",
+}: {
+  active: SectionId;
+  onSelect: (id: SectionId) => void;
+  idPrefix?: string;
+  className?: string;
+}) {
+  return (
+    <nav className={`space-y-0.5 px-2 pb-4 ${className}`}>
+      {SECTIONS.map((entry) => (
+        <button
+          key={entry.id}
+          type="button"
+          onClick={() => onSelect(entry.id)}
+          className={`group relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-colors ${
+            active === entry.id ? "text-white" : "text-mute hover:bg-white/[0.04] hover:text-ink-2"
+          }`}
+        >
+          {active === entry.id && (
+            <motion.span
+              layoutId={`${idPrefix}-active`}
+              className="absolute inset-0 rounded-lg bg-ion-2/15 ring-1 ring-inset ring-ion-2/40"
+              transition={{ type: "spring", bounce: 0.2, duration: 0.45 }}
+            />
+          )}
+          <span className={`relative z-10 ${active === entry.id ? "text-ion" : "text-faint group-hover:text-mute"}`}>{entry.icon}</span>
+          <span className="relative z-10 flex-1 text-left">{entry.label}</span>
+          <kbd className="relative z-10 font-mono text-[9.5px] text-faint">{entry.kbd}</kbd>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 /* ---------------------------------------------------------------- */
 /* Shell                                                             */
 /* ---------------------------------------------------------------- */
@@ -142,6 +192,10 @@ function Dashboard({ onSessionLost }: { onSessionLost: (message: string) => void
   const { toast, confirm } = useApp();
   const [section, setSection] = useState<SectionId>("overview");
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const drawerRef = useRef<HTMLElement>(null);
+  useOverlay("drawer", mobileNavOpen);
+  useFocusTrap(drawerRef, mobileNavOpen, "drawer");
   const [clock, setClock] = useState(() => new Date());
 
   const health = useQuery({
@@ -193,6 +247,19 @@ function Dashboard({ onSessionLost }: { onSessionLost: (message: string) => void
         icon: <DownloadIcon />,
         run: () => void exportSnapshot(toast),
       },
+      {
+        id: "panic",
+        label: "Revoke All Admin Sessions",
+        detail: "Panic: invalidate every admin cookie",
+        icon: <BanIcon />,
+        run: () => confirm({
+          title: "Revoke every admin session",
+          body: "This invalidates all admin cookies, including this one, and increments the D1 session epoch. You must sign in again.",
+          actionLabel: "Revoke all",
+          danger: true,
+          run: () => panicRevoke.mutate(),
+        }),
+      },
       { id: "lock", label: "Lock Session", detail: "Sign out and clear session state", icon: <LockIcon />, run: () => confirm({
         title: "Lock mission control",
         body: "End this browser session? The next request will require the administrator key again.",
@@ -200,7 +267,7 @@ function Dashboard({ onSessionLost }: { onSessionLost: (message: string) => void
         run: () => logout.mutate(),
       }) },
     ];
-  }, [refreshAll, confirm, logout, toast]);
+  }, [refreshAll, confirm, logout, panicRevoke, toast]);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -211,8 +278,10 @@ function Dashboard({ onSessionLost }: { onSessionLost: (message: string) => void
       } else if (modifier && /^[1-7]$/.test(event.key)) {
         event.preventDefault();
         setSection(SECTIONS[Number(event.key) - 1].id);
+        setMobileNavOpen(false);
       } else if (event.key === "Escape") {
-        setPaletteOpen(false);
+        if (isTopOverlay("palette")) setPaletteOpen(false);
+        else if (isTopOverlay("drawer")) setMobileNavOpen(false);
       }
     };
     document.addEventListener("keydown", handler);
@@ -223,9 +292,17 @@ function Dashboard({ onSessionLost }: { onSessionLost: (message: string) => void
   const latency = health.data?.latencyMs;
 
   return (
-    <div className="flex min-h-full">
+    <>
+      <div id="mc-shell" className="flex min-h-full">
+      <a
+        href="#mission-main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[80] focus:rounded-lg focus:bg-ion-2 focus:px-3 focus:py-1.5 focus:text-sm focus:text-white"
+      >
+        Skip to content
+      </a>
+
       {/* Command rail */}
-      <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-line bg-base/80 backdrop-blur">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-base/80 backdrop-blur lg:flex">
         <div className="flex items-center gap-2.5 border-b border-line px-4 py-4">
           <img src="/lunar-mark.svg" alt="" width="20" height="20" />
           <div className="flex-1 leading-tight">
@@ -239,37 +316,32 @@ function Dashboard({ onSessionLost }: { onSessionLost: (message: string) => void
             <i className="dot-live size-[6px] rounded-full bg-ok" /> Authenticated
           </div>
         </div>
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-4">
-          {SECTIONS.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              onClick={() => setSection(entry.id)}
-              className={`group relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-colors ${
-                section === entry.id ? "text-white" : "text-mute hover:bg-white/[0.04] hover:text-ink-2"
-              }`}
-            >
-              {section === entry.id && <motion.span layoutId="rail-active" className="absolute inset-0 rounded-lg bg-ion-2/15 ring-1 ring-inset ring-ion-2/40" transition={{ type: "spring", bounce: 0.2, duration: 0.45 }} />}
-              <span className={`relative z-10 ${section === entry.id ? "text-ion" : "text-faint group-hover:text-mute"}`}>{entry.icon}</span>
-              <span className="relative z-10 flex-1 text-left">{entry.label}</span>
-              <kbd className="relative z-10 font-mono text-[9.5px] text-faint">{entry.kbd}</kbd>
-            </button>
-          ))}
-        </nav>
+        <RailNav active={section} onSelect={setSection} className="scroll-fade-y flex-1 overflow-y-auto" />
         <div className="border-t border-line px-4 py-3">
           <div className="micro-label mb-1.5">Cloudflare D1</div>
           <div className="flex items-center justify-between font-mono text-[10.5px]">
             <span className="flex items-center gap-1.5 text-ok"><i className="dot-live size-[6px] rounded-full bg-ok" /> D1 connected</span>
-            <span className={latency && latency > 400 ? "text-warn" : "text-mute"}>{latency ? `${latency} ms` : "—"}</span>
+            <span className="flex items-center gap-2">
+              <EdgePulse bars={5} />
+              <span className={latency && latency > 400 ? "text-warn" : "text-mute"}>{latency ? `${latency} ms` : "—"}</span>
+            </span>
           </div>
         </div>
       </aside>
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex items-center gap-4 border-b border-line bg-base/85 px-6 py-3 backdrop-blur-md">
-          <div>
-            <div className="micro-label text-ion">{active.kicker}</div>
+        <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-line bg-base/85 px-3 py-3 backdrop-blur-md sm:gap-4 sm:px-6">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open navigation"
+            className="rounded-lg border border-line-2 bg-white/[0.04] p-1.5 text-mute transition-colors hover:text-ink lg:hidden"
+          >
+            <MenuIcon />
+          </button>
+          <div className="min-w-0">
+            <div className="micro-label truncate text-ion">{active.kicker}</div>
             <div className="font-mono text-[10.5px] text-mute">
               {clock.toLocaleString([], { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
               {" · "}
@@ -277,7 +349,9 @@ function Dashboard({ onSessionLost }: { onSessionLost: (message: string) => void
             </div>
           </div>
           <div className="flex-1" />
-          <Pill tone="ok" live>Authenticated</Pill>
+          <div className="hidden sm:block">
+            <Pill tone="ok" live>Authenticated</Pill>
+          </div>
           <button type="button" onClick={() => setPaletteOpen(true)} title="Quick actions (⌘K)" className="rounded-lg border border-line-2 bg-white/[0.04] p-1.5 text-mute transition-colors hover:text-ink">
             <CommandIcon />
           </button>
@@ -292,13 +366,13 @@ function Dashboard({ onSessionLost }: { onSessionLost: (message: string) => void
           <button
             type="button"
             onClick={() => confirm({ title: "Revoke every admin session", body: "This invalidates all admin cookies, including this one, and increments the D1 session epoch. You must sign in again.", actionLabel: "Revoke all", danger: true, run: () => panicRevoke.mutate() })}
-            className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-1.5 text-[12px] font-medium text-danger transition-colors hover:bg-danger/20"
+            className="hidden rounded-lg border border-danger/30 bg-danger/10 px-3 py-1.5 text-[12px] font-medium text-danger transition-colors hover:bg-danger/20 md:inline-flex"
           >
             Panic: Revoke Sessions
           </button>
         </header>
 
-        <main className="flex-1 p-6" tabIndex={-1}>
+        <main id="mission-main" className="flex-1 p-3 sm:p-6" tabIndex={-1}>
           {section === "overview" && <OverviewSection onNavigate={setSection} />}
           {section === "members" && <MembersSection />}
           {section === "abuse" && <AbuseSection />}
@@ -316,9 +390,86 @@ function Dashboard({ onSessionLost }: { onSessionLost: (message: string) => void
           <span className="text-faint">ZERO CREDENTIALS IN CLIENT CODE</span>
         </footer>
       </div>
+      </div>
+
+      <AnimatePresence>
+        {mobileNavOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[65] bg-black/70 backdrop-blur-sm lg:hidden"
+            onClick={() => setMobileNavOpen(false)}
+          >
+            <motion.aside
+              ref={drawerRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation"
+              initial={{ x: -300 }}
+              animate={{ x: 0 }}
+              exit={{ x: -300 }}
+              transition={{ type: "spring", bounce: 0.15, duration: 0.35 }}
+              onClick={(event) => event.stopPropagation()}
+              className="flex h-full w-[286px] flex-col border-r border-line bg-base"
+            >
+              <div className="flex items-center gap-2.5 border-b border-line px-4 py-4">
+                <img src="/lunar-mark.svg" alt="" width="20" height="20" />
+                <div className="flex-1 leading-tight">
+                  <div className="text-[13px] font-bold tracking-[0.16em]">LUNARQUEST</div>
+                  <div className="micro-label">Mission Control</div>
+                </div>
+                <button
+                  type="button"
+                  data-autofocus
+                  onClick={() => setMobileNavOpen(false)}
+                  aria-label="Close navigation"
+                  className="rounded p-1 text-mute transition-colors hover:bg-white/5 hover:text-ink"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 5 14 14M19 5 5 19" /></svg>
+                </button>
+              </div>
+              <div className="flex items-center gap-2 px-4 py-3 font-mono text-[10px] uppercase tracking-widest text-ok">
+                <i className="dot-live size-[6px] rounded-full bg-ok" /> Authenticated
+              </div>
+              <RailNav
+                active={section}
+                idPrefix="drawer"
+                onSelect={(id) => {
+                  setSection(id);
+                  setMobileNavOpen(false);
+                }}
+                className="scroll-fade-y flex-1 overflow-y-auto pt-1"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  confirm({
+                    title: "Revoke every admin session",
+                    body: "This invalidates all admin cookies, including this one, and increments the D1 session epoch. You must sign in again.",
+                    actionLabel: "Revoke all",
+                    danger: true,
+                    run: () => panicRevoke.mutate(),
+                  })
+                }
+                className="mx-3 mb-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] font-medium text-danger transition-colors hover:bg-danger/20"
+              >
+                Revoke all sessions
+              </button>
+              <div className="border-t border-line px-4 py-3">
+                <div className="micro-label mb-1.5">Cloudflare D1</div>
+                <div className="flex items-center justify-between font-mono text-[10.5px]">
+                  <span className="flex items-center gap-1.5 text-ok"><i className="dot-live size-[6px] rounded-full bg-ok" /> Connected</span>
+                  <span className={latency && latency > 400 ? "text-warn" : "text-mute"}>{latency ? `${latency} ms` : "—"}</span>
+                </div>
+              </div>
+            </motion.aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} actions={paletteActions} />
-    </div>
+    </>
   );
 }
 
@@ -348,21 +499,35 @@ function downloadFile(name: string, type: string, content: string) {
 /* Root                                                              */
 /* ---------------------------------------------------------------- */
 
+function hasSessionHint(): boolean {
+  // The session cookie is HttpOnly; the readable CSRF cookie is a safe hint that
+  // a session may exist. Skipping the probe on a cold visit avoids a guaranteed 401.
+  return ["__Host-lq_admin_csrf", "lq_admin_csrf"].some((name) =>
+    new RegExp(`(?:^|;\\s*)${name}=`).test(document.cookie)
+  );
+}
+
 function Root() {
   const queryClient = useQueryClient();
+  const [sessionHint] = useState(hasSessionHint);
   const session = useQuery({
     queryKey: ["session"],
     queryFn: () => api<{ success: boolean }>("/api/admin/session"),
     retry: false,
     refetchOnWindowFocus: false,
+    enabled: sessionHint,
   });
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [banner, setBanner] = useState("");
 
   useEffect(() => {
+    if (!sessionHint) {
+      setAuthed(false);
+      return;
+    }
     if (session.isSuccess) setAuthed(true);
     else if (session.isError) setAuthed(false);
-  }, [session.isSuccess, session.isError]);
+  }, [sessionHint, session.isSuccess, session.isError]);
 
   if (authed === null) {
     return (

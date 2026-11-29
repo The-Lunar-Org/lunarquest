@@ -44,6 +44,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
+                data-autofocus
                 onClick={() => setConfirmSpec(null)}
                 className="rounded-lg border border-line-2 bg-white/[0.04] px-3.5 py-1.5 text-[13px] text-ink-2 transition-colors hover:bg-white/[0.08]"
               >

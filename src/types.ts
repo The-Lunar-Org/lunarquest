@@ -1,6 +1,7 @@
 export type ViewId =
   | "catalog"
   | "video"
+  | "activity"
   | "larp"
   | "runners"
   | "diagnostics"
@@ -68,6 +69,8 @@ export interface GameEntry {
   themes?: string[];
   isPopular?: boolean;
   isLiveQuest?: boolean;
+  /** True when the quest originates from a paid/sponsored Discord partner promotion. */
+  isPromoted?: boolean;
   questReward?: string;
   questTitle?: string;
   /** Discord campaign/quest snowflake when the feed publishes one. */

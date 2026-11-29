@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { Empty } from "@/components/ui";
+import { TextShimmer } from "@/components/motion";
+import { useFocusTrap } from "@/components/useFocusTrap";
+import { useOverlay } from "@/components/useOverlay";
 import { ApiError } from "@/api/client";
 
 /** Session-expired signal thrown upward to the shell. */
@@ -73,12 +76,13 @@ export function SectionState({
 }) {
   if (query.isPending) {
     return (
-      <div className="panel grid place-items-center py-24">
+      <div className="panel grid place-items-center gap-3 py-24">
         <motion.div
           animate={{ rotate: 360 }}
           transition={{ repeat: Infinity, duration: 1.1, ease: "linear" }}
           className="size-7 rounded-full border-2 border-line-2 border-t-ion"
         />
+        <TextShimmer className="font-mono text-[10px] uppercase tracking-[0.2em]">Querying D1</TextShimmer>
       </div>
     );
   }
@@ -115,6 +119,9 @@ export function CommandPalette({
 }) {
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useOverlay("palette", open);
+  useFocusTrap(panelRef, open, "palette");
   const filtered = useMemo(() => {
     const normalized = query.toLowerCase();
     return actions.filter((action) => `${action.label} ${action.detail}`.toLowerCase().includes(normalized));
@@ -146,6 +153,10 @@ export function CommandPalette({
           onClick={onClose}
         >
           <motion.div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Command palette"
             initial={{ opacity: 0, scale: 0.98, y: -6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: -6 }}
@@ -171,7 +182,7 @@ export function CommandPalette({
                 <path d="m20 20-4-4" />
               </svg>
               <input
-                autoFocus
+                data-autofocus
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Run a command…"

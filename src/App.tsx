@@ -26,7 +26,7 @@ import { AppShell } from "./components/shell/AppShell";
 import { RuntimeNotice } from "./components/RuntimeNotice";
 import type { SettingsSection } from "./components/shell/SettingsDialog";
 import { ToastViewport, useToasts } from "./components/ui/Toast";
-import { sendTelemetryHeartbeat } from "./lib/telemetry";
+import { getApprovedUser, sendTelemetryHeartbeat, subscribeApprovedUser } from "./lib/telemetry";
 import {
   applyRuntimeOverrides,
   startRuntimeConfigSync,
@@ -69,6 +69,9 @@ const UpdateModal = lazy(() =>
 const VideoQuestHub = lazy(() =>
   import("./components/VideoQuestHub").then((module) => ({ default: module.VideoQuestHub }))
 );
+const ActivityQuestHub = lazy(() =>
+  import("./components/ActivityQuestHub").then((module) => ({ default: module.ActivityQuestHub }))
+);
 const CommandPalette = lazy(() =>
   import("./components/shell/CommandPalette").then((module) => ({ default: module.CommandPalette }))
 );
@@ -103,7 +106,7 @@ import {
   ViewId,
 } from "./types";
 import { questAudio } from "./utils/audioChime";
-import { durationFor, gameKey, orbsFromReward } from "./lib/games";
+import { durationFor, gameKey, jitteredDurationFor, orbsFromReward } from "./lib/games";
 import {
   isQuestCompleted,
   isQuestExpired,
@@ -258,16 +261,6 @@ export const App: React.FC = () => {
 
   useEffect(() => startRuntimeConfigSync(), []);
 
-  const runtimeHiddenViews = useMemo<ViewId[]>(() => {
-    const hidden: ViewId[] = [];
-    if (!runtimeConfig.features.videoQuests) hidden.push("video");
-    if (!runtimeConfig.features.larpStudio) hidden.push("larp");
-    if (!runtimeConfig.features.runners) hidden.push("runners");
-    if (!runtimeConfig.features.diagnostics) hidden.push("diagnostics");
-    if (!runtimeConfig.features.setupGuide) hidden.push("guide");
-    return hidden;
-  }, [runtimeConfig]);
-
   const [ipcStatus, setIpcStatus] = useState<DiscordIpcStatus | null>(null);
   const [systemInfo, setSystemInfo] = useState<SystemDiagnosticInfo | null>(null);
 
@@ -343,6 +336,37 @@ export const App: React.FC = () => {
     }
     return completed;
   }, [activeQuests, games, completionStore, ledgerAppIds]);
+
+  const [isApprovedUser, setIsApprovedUser] = useState<boolean>(() => getApprovedUser());
+
+  useEffect(() => {
+    return subscribeApprovedUser(setIsApprovedUser);
+  }, []);
+
+  const canAccessActivityQuests = settings.releaseChannel === "beta" && isApprovedUser;
+
+  const runtimeHiddenViews = useMemo<ViewId[]>(() => {
+    const hidden: ViewId[] = [];
+    if (!runtimeConfig.features.videoQuests) hidden.push("video");
+    if (!canAccessActivityQuests) hidden.push("activity");
+    if (!runtimeConfig.features.larpStudio) hidden.push("larp");
+    if (!runtimeConfig.features.runners) hidden.push("runners");
+    if (!runtimeConfig.features.diagnostics) hidden.push("diagnostics");
+    if (!runtimeConfig.features.setupGuide) hidden.push("guide");
+    return hidden;
+  }, [runtimeConfig, canAccessActivityQuests]);
+
+  const handleClaimExtremeQuest = useCallback(
+    async (game: GameEntry) => {
+      if (!game.campaignId) {
+        throw new Error("Missing quest campaign ID.");
+      }
+      await invoke<string>("claim_discord_quest", { campaignId: game.campaignId });
+      setCompletionStore(markQuestCompleted(game));
+      showToast(`Claimed "${game.questTitle || game.name}" via Discord API.`, "success");
+    },
+    [showToast]
+  );
 
   const handleToggleQuestComplete = useCallback(
     (game: GameEntry) => {
@@ -1022,7 +1046,7 @@ export const App: React.FC = () => {
     try {
       const appIdNum = Number.parseInt(game.id, 10) || 0;
       const durationSeconds = withSafePaceDuration(
-        durationFor(game, settings.questDurationSeconds),
+        jitteredDurationFor(game, settings.questDurationSeconds),
         settings.safePace
       );
       const result = await invoke<ActiveGameRecord>("launch_emulated_game", {
@@ -1151,7 +1175,7 @@ export const App: React.FC = () => {
         appId: game.id,
         gameName: game.name,
         durationSeconds: withSafePaceDuration(
-          durationFor(game, settings.questDurationSeconds),
+          jitteredDurationFor(game, settings.questDurationSeconds),
           settings.safePace
         ),
         largeImageKey: resolveGameArtwork(game, 512),
@@ -1370,7 +1394,7 @@ export const App: React.FC = () => {
         setQueue({ total: gamesToRun.length, index, currentName: game.name, phase: "running" });
         try {
           const parallelDuration = withSafePaceDuration(
-            durationFor(game, settings.questDurationSeconds),
+            jitteredDurationFor(game, settings.questDurationSeconds),
             settings.safePace
           );
           const strategy = resolveLaunch(game, hostPlatform);
@@ -1402,7 +1426,7 @@ export const App: React.FC = () => {
 
       let session: QueueSession | null = null;
       const sessionDuration = withSafePaceDuration(
-        durationFor(game, settings.questDurationSeconds),
+        jitteredDurationFor(game, settings.questDurationSeconds),
         settings.safePace
       );
       try {
@@ -1842,6 +1866,16 @@ export const App: React.FC = () => {
         );
       case "video":
         return <VideoQuestHub onOpenGuide={() => navigate("guide")} />;
+      case "activity":
+        return canAccessActivityQuests ? (
+          <ActivityQuestHub
+            activeQuests={visibleActiveQuests}
+            completedQuestKeys={completedQuestKeys}
+            isRefreshingActive={isRefreshingActive}
+            onRefreshActiveQuests={() => void handleRefreshActiveQuests()}
+            onClaimExtremeQuest={handleClaimExtremeQuest}
+          />
+        ) : null;
       case "guide":
         return (
           <SetupGuide

@@ -91,6 +91,28 @@ The pipeline builds all three platforms, signs the updater assets, stages the fe
 fail-closed gate, and deploys the public site. Windows/Linux are built on the remote WSL host;
 macOS is built and ad-hoc signed locally.
 
+### Linux build base
+
+Build Linux bundles on the oldest base you support (Ubuntu 22.04). A binary built on
+Ubuntu 24.04 links against glibc 2.39 and will not start on Ubuntu 22.04, Debian 12, or
+RHEL 9. The release gate enforces this with:
+
+```sh
+node scripts/check-linux-glibc.mjs            # fails above GLIBC_2.35
+node scripts/check-linux-glibc.mjs --verbose  # per-binary floor
+```
+
+### Channel promotion
+
+A version is not live until `promote-stable` moves the gated manifest into
+`/releases/latest.json` (the stable feed) and mirrors it to `/releases/stable/latest.json`.
+Publishing a beta, bumping `package.json`, and updating the downloads page do not update
+existing stable clients. After promotion, confirm the live feed reports the new version:
+
+```sh
+curl -fsSL https://lunarquest.pages.dev/releases/latest.json | jq -r .version
+```
+
 ## Decision table
 
 | Change | Small patch | Major update |

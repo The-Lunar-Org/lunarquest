@@ -1,10 +1,25 @@
-import { type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
+import { AnimatedNumber, BorderTrail, Sparkline, SpotlightCard } from "@/components/motion";
+import { useFocusTrap } from "@/components/useFocusTrap";
+import { useOverlay } from "@/components/useOverlay";
+import { isTopOverlay } from "@/components/overlay";
 
 /* ---------------------------------------------------------------- */
 /* Panel                                                             */
 /* ---------------------------------------------------------------- */
+
+function CornerTicks() {
+  return (
+    <>
+      <span className="corner-tick left-2 top-2 border-l border-t" />
+      <span className="corner-tick right-2 top-2 border-r border-t" />
+      <span className="corner-tick bottom-2 left-2 border-b border-l" />
+      <span className="corner-tick bottom-2 right-2 border-b border-r" />
+    </>
+  );
+}
 
 export function Panel({
   label,
@@ -13,6 +28,8 @@ export function Panel({
   children,
   className = "",
   tone,
+  trail = false,
+  marks = true,
 }: {
   label?: string;
   title?: ReactNode;
@@ -20,9 +37,13 @@ export function Panel({
   children: ReactNode;
   className?: string;
   tone?: "ok" | "warn" | "danger";
+  trail?: boolean;
+  marks?: boolean;
 }) {
   return (
-    <section className={`panel overflow-hidden ${className}`}>
+    <section className={`panel relative overflow-hidden ${className}`}>
+      {marks && <CornerTicks />}
+      {trail && <BorderTrail />}
       {(label || title || actions) && (
         <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div>
@@ -37,6 +58,7 @@ export function Panel({
     </section>
   );
 }
+
 
 /* ---------------------------------------------------------------- */
 /* Status pill                                                       */
@@ -110,11 +132,17 @@ export function Button({
       title={title}
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg border font-medium transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-lg border font-medium transition-all duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40 ${
         small ? "px-2.5 py-1 text-[11.5px]" : "px-3.5 py-1.5 text-[13px]"
       } ${BTN_VARIANTS[variant]} ${className}`}
     >
-      {children}
+      {variant === "primary" && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+        />
+      )}
+      <span className="relative z-10 inline-flex items-center justify-center gap-2">{children}</span>
     </button>
   );
 }
@@ -129,25 +157,42 @@ export function Stat({
   sub,
   icon,
   accent = "text-ion",
+  format,
+  spark,
+  sparkColor = "#8b7cff",
 }: {
   label: string;
   value: string | number;
   sub?: string;
   icon?: ReactNode;
   accent?: string;
+  format?: (value: number) => string;
+  spark?: number[];
+  sparkColor?: string;
 }) {
   return (
-    <div className="panel group relative overflow-hidden p-5">
+    <SpotlightCard className="panel h-full overflow-hidden">
       <div className={`pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-current opacity-[0.05] blur-2xl ${accent}`} />
-      <div className="flex items-start justify-between">
-        <span className="micro-label">{label}</span>
-        {icon && <span className={`opacity-70 ${accent}`}>{icon}</span>}
+      <CornerTicks />
+      <div className="relative p-5">
+        <div className="flex items-start justify-between">
+          <span className="micro-label">{label}</span>
+          {icon && <span className={`opacity-70 ${accent}`}>{icon}</span>}
+        </div>
+        <div className="mt-3 flex items-end justify-between gap-3">
+          <div className="font-mono text-[30px] leading-none font-semibold tracking-tight tabular-nums">
+            {typeof value === "number" ? <AnimatedNumber value={value} format={format} /> : value}
+          </div>
+          {spark && spark.length > 1 && (
+            <Sparkline data={spark} color={sparkColor} height={28} className="w-[104px] shrink-0 opacity-80" />
+          )}
+        </div>
+        {sub && <div className="mt-2 text-xs text-mute">{sub}</div>}
       </div>
-      <div className="mt-3 font-mono text-[30px] leading-none font-semibold tracking-tight tabular-nums">{value}</div>
-      {sub && <div className="mt-2 text-xs text-mute">{sub}</div>}
-    </div>
+    </SpotlightCard>
   );
 }
+
 
 /* ---------------------------------------------------------------- */
 /* Segmented control                                                 */
@@ -231,6 +276,19 @@ export function Modal({
   children: ReactNode;
   width?: string;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useOverlay("confirm", open);
+  useFocusTrap(dialogRef, open, "confirm");
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && isTopOverlay("confirm")) onClose();
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [open, onClose]);
+
   return (
     <AnimatePresence>
       {open && (
@@ -242,6 +300,10 @@ export function Modal({
           onClick={onClose}
         >
           <motion.div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={typeof title === "string" ? title : "Dialog"}
             initial={{ opacity: 0, scale: 0.96, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 4 }}
@@ -302,7 +364,7 @@ export interface ToastItem {
 
 export function ToastStack({ toasts }: { toasts: ToastItem[] }) {
   return (
-    <div className="pointer-events-none fixed bottom-5 right-5 z-[60] flex flex-col items-end gap-2">
+    <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-5 right-5 z-[60] flex flex-col items-end gap-2">
       <AnimatePresence>
         {toasts.map((toast) => (
           <motion.div

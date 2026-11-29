@@ -5,6 +5,7 @@ import {
   Sparkles,
   Swords,
   Terminal,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import type { ShortcutId } from "../platform/shortcuts";
@@ -16,7 +17,7 @@ export interface ViewDefinition {
   shortLabel: string;
   description: string;
   icon: LucideIcon;
-  shortcut: ShortcutId;
+  shortcut?: ShortcutId;
 }
 
 export const VIEWS: ViewDefinition[] = [
@@ -35,6 +36,13 @@ export const VIEWS: ViewDefinition[] = [
     description: "Background playback setup for Discord video quests.",
     icon: Film,
     shortcut: "view2",
+  },
+  {
+    id: "activity",
+    label: "Activity Quests",
+    shortLabel: "Activity",
+    description: "Experimental API claim for promoted and in-Discord activity quests.",
+    icon: Zap,
   },
   {
     id: "larp",
@@ -77,7 +85,7 @@ export const VIEW_MAP: Record<ViewId, ViewDefinition> = Object.fromEntries(
 export const VIEW_IDS = VIEWS.map((view) => view.id);
 
 export const VIEW_GROUPS = [
-  { label: "Library", ids: ["catalog", "video"] as ViewId[] },
+  { label: "Library", ids: ["catalog", "video", "activity"] as ViewId[] },
   { label: "Discord", ids: ["larp"] as ViewId[] },
   { label: "System", ids: ["runners", "diagnostics"] as ViewId[] },
   { label: "Help", ids: ["guide"] as ViewId[] },

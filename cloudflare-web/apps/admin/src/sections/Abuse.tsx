@@ -103,7 +103,7 @@ export default function Abuse() {
               </select>
             </label>
             <label className="block">
-              <span className="micro-label mb-1.5 block">Target (User ID, Device Hash, or Network Hash)</span>
+              <span className="micro-label mb-1.5 block">Target (user / device / network)</span>
               <input
                 value={target}
                 onChange={(event) => setTarget(event.target.value)}
@@ -128,23 +128,26 @@ export default function Abuse() {
         label="Ban Registry"
         title={`Active Ban Registry · ${(bans.data?.bans ?? []).length} bans`}
         className="mb-3"
-        actions={<span className="font-mono text-[10px] uppercase tracking-widest text-faint">Shadow bans return a synthetic 200 OK</span>}
+        actions={<span className="hidden font-mono text-[10px] uppercase tracking-widest text-faint md:inline">Shadow bans return a synthetic 200 OK</span>}
       >
         {(bans.data?.bans ?? []).length === 0 ? (
           <Empty title="No active or recorded bans." />
         ) : (
           <div className="divide-y divide-line/70">
             {(bans.data?.bans ?? []).map((ban) => (
-              <div key={ban.id} className="flex items-center gap-3 px-5 py-2.5 text-[12.5px]">
+              <div key={ban.id} className="flex flex-col items-start gap-1.5 px-5 py-3 text-[12.5px] sm:flex-row sm:items-center sm:gap-3 sm:py-2.5">
                 <Pill tone={MODE_TONE[ban.mode] ?? "muted"}>{ban.mode}</Pill>
-                <div className="min-w-0 flex-1">
+                <div className="w-full min-w-0 flex-1">
                   <div className="font-mono text-[11px] text-ink-2">
                     {ban.device_hash ? `Device ${ban.device_hash.slice(0, 14)}…` : ban.network_hash ? `Network ${ban.network_hash.slice(0, 14)}…` : ban.member_id || "—"}
                   </div>
                   <div className="truncate text-[11.5px] text-mute">{ban.reason}</div>
                 </div>
-                <span className="font-mono text-[10.5px] text-mute">{ban.mode === "TEMP" ? `→ ${shortDate(ban.expires_at)}` : ban.mode === "PERM" ? "Permanent" : "Silent"}</span>
-                <span className="font-mono text-[10.5px] text-faint">{shortDate(ban.created_at)}</span>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="font-mono text-[10.5px] text-mute">{ban.mode === "TEMP" ? `Lifts ${shortDate(ban.expires_at)}` : ban.mode === "PERM" ? "Permanent" : "Silent"}</span>
+                  <span className="text-faint">·</span>
+                  <span className="font-mono text-[10.5px] text-faint">Logged {shortDate(ban.created_at)}</span>
+                </div>
                 {Number(ban.active) === 1 ? (
                   <Button small variant="ghost" onClick={() => confirm({ title: "Lift ban", body: `Lift the ${ban.mode} sanction? The member is restored to public standings automatically.`, actionLabel: "Lift ban", run: () => liftBan.mutate(ban.id) })}>
                     Lift
@@ -164,12 +167,16 @@ export default function Abuse() {
         ) : (
           <div className="divide-y divide-line/70">
             {flagList.map((flag) => (
-              <div key={flag.id} className="flex items-center gap-3 px-5 py-2.5 text-[12.5px]">
+              <div key={flag.id} className="flex flex-col items-start gap-1.5 px-5 py-3 text-[12.5px] sm:flex-row sm:items-center sm:gap-3 sm:py-2.5">
                 <span className="rounded border border-line-2 px-1.5 py-0.5 font-mono text-[10px] text-mute">{flag.kind}</span>
-                <span className="font-mono text-[11px] text-ink-2">{flag.member_id ? `${flag.member_id.slice(0, 16)}…` : flag.device_hash ? `${flag.device_hash.slice(0, 16)}…` : "—"}</span>
-                <span className="min-w-0 flex-1 truncate text-mute">{flag.detail}</span>
-                <span className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${Number(flag.risk_score) >= 70 ? "bg-danger/15 text-danger" : Number(flag.risk_score) >= 40 ? "bg-warn/15 text-warn" : "bg-ok/10 text-ok"}`}>{flag.risk_score}</span>
-                <span className="font-mono text-[10.5px] text-faint">{shortDate(flag.created_at)}</span>
+                <div className="w-full min-w-0 flex-1">
+                  <div className="font-mono text-[11px] text-ink-2">{flag.member_id ? `${flag.member_id.slice(0, 16)}…` : flag.device_hash ? `${flag.device_hash.slice(0, 16)}…` : "—"}</div>
+                  <div className="truncate text-[11.5px] text-mute">{flag.detail}</div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${Number(flag.risk_score) >= 70 ? "bg-danger/15 text-danger" : Number(flag.risk_score) >= 40 ? "bg-warn/15 text-warn" : "bg-ok/10 text-ok"}`}>{flag.risk_score}</span>
+                  <span className="font-mono text-[10.5px] text-faint">{shortDate(flag.created_at)}</span>
+                </div>
                 {Number(flag.resolved) === 1 ? <Pill tone="muted">Resolved</Pill> : <Button small variant="ghost" onClick={() => resolveFlag.mutate(flag.id)}>Resolve</Button>}
               </div>
             ))}

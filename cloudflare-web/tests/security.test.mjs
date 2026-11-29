@@ -1363,7 +1363,7 @@ test("rollout buckets are deterministic, ranged, and fail closed without a devic
 });
 
 test("promotion fails closed unless the beta gate report is pinned by SHA-256", () => {
-  const source = fs.readFileSync(path.resolve("cloudflare-web/functions/lib/admin-api.js"), "utf8");
+  const source = fs.readFileSync(path.join(functionsDir, "lib", "admin-api.js"), "utf8");
   assert.ok(source.includes('path === "admin/release/promote"'));
   assert.ok(source.includes("Beta release has no passing gate report."));
   assert.ok(source.includes("release.betaGateSha"));
