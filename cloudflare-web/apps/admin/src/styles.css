@@ -21,30 +21,30 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Surfaces */
-  --color-void: #06070b;
-  --color-base: #0a0c10;
-  --color-panel: #10131a;
-  --color-panel-2: #141822;
-  --color-surface: #0d1016;
-  --color-line: #1e2430;
-  --color-line-2: #2a3140;
+  --color-void: #0b0c0e;
+  --color-base: #0f1115;
+  --color-panel: #13161b;
+  --color-panel-2: #181c23;
+  --color-surface: #111318;
+  --color-line: #22262f;
+  --color-line-2: #2d333f;
 
   /* Ink */
-  --color-ink: #e9edf5;
-  --color-ink-2: #b6bdcd;
-  --color-mute: #828aa0;
-  --color-faint: #737d92;
+  --color-ink: #eceef2;
+  --color-ink-2: #c4c9d4;
+  --color-mute: #8890a0;
+  --color-faint: #676f80;
 
-  /* Accents */
-  --color-ion: #8b7cff;
-  --color-ion-2: #6e5bff;
-  --color-cyan: #38e0e8;
-  --color-ok: #3ddc97;
-  --color-warn: #ffc857;
-  --color-danger: #ff6b6b;
-  --color-gold: #f5c04e;
+  /* Accents (single primary + semantic status) */
+  --color-ion: #60a5fa;
+  --color-ion-2: #3b82f6;
+  --color-cyan: #94a3b8;
+  --color-ok: #22c55e;
+  --color-warn: #eab308;
+  --color-danger: #ef4444;
+  --color-gold: #cbd5e1;
 
-  --radius-panel: 14px;
+  --radius-panel: 8px;
 }
 
 html,
@@ -55,20 +55,10 @@ body,
 
 body {
   @apply bg-void text-ink font-sans antialiased;
-  background-image:
-    radial-gradient(1200px 500px at 80% -10%, rgba(110, 91, 255, 0.07), transparent 60%),
-    radial-gradient(900px 400px at 10% 110%, rgba(56, 224, 232, 0.05), transparent 60%),
-    linear-gradient(rgba(255, 255, 255, 0.014) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.014) 1px, transparent 1px);
-  background-size:
-    auto,
-    auto,
-    44px 44px,
-    44px 44px;
 }
 
 ::selection {
-  background: rgba(110, 91, 255, 0.35);
+  background: rgba(59, 130, 246, 0.3);
 }
 
 *::-webkit-scrollbar {

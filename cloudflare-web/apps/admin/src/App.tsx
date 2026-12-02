@@ -5,7 +5,7 @@ import { api, post } from "@/api/client";
 import { AppProvider, useApp } from "@/hooks/useApp";
 import { CommandPalette, isSessionError, type PaletteAction } from "@/components/shell";
 import { Pill } from "@/components/ui";
-import { EdgePulse, OrbitBoot, BorderTrail } from "@/components/motion";
+import { EdgePulse } from "@/components/motion";
 import { useFocusTrap } from "@/components/useFocusTrap";
 import { useOverlay } from "@/components/useOverlay";
 import { isTopOverlay } from "@/components/overlay";
@@ -84,7 +84,7 @@ function LoginGate({ onAuthed }: { onAuthed: () => void }) {
         className="w-full max-w-sm"
       >
         <form
-          className="panel relative overflow-hidden p-7 text-center"
+          className="panel p-7 text-center"
           onSubmit={(event) => {
             event.preventDefault();
             if (!password || pending) return;
@@ -93,13 +93,9 @@ function LoginGate({ onAuthed }: { onAuthed: () => void }) {
             login.mutate(undefined, { onSettled: () => setPending(false) });
           }}
         >
-          <BorderTrail duration={9} />
-          <div className="pointer-events-none absolute inset-x-0 -top-24 mx-auto h-40 w-40 rounded-full bg-ion-2/20 blur-3xl" />
-          <div className="relative mx-auto mb-4 grid size-14 place-items-center">
-            <OrbitBoot size={56} />
-          </div>
+          <img src="/lunar-mark.svg" alt="LunarQuest" className="mx-auto mb-4 size-10" />
 
-          <h1 className="text-xl font-semibold tracking-tight text-ink">
+          <h1 className="text-lg font-semibold tracking-tight text-ink">
             LunarQuest Admin
           </h1>
           <p className="mt-1 text-xs text-mute">
