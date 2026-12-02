@@ -152,7 +152,7 @@ export const HeroStage: React.FC<HeroStageProps> = ({ onExploreClick, isScrolled
             </a>
             {" "}&middot;{" "}
             <a
-              href="https://www.patreon.com/LunarOrg"
+              href="https://www.patreon.com/1tsLunar"
               target="_blank"
               rel="noopener noreferrer"
               className="underline decoration-white/30 underline-offset-4 hover:text-white"

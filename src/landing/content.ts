@@ -17,7 +17,7 @@ export const RELEASE = {
   linux: `${RELEASE_BASE_URL}/LunarQuest_${INSTALLER_VERSION}_amd64.deb`,
   linuxRpm: `${RELEASE_BASE_URL}/LunarQuest-${INSTALLER_VERSION}-1.x86_64.rpm`,
   releasePage: "/downloads/",
-  support: "https://www.patreon.com/LunarOrg",
+  support: "https://www.patreon.com/1tsLunar",
   email: "mailto:contact.theraj01@gmail.com",
 } as const;
 
