@@ -1138,10 +1138,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           {section === "updates" && (
             <div className="space-y-4">
               <header>
-                <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Updates</h3>
+                <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Updates (EOL · Open Source)</h3>
                 <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
-                  Choose a release channel and verify the signed updater feed. The channel only selects which edge
-                  feed is consulted; both feeds carry the same minisign key.
+                  Official upstream updates have ended. LunarQuest is open-source (MIT) — fork on GitHub to point
+                  this feed to your own minisign-verified releases.
                 </p>
               </header>
 
