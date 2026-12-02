@@ -1,39 +1,21 @@
-LUNARQUEST PROPRIETARY SOFTWARE LICENSE
+MIT License
 
-Copyright (c) 2026 The Lunar Org (https://github.com/The-Lunar-Org). All Rights Reserved.
-Last Revised: November 23, 2026
+Copyright (c) 2026 The Lunar Org
 
-NOTICE: This software, documentation, assets, and all associated intellectual
-property ("Software") are the exclusive proprietary property of The Lunar Org
-(https://github.com/The-Lunar-Org). The Software is closed-source. Official binaries are distributed
-exclusively through https://lunarquest.pages.dev.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-GRANT OF LICENSE
-A limited, non-exclusive, non-transferable, non-sublicensable license is granted to
-end users solely to install and use the compiled binary distributions of this Software
-for personal, non-commercial purposes, subject to the terms of the End-User License
-Agreement (EULA.md).
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-RESTRICTIONS
-You may NOT, under any circumstances:
-  1. Copy, reproduce, distribute, publish, or publicly display the source code.
-  2. Modify, adapt, translate, reverse-engineer, decompile, disassemble, or create
-     derivative works based on the Software or any portion thereof.
-  3. Remove, alter, or obscure any proprietary notices, labels, or marks.
-  4. Use the Software for commercial purposes without prior written authorization.
-  5. Sublicense, sell, rent, lease, or transfer rights to the Software.
-
-NO SOURCE-CODE LICENSE IS GRANTED
-The Software is proprietary and closed-source, distributed only as compiled
-binaries through https://lunarquest.pages.dev. No public source-code
-distribution is offered for access or contribution. No free-software, copyleft, MIT,
-Apache, GPL, or LGPL license is granted, implied, or applicable to the Software
-or its compiled artifacts.
-
-DISCLAIMER OF WARRANTIES
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
-INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE, AND NON-INFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
-COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY.
-
-For licensing inquiries, contact: contact.theraj01@gmail.com
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
