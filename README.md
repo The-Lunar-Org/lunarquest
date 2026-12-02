@@ -10,6 +10,7 @@
 [![Status](https://img.shields.io/badge/Status-Retired%20%2F%20EOL-red?style=flat-square)](#)
 [![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 [![Forks Welcome](https://img.shields.io/badge/Forks-Welcome-blue?style=flat-square)](CONTRIBUTING.md)
+[![Patreon](https://img.shields.io/badge/Patreon-LunarOrg-FF424D?style=flat-square&logo=patreon&logoColor=white)](https://www.patreon.com/LunarOrg)
 [![Stack](https://img.shields.io/badge/Stack-Tauri%202%20%2B%20Rust%20%2B%20React%2019-white?style=flat-square)](https://tauri.app)
 
 </div>

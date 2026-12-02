@@ -150,6 +150,15 @@ export const HeroStage: React.FC<HeroStageProps> = ({ onExploreClick, isScrolled
             >
               Fork on GitHub
             </a>
+            {" "}&middot;{" "}
+            <a
+              href="https://www.patreon.com/LunarOrg"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-white/30 underline-offset-4 hover:text-white"
+            >
+              Patreon
+            </a>
           </span>
         </div>
       </div>
