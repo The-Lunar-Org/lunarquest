@@ -45,13 +45,13 @@ const DownloadIcon = () => icon(<><path d="M12 3v12m0 0 4-4m-4 4-4-4" /><path d=
 type SectionId = "overview" | "members" | "abuse" | "audit" | "support" | "catalog" | "release";
 
 const SECTIONS: { id: SectionId; label: string; kicker: string; icon: React.ReactNode; kbd: string }[] = [
-  { id: "overview", label: "Overview", kicker: "Mission Overview", icon: <OverviewIcon />, kbd: "⌘1" },
-  { id: "members", label: "Members & Telemetry", kicker: "Member Directory", icon: <MembersIcon />, kbd: "⌘2" },
-  { id: "abuse", label: "Abuse & Bans", kicker: "Bans & Protection", icon: <BanIcon />, kbd: "⌘3" },
-  { id: "audit", label: "Audit Log", kicker: "Immutable Audit Trail", icon: <AuditIcon />, kbd: "⌘4" },
-  { id: "support", label: "Support & Requests", kicker: "Triage Queue", icon: <SupportIcon />, kbd: "⌘5" },
-  { id: "catalog", label: "Detectable Catalog", kicker: "Edge Mirror Verification", icon: <GridIcon />, kbd: "⌘6" },
-  { id: "release", label: "Release Config", kicker: "Version Surfaces", icon: <ReleaseIcon />, kbd: "⌘7" },
+  { id: "overview", label: "Overview", kicker: "Overview", icon: <OverviewIcon />, kbd: "⌘1" },
+  { id: "members", label: "Users", kicker: "Users", icon: <MembersIcon />, kbd: "⌘2" },
+  { id: "abuse", label: "Bans", kicker: "Moderation", icon: <BanIcon />, kbd: "⌘3" },
+  { id: "audit", label: "Audit Log", kicker: "Audit Log", icon: <AuditIcon />, kbd: "⌘4" },
+  { id: "support", label: "Support", kicker: "Tickets", icon: <SupportIcon />, kbd: "⌘5" },
+  { id: "catalog", label: "Catalog", kicker: "Games", icon: <GridIcon />, kbd: "⌘6" },
+  { id: "release", label: "Releases", kicker: "Versions", icon: <ReleaseIcon />, kbd: "⌘7" },
 ];
 
 /* ---------------------------------------------------------------- */
@@ -100,10 +100,10 @@ function LoginGate({ onAuthed }: { onAuthed: () => void }) {
           </div>
 
           <h1 className="text-xl font-semibold tracking-tight text-ink">
-            Mission Control
+            LunarQuest Admin
           </h1>
           <p className="mt-1 text-xs text-mute">
-            Enter administrator key to continue
+            Sign in with admin key
           </p>
 
           <div className="mt-6 text-left">

@@ -425,6 +425,56 @@ export async function handleAdminApi(ctx) {
     return jsonResponse({ success: true, ...(await buildOverview(db)) }, 200, origin);
   }
 
+  if (path === "admin/github" && method === "GET") {
+    const ghHeaders = {
+      "User-Agent": "LunarQuest-Admin/1.0",
+      "Accept": "application/vnd.github+json",
+    };
+    try {
+      const [repoResp, forksResp, releasesResp] = await Promise.all([
+        fetch("https://api.github.com/repos/The-Lunar-Org/lunarquest", { headers: ghHeaders, cf: { cacheTtl: 120, cacheEverything: true } }),
+        fetch("https://api.github.com/repos/The-Lunar-Org/lunarquest/forks?sort=newest&per_page=10", { headers: ghHeaders, cf: { cacheTtl: 120, cacheEverything: true } }),
+        fetch("https://api.github.com/repos/The-Lunar-Org/lunarquest/releases?per_page=5", { headers: ghHeaders, cf: { cacheTtl: 120, cacheEverything: true } }),
+      ]);
+      const repo = repoResp.ok ? await repoResp.json() : {};
+      const forks = forksResp.ok ? await forksResp.json() : [];
+      const releases = releasesResp.ok ? await releasesResp.json() : [];
+
+      return jsonResponse({
+        success: true,
+        repo: {
+          fullName: repo.full_name || "The-Lunar-Org/lunarquest",
+          url: repo.html_url || "https://github.com/The-Lunar-Org/lunarquest",
+          stars: Number(repo.stargazers_count || 0),
+          forks: Number(repo.forks_count || 0),
+          watchers: Number(repo.subscribers_count || 0),
+          openIssues: Number(repo.open_issues_count || 0),
+          license: repo.license?.spdx_id || "MIT",
+          pushedAt: repo.pushed_at || null,
+          isPrivate: Boolean(repo.private),
+        },
+        recentForks: Array.isArray(forks) ? forks.map((f) => ({
+          fullName: f.full_name,
+          url: f.html_url,
+          owner: f.owner?.login || "",
+          avatarUrl: f.owner?.avatar_url || "",
+          stars: Number(f.stargazers_count || 0),
+          pushedAt: f.pushed_at,
+          createdAt: f.created_at,
+        })) : [],
+        releases: Array.isArray(releases) ? releases.map((r) => ({
+          tag: r.tag_name,
+          name: r.name,
+          url: r.html_url,
+          publishedAt: r.published_at,
+          downloads: Array.isArray(r.assets) ? r.assets.reduce((acc, a) => acc + Number(a.download_count || 0), 0) : 0,
+        })) : [],
+      }, 200, origin);
+    } catch (err) {
+      return jsonResponse({ success: false, error: err?.message || "GitHub fetch failed" }, 502, origin);
+    }
+  }
+
   if (path === "admin/health" && method === "GET") {
     const started = performance.now();
     const counts = {};

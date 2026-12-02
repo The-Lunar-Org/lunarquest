@@ -152,7 +152,19 @@ export interface OverviewResponse {
     totalHours: number;
     totalOrbs: number;
     activeNow: number;
+    activeDevices24h?: number;
+    completions24h?: number;
   };
+  platforms?: {
+    macos: number;
+    windows: number;
+    linux: number;
+    other: number;
+  };
+  versions?: Array<{
+    version: string;
+    count: number;
+  }>;
   counts: {
     members: number;
     events: number;
@@ -164,6 +176,37 @@ export interface OverviewResponse {
     campaigns: number;
   };
   trends: TrendPoint[];
+}
+
+export interface GitHubTelemetryResponse {
+  success: boolean;
+  repo: {
+    fullName: string;
+    url: string;
+    stars: number;
+    forks: number;
+    watchers: number;
+    openIssues: number;
+    license: string;
+    pushedAt: string | null;
+    isPrivate: boolean;
+  };
+  recentForks: Array<{
+    fullName: string;
+    url: string;
+    owner: string;
+    avatarUrl: string;
+    stars: number;
+    pushedAt: string;
+    createdAt: string;
+  }>;
+  releases: Array<{
+    tag: string;
+    name: string;
+    url: string;
+    publishedAt: string;
+    downloads: number;
+  }>;
 }
 
 export interface MemberDetailResponse {
