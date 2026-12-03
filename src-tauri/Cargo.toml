@@ -40,7 +40,7 @@ aes = "0.8"
 aes-gcm = "0.10"
 cbc = "0.1"
 pbkdf2 = "0.12"
-sha1 = "0.10"
+sha1 = "0.11"
 
 # Unix process lifecycle (SIGTERM/SIGKILL) only compiles on Unix hosts.
 [target.'cfg(unix)'.dependencies]
