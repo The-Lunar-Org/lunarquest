@@ -18,11 +18,36 @@ export { CURRENT_VERSION } from "./version";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
   {
+    version: "3.0.0",
+    title: "Final Official Release & End-of-Life Retirement",
+    date: "December 4, 2026",
+    releaseType: "major",
+    isLatest: true,
+    summary:
+      "Final unified official release for Windows, Linux, and macOS. LunarQuest is officially retired at v3.0.0; any subsequent updates or builds come solely from community maintainers.",
+    highlights: [
+      {
+        type: "arch",
+        description:
+          "Unified v3.0.0 release across Windows, Linux, and macOS, delivering parity for Windows and Linux builds that missed v2.1.5.",
+      },
+      {
+        type: "legal",
+        description:
+          "LunarQuest is officially retired at v3.0.0. No further official updates, patches, or support will be issued by The Lunar Org.",
+      },
+      {
+        type: "legal",
+        description:
+          "Any future updates or forks come from independent community contributors; verify source code, SHA-256 checksums, and signatures before running third-party builds.",
+      },
+    ],
+  },
+  {
     version: "2.1.3",
     title: "Active Session & Runner HUD Fixes",
     date: "November 28, 2026",
     releaseType: "patch",
-    isLatest: true,
     summary:
       "The Orbit deck now features the live session, the presence timer ticks with real elapsed time, and the native runner HUD gets a denser layout with a mark tile and a large remaining-time readout.",
     highlights: [

@@ -3,9 +3,15 @@
 ## Supported Versions
 | Version | Status |
 | :--- | :--- |
-| `v2.1.4` & earlier | **End of Life (Unsupported)** |
+| `v3.0.0` (Final Official Release) & earlier | **End of Life (Retired — Unsupported)** |
 
-LunarQuest is **retired**. The Lunar Org no longer issues official security patches or binary updates.
+LunarQuest is **officially retired** at `v3.0.0`. The Lunar Org no longer issues official security patches, vulnerability fixes, or binary updates for any platform.
+
+## Caution Regarding Community Updates
+Any updates or builds released after `v3.0.0` come from **independent community forks**, not The Lunar Org. Before running any third-party build:
+- Inspect the fork's source repository and commit history.
+- Verify the build's SHA-256 checksums and Minisign/code signatures.
+- Never run unverified binaries from untrusted sources.
 
 ## For Fork Maintainers
 If you fork LunarQuest to ship your own updates:

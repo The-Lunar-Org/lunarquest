@@ -1138,10 +1138,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           {section === "updates" && (
             <div className="space-y-4">
               <header>
-                <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Updates (EOL · Open Source)</h3>
+                <h3 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">Updates (Retired at v3.0.0 · Open Source)</h3>
                 <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
-                  Official upstream updates have ended. LunarQuest is open-source (MIT) — fork on GitHub to point
-                  this feed to your own minisign-verified releases.
+                  LunarQuest is officially retired at v3.0.0 and receives no further official updates from The Lunar Org.
+                  Any future updates or builds come from the community — exercise caution and verify source code,
+                  checksums, and signatures before installing third-party forks.
                 </p>
               </header>
 

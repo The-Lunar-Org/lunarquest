@@ -1,6 +1,9 @@
 name: "Release & Multi-Platform Build"
 
 on:
+  push:
+    tags:
+      - "v*"
   workflow_dispatch:
 
 # A newer tag must cancel any older in-flight release build/deploy. Without this, a superseded
@@ -176,7 +179,11 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: LunarQuest ${{ github.ref_name }}
           body: |
-            Full LunarQuest desktop installers for macOS, Windows, and Linux.
+            Final official LunarQuest desktop installers (`v3.0.0`) for **Windows**, **Linux**, and **macOS**.
+
+            ### End-of-Life & Legal Notice
+            - **Retired at v3.0.0:** LunarQuest is officially retired as of `v3.0.0`. The Lunar Org will release no further official updates, bug fixes, or security patches.
+            - **Community Updates Disclaimer:** Any future updates, forks, or builds distributed after `v3.0.0` come solely from independent third-party community maintainers and are **not** reviewed, endorsed, signed, or warranted by The Lunar Org. Exercise caution, inspect source code, and verify `SHA256SUMS.txt` and signatures before installing any third-party build.
 
             Includes the native companion app and embedded game runner resources.
             Verify every asset against `SHA256SUMS.txt` before opening it.

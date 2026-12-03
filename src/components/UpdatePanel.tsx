@@ -135,11 +135,11 @@ export const UpdatePanel: React.FC<UpdatePanelProps> = ({
           >
             <Check className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" strokeWidth={1.5} />
             <span>
-              You are running the latest version
+              You are running the final retired release
               <span className="ml-1 font-mono text-[var(--text-tertiary)]">
                 (v{state.currentVersion})
               </span>
-              .
+              . Future updates come solely from community forks — verify before installing.
             </span>
           </motion.div>
         )}

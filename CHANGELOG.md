@@ -8,6 +8,7 @@ Milestones: `1.0.x` process emulation and IPC foundation · `1.1.x` 25,000+ game
 
 Every release, newest first:
 
+* `3.0.0` (Final Official Release & End-of-Life Retirement — Windows, Linux & macOS Parity)
 * `2.1.3` (Active Session & Runner HUD Fixes)
 * `2.1.2` (Runner Overlay, Presence & Orbit Fixes)
 * `2.1.1` (Orbit Interaction & Security Fixes)
@@ -92,7 +93,15 @@ Every release, newest first:
 
 ---
 
-## [2.1.3] - 2026-11-28 (Current Release)
+## [3.0.0] - 2026-12-04 (Current Release)
+### Final Official Release & End-of-Life Retirement
+- **All-Platform v3.0.0 Parity**: Final unified official release for **Windows**, **Linux**, and **macOS**, bringing Windows and Linux past the skipped `2.1.5` build. [ARCH]
+- **Official End-of-Life Notice**: LunarQuest is officially **retired** as of `v3.0.0`. The Lunar Org will publish no further official builds, feature updates, or security patches. [LEGAL]
+- **Community Forks Disclaimer**: Any updates, builds, or forks distributed after `v3.0.0` originate solely from third-party community maintainers — verify source code, checksums, and signatures carefully before installing. [LEGAL]
+
+---
+
+## [2.1.3] - 2026-11-28
 ### Active Session & Runner HUD Fixes
 - **Active Quest Featured**: The live native/IPC session is now the featured card with In session and Stop session. [FIX]
 - **Presence Timer**: Elapsed shows a real ticking duration; custom active games use their icon or initials instead of LQ. [FIX]

@@ -41,7 +41,7 @@ assert(/^\d+\.\d+\.\d+$/.test(version), `package.json version "${version}" is no
 assertVersion("src-tauri/tauri.conf.json", `"version": "${version}"`);
 assertVersion("src-tauri/Cargo.toml", `version = "${version}"`);
 const changelogSource = read("src/data/changelog.ts");
-assertVersion("src/data/changelog.ts", `CURRENT_VERSION = "${version}"`);
+assertVersion("src/data/version.ts", `CURRENT_VERSION = "${version}"`);
 assert(
   changelogSource.includes(`version: "${version}"`) && changelogSource.includes("isLatest: true"),
   "src/data/changelog.ts must expose the current release entry"

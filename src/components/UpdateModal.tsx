@@ -130,7 +130,8 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 Up to date (v{currentVersion.replace(/^v/, "")})
               </div>
               <p className="mt-1 text-[10.5px] leading-5 text-[var(--text-secondary)]">
-                The signed release channel returned no newer build for this machine.
+                LunarQuest is officially retired at v3.0.0. No further official updates will be released.
+                Any future updates come from community forks — verify source code and checksums carefully before installing.
               </p>
             </div>
             <Button

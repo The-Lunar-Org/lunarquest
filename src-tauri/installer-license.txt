@@ -553,9 +553,10 @@ LEGAL DISCLAIMER
 LUNARQUEST COMPREHENSIVE LEGAL DISCLAIMER & REGULATORY NOTICE
 -------------------------------------------------------------
 
-Last Revised: November 23, 2026
-Effective Date: November 23, 2026
-Applicable Version: LunarQuest v2.0.0 and later
+Last Revised: December 4, 2026
+Effective Date: December 4, 2026
+Applicable Version: LunarQuest v3.0.0 (Final Official Release — End of Life)
+END-OF-LIFE & COMMUNITY UPDATES LEGAL NOTICE: LunarQuest is officially retired at v3.0.0 across macOS, Windows, and Linux. The Lunar Org will release no further official updates, patches, or support. Any updates, installers, or forks distributed after v3.0.0 originate solely from independent third-party community contributors and are NOT verified, signed, endorsed, or warranted by The Lunar Org. Exercise caution, inspect source code, and verify cryptographic signatures and SHA-256 checksums before installing any community build.
 
 ------------------------------------------------------------------------
 
