@@ -119,30 +119,46 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           </span>
         </div>
 
-        {/* State 1 — up to date */}
+        {/* State 1 — up to date / final retired edition */}
         {upToDate && (
-          <div className="flex flex-col items-center justify-center gap-3 py-6 text-center">
-            <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-sunken)] text-[var(--text-primary)]">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-[13px] font-semibold text-[var(--text-primary)]">
-                Up to date (v{currentVersion.replace(/^v/, "")})
+          <div className="space-y-4 py-2">
+            <div className="flex items-start justify-between gap-3 rounded-[var(--control-radius)] border border-[var(--border-strong)] bg-[var(--surface-sunken)] px-4 py-3.5">
+              <div className="min-w-0">
+                <div className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+                  Final Official Release · Retired
+                </div>
+                <div className="mt-1.5 font-mono text-[22px] leading-none tracking-tight text-[var(--text-primary)]">
+                  v{currentVersion.replace(/^v/, "")}
+                </div>
+                <div className="mt-1.5 text-[11px] leading-5 text-[var(--text-secondary)]">
+                  No newer official release exists. LunarQuest is retired at v3.0.0 across Windows, Linux, and macOS.
+                </div>
               </div>
-              <p className="mt-1 text-[10.5px] leading-5 text-[var(--text-secondary)]">
-                LunarQuest is officially retired at v3.0.0. No further official updates will be released.
-                Any future updates come from community forks — verify source code and checksums carefully before installing.
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[var(--text-primary)]">
+                <CheckCircle2 className="h-4 w-4" />
+              </span>
+            </div>
+
+            <div className="rounded-[var(--control-radius)] border border-[var(--border-subtle)] px-3.5 py-2.5 text-[10px] leading-5 text-[var(--text-secondary)]">
+              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--text-primary)]">
+                Community Updates Notice
+              </span>
+              <p className="mt-1">
+                The Lunar Org will publish no further official updates or security patches. Any future builds or forks come solely from third-party community maintainers — verify source code, SHA-256 checksums, and signatures before installing.
               </p>
             </div>
-            <Button
-              compact
-              variant="ghost"
-              icon={<RefreshCw className="h-3.5 w-3.5" />}
-              disabled={checking}
-              onClick={() => void updater?.checkForUpdates()}
-            >
-              Check again
-            </Button>
+
+            <div className="flex justify-end">
+              <Button
+                compact
+                variant="ghost"
+                icon={<RefreshCw className="h-3.5 w-3.5" />}
+                disabled={checking}
+                onClick={() => void updater?.checkForUpdates()}
+              >
+                Check again
+              </Button>
+            </div>
           </div>
         )}
 

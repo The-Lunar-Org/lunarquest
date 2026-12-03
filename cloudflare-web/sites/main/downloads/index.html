@@ -31,28 +31,27 @@
 
     <main id="download-main" tabindex="-1">
       <section class="download-hero" aria-labelledby="download-title">
-        <div class="eyebrow"><span class="status-dot" aria-hidden="true"></span>Stable build / v3.0.0</div>
+        <div class="eyebrow"><span class="status-dot" aria-hidden="true"></span>Final Official Release / v3.0.0 / End of Life</div>
         <div class="hero-grid">
-          <h1 id="download-title">Install.<br /><span>Then fifteen minutes.</span></h1>
+          <h1 id="download-title">One last build.<br /><span>Every platform.</span></h1>
           <div class="hero-copy">
-            <p>Full desktop installers, hosted here. The app, native runtime, and embedded runner are included. Platform detection is local and only used to point you at the correct file.</p>
+            <p>LunarQuest v3.0.0 is the final official release from The Lunar Org, bringing Windows, Linux, and macOS to parity. Platform detection is local and only highlights your matching installer.</p>
             <div class="detected" id="detected"><span class="status-dot" aria-hidden="true"></span><span id="detected-label">Detecting this device</span></div>
-            <div class="detected" role="status">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span><strong>End-of-Life Notice (v3.0.0):</strong> LunarQuest is officially retired at v3.0.0 (final official release for macOS, Windows, and Linux). No further official updates will be issued. Any future updates or forks come from the community — exercise caution and verify source code and SHA-256 checksums before installing.</span>
-            </div>
-            <div class="detected" role="status">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span>Signed v3.0.0 packages are published. Verify any file against SHA256SUMS.txt, or use the zero-quarantine terminal installer for an automatic, checksum-verified install.</span>
-            </div>
-            <div class="detected" role="note">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span>Updating from 2.0.6? That build exits on startup before its updater can run. Install 3.0.0 once manually for your platform; automatic updates resume after that.</span>
-            </div>
-            <div class="detected" role="note">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span>macOS first launch: the app is ad-hoc signed, not notarized. If Gatekeeper blocks it, open System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway, or run <code>xattr -dr com.apple.quarantine /Applications/LunarQuest.app</code> after dragging it to Applications.</span>
-            </div>
+          </div>
+        </div>
+
+        <div class="eol-ledger" role="note" aria-label="End-of-Life and Community Updates Notice">
+          <div class="eol-cell">
+            <span class="eol-key">Status</span>
+            <span class="eol-val">Retired at v3.0.0 — No further official updates or patches</span>
+          </div>
+          <div class="eol-cell">
+            <span class="eol-key">Community Builds</span>
+            <span class="eol-val">Future updates come solely from independent forks — verify source &amp; SHA-256 before running</span>
+          </div>
+          <div class="eol-cell">
+            <span class="eol-key">macOS First Launch</span>
+            <span class="eol-val">Ad-hoc signed (not notarized) — use <code>curl -fsSL https://lunarquest.pages.dev/install.sh | sh</code> or Privacy &amp; Security &rarr; Open Anyway</span>
           </div>
         </div>
       </section>

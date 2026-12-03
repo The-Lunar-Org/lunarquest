@@ -220,6 +220,49 @@ h1 span {
   font-size: 8px;
 }
 
+.eol-ledger {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 36px;
+  border-top: 1px solid var(--line-strong);
+  border-left: 1px solid var(--line);
+}
+
+.eol-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.eol-key {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+
+.eol-val {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--paper);
+}
+
+.eol-val code {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #fff;
+}
+
+@media (max-width: 860px) {
+  .eol-ledger {
+    grid-template-columns: 1fr;
+  }
+}
+
 .download-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

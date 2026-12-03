@@ -131,16 +131,20 @@ export const UpdatePanel: React.FC<UpdatePanelProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.15 }}
-            className="mt-3 flex items-center gap-2 text-[10.5px] text-[var(--text-secondary)]"
+            className="mt-3 rounded-[var(--control-radius)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-3 py-2.5 text-[10.5px] leading-5 text-[var(--text-secondary)]"
           >
-            <Check className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" strokeWidth={1.5} />
-            <span>
-              You are running the final retired release
-              <span className="ml-1 font-mono text-[var(--text-tertiary)]">
-                (v{state.currentVersion})
+            <div className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
+              <Check className="h-3.5 w-3.5 shrink-0 text-[var(--text-primary)]" strokeWidth={1.5} />
+              <span>
+                Final Official Release
+                <span className="ml-1.5 font-mono text-[var(--text-tertiary)]">
+                  v{state.currentVersion} · Retired
+                </span>
               </span>
-              . Future updates come solely from community forks — verify before installing.
-            </span>
+            </div>
+            <p className="mt-1 text-[10px] leading-4 text-[var(--text-tertiary)]">
+              No further official updates will ship. Any future updates come solely from community forks — inspect source and SHA-256 checksums before installing.
+            </p>
           </motion.div>
         )}
 
