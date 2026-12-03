@@ -51,7 +51,6 @@ const TARGET_ASSET_PATTERNS = {
   "darwin-aarch64": [
     `LunarQuest_${bareVersion}_aarch64.app.tar.gz`,
     "_aarch64.app.tar.gz",
-    ".app.tar.gz",
   ],
   "windows-x86_64": [
     `LunarQuest_${bareVersion}_x64-setup.exe`,
@@ -69,7 +68,6 @@ const TARGET_ASSET_PATTERNS = {
   "darwin-x86_64": [
     `LunarQuest_${bareVersion}_x64.app.tar.gz`,
     "_x64.app.tar.gz",
-    ".app.tar.gz",
   ],
 
 };

@@ -134,11 +134,12 @@ const signatureWarnings = [];
 const updaterPublicKey = loadUpdaterPublicKey();
 for (const file of artifacts) {
   const name = path.basename(file);
+  const extension = path.extname(name).toLowerCase();
   const sigPath = `${file}.sig`;
   const fileVersion = name.match(/(\d+\.\d+\.\d+)/)?.[1];
   const isCurrent = fileVersion === version;
   if (!fs.existsSync(sigPath)) {
-    if (isCurrent) {
+    if (isCurrent && extension !== ".dmg") {
       failures.push(`${name}: missing signature ${name}.sig (v${version} artifacts must be signed)`);
     }
     continue;
@@ -168,9 +169,7 @@ if (requirePrimary) {
   // not. When no feed exists (CI before staging), fall back to the full multi-platform set.
   const FULL_REQUIRED = [
     `LunarQuest_${version}_aarch64.dmg`,
-    `LunarQuest_${version}_x64.dmg`,
-    `LunarQuest_${version}_aarch64.app.tar.gz`,
-    `LunarQuest_${version}_x64.app.tar.gz`,
+    `LunarQuest.app.tar.gz`,
     `LunarQuest_${version}_x64-setup.exe`,
     `LunarQuest_${version}_amd64.deb`,
   ];

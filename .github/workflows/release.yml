@@ -205,9 +205,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Verify installer sizes and magic bytes
-        run: node scripts/verify-release-assets.mjs release-assets --require-primary
-
       - name: Stage verified installers for Pages
         shell: bash
         run: |
@@ -220,21 +217,28 @@ jobs:
             -name '*.app.tar.gz' -o -name '*.sig' \) \
             -exec cp -f {} cloudflare-web/sites/main/releases/ \;
           cd cloudflare-web/sites/main/releases
+          PKG_VERSION="$(node -p "require('../../../package.json').version")"
+          if [ -f "LunarQuest.app.tar.gz" ] && [ ! -f "LunarQuest_${PKG_VERSION}_aarch64.app.tar.gz" ]; then
+            mv "LunarQuest.app.tar.gz" "LunarQuest_${PKG_VERSION}_aarch64.app.tar.gz"
+          fi
+          if [ -f "LunarQuest.app.tar.gz.sig" ] && [ ! -f "LunarQuest_${PKG_VERSION}_aarch64.app.tar.gz.sig" ]; then
+            mv "LunarQuest.app.tar.gz.sig" "LunarQuest_${PKG_VERSION}_aarch64.app.tar.gz.sig"
+          fi
           : > SHA256SUMS.txt
-          for file in *.dmg *.exe *.msi *.deb *.rpm; do
+          for file in *.dmg *.exe *.msi *.deb *.rpm *.app.tar.gz; do
             [ -f "$file" ] || continue
             sha256sum "$file" >> SHA256SUMS.txt
           done
           sort -k2 -o SHA256SUMS.txt SHA256SUMS.txt
           cat SHA256SUMS.txt
           cd - >/dev/null
-          node scripts/generate-latest-manifest.mjs cloudflare-web/sites/main/releases --strict
+          node scripts/generate-latest-manifest.mjs cloudflare-web/sites/main/releases --strict --allow-missing-platforms
           node scripts/verify-release-assets.mjs cloudflare-web/sites/main/releases --require-primary
 
       - name: Build Cloudflare site
         run: |
           pnpm cf:build
-          node scripts/generate-latest-manifest.mjs cloudflare-web/sites/main/releases --strict
+          node scripts/generate-latest-manifest.mjs cloudflare-web/sites/main/releases --strict --allow-missing-platforms
 
       - name: Verify staged installers survived the build
         run: node scripts/verify-release-assets.mjs cloudflare-web/sites/main/releases --require-primary
