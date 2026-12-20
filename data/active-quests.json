@@ -237,5 +237,23 @@
         "is_launcher": false
       }
     ]
+  },
+  {
+    "id": "1515195453799665706",
+    "name": "Stranger Than Heaven",
+    "category": "Action / Open World \u00b7 SEGA",
+    "questTitle": "STRANGER THAN HEAVEN PROLOGUE DEMO QUEST",
+    "questDurationMinutes": 15,
+    "isPopular": true,
+    "isLiveQuest": true,
+    "isPromoted": true,
+    "taskType": "desktop",
+    "source": "community",
+    "communityVerified": true,
+    "endsAt": "2027-01-01T23:59:59Z",
+    "questReward": "700 Orbs",
+    "iconUrl": "https://cdn.discordapp.com/app-icons/1515195453799665706/84c503c60c1168f9db8db292385361b6.webp?size=128",
+    "icon_hash": "84c503c60c1168f9db8db292385361b6",
+    "executables": []
   }
 ]
