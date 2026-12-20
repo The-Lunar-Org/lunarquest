@@ -366,8 +366,8 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
 
   const completionKeys = completedQuestKeys ?? EMPTY_KEY_SET;
   const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
-  const isOlderThan30Days = (game: DetectableGame) => {
-    const raw = (game as { addedAt?: string | number }).addedAt ?? game.startsAt;
+  const isOlderThan30Days = (game: { addedAt?: string | number | null; startsAt?: string | number | null }) => {
+    const raw = game.addedAt ?? game.startsAt;
     if (!raw) return false;
     const ms = typeof raw === "number" ? raw : Date.parse(String(raw));
     if (!Number.isFinite(ms)) return false;
