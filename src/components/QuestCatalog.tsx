@@ -365,9 +365,17 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
   }, [games, pinnedGameIds]);
 
   const completionKeys = completedQuestKeys ?? EMPTY_KEY_SET;
+  const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+  const isOlderThan30Days = (game: DetectableGame) => {
+    const raw = (game as { addedAt?: string | number }).addedAt ?? game.startsAt;
+    if (!raw) return false;
+    const ms = typeof raw === "number" ? raw : Date.parse(String(raw));
+    if (!Number.isFinite(ms)) return false;
+    return Date.now() - ms > THIRTY_DAYS_MS;
+  };
   const liveQuests = useMemo(
-    () => activeQuests.filter((game) => !isQuestExpired(game.endsAt)),
-    // `clock` intentionally invalidates the memo every minute so expired quests are pruned.
+    () => activeQuests.filter((game) => !isQuestExpired(game.endsAt) && !isOlderThan30Days(game)),
+    // `clock` intentionally invalidates the memo every minute so expired/aged quests are pruned.
     [activeQuests, clock]
   );
   const completedLive = useMemo(
@@ -852,7 +860,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
               {liveQuests.length} live · {completedLive.length} completed
             </span>
           </div>
-          <h1>Live quests</h1>
+          <h1>New Quest Added</h1>
           <p>
             Active Discord campaigns ready to automate.{" "}
             {liveQuests.length === 0
@@ -1003,7 +1011,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         ) : (
           <article className="orbit-feature orbit-feature--empty">
             <div className="orbit-feature-content">
-              <h2>No live quests yet</h2>
+              <h2>No new quests added yet</h2>
               <p>Sync the live feed or open the full catalog to pick a campaign.</p>
               <button type="button" className="orbit-begin" onClick={openFullCatalog}>
                 Browse catalog
@@ -1186,7 +1194,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             </div>
             <h1 className="mt-2 text-[30px] font-semibold leading-[1.02] tracking-[-0.035em] text-[var(--text-primary)]">
               {isLiveView
-                ? "Live Quests"
+                ? "New Quest Added"
                 : selectedFilter === "active"
                   ? "Quest Queue"
                   : selectedFilter === "popular"
@@ -1381,7 +1389,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
         <SearchInput
           value={searchQuery}
           onChange={handleSearchChange}
-          placeholder={isLiveView ? "Search live quests..." : "Search games by name or ID..."}
+          placeholder={isLiveView ? "Search new quests added..." : "Search games by name or ID..."}
           wrapperClassName="min-w-[220px] flex-1"
           inputClassName="font-mono text-[12px]"
           ariaLabel="Search games"
@@ -1436,7 +1444,7 @@ export const QuestCatalog: React.FC<QuestCatalogProps> = ({
             value={selectedFilter === "live" || selectedFilter === "all" ? selectedFilter : "live"}
             onChange={handleFilterChange}
             options={[
-              { value: "live", label: `Live Quests (${liveQuests.length})` },
+              { value: "live", label: `New Quest Added (${liveQuests.length})` },
               { value: "all", label: `All Games (${catalogTotal ? catalogTotal.toLocaleString() : "…"})` },
             ]}
           />

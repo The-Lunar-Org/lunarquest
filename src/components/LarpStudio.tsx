@@ -1487,7 +1487,7 @@ export const LarpStudio: React.FC<LarpStudioProps> = ({
                   {activeQuestQuickPicks.length > 0 && (
                     <>
                       <div className="px-2 pb-1 pt-1 font-mono text-[8px] uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
-                        Live quests
+                        New Quest Added
                       </div>
                       {activeQuestQuickPicks.map((quest) => (
                         <button
