@@ -254,6 +254,12 @@
     "questReward": "700 Orbs",
     "iconUrl": "https://cdn.discordapp.com/app-icons/1515195453799665706/84c503c60c1168f9db8db292385361b6.webp?size=128",
     "icon_hash": "84c503c60c1168f9db8db292385361b6",
-    "executables": []
+    "executables": [
+      {
+        "name": "strangerthanheaven.exe",
+        "os": "win32",
+        "is_launcher": false
+      }
+    ]
   }
 ]

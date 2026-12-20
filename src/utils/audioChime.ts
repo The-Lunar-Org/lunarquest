@@ -1,3 +1,5 @@
+import { invoke } from "@tauri-apps/api/core";
+
 /**
  * Synthesizes a crisp, pleasant Apple/Discord-style quest completion chime
  * using the Web Audio API. Zero external asset dependencies, zero CORS errors.
@@ -53,8 +55,17 @@ class QuestAudioEngine {
    */
   public playClaimChime() {
     if (!this.soundEnabled) return;
+    // When the WebView is hidden/minimized in the background, macOS/Windows suspend AudioContext
+    // so Web Audio won't fire until the window is reopened. Play a native OS chime instead.
+    if (typeof document !== "undefined" && document.hidden) {
+      invoke("play_completion_chime").catch(() => {});
+      return;
+    }
     const ctx = this.getContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state !== "running") {
+      invoke("play_completion_chime").catch(() => {});
+      return;
+    }
 
     const now = ctx.currentTime;
     // Frequencies: C5, E5, G5, C6 (harmonic triumphant chime)

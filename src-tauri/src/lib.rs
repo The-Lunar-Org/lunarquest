@@ -287,6 +287,37 @@ pub struct PlatformEnvironment {
 }
 
 #[tauri::command]
+fn play_completion_chime() {
+    std::thread::spawn(|| {
+        #[cfg(target_os = "macos")]
+        {
+            let _ = std::process::Command::new("afplay")
+                .arg("/System/Library/Sounds/Glass.aiff")
+                .status();
+        }
+        #[cfg(target_os = "windows")]
+        {
+            let _ = std::process::Command::new("powershell")
+                .args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-WindowStyle",
+                    "Hidden",
+                    "-Command",
+                    "[System.Media.SystemSounds]::Asterisk.Play()",
+                ])
+                .status();
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let _ = std::process::Command::new("paplay")
+                .arg("/usr/share/sounds/freedesktop/stereo/complete.oga")
+                .status();
+        }
+    });
+}
+
+#[tauri::command]
 fn get_platform_environment() -> PlatformEnvironment {
     #[allow(unused_mut)]
     let mut desktop_environment = None;
@@ -3247,6 +3278,7 @@ pub fn run() {
             let _ = app.emit("lunarquest://menu", event.id().as_ref().to_string());
         })
         .invoke_handler(tauri::generate_handler![
+            play_completion_chime,
             get_platform_environment,
             launch_emulated_game,
             extend_emulated_game,
