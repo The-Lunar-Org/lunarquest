@@ -18,11 +18,31 @@ export { CURRENT_VERSION } from "./version";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
   {
+    version: "4.0.1",
+    title: "Background Completion Chime Fix",
+    date: "December 21, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Fixes quest completion chimes not playing while minimized or hidden by adding a native OS audio fallback, and includes strangerthanheaven.exe for the STRANGER THAN HEAVEN community quest.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Added native Rust command play_completion_chime (afplay on macOS, SystemSounds on Windows, paplay on Linux) so completion audio fires even when the WebView is suspended.",
+      },
+      {
+        type: "feat",
+        description:
+          "Added strangerthanheaven.exe (win32) for STRANGER THAN HEAVEN PROLOGUE DEMO QUEST in data/active-quests.json.",
+      },
+    ],
+  },
+  {
     version: "4.0.0",
     title: "Evergreen Quest Patch Feed & New Quest Added",
     date: "December 21, 2026",
     releaseType: "major",
-    isLatest: true,
     summary:
       "Adds a permanent GitHub raw quest patch feed so new quests deploy to every app without rebuilding, renames Live Quests to New Quest Added with a 30-day filter, and removes the Activity Quests nav tab.",
     highlights: [

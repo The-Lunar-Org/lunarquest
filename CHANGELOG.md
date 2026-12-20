@@ -8,6 +8,7 @@ Milestones: `1.0.x` process emulation and IPC foundation · `1.1.x` 25,000+ game
 
 Every release, newest first:
 
+* `4.0.1` (Background Completion Chime Fix & STRANGER THAN HEAVEN exe)
 * `4.0.0` (Evergreen Quest Patch Feed, New Quest Added & Activity Quests Cleanup)
 * `3.0.1` (Community Quest Update — STRANGER THAN HEAVEN Prologue Demo Quest)
 * `3.0.0` (Final Official Release & End-of-Life Retirement — Windows, Linux & macOS Parity)
@@ -95,7 +96,19 @@ Every release, newest first:
 
 ---
 
-## [4.0.0] - 2026-12-21 (Current Release)
+## [4.0.1] - 2026-12-21 (Current Release)
+
+Fixes the quest completion chime not playing while the app is minimized or hidden, and adds `strangerthanheaven.exe` for **STRANGER THAN HEAVEN PROLOGUE DEMO QUEST**.
+
+### Fixed
+- **Background completion chime**: Added native Rust command `play_completion_chime` (`afplay` on macOS, `SystemSounds::Asterisk` on Windows, `paplay` on Linux) invoked whenever `document.hidden` or `AudioContext` is suspended.
+
+### Added
+- **STRANGER THAN HEAVEN executable**: Added `strangerthanheaven.exe` (`win32`) in `data/active-quests.json`.
+
+---
+
+## [4.0.0] - 2026-12-21
 
 Adds a **permanent GitHub raw quest patch feed** so future quests deploy to all apps without rebuilding, renames **Live Quests** to **New Quest Added** with a 30-day auto-archive filter, and removes **Activity Quests** from the sidebar.
 
