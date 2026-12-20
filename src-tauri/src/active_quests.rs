@@ -11,6 +11,10 @@ const ACTIVE_FEED_URL: &str = "https://api.discordquest.com/api/quests";
 /// LunarQuest's own edge mirror. It keeps the last verified desktop/video campaign set available
 /// even when a third-party aggregator starts blocking desktop clients.
 const EDGE_FEED_URL: &str = "https://lunarquest.pages.dev/api/active-quests";
+/// Permanent community quest feed hosted directly on GitHub.
+/// Pushing to `data/active-quests.json` on `main` updates all clients without an app rebuild.
+const GITHUB_FEED_URL: &str =
+    "https://raw.githubusercontent.com/The-Lunar-Org/lunarquest/main/data/active-quests.json";
 /// The offline lineup compiled into the binary. Always available, even in future years.
 const BUILTIN_LINEUP: &str = include_str!("../../data/active-quests.json");
 
@@ -873,8 +877,10 @@ pub async fn fetch_active_quests(app_data_dir: &Path, force_refresh: bool) -> Ve
     let cache_bust = now_ms().max(0) as u64;
     let mut quests = Vec::new();
     if let Some(client) = client.as_ref() {
+        let github = fetch_feed(client, GITHUB_FEED_URL, cache_bust).await;
         let edge = fetch_feed(client, EDGE_FEED_URL, cache_bust).await;
         let discordquest = fetch_discordquest(client, cache_bust).await;
+        quests.extend(github);
         quests.extend(edge);
         quests.extend(discordquest);
     }

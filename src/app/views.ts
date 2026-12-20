@@ -38,13 +38,6 @@ export const VIEWS: ViewDefinition[] = [
     shortcut: "view2",
   },
   {
-    id: "activity",
-    label: "Activity Quests",
-    shortLabel: "Activity",
-    description: "Experimental API claim for promoted and in-Discord activity quests.",
-    icon: Zap,
-  },
-  {
     id: "larp",
     label: "LARP Studio",
     shortLabel: "LARP",
