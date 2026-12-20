@@ -8,6 +8,7 @@ Milestones: `1.0.x` process emulation and IPC foundation · `1.1.x` 25,000+ game
 
 Every release, newest first:
 
+* `4.0.0` (Evergreen Quest Patch Feed, New Quest Added & Activity Quests Cleanup)
 * `3.0.1` (Community Quest Update — STRANGER THAN HEAVEN Prologue Demo Quest)
 * `3.0.0` (Final Official Release & End-of-Life Retirement — Windows, Linux & macOS Parity)
 * `2.1.3` (Active Session & Runner HUD Fixes)
@@ -94,7 +95,22 @@ Every release, newest first:
 
 ---
 
-## [3.0.1] - 2026-12-20 (Current Release)
+## [4.0.0] - 2026-12-21 (Current Release)
+
+Adds a **permanent GitHub raw quest patch feed** so future quests deploy to all apps without rebuilding, renames **Live Quests** to **New Quest Added** with a 30-day auto-archive filter, and removes **Activity Quests** from the sidebar.
+
+### Added
+- **No-rebuild quest patch feed**: Added `GITHUB_FEED_URL` in `src-tauri/src/active_quests.rs` reading directly from `raw.githubusercontent.com/The-Lunar-Org/lunarquest/main/data/active-quests.json`.
+
+### Changed
+- **New Quest Added**: Renamed `Live Quests` to `New Quest Added` and added a 30-day filter so older quests move into **All Games**.
+
+### Removed
+- **Activity Quests**: Removed the deprecated `Activity Quests` entry from the sidebar navigation.
+
+---
+
+## [3.0.1] - 2026-12-20
 
 Community update adding the **STRANGER THAN HEAVEN Prologue Demo Quest** (promoted by SEGA) to the built-in offline quest lineup.
 

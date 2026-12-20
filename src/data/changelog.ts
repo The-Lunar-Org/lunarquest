@@ -18,11 +18,35 @@ export { CURRENT_VERSION } from "./version";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
   {
+    version: "4.0.0",
+    title: "Evergreen Quest Patch Feed & New Quest Added",
+    date: "December 21, 2026",
+    releaseType: "major",
+    isLatest: true,
+    summary:
+      "Adds a permanent GitHub raw quest patch feed so new quests deploy to every app without rebuilding, renames Live Quests to New Quest Added with a 30-day filter, and removes the Activity Quests nav tab.",
+    highlights: [
+      {
+        type: "feat",
+        description:
+          "Added permanent GITHUB_FEED_URL (raw.githubusercontent.com/The-Lunar-Org/lunarquest/main/data/active-quests.json) so pushing new quests updates all apps with no rebuild required.",
+      },
+      {
+        type: "ui",
+        description:
+          "Renamed Live Quests to New Quest Added with an automatic 30-day archive filter into All Games.",
+      },
+      {
+        type: "ui",
+        description: "Removed the deprecated Activity Quests item from the sidebar navigation.",
+      },
+    ],
+  },
+  {
     version: "3.0.1",
     title: "Community Quest Update — STRANGER THAN HEAVEN",
     date: "December 20, 2026",
     releaseType: "patch",
-    isLatest: true,
     summary:
       "Community update adding the STRANGER THAN HEAVEN Prologue Demo Quest (SEGA) to the built-in offline quest lineup.",
     highlights: [
