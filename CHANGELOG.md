@@ -8,6 +8,7 @@ Milestones: `1.0.x` process emulation and IPC foundation · `1.1.x` 25,000+ game
 
 Every release, newest first:
 
+* `3.0.1` (Community Quest Update — STRANGER THAN HEAVEN Prologue Demo Quest)
 * `3.0.0` (Final Official Release & End-of-Life Retirement — Windows, Linux & macOS Parity)
 * `2.1.3` (Active Session & Runner HUD Fixes)
 * `2.1.2` (Runner Overlay, Presence & Orbit Fixes)
@@ -93,7 +94,16 @@ Every release, newest first:
 
 ---
 
-## [3.0.0] - 2026-12-04 (Current Release)
+## [3.0.1] - 2026-12-20 (Current Release)
+
+Community update adding the **STRANGER THAN HEAVEN Prologue Demo Quest** (promoted by SEGA) to the built-in offline quest lineup.
+
+### Added
+- **Community quest**: Added `STRANGER THAN HEAVEN PROLOGUE DEMO QUEST` (app ID `1515195453799665706`, 700 Orbs, 15 min, ends `2027-01-01T23:59:59Z`) to `data/active-quests.json` with `source: "community"` and `communityVerified: true`.
+
+---
+
+## [3.0.0] - 2026-12-04
 ### Final Official Release & End-of-Life Retirement
 - **All-Platform v3.0.0 Parity**: Final unified official release for **Windows**, **Linux**, and **macOS**, bringing Windows and Linux past the skipped `2.1.5` build. [ARCH]
 - **Official End-of-Life Notice**: LunarQuest is officially **retired** as of `v3.0.0`. The Lunar Org will publish no further official builds, feature updates, or security patches. [LEGAL]
