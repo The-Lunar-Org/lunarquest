@@ -657,11 +657,26 @@ fn merge_quests(quests: Vec<ActiveQuest>, now: i64) -> Vec<ActiveQuest> {
                 if (!existing_dated && candidate_dated)
                     || (existing.starts_at.is_none() && quest.starts_at.is_some())
                 {
+                    let prev_execs = std::mem::take(&mut existing.executables);
                     *existing = quest;
-                } else if existing.quest_reward == default_reward()
-                    && quest.quest_reward != default_reward()
-                {
-                    existing.quest_reward = quest.quest_reward;
+                    if existing.executables.is_empty() && !prev_execs.is_empty() {
+                        existing.executables = prev_execs;
+                    }
+                } else {
+                    if existing.executables.is_empty() && !quest.executables.is_empty() {
+                        existing.executables = quest.executables;
+                    }
+                    if existing.quest_reward == default_reward()
+                        && quest.quest_reward != default_reward()
+                    {
+                        existing.quest_reward = quest.quest_reward;
+                    }
+                    if !existing.community_verified && quest.community_verified {
+                        existing.community_verified = true;
+                    }
+                    if existing.source == "discordquest" && quest.source != "discordquest" {
+                        existing.source = quest.source;
+                    }
                 }
             }
             None => {
@@ -674,6 +689,24 @@ fn merge_quests(quests: Vec<ActiveQuest>, now: i64) -> Vec<ActiveQuest> {
         .into_iter()
         .filter_map(|key| merged.remove(&key))
         .collect()
+}
+
+fn parse_feed_executables(item: &Value) -> Vec<DetectableExecutable> {
+    let Some(array) = item.get("executables").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut result = Vec::new();
+    for entry in array {
+        let Ok(exec) = serde_json::from_value::<DetectableExecutable>(entry.clone()) else {
+            continue;
+        };
+        if detectable_games::is_safe_executable_name(&exec.name)
+            && matches!(exec.os.as_str(), "win32" | "darwin" | "linux")
+        {
+            result.push(exec);
+        }
+    }
+    result
 }
 
 /// Fetch and normalise one JSON feed. `cache_bust` makes the Refresh button skip any CDN cache.
@@ -693,7 +726,27 @@ async fn fetch_feed(client: &reqwest::Client, url: &str, cache_bust: u64) -> Vec
     let mut quests = Vec::new();
     for array in find_arrays(&root) {
         for item in array {
-            if let Some(quest) = parse_feed_item(item, now) {
+            if let Some(mut quest) = parse_feed_item(item, now) {
+                let feed_execs = parse_feed_executables(item);
+                if !feed_execs.is_empty() {
+                    quest.executables = feed_execs;
+                }
+                if let Some(src) = item.get("source").and_then(Value::as_str) {
+                    if matches!(src, "community" | "builtin" | "discordquest") {
+                        quest.source = src.to_string();
+                    }
+                }
+                if item.get("communityVerified").and_then(Value::as_bool).unwrap_or(false) {
+                    quest.community_verified = true;
+                }
+                if item.get("isPromoted").and_then(Value::as_bool).unwrap_or(false) {
+                    quest.is_promoted = true;
+                }
+                if let Some(cat) = item.get("category").and_then(Value::as_str) {
+                    if !cat.trim().is_empty() {
+                        quest.category = Some(cat.trim().to_string());
+                    }
+                }
                 quests.push(quest);
             }
         }

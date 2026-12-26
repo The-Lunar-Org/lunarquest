@@ -256,6 +256,11 @@
     "icon_hash": "84c503c60c1168f9db8db292385361b6",
     "executables": [
       {
+        "name": "stranger than heaven.exe",
+        "os": "win32",
+        "is_launcher": false
+      },
+      {
         "name": "strangerthanheaven.exe",
         "os": "win32",
         "is_launcher": false
