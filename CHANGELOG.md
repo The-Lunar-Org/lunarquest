@@ -8,6 +8,7 @@ Milestones: `1.0.x` process emulation and IPC foundation · `1.1.x` 25,000+ game
 
 Every release, newest first:
 
+* `4.0.2` (Stranger Than Heaven Executable & Feed Metadata Fix)
 * `4.0.1` (Background Completion Chime Fix & STRANGER THAN HEAVEN exe)
 * `4.0.0` (Evergreen Quest Patch Feed, New Quest Added & Activity Quests Cleanup)
 * `3.0.1` (Community Quest Update — STRANGER THAN HEAVEN Prologue Demo Quest)
@@ -96,7 +97,19 @@ Every release, newest first:
 
 ---
 
-## [4.0.1] - 2026-12-21 (Current Release)
+## [4.0.2] - 2026-12-27 (Current Release)
+
+Adds Discord's canonical `stranger than heaven.exe` alongside `strangerthanheaven.exe` and fixes remote quest feed parsing so validated executables and community metadata are preserved.
+
+### Fixed
+- **Remote quest feed parsing**: Updated `fetch_feed()` and `merge_quests()` in `src-tauri/src/active_quests.rs` to retain validated `executables`, `source`, `communityVerified`, `isPromoted`, and `category` instead of dropping them during normalization.
+
+### Added
+- **STRANGER THAN HEAVEN executable**: Added `stranger than heaven.exe` (`win32`) alongside `strangerthanheaven.exe` in `data/active-quests.json` to match Discord's live detectable registry.
+
+---
+
+## [4.0.1] - 2026-12-21
 
 Fixes the quest completion chime not playing while the app is minimized or hidden, and adds `strangerthanheaven.exe` for **STRANGER THAN HEAVEN PROLOGUE DEMO QUEST**.
 

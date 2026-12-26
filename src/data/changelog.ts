@@ -18,11 +18,31 @@ export { CURRENT_VERSION } from "./version";
 
 export const CHANGELOG_HISTORY: ReleaseEntry[] = [
   {
+    version: "4.0.2",
+    title: "Stranger Than Heaven Executable & Feed Metadata Fix",
+    date: "December 27, 2026",
+    releaseType: "patch",
+    isLatest: true,
+    summary:
+      "Adds Discord's canonical stranger than heaven.exe alongside strangerthanheaven.exe and preserves verified executables and metadata from remote quest feeds.",
+    highlights: [
+      {
+        type: "fix",
+        description:
+          "Updated fetch_feed() and merge_quests() in active_quests.rs to parse and preserve validated executables, source, communityVerified, isPromoted, and category from remote JSON feeds.",
+      },
+      {
+        type: "feat",
+        description:
+          "Added stranger than heaven.exe (win32) alongside strangerthanheaven.exe for STRANGER THAN HEAVEN (1515195453799665706) in data/active-quests.json.",
+      },
+    ],
+  },
+  {
     version: "4.0.1",
     title: "Background Completion Chime Fix",
     date: "December 21, 2026",
     releaseType: "patch",
-    isLatest: true,
     summary:
       "Fixes quest completion chimes not playing while minimized or hidden by adding a native OS audio fallback, and includes strangerthanheaven.exe for the STRANGER THAN HEAVEN community quest.",
     highlights: [
